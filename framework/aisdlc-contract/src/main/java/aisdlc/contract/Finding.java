@@ -27,6 +27,8 @@ public class Finding {
     public static final String ENUM = "enum";
     /** The path or the name of a path parameter differs (an addition to the kinds in the spec). */
     public static final String PATH = "path";
+    /** A deviation's patch no longer applies to a newer pinned contract (DD-22, section 10.4). Written by {@code contract pin}. */
+    public static final String PATCH_CONFLICT = "patch-conflict";
 
     public String id;
     public String kind;

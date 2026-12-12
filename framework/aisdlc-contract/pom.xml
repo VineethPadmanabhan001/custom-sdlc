@@ -12,9 +12,10 @@
 
   <artifactId>aisdlc-contract</artifactId>
   <name>aisdlc-contract</name>
-  <description>Contract pin, OpenAPI model, check contract</description>
+  <description>Contract pin, OpenAPI model, check contract; JSON Patch, deviations, effective contract, contract setup</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

@@ -74,7 +74,7 @@ public class FindingsFile {
             }
         }
         for (Finding f : earlier) {
-            if (!seen.contains(f.key())) {
+            if (!seen.contains(f.key()) && !Finding.PATCH_CONFLICT.equals(f.kind)) {
                 f.status = Finding.RESOLVED;
             }
         }

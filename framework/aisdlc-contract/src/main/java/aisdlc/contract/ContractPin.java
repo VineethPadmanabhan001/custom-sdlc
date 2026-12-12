@@ -2,6 +2,7 @@ package aisdlc.contract;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Clock;
+import aisdlc.core.Config;
 import aisdlc.core.FeatureState;
 import aisdlc.core.Ids;
 import aisdlc.core.Json;
@@ -28,19 +29,42 @@ public final class ContractPin {
 
     private final Paths paths;
     private final Clock clock;
+    private Config config;
 
     public ContractPin(Path repoRoot) {
         this(repoRoot, Clock.system());
     }
 
     public ContractPin(Path repoRoot, Clock clock) {
-        this.paths = new Paths(repoRoot);
-        this.clock = clock;
+        this(repoRoot, clock, null);
     }
 
-    /** What a pin did. */
+    /** {@code config} (may be null: loaded from the repo when needed) decides the contract-test mode (DD-22). */
+    public ContractPin(Path repoRoot, Clock clock, Config config) {
+        this.paths = new Paths(repoRoot);
+        this.clock = clock;
+        this.config = config;
+    }
+
+    private Config config() {
+        if (config == null) {
+            config = Config.load(paths.root());
+        }
+        return config;
+    }
+
+    /**
+     * What a pin did. {@code effectiveFile} is the effective contract written again (null when contract tests are off);
+     * {@code deviations} says what happened to each active deviation entry (null when there were none).
+     */
     public record Result(String name, String file, String sha256, String sourcePath, String version, int operations,
-                         boolean stateRecorded) {
+                         boolean stateRecorded, String effectiveFile, DeviationReapply.Outcome deviations) {
+
+        public Result(String name, String file, String sha256, String sourcePath, String version, int operations,
+                      boolean stateRecorded) {
+            this(name, file, sha256, sourcePath, version, operations, stateRecorded, null, null);
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", name);
@@ -50,6 +74,10 @@ public final class ContractPin {
             m.put("openapi", version);
             m.put("operations", operations);
             m.put("stateRecorded", stateRecorded);
+            m.put("effective", effectiveFile);
+            if (deviations != null) {
+                m.put("deviations", deviations.toMap());
+            }
             return m;
         }
     }
@@ -78,6 +106,11 @@ public final class ContractPin {
         }
         OpenApiModel model = OpenApiModel.parse(tree);
 
+        boolean testsOff = new EffectiveContract(paths.root(), clock, config()).isOff();
+        DeviationsFile devs = testsOff ? new DeviationsFile() : DeviationsFile.read(paths.deviationsFile());
+        JsonNode oldPinned = devs.contract != null && Files.isRegularFile(paths.contractFile(devs.contract))
+                ? Json.readYamlTree(paths.contractFile(devs.contract)) : null;
+
         Path target = paths.contractFile(pinName);
         TextFiles.write(target, isJson ? Json.toYaml(tree) : text);
         String sha = Ids.sha256(target);
@@ -89,8 +122,22 @@ public final class ContractPin {
         pin.pinnedAt = clock.iso();
         Json.write(paths.pinFile(), pin);
 
+        DeviationReapply.Outcome outcome = null;
+        if (!devs.active().isEmpty()) {
+            outcome = DeviationReapply.classify(oldPinned, tree, devs);
+            devs.contract = pinName;
+            devs.write(paths.deviationsFile());
+            for (Map.Entry<String, String> c : outcome.conflicts().entrySet()) {
+                DeviationReapply.addFinding(paths, clock, c.getKey(), devs.deviations.get(c.getKey()), c.getValue(), pin);
+            }
+        } else if (!testsOff && Files.isRegularFile(paths.deviationsFile()) && !pinName.equals(devs.contract)) {
+            devs.contract = pinName;
+            devs.write(paths.deviationsFile());
+        }
+        EffectiveContract.Result effective = new EffectiveContract(paths.root(), clock, config()).write(feature);
         boolean recorded = feature != null && record(feature, pinName, sha);
-        return new Result(pinName, paths.rel(target), sha, pin.source.path, model.version(), model.operations().size(), recorded);
+        return new Result(pinName, paths.rel(target), sha, pin.source.path, model.version(), model.operations().size(), recorded,
+                effective.file(), outcome);
     }
 
     private boolean record(String feature, String name, String sha) {
