@@ -80,9 +80,12 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-051 | 2026-12-12 | Amends D-025: agents reach ADO only through the `aisdlc` jar's adapter, never by calling the in-house module directly. The adapter is the ADO stub in the pilot (D-033, DD-18). | One place to log and limit ADO calls; part of the egress and merge limits (DD-15). | Approved with the design (D-050) |
 | D-052 | 2026-12-12 | Acceptance scenarios are optional and off by default. Requirements are traced to the design document's own IDs (FR-01 and so on), so the workflow writes no new spec content. | Keeps D-017: the spec exists before development. | Approved with the design (D-050) |
 | D-053 | 2026-12-13 | **The UI drives the developer's installed Copilot CLI** (amends DD-16; replaces option B as the default). The SDK starts it with `forSpawnedStdio(<copilot.exe>)`, so both front ends run one engine at one version. SDK order: `com.microsoft:copilot-sdk` (maintained; protocol 4 only), then `com.github:copilot-sdk-java` 1.0.34 (protocols 2 to 3; the line ended at 2.0.0) if the mirror lacks the first or CLI 1.0.96 speaks an older protocol. Last fallback: the engine from the mirror (the former option B). | The user: "Let's try 2. Will ask for 3 if it fails in VDI, if Maven does not have the new artifact." The lead added the protocol case: the two SDKs accept protocol ranges that do not overlap (read from the jars). | Phase 5 spike kit |
+| D-054 | 2026-12-13 | **Code reaches the VDI only once, as the finished solution.** So the spike does not run on the VDI before the build. The solution is self-adapting (DD-25): every point still open at delivery has both paths built, and `aisdlc doctor --probe` runs first on the VDI, repeating the checks only the VDI can settle and writing the platform settings that pick each path. After delivery, the team can change the code on the VDI, so the self-test's findings are fixed there. | The user: "We can take the code to the VDI only once, at the end of the complete solution." Asked how to handle the open points, the user chose the self-adapting approach, and confirmed that fixes can be made on the VDI. | Phase 5 |
+| D-055 | 2026-12-13 | Before the build, the user looks and types on the VDI, carrying no code, and brings back handwritten notes (`spike/vdi-notes.md`). The notes hold no host names, user names, company names or code. | The user: "Yes, notes are fine." It settles the cheap points of `design.md` section 9 early. | Phase 5 |
+| D-056 | 2026-12-13 | The user gets a Copilot licence for the laptop. CLI 1.0.96 is installed there, with auto-update off, and the CLI and SDK parts of the spike kit run on it. Laptop results show how those CLI and SDK versions behave. They never count as evidence about the VDI's policy, network or application control (D-013). | The user: "Yes, I can get one." Most of section 9 is about how a given CLI or SDK version behaves, which the laptop can show. | Phase 5 |
 
-## Design decisions (DD-1 to DD-24)
-Approved with the design on 2026-12-12 (D-050). Each row is copied from `design.md` section 10 (DD-16 as amended by D-053 on 2026-12-13), which, with the sections it points to, holds the detail and the reasons. The IDs stay DD- so the design's references still hold.
+## Design decisions (DD-1 to DD-25)
+Approved with the design on 2026-12-12 (D-050). Each row is copied from `design.md` section 10 (DD-16 as amended by D-053, and DD-25 added by D-054, on 2026-12-13), which, with the sections it points to, holds the detail and the reasons. The IDs stay DD- so the design's references still hold.
 
 | ID | Decision |
 |---|---|
@@ -110,6 +113,7 @@ Approved with the design on 2026-12-12 (D-050). Each row is copied from `design.
 | DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off`, set by the platform only, for now (D-049) |
 | DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
 | DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between driver runs in the same repo |
+| DD-25 | Self-adapting delivery. Code reaches the VDI once, as the finished solution (D-054). Every point still open at delivery has both paths built: the SDK (two adapters, D-053), the guards (PowerShell, or Java through `exec`), the hook form, and the proxy route (Java, or PowerShell). `aisdlc doctor --probe` runs first on the VDI. It repeats the checks only the VDI can settle and writes the platform settings that pick each path. Fixes after delivery are made on the VDI |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -189,7 +193,7 @@ A claim that neither source nor docs can settle is not recorded as fact. It goes
 **Phase 4 approved (2026-12-12):**
 - **Review:** a fresh-context reviewer reviewed the first draft (DD-1 to DD-10), as the kickoff asks. It returned 15 findings: 2 blockers, 11 major, 2 minor. The lead checked the evidence for each and accepted all 15; `design.md` section 12 records how each was handled.
 - **Then:** the user's review comments and the review files took the design to draft v3 (DD-1 to DD-24; `design.md` section 13). The final review said "Approve", and the user approved it (D-050).
-- **Phase 5 (build)** has started. Its first step is the one-week spike on the VDI (`design.md` section 9). It needs the user on a licensed VDI.
+- **Phase 5 (build)** has started. Code reaches the VDI only once, at the end (D-054). So the solution is built on the laptop, self-adapting (DD-25). Before the build: VDI notes taken by hand (D-055). Alongside slice 1a: laptop checks with a Copilot licence (D-056).
 
 Platform facts settled for the design (CLI built-in help, 1.0.125; SDK docs), to re-check on 1.0.96 in the spike:
 - Skills: when names clash, the project wins over personal, plugins and added directories.
@@ -486,3 +490,22 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - whether 1.0.96 has every server method the probe calls (a missing one is printed by name);
   - how 1.0.34 behaves at run time;
   - whether `-Dloader.path` takes a folder in Spring Boot 4 (the last fallback only).
+
+### Delivery to the VDI once (2026-12-13)
+- **The user:** "We can take the code to the VDI only once, at the end of the complete solution." So the spike kit cannot go to the VDI before the build.
+- **The user's answers:**
+  - **Approach:** self-adapting. Both paths are built for each open point, and the spike kit becomes the solution's self-test, `aisdlc doctor --probe`. → D-054, DD-25.
+  - **Fixes after delivery:** "Yes, fixes there." The team can change the code on the VDI.
+  - **VDI notes before the build:** "Yes, notes are fine." → D-055, `spike/vdi-notes.md`.
+  - **A Copilot licence for the laptop:** "Yes, I can get one." → D-056.
+- **Changes to `design.md`:**
+  - the version caveat;
+  - the `doctor --probe` command;
+  - delivery in section 6;
+  - section 8: the spike row is replaced by VDI notes and laptop checks, and a delivery row is added;
+  - section 9: a new title and introduction, and a "Settled where" column for each check;
+  - DD-25 is added;
+  - section 11, item 1.
+- **What the spike kit becomes:**
+  - Its CLI and SDK parts run on the laptop, once the licence is in place.
+  - Its probes become the source of `doctor --probe`.

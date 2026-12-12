@@ -1,6 +1,13 @@
-# Spike kit: the 17 checks before the build
+# Spike kit: the 17 checks in `design.md` section 9
 
-Phase 5 starts here. `design.md` section 9 lists 17 assumptions that the build relies on. Each must be checked on a licensed company VDI, because this kit was written on a personal laptop that is not the VDI and has no Copilot licence. Each check has a fallback in section 9. A failed check changes the design; it does not stop the project.
+> **Since D-054 (2026-12-13), this kit is not carried to the VDI on its own.** Code reaches the VDI only once, with the finished solution. The kit is now used in three ways:
+> - **Laptop** (D-056): once the laptop has a Copilot licence and CLI 1.0.96, the CLI parts (`cli/`) and the SDK probe (`sdk-probe/`) run here. They show how those versions behave, not the VDI's policy, network or application control.
+> - **VDI notes** (D-055): `vdi-notes.md` lists what to look at and type on the VDI by hand, carrying no code.
+> - **Self-test:** the probes become the source of `aisdlc doctor --probe`, which runs first on the VDI after delivery (DD-25).
+>
+> The steps below still describe each check. Where they say "on the VDI", read "on the laptop" for the laptop checks.
+
+`design.md` section 9 lists 17 assumptions that the build relies on, and says where each is settled. Each has a fallback, which the solution builds in (DD-25). A failed check changes which path is used; it does not stop the project.
 
 The kit is plain text: Markdown, PowerShell 5.1 scripts, Java sources and Maven POMs. There are no binaries. Nothing in it has been run yet.
 

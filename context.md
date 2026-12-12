@@ -87,6 +87,7 @@ These apply to every design choice that follows.
 ## Developer machines and stack limits
 - The target is a **developer VDI** (Windows). [confirmed, round 2]
 - The VDI is **persistent**, built from a **managed image**. The user profile (`~/.copilot` included) survives logoff, and tools arrive through the image, so the one-time setup can ship in the image or as one approved installer. [confirmed, round 2b]
+- **Code reaches the VDI only once,** as the finished solution. After that, the team can change it there. Before the build, the user can look and type on the VDI by hand, carrying no code, and bring back notes. [confirmed, the user, 2026-12-13; D-054, D-055]
 - The image includes **Java 17 or later** and **Microsoft Word**. [confirmed, round 3]
 - PowerShell 7 (`pwsh`) and the Azure CLI (`az`) were not selected, so they are taken as absent: scripts target **Windows PowerShell 5.1**, or the logic lives in Java. [assumed, round 3]
 - An **in-house Java module** exists that calls Azure through the Azure SDK, with a command-line client built on Picocli. It **covers ADO** (repos, PRs, work items), and agents may call it as a tool. [confirmed, rounds 3–4] It authenticates with a **personal access token (PAT)**. [confirmed, round 5]
