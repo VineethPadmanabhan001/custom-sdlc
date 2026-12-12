@@ -1,0 +1,162 @@
+# Stand-in for the OpenAPI file held in the API contracts repository (a separate ADO project).
+# Sample only. Read-only for the workflow, as decided in D-024.
+openapi: 3.0.3
+info:
+  title: Return Request API
+  version: 0.3.1
+servers:
+  - url: https://api.example.internal
+security:
+  - oauth2: [returns.create]
+paths:
+  /v1/returns:
+    post:
+      operationId: createReturn
+      summary: Create a return for lines of a delivered order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReturnRequest"
+      responses:
+        "201":
+          description: Return created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Return"
+        "400":
+          description: Malformed request
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Token lacks the returns.create scope
+        "404":
+          description: Order not found
+        "422":
+          description: No requested line can be returned
+  /v1/returns/{returnId}:
+    get:
+      operationId: getReturn
+      summary: One return, as it was created
+      parameters:
+        - name: returnId
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 14
+      responses:
+        "200":
+          description: Return found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Return"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Token lacks the returns.create scope
+        "404":
+          description: Return not found
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://login.example.internal/oauth2/token
+          scopes:
+            returns.create: Create and read returns
+            returns.create.any: Create returns for any customer
+  schemas:
+    CreateReturnRequest:
+      type: object
+      required: [orderId, lines]
+      properties:
+        orderId:
+          type: string
+          maxLength: 12
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestLine"
+        comment:
+          type: string
+          maxLength: 200
+        refundMethod:
+          type: string
+          enum: [ORIGINAL_PAYMENT, STORE_CREDIT]
+    RequestLine:
+      type: object
+      required: [lineNo, quantity, reason]
+      properties:
+        lineNo:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          enum: [DAMAGED, WRONG_ITEM, NOT_AS_DESCRIBED, CHANGED_MIND, OTHER]
+    Return:
+      type: object
+      required: [returnId, orderId, status, lines, label]
+      properties:
+        returnId:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+          enum: [AUTHORISED, PARTIALLY_AUTHORISED]
+        createdAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnLine"
+        label:
+          $ref: "#/components/schemas/Label"
+        refund:
+          $ref: "#/components/schemas/Refund"
+    ReturnLine:
+      type: object
+      required: [lineNo, quantity, outcome]
+      properties:
+        lineNo:
+          type: integer
+        quantity:
+          type: integer
+        outcome:
+          type: string
+          enum: [ACCEPTED, REJECTED]
+        rejectionReason:
+          type: string
+          enum: [NOT_DELIVERED, WINDOW_EXPIRED, QUANTITY_EXCEEDED]
+    Label:
+      type: object
+      required: [downloadUrl]
+      properties:
+        downloadUrl:
+          type: string
+          format: uri
+    Refund:
+      type: object
+      properties:
+        refundId:
+          type: string
+        state:
+          type: string
+          enum: [PENDING, APPROVED]
+        amountMinor:
+          type: string
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        expectedBy:
+          type: string
+          format: date

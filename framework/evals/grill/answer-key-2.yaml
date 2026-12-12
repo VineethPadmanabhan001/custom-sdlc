@@ -1,0 +1,208 @@
+# Answer key for the batch-grilling eval on the second sample design (Return Request API, docs/sample-design-2).
+# Keep this file out of the agent's workspace. The human-readable source is seeded-issues-2.md (same folder).
+# The format is the one of answer-key.yaml (see its header for the term syntax):
+#   - The text searched is the question's "question" plus its "why" (not "recommended", not the answer).
+#   - "match" is a list of term groups. A question matches when, for EVERY group, at least one term hits.
+#   - A plain term is not case-sensitive and matches from the start of a word. Spaces, hyphens and underscores inside
+#     a term match any run of spaces, hyphens or underscores.
+#   - "re:<regex>" is a Java regex (not case-sensitive); "cs:<term>" is a plain term that is case-sensitive.
+#   - "chunks" lists the design chunks where the issue lives (chunk-confirmed, never needed for a match).
+#   - A deviation has "expect" (what the contract check must still find) and "match" (the same kind of rules, to
+#     recognise a question about it).
+# This key was written for a held-out sample: tune it only against the written questions of a real run, never against
+# the design alone.
+schema: 1
+sample: sample-return-request
+
+issues:
+  - id: 1
+    title: Nothing checks that the order belongs to the caller (FR-07); returns.create.any and customerId are never used
+    category: Security
+    chunks: [high-level-functional-requirements, consumers-and-security, api-flow, order-hub-order-and-lines]
+    match:
+      - ['own order', 'own orders', 'ownership', 'owner of the order', 'belongs to', 'belong to', 'customerId',
+         'returns.create.any', 'another customer', 'other customer', 'other customers', 'someone else', 'any customer',
+         'on behalf', 'IDOR', 'fr-07', 'cs:BOLA']
+      - ['verify', 'check', 'enforce', 'compare', 'match', 'token', 'claim', 'subject', 'scope', 'authoriz', 'authoris',
+         'unauthor', 'access', 'allowed', 'permit', 'step 2', 'step 3', 'where', 'how']
+
+  - id: 2
+    title: The return label link is a bearer URL with the customer's address, copied into the response with no lifetime or protection
+    category: Security
+    chunks: [warehouse-returns-service-return-authorisation, response, api-flow]
+    match:
+      - ['label url', 'labelUrl', 'label.url', 'label link', 'link to the label', 'return label', 'download link',
+         'pre-signed', 'presigned', 'signed url', 'label pdf']
+      - ['expir', 'lifetime', 'valid for', 'time-limited', 'time limited', 'authenticat', 'anyone', 'public', 'share',
+         'shared', 'leak', 'expos', 'secure', 'bearer', 'unguessable', 'protect', 'revoke',
+         'who can open', 'who can download']
+
+  - id: 3
+    title: FR-06 forbids duplicate returns but no idempotency key or request identity is defined
+    category: Completeness
+    chunks: [high-level-functional-requirements, request, api-flow]
+    match:
+      - ['idempoten', 'double submit', 'double-click', 'double-tap', 'resubmi', 'submitted twice',
+         'submit the same', 'submits the same', 'send the same', 'sends the same',
+         're:\bsame\s+(request|post|call|payload|submission)\b', 'fr-06', 'replay', 're:\bduplicate\s+(submission|request|call|post|return|creation)',
+         're:\b(created|creates|create|submitted|submit|sent|send|posted)\s+twice']
+      - ['key', 'header', 'detect', 'identif', 'how', 'what happens', 'original', 'existing', 'same', 'dedup',
+         'prevent', 'time out', 'times out', 'timed out', 'timeout', 'retry', 'conflict', '409', 'return', 'client']
+
+  - id: 4
+    title: The request has no validation rules (line count, quantity, repeated lineNo, reason, comment length)
+    category: Completeness
+    chunks: [request, api-flow]
+    match:
+      - ['validation', 're:\bvalidat\w*\s+(of\s+)?(the\s+)?(request|input|body|payload|quantit|lines)',
+         'minimum', 'maximum', 'max length', 'maxLength', 'min length', 'empty list', 'empty array', 'zero quantity',
+         'negative', 'quantity of 0', 'quantity 0', 'same lineNo', 'same line twice', 'twice in', 'repeated line',
+         'duplicate lines', 'duplicate lineNo', 'constraint', 'bounds', '400', 'bad request', 'malformed',
+         'how many lines', 'number of lines', 'at least one line', 'limit on']
+      - ['request', 'lines', 'line', 'quantity', 'comment', 'body', 'field', 'reason', '6.1']
+
+  - id: 5
+    title: No handling when the Refund Service or the warehouse call fails after an earlier call has succeeded
+    category: Completeness
+    chunks: [api-flow, warehouse-returns-service-return-authorisation, refund-service-refund-request]
+    match:
+      - ['fail', 'error', 'time out', 'times out', 'timed out', 'timeout', 'unavailab', 'reject', 'refuse', 'down']
+      - ['refund', 'rma', 'authorisation', 'authorization', 'warehouse']
+      - ['after', 'roll back', 'rollback', 'compensat', 'cancel', 'orphan', 'undo', 'half', 'inconsisten', 'already',
+         'clean up', 'cleanup', 'stuck', 'left with', 'step 7', 'step 8', 'partial', 'but not', 'without a refund',
+         'no refund', 'no answer', 'no response', 'unknown outcome', 'unknown state',
+         're:\b(may|might)\s+(have\s+)?(already\s+)?(been\s+)?created']
+
+  - id: 6
+    title: FR-08 rejects the whole request if one line fails, but the flow, FR-09 and the response work per line
+    category: Consistency
+    chunks: [high-level-functional-requirements, api-flow, response]
+    match:
+      - ['fr-08', 'fr-09', 'all-or-nothing', 'all or nothing', 'whole request', 'partial success',
+         'partially authorised', 'partially authorized', 'some lines', 'some of the lines', 'rejected line',
+         'rejected lines', 'per-line', 'per line', 'outcome', 'lines that fail',
+         're:\b(if|when)\s+(a|one|any)\s+(requested\s+)?line\b']
+      - ['reject', 'accept', 'create', 'whole', 'rest', 'remaining', 'contradict', 'conflict', 'disagree', 'inconsisten',
+         'continue', 'step 5', 'which', '422', 'nothing']
+
+  - id: 7
+    title: FR-03 needs the quantity already returned, but Order Hub (table 5.1) has no such field
+    category: Consistency
+    chunks: [high-level-functional-requirements, order-hub-order-and-lines, api-flow]
+    match:
+      - ['already returned', 'previously returned', 'earlier return', 'earlier returns', 'prior return',
+         'previous return', 'previous returns', 'returned quantity', 'returned so far', 'qtyReturned',
+         'fully returned', 'quantity returned', 'returned before', 'already been returned', 'remaining quantity',
+         'returnable quantity', 'fr-03']
+      - ['source', 'where', 'field', 'order hub', '5.1', 'table', 'track', 'know', 'come from', 'comes from', 'how does',
+         'which system', 'no field', 'not in', 'missing', 'calculate', 'compute', 'determine', 'available', 'sum']
+
+  - id: 8
+    title: The request accepts the reason CHANGED_MIND, which the warehouse service does not list
+    category: Consistency
+    chunks: [request, warehouse-returns-service-return-authorisation]
+    match:
+      - ['changed mind', 'change of mind', 'changed their mind',
+         're:\breasons?\b[^.?!]{0,60}\b(wrs|warehouse)', 're:\b(wrs|warehouse)\b[^.?!]{0,60}\breasons?\b']
+      - ['differ', 'mismatch', 'enum', 'values', 'not in', 'no counterpart', 'accept', 'support', 'map', 'does not list',
+         'doesn''t list', 'unsupported', 'rejects', 'only four', 'five', 'list', 'allowed', 'valid', '5.2', '6.1']
+
+  - id: 9
+    title: The 30-day return window has no inclusive or exclusive rule, no time zone, and delivery dates are per line
+    category: Ambiguity
+    chunks: [high-level-functional-requirements, order-hub-order-and-lines, api-flow]
+    match:
+      - ['30 days', '30-day', 'thirty days', 'return window', 'window', 'deliveredDate', 'delivered date', 'fr-02',
+         'WINDOW_EXPIRED', 'day 30', 'last day', 'cut-off', 'cutoff', 'within 30']
+      - ['inclusive', 'exclusive', 'time zone', 'timezone', 'utc', 'midnight', 'calendar', 'local', 'whose', 'which day',
+         'counted', 'count', 'start', 'from when', 'from which', 'boundary', 'last day', 'day 30', 'per line',
+         'each line', 'several deliveries', 'partial delivery', 'multiple deliveries', 'delivered in parts', 'zone',
+         'date only', 'no time']
+
+  - id: 10
+    title: The refund amount rule has no tax, discount, rounding or minor-unit (currency exponent) rule
+    category: Ambiguity
+    chunks: [api-flow, refund-service-refund-request, order-hub-order-and-lines, response]
+    match:
+      - ['amountMinor', 'minor unit', 'minor units', 'refund amount', 'amount of the refund', 'unitPrice', 'unit price',
+         'taxRate', 'tax rate', 'step 6', 'compute the refund', 'computes the refund', 'refund calculation',
+         'calculate the refund', 'refund is computed']
+      - ['round', 'rounding', 'exponent', 'decimal places', 'decimals', 'JPY', 'currency', 'tax', 'discount',
+         'gross', 'net', 'excluding', 'including', 'per line', 'per unit', 'convert', 'conversion', 'precision',
+         'shipping', 'promotion', 'partial quantity', 'proration', 'pro rata', 'pro-rata']
+
+  - id: 11
+    title: refund.expectedBy is "today plus working days" with no calendar, time zone or start point
+    category: Ambiguity
+    chunks: [response, refund-service-refund-request]
+    match:
+      - ['expectedBy', 'expected by', 'settlementDays', 'settlement days', 'working days', 'working day',
+         'business days', 'business day', 'payout date', 'payout', 'refund date']
+      - ['calendar', 'holiday', 'holidays', 'weekend', 'time zone', 'timezone', 'which', 'country', 'region', 'counted',
+         'count', 'start', 'from', 'today', 'approval', 'when', 'definition', 'define', 'whose', 'utc', 'local']
+
+  - id: 12
+    title: 99.95% availability is required, but a mandatory serial dependency is published at 99.5%
+    category: NFR
+    chunks: [non-functional-requirements]
+    match:
+      - ['99.95', '99.5', 'availability', 'SLA', 'uptime']
+      - ['warehouse', 'dependency', 'dependencies', 'back-end', 'backend', 'downstream', 'serial', 'sequential',
+         'compound', 'combined', 'weakest', 'achiev', 'feasib', 'possible', 'exceed', 'higher than', 'cannot',
+         'degrade', 'fall back', 'fallback', 'synchronous', 'chain', 'published']
+
+  - id: 13
+    title: 'The NFR "no personal data in logs" conflicts with step 9, which logs the request body and responses (comment, label link)'
+    category: NFR
+    chunks: [non-functional-requirements, api-flow, request]
+    match:
+      - ['re:\blog(s|ged|ging)?\b', 'INFO level', 'step 9']
+      - ['personal data', 'personal', 'pii', 'privacy', 'gdpr', 'comment', 'address', 'request body', 'sensitive',
+         'redact', 'mask', 'contradict', 'conflict', 'nfr', 'label']
+
+  - id: 14
+    title: The request offers STORE_CREDIT, but refunds to another payment method are out of scope
+    category: Scope
+    chunks: [purpose-and-scope, request, refund-service-refund-request]
+    match:
+      - ['refundMethod', 'refund method', 'STORE_CREDIT', 'store credit', 'other payment method', 'original payment',
+         'payment method']
+      - ['scope', 'out of scope', 'section 1', 'in scope', 'excluded', 'contradict', 'conflict', 'deliberate',
+         'intentional', 'should', 'support', 'allowed', 'remove', 'drop', 'default']
+
+# Deviations between the design and the contract. The contract check already finds all of them; the grader checks that
+# findings.json still covers each one (every "expect" entry is met by an unresolved finding of that kind whose design
+# row key, contract pointer or message contains the text). "match" recognises a question about the deviation.
+deviations:
+  - id: D1
+    title: label.url in the design, label.downloadUrl in the contract
+    expect:
+      - { kind: missing-in-contract, contains: label.url }
+      - { kind: missing-in-design, contains: downloadUrl }
+    match:
+      - ['label.url', 'downloadUrl', 'label url', 'download url']
+      - ['contract', 'openapi', 'rename', 'differ', 'disagree', 'which name', 'same field']
+
+  - id: D2
+    title: refund.state value PENDING_RECEIPT in the design, PENDING in the contract
+    expect:
+      - { kind: enum, contains: PENDING_RECEIPT }
+    match:
+      - ['PENDING_RECEIPT', 'refund.state', 'refund state']
+      - ['contract', 'openapi', 'enum', 'differ', 'disagree', 'mismatch']
+
+  - id: D3
+    title: refund.amountMinor is integer (int64) in the design and a string in the contract
+    expect:
+      - { kind: type, contains: refund.amountMinor }
+    match:
+      - ['amountMinor', 'refund.amountMinor']
+      - ['contract', 'openapi', 'as a string', 'typed as', 'int64']
+
+  - id: D4
+    title: createdAt is mandatory in the design and not in the contract's required list
+    expect:
+      - { kind: required, contains: createdAt }
+    match:
+      - ['createdAt', 'created at']
+      - ['contract', 'openapi', 'required list', 'mandatory', 'optional']

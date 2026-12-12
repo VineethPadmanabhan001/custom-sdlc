@@ -19,7 +19,7 @@ Path of aisdlc.jar.
 .PARAMETER PlatformHome
 Path of the platform folder (holds platform.yaml, plugin, templates, instructions, guards).
 .PARAMETER SampleDir
-The sample design folder (default: docs\sample-design in the project).
+The sample design folder (default: docs\sample-design in the project). It must hold one .docx and, in contract\, one .yaml.
 .PARAMETER Feature
 The feature name (default: sample-order-status).
 .PARAMETER Java
@@ -119,8 +119,21 @@ $platform = (Resolve-Path -LiteralPath $PlatformHome).Path
 if (-not (Test-Path -LiteralPath (Join-Path $platform 'platform.yaml'))) {
     throw ('PlatformHome has no platform.yaml: ' + $platform)
 }
-$docx = Join-Path $SampleDir 'order-status-api-design.docx'
-$contract = Join-Path (Join-Path $SampleDir 'contract') 'orders-api.yaml'
+# The sample's file names are not assumed: the design is the one .docx in the sample folder, the contract the one .yaml
+# in its contract subfolder (docs\sample-design and docs\sample-design-2 both work).
+$docxFiles = @(Get-ChildItem -LiteralPath $SampleDir -Filter '*.docx' -File -ErrorAction SilentlyContinue)
+$yamlFiles = @(Get-ChildItem -LiteralPath (Join-Path $SampleDir 'contract') -Filter '*.yaml' -File -ErrorAction SilentlyContinue)
+if ($docxFiles.Count -ne 1) {
+    throw ('Expected exactly one .docx in ' + $SampleDir + ', found ' + $docxFiles.Count)
+}
+if ($yamlFiles.Count -ne 1) {
+    throw ('Expected exactly one .yaml in ' + (Join-Path $SampleDir 'contract') + ', found ' + $yamlFiles.Count)
+}
+$docx = $docxFiles[0].FullName
+$contract = $yamlFiles[0].FullName
+$docxName = $docxFiles[0].Name
+$contractFileName = $yamlFiles[0].Name
+$contractName = [IO.Path]::GetFileNameWithoutExtension($contractFileName)
 foreach ($f in @($docx, $contract)) {
     if (-not (Test-Path -LiteralPath $f)) {
         throw ('Sample file not found: ' + $f)
@@ -140,8 +153,8 @@ if (Test-Path -LiteralPath $script:Workspace) {
 Write-Step ('workspace ' + $script:Workspace)
 $source = Join-Path $script:Workspace 'source'
 New-Item -ItemType Directory -Force -Path $source | Out-Null
-Copy-Item -LiteralPath $docx -Destination (Join-Path $source 'order-status-api-design.docx')
-Copy-Item -LiteralPath $contract -Destination (Join-Path $source 'orders-api.yaml')
+Copy-Item -LiteralPath $docx -Destination (Join-Path $source $docxName)
+Copy-Item -LiteralPath $contract -Destination (Join-Path $source $contractFileName)
 
 Invoke-Git @('init', '-q') | Out-Null
 Invoke-Git @('symbolic-ref', 'HEAD', 'refs/heads/main') | Out-Null
@@ -157,9 +170,9 @@ Push-Location -LiteralPath $script:Workspace
 try {
     Invoke-Aisdlc @('start', $Feature, '--mode', 'understand') | Out-Null
     Move-ToStage 1
-    Invoke-Aisdlc @('ingest', 'source\order-status-api-design.docx', '--feature', $Feature) | Out-Null
+    Invoke-Aisdlc @('ingest', ('source\' + $docxName), '--feature', $Feature) | Out-Null
     Move-ToStage 2
-    Invoke-Aisdlc @('contract', 'pin', 'source\orders-api.yaml', '--name', 'orders-api') | Out-Null
+    Invoke-Aisdlc @('contract', 'pin', ('source\' + $contractFileName), '--name', $contractName) | Out-Null
     Move-ToStage 3
     Move-ToStage 4
 }
