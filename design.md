@@ -660,7 +660,7 @@ Layers 1, 2, 4 and 5 hold even if hooks do not fire inside subagents.
   - It does not depend on how CLI 1.0.96 applies URL rules, which is unknown.
 - **Network route:** the jar reaches the sites through the corporate proxy with the developer's Windows sign-in (spike item 16).
 
-**Proposed amendment to D-025 (needs your agreement).** D-025 says agents reach ADO through the in-house module "called from skills". The design narrows this: agents reach ADO only through the jar's ADO adapter, which wraps the in-house module. Agents never call the module directly.
+**Amendment to D-025, approved with the design (D-051).** D-025 says agents reach ADO through the in-house module "called from skills". The design narrows this: agents reach ADO only through the jar's ADO adapter, which wraps the in-house module. Agents never call the module directly.
 
 ## 6. Packaging, versioning, distribution and testing
 
