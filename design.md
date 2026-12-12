@@ -390,7 +390,8 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
   - The local state records where the run stopped.
 - **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the `aisdlc` command. It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
 - **Runtime:** in-process by default. If the spike shows crashes, or application control only allows the executable, the UI uses the spawned mode (`forSpawnedStdio()`), which also isolates crashes.
-- **Sign-in:** how the SDK signs in on the VDI is a spike item. Q-035 has the user's laptop app as a reference.
+- **Sign-in:** according to the SDK docs, the engine reuses the sign-in the CLI stored with `copilot login` (`docs/setup/bundled-cli.md:215-217`), so developers sign in once for both front ends. The spike confirms this on the VDI. Q-035 has the user's laptop app as a reference.
+- **The installed CLI is not reused as the engine.** The SDK talks only to its own engine, at a matching protocol version. Only the older, archived Java SDK drove the installed CLI, and building on an archived library is rejected.
 
 ## 8. Rollout plan, thinnest slice first (in order, one slice at a time)
 
