@@ -83,6 +83,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-054 | 2026-12-13 | **Code reaches the VDI only once, as the finished solution.** So the spike does not run on the VDI before the build. The solution is self-adapting (DD-25): every point still open at delivery has both paths built, and `aisdlc doctor --probe` runs first on the VDI, repeating the checks only the VDI can settle and writing the platform settings that pick each path. After delivery, the team can change the code on the VDI, so the self-test's findings are fixed there. | The user: "We can take the code to the VDI only once, at the end of the complete solution." Asked how to handle the open points, the user chose the self-adapting approach, and confirmed that fixes can be made on the VDI. | Phase 5 |
 | D-055 | 2026-12-13 | Before the build, the user looks and types on the VDI, carrying no code, and brings back handwritten notes (`spike/vdi-notes.md`). The notes hold no host names, user names, company names or code. | The user: "Yes, notes are fine." It settles the cheap points of `design.md` section 9 early. | Phase 5 |
 | D-056 | 2026-12-13 | The user gets a Copilot licence for the laptop. CLI 1.0.96 is installed there, with auto-update off, and the CLI and SDK parts of the spike kit run on it. Laptop results show how those CLI and SDK versions behave. They never count as evidence about the VDI's policy, network or application control (D-013). | The user: "Yes, I can get one." Most of section 9 is about how a given CLI or SDK version behaves, which the laptop can show. | Phase 5 |
+| D-057 | 2026-12-13 | **The UI is built against `com.github:copilot-sdk-java` 1.0.34** for CLI 1.0.96, through one adapter class (D-053's fallback). If the VDI's CLI moves to a version that reports protocol 4, the adapter switches to `com.microsoft:copilot-sdk`. The guards default to the `java` form (`guards.form: java`), which works under any execution policy; `doctor --probe` may switch to `powershell` on a VDI where scripts run (DD-25). | Laptop checks (D-056): CLI 1.0.96 reports protocol 3. 2.0.12 refused it ("supports versions 4-4"); 1.0.34 accepted it and passed. Under a blocking policy, a `.ps1` hook is blocked and the CLI then denies every call, while `java` hooks worked. | Laptop checks |
 
 ## Design decisions (DD-1 to DD-25)
 Approved with the design on 2026-12-12 (D-050). Each row is copied from `design.md` section 10 (DD-16 as amended by D-053, and DD-25 added by D-054, on 2026-12-13), which, with the sections it points to, holds the detail and the reasons. The IDs stay DD- so the design's references still hold.
@@ -177,6 +178,8 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-036 | Where do the "before" figures come from for lead time and late requirement defects: past ADO work items and PR history, or a team estimate? | User, before the pilot starts | open |
 | Q-037 | May the Copilot SDK and its engine (`com.microsoft:copilot-sdk-runtime`) be used? **Engine delivery is settled:** the user chose option B (2026-12-12). The engine is fetched unchanged from the internal Maven mirror and never repackaged into our jar, or the image installs it (design.md DD-16). **Licence facts:**<br>• The SDK library is MIT, and the engine JAR's POM declares MIT.<br>• The engine's native files come from the Copilot CLI package (proprietary licence); its `LICENSE.md` is left out by the packaging (`java/copilot-native/scripts/fetch-native.mjs:35`).<br>**Lead's reading:** low risk.<br>**Since D-053 (2026-12-13):** the default route uses no engine artefact, so only the SDK library needs approval. Both candidates declare MIT: `com.microsoft:copilot-sdk` and `com.github:copilot-sdk-java`. The engine question returns only with the `mirror` fallback. | Whoever approves libraries, before the pilot | **narrowed further**; not blocking |
 | Q-038 | What do the teams use today for "contract tests against OpenAPI" (D-026)? | User | **settled**: nothing yet ("Currently we do not have contract tests", 2026-12-12). `aisdlc-contract-test` brings Atlassian's `swagger-request-validator`, and the first plan task adds the setup to each service (design.md DD-22). |
+| Q-039 | On CLI 1.0.96, a repo's local settings cannot hold permission rules (R-15, DD-23 relied on them). How should the agents' normal calls (Maven, edits, git reads) avoid a permission prompt each time? Options: per-run `--allow-tool` flags through a launcher the developer starts; prompts the developer approves (depends on check 15, which needs the user); user-level rules (against DD-23). | User, after check 15 | open |
+| Q-040 | CLI 1.0.96 has no setting or flag to switch off client telemetry (`--disable-client-telemetry` is rejected). Is that acceptable, or does the image need something else? | User / VDI notes B3, B7 | open |
 | Q-032 | CLI 1.0.96 versus the SDK's bundled runtime 1.0.126: pin both to one version? | User | **settled**: accept the gap; test both front ends (D-038). Auto-update on the VDI is still worth turning off, so the gap does not move unnoticed. |
 | Q-033 | Why does Copilot CLI refuse every session on the personal laptop? | User | **settled**: the laptop has no Copilot licence (round 8). CLI tests cannot run there; the Q-021 runtime test moves to a licensed environment (the VDI, in the first build spike). |
 | Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
@@ -509,3 +512,29 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **What the spike kit becomes:**
   - Its CLI and SDK parts run on the laptop, once the licence is in place.
   - Its probes become the source of `doctor --probe`.
+
+### Laptop checks (2026-12-13)
+CLI 1.0.96 on the laptop, with a licensed personal plan (D-056). Results in `spike/results-laptop.md`; evidence under `C:\spike\out\` on the laptop. About 40 Copilot runs; nothing from this workspace went to Copilot. They show how the CLI and SDK versions behave, not the VDI.
+- **Protocol:** CLI 1.0.96 reports protocol 3. `com.microsoft:copilot-sdk` 2.0.12 refuses it; `com.github:copilot-sdk-java` 1.0.34 accepts it and passed the full probe (sign-in reused, folders loaded, usage events with model and tokens). → D-057.
+- **Models:** a subagent runs on the model in its agent file. `--agent` needs the qualified name (`aisdlc:griller`). A bad model ID makes the subagent route fail, while `--agent` warns and falls back to the session model. `claude-opus-5.5` is not available on the personal plan. That is a fact about the laptop's plan, not the VDI, but it means the Opus griller cannot be evaluated on the laptop as it stands.
+- **Instructions:** `include-custom-instructions` works, in the CLI and the SDK.
+- **Plugins:** names get the plugin's prefix. Install copies the folder, into a folder named after the source folder, so the platform plugin's source folder should be called `aisdlc`, and `aisdlc update` must install again. Uninstall failed with "Access is denied" while other Copilot processes ran.
+- **Hooks:**
+  - Under a blocking policy, a `.ps1` file in a hook is blocked, and the CLI then denies every tool call. An inline command runs, and `java` hooks work. With `pwsh` on PATH, the CLI uses it. → D-057 (`java` form by default).
+  - Deny and `ask` outputs work.
+  - Hooks load only in their repo.
+  - In `-p` mode, repo hooks need `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS`, and 1.0.96 has no `--trust-folder`. The evals set the variable.
+- **Guards inside subagents:** all three test actions were refused (push, an edit under `.aisdlc/local/`, a network command). The hook input has no agent name, but a subagent's `sessionId` differs from the main session's.
+- **Settings:**
+  - `--no-auto-update` or `COPILOT_AUTO_UPDATE=false` pins the version; the `autoUpdate` setting alone does not.
+  - No telemetry switch exists (Q-040).
+  - **Permission rules in a repo's local settings are not honoured** (Q-039).
+- **SDK skills:** only `commands.invoke("<plugin>:<skill>")` runs a skill. The UI drives agents with briefs, so this does not affect it.
+- **Long calls:** a 300-second call in a subagent finished. The default limit per shell call is 30 seconds, so the driver now asks for a long timeout on `aisdlc step`.
+- **Web tools:** `web_fetch` and `fetch_copilot_cli_documentation`, plus 18 `github-mcp-server-*` tools (search included) that are on by default. The guards deny them all during a run; the griller's tools list holds none of them.
+- **Platform files updated:**
+  - the driver's timeout;
+  - `guards.form: java`;
+  - the web tool names;
+  - the griller's tools, now the CLI's real names (`view`, `glob`, `grep`, `create`, `edit`, `powershell`).
+- **Waiting on the user:** the interactive items in `spike/results-laptop.md` (checks 6b, 7c, 15 and the plugin refresh), and removing the test plugin with `copilot plugin uninstall aisdlc-spike` once other Copilot sessions are closed.

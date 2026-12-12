@@ -677,7 +677,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
   - puts the `aisdlc` command on the user's PATH: a small `aisdlc.cmd` in `%LOCALAPPDATA%\aisdlc\bin` points at the current version, and `aisdlc-ui.cmd` beside it starts the UI. So skills never name a versioned path;
   - registers the platform plugin with `copilot plugin install <local path>`. The plugin holds skills and agents only, and they run only when invoked (fallback: directory settings);
   - clones the team kit from its ADO repo with git, using the developer's existing git sign-in, into `%USERPROFILE%\.aisdlc\teams\<name>`, and registers it as a second local plugin. It takes the kit's latest release tag, not its branch tip, and `lint-kit` must pass first: no plugin hooks, no model-invoked skills, and agents limited to aisdlc briefs (N-16). The audit reports record the kit's commit, and a branch policy on the kit repo is recommended;
-  - turns CLI auto-update off, because updates would come from github.com, which the VDI cannot reach (D-015), and the workflow is tested against a pinned version. It also turns client telemetry off where the version allows;
+  - turns CLI auto-update off, because updates would come from github.com, which the VDI cannot reach (D-015), and the workflow is tested against a pinned version. On 1.0.96 the `autoUpdate` setting alone does not do it: setup sets the user environment variable `COPILOT_AUTO_UPDATE=false`, and the jar passes `--no-auto-update` wherever it starts the CLI (laptop checks, D-056). It also turns client telemetry off where the version allows; 1.0.96 has no setting or flag for it (Q-040);
   - asks for the ADO PAT and stores it in Credential Manager. This step is skipped while the ADO stub is in place (Q-031);
   - runs `doctor`.
 - **What setup changes in the developer's other Copilot use** (DD-23): only that the `/aisdlc:*` commands exist, auto-update is off and client telemetry is off. It sets no instructions, no default model, no hooks and no URL or permission rules.
@@ -696,7 +696,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
   - **Which SDK.** The SDK checks the engine's protocol version and refuses a mismatch. The two Java SDKs accept ranges that do not overlap (read from the published jars on 2026-12-13):
     - `com.microsoft:copilot-sdk` 2.0.12, the maintained line, accepts protocol 4 only.
     - `com.github:copilot-sdk-java` 1.0.34 accepts protocols 2 to 3. It is the same SDK under its earlier name, and that line ended at 2.0.0 (2026-11-19). The user's own app uses it.
-    - Which one works depends on the protocol version CLI 1.0.96 reports. Spike item 1 records it.
+    - Which one works depends on the protocol version the CLI reports. **Settled on the laptop (D-057):** CLI 1.0.96 reports protocol 3. The maintained SDK refuses it, and `com.github:copilot-sdk-java` 1.0.34 accepts it and passed the full probe, reusing the CLI's sign-in. So the UI is built against 1.0.34 for CLI 1.0.96.
   - **The order** (the user's choice, with the protocol case added by the lead):
     1. The UI is built against the maintained SDK.
     2. If the mirror does not serve it, or CLI 1.0.96 speaks an older protocol, the UI is built against `com.github:copilot-sdk-java` 1.0.34. The two differ in package name (`com.microsoft.copilot` and `com.github.copilot`), so the UI keeps its SDK calls in one adapter class.
@@ -730,6 +730,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
     - Human-only commands are never on the list.
     - The rules also apply to normal Copilot in that repo, which then prompts less for those commands.
     - Nothing is written user-wide.
+    - **Laptop checks (D-056):** CLI 1.0.96 does not honour permission rules in a repo's local settings; they are not among the settings a repo can override. So these rules do nothing on 1.0.96, and how the agents' normal calls avoid prompts is open (Q-039).
 - **The hard limits bind the workflow's agents.** A developer's own use of normal Copilot stays under the enterprise's Copilot policies and branch policies, which the framework does not change. (Confirmed by the user, 2026-12-12; recorded as D-048.)
 
 **Versioning.**
