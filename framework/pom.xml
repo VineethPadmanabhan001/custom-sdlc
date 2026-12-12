@@ -17,8 +17,19 @@
     <module>aisdlc-questions</module>
     <module>aisdlc-guard</module>
     <module>aisdlc-watch</module>
+    <!-- slice 1b -->
+    <module>aisdlc-plan</module>
+    <module>aisdlc-build</module>
+    <module>aisdlc-vcs</module>
+    <module>aisdlc-report</module>
+    <module>aisdlc-docs</module>
+    <module>aisdlc-lint</module>
+    <module>aisdlc-install</module>
+    <module>aisdlc-probe</module>
+    <module>aisdlc-ui</module>
     <module>aisdlc-engine</module>
     <module>aisdlc-cli</module>
+    <module>aisdlc-dist</module>
     <module>aisdlc-evals</module>
   </modules>
 
@@ -38,6 +49,11 @@
     <shade.plugin.version>3.6.0</shade.plugin.version>
     <jar.plugin.version>3.4.2</jar.plugin.version>
     <resources.plugin.version>3.3.1</resources.plugin.version>
+    <assembly.plugin.version>3.7.1</assembly.plugin.version>
+
+    <!-- Integration tests are JUnit tests tagged "it". They run only with -Pit (offline, against the local Maven repository). -->
+    <aisdlc.it.excludedGroups>it</aisdlc.it.excludedGroups>
+    <aisdlc.it.groups></aisdlc.it.groups>
   </properties>
 
   <dependencyManagement>
@@ -49,7 +65,17 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-plan</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-vcs</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-report</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-lint</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-install</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-probe</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ui</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-cli</artifactId><version>${project.version}</version></dependency>
 
       <!-- libraries -->
       <dependency>
@@ -118,6 +144,8 @@
           <configuration>
             <argLine>-Dfile.encoding=UTF-8</argLine>
             <trimStackTrace>true</trimStackTrace>
+            <excludedGroups>${aisdlc.it.excludedGroups}</excludedGroups>
+            <groups>${aisdlc.it.groups}</groups>
           </configuration>
         </plugin>
         <plugin>
@@ -135,7 +163,23 @@
           <artifactId>maven-shade-plugin</artifactId>
           <version>${shade.plugin.version}</version>
         </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-assembly-plugin</artifactId>
+          <version>${assembly.plugin.version}</version>
+        </plugin>
       </plugins>
     </pluginManagement>
   </build>
+
+  <profiles>
+    <!-- mvn -Pit -o verify: runs only the tests tagged "it" (real Maven, real git; offline). -->
+    <profile>
+      <id>it</id>
+      <properties>
+        <aisdlc.it.excludedGroups></aisdlc.it.excludedGroups>
+        <aisdlc.it.groups>it</aisdlc.it.groups>
+      </properties>
+    </profile>
+  </profiles>
 </project>

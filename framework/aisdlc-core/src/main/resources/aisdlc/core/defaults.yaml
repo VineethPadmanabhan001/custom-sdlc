@@ -3,6 +3,7 @@
 branches:
   prefix: aisdlc
   base: main
+  remote: origin
 steps:
   leaseMinutes: 240
 checks:
@@ -12,21 +13,55 @@ checks:
   contract: { blocking: false }
   grill: { blocking: false }
   clarify: { blocking: false }
+  plan: { blocking: false }
+  plan-pr: { blocking: false }
+  build: { blocking: false }
+  review: { blocking: false }
+  phase-pr: { blocking: false }
+  finish: { blocking: false }
+  coverage: { blocking: false }   # contract coverage (DD-22)
 agents:
   grill: "aisdlc:griller"
   clarify: "aisdlc:griller"
+  plan: "aisdlc:planner"
+  build: "aisdlc:builder"
+  build-escalation: "aisdlc:builder-opus"
+  review: "aisdlc:reviewer"
+  late-answer: "aisdlc:griller"
 grill:
   maxRounds: 3
 clarifications:
   scenarios: false
 contract:
   tests: "on"
+  validatorVersion: "2.44.9"
+  testPackage: ""
 guards:
-  form: powershell
+  form: java                    # D-057; 1a's defaults said powershell
   webTools: ["web_fetch", "fetch", "web_search", "web"]
 network:
+  route: java                   # java | powershell; written by doctor --probe (DD-25)
   docsGroups: [core]
   docsHosts: {}
+  docs: { maxChars: 60000, maxUrlLength: 300, maxRedirects: 5, timeoutSeconds: 20 }
 watch:
   source: auto            # auto | session-log | hooks (D-060)
   copilotHome:            # empty: --copilot-home, else COPILOT_HOME, else <user.home>/.copilot
+plan:
+  attempts: 2                   # planner runs before the stage stops, like clarify
+  phase: { maxTasks: 8 }        # phase sizing; check plan warns above it
+build:
+  attemptsPerAgent: 2           # 2 on the builder, then 2 on the escalation agent (DD-4)
+  javaHome: ""                  # platform only: JDK 25 for the service build; empty = inherit JAVA_HOME
+precheck:
+  command: ["{mvnw}", "-B", "-ntp", "clean", "verify"]
+  timeoutMinutes: 30
+  inStep: true                  # false = the fallback of design section 9, item 13
+test:
+  command: ["{mvnw}", "-B", "-ntp", "test", "-Dtest={selector}", "-Dsurefire.failIfNoSpecifiedTests=false"]
+  timeoutMinutes: 15
+review:
+  maxRounds: 3
+teams: {}                       # <name>: { repo: <git url of the team kit> }   (O-13)
+lint:
+  maxLines: { skill: 60, agent: 250 }

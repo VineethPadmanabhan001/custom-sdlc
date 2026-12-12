@@ -11,12 +11,18 @@ import java.util.function.Function;
  * <p>Platform home: env {@code AISDLC_HOME}, else the folder above the running jar's folder (the jar sits in a
  * {@code bin} folder of the platform home). It holds {@code platform.yaml}, {@code instructions/}, {@code templates/},
  * {@code guards/} and {@code plugin/}. Team kit: env {@code AISDLC_TEAM_DIR} (optional); holds {@code team.yaml},
- * {@code instructions/} and {@code templates/}. Either may be null.
+ * {@code instructions/} and {@code templates/}. User home: see {@link UserHome}; its {@code platform.local.yaml} is the
+ * probe layer of {@link Config}. Each may be null; a null user home means no probe layer.
  */
-public record Locations(Path platformHome, Path teamDir) {
+public record Locations(Path platformHome, Path teamDir, Path userHome) {
 
     public static final String ENV_HOME = "AISDLC_HOME";
     public static final String ENV_TEAM = "AISDLC_TEAM_DIR";
+
+    /** Without a user home (no probe layer). */
+    public Locations(Path platformHome, Path teamDir) {
+        this(platformHome, teamDir, null);
+    }
 
     /** From the environment; a system property of the same name wins (the jar can be started with -DAISDLC_HOME=..., and tests use it). */
     public static Locations fromEnvironment() {
@@ -32,11 +38,21 @@ public record Locations(Path platformHome, Path teamDir) {
         Path homePath = (home != null && !home.isBlank()) ? Path.of(home).toAbsolutePath().normalize() : jarHome();
         String team = env.apply(ENV_TEAM);
         Path teamPath = (team != null && !team.isBlank()) ? Path.of(team).toAbsolutePath().normalize() : null;
-        return new Locations(homePath, teamPath);
+        UserHome user = UserHome.from(env);
+        return new Locations(homePath, teamPath, user == null ? null : user.root());
     }
 
     public static Locations of(Path platformHome, Path teamDir) {
-        return new Locations(platformHome, teamDir);
+        return new Locations(platformHome, teamDir, null);
+    }
+
+    public static Locations of(Path platformHome, Path teamDir, Path userHome) {
+        return new Locations(platformHome, teamDir, userHome);
+    }
+
+    /** The probe layer file, {@code <user home>/platform.local.yaml}, or null when there is no user home. */
+    public Path probeLayerFile() {
+        return userHome == null ? null : UserHome.of(userHome).platformLocalYaml();
     }
 
     /** The folder above the running jar's folder, or null when not running from a jar. */

@@ -83,7 +83,8 @@ class ConfigTest {
                 "guards: { form: java, fixed: { a: 1 }, webTools: [only] }\nui: { runtime: { cliPath: x, mode: spawned } }\n");
         Config c = Config.load(tmp.resolve("repo"), loc);
         assertThat(c.getString("contract.tests")).isEqualTo("on");
-        assertThat(c.getStringList("network.docsGroups")).containsExactly("core");
+        // docsGroups is the one network key a team may set: the effective list is core plus the groups named
+        assertThat(c.getStringList("network.docsGroups")).containsExactly("core", "azure");
         assertThat(c.getString("guards.form")).isEqualTo("powershell");
         assertThat(c.get("guards.fixed")).isNull();
         assertThat(c.getString("ui.runtime.source")).isEqualTo("cli");
@@ -93,7 +94,6 @@ class ConfigTest {
         assertThat(c.getString("branches.prefix")).isEqualTo("team");
         assertThat(c.warnings()).containsExactlyInAnyOrder(
                 "team.yaml: 'contract.tests' can only be set in platform.yaml; ignored",
-                "team.yaml: 'network.docsGroups' can only be set in platform.yaml; ignored",
                 "team.yaml: 'network.docsHosts' can only be set in platform.yaml; ignored",
                 ".aisdlc/config.yaml: 'guards.form' can only be set in platform.yaml; ignored",
                 ".aisdlc/config.yaml: 'guards.fixed.a' can only be set in platform.yaml; ignored",
@@ -182,5 +182,207 @@ class ConfigTest {
         c.getMap("branches").put("prefix", "changed");
         c.toMap().clear();
         assertThat(c.getString("branches.prefix")).isEqualTo("aisdlc");
+    }
+
+    // ---- slice 1b ----
+
+    @Test
+    void theNewKeysHaveDefaultsAndGuardsFormDefaultsToJava() {
+        Config c = Config.load(tmp.resolve("repo"), Locations.of(null, null));
+        assertThat(c.getString("guards.form")).isEqualTo("java");
+        assertThat(c.getString("agents.plan")).isEqualTo("aisdlc:planner");
+        assertThat(c.getString("agents.build")).isEqualTo("aisdlc:builder");
+        assertThat(c.getString("agents.build-escalation")).isEqualTo("aisdlc:builder-opus");
+        assertThat(c.getString("agents.review")).isEqualTo("aisdlc:reviewer");
+        assertThat(c.getString("agents.late-answer")).isEqualTo("aisdlc:griller");
+        for (String stage : new String[] {"plan", "plan-pr", "build", "review", "phase-pr", "finish", "coverage"}) {
+            assertThat(c.getBool("checks." + stage + ".blocking")).as(stage).isFalse();
+        }
+        assertThat(c.getInt("plan.attempts")).isEqualTo(2);
+        assertThat(c.getInt("plan.phase.maxTasks")).isEqualTo(8);
+        assertThat(c.getInt("build.attemptsPerAgent")).isEqualTo(2);
+        assertThat(c.getString("build.javaHome")).isEmpty();
+        assertThat(c.getStringList("precheck.command")).containsExactly("{mvnw}", "-B", "-ntp", "clean", "verify");
+        assertThat(c.getInt("precheck.timeoutMinutes")).isEqualTo(30);
+        assertThat(c.getBool("precheck.inStep")).isTrue();
+        assertThat(c.getStringList("test.command")).containsExactly("{mvnw}", "-B", "-ntp", "test", "-Dtest={selector}",
+                "-Dsurefire.failIfNoSpecifiedTests=false");
+        assertThat(c.getInt("test.timeoutMinutes")).isEqualTo(15);
+        assertThat(c.getInt("review.maxRounds")).isEqualTo(3);
+        assertThat(c.getString("contract.validatorVersion")).isEqualTo("2.44.9");
+        assertThat(c.getString("contract.testPackage")).isEmpty();
+        assertThat(c.getString("branches.remote")).isEqualTo("origin");
+        assertThat(c.getString("network.route")).isEqualTo("java");
+        assertThat(c.getInt("network.docs.maxChars")).isEqualTo(60000);
+        assertThat(c.getInt("network.docs.maxUrlLength")).isEqualTo(300);
+        assertThat(c.getInt("network.docs.maxRedirects")).isEqualTo(5);
+        assertThat(c.getInt("network.docs.timeoutSeconds")).isEqualTo(20);
+        assertThat(c.getMap("teams")).isEmpty();
+        assertThat(c.getInt("lint.maxLines.skill")).isEqualTo(60);
+        assertThat(c.getInt("lint.maxLines.agent")).isEqualTo(250);
+        assertThat(c.warnings()).isEmpty();
+    }
+
+    @Test
+    void theRealPlatformYamlHoldsTheSameNewKeysAsTheDefaults() {
+        Path platform = Path.of("..", "platform").toAbsolutePath().normalize();
+        Config fromFile = Config.load(tmp.resolve("repo"), Locations.of(platform, null));
+        Config defaults = Config.load(tmp.resolve("repo"), Locations.of(null, null));
+        for (String key : new String[] {"agents.plan", "agents.build", "agents.build-escalation", "agents.review",
+            "agents.late-answer", "checks.coverage.blocking", "plan.attempts", "plan.phase.maxTasks", "build.attemptsPerAgent",
+            "build.javaHome", "precheck.timeoutMinutes", "precheck.inStep", "test.timeoutMinutes", "review.maxRounds",
+            "contract.validatorVersion", "contract.testPackage", "branches.remote", "network.route", "network.docs.maxChars",
+            "network.docs.maxUrlLength", "network.docs.maxRedirects", "network.docs.timeoutSeconds", "lint.maxLines.skill",
+            "lint.maxLines.agent", "guards.form"}) {
+            assertThat(fromFile.get(key)).as(key).isEqualTo(defaults.get(key));
+        }
+        assertThat(fromFile.getStringList("precheck.command")).isEqualTo(defaults.getStringList("precheck.command"));
+        assertThat(fromFile.getStringList("test.command")).isEqualTo(defaults.getStringList("test.command"));
+        assertThat(fromFile.getMap("teams")).isEmpty();
+        assertThat(fromFile.warnings()).isEmpty();
+    }
+
+    @Test
+    void aTeamsDocsGroupsAreMergedWithCoreAndTheReposToo() throws Exception {
+        Locations loc = locations("network: { docsGroups: [core, data] }\n",
+                "network: { docsGroups: [azure, data] }\n");
+        write(tmp.resolve("repo/.aisdlc/config.yaml"), "network:\n  docsGroups: [messaging]\n");
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.docsGroups()).containsExactly("core", "data", "azure", "messaging");
+        assertThat(c.getStringList("network.docsGroups")).containsExactly("core", "data", "azure", "messaging");
+        assertThat(c.warnings()).isEmpty();
+    }
+
+    @Test
+    void coreIsAlwaysOnEvenWhenNobodyNamesIt() throws Exception {
+        assertThat(Config.load(tmp.resolve("r1"), locations("network: { docsGroups: [] }\n", null)).docsGroups())
+                .containsExactly("core");
+        assertThat(Config.load(tmp.resolve("r2"), locations(null, "network: { docsGroups: [aws] }\n")).docsGroups())
+                .containsExactly("core", "aws");
+        assertThat(Config.of(Map.of(), Map.of(), Map.of()).docsGroups()).containsExactly("core");
+    }
+
+    @Test
+    void aTeamsDocsHostsAreDroppedWithAWarningButItsGroupsStay() throws Exception {
+        Locations loc = locations("network: { docsGroups: [core], docsHosts: { core: [docs.oracle.com] } }\n",
+                "network: { docsGroups: [azure], docsHosts: { azure: [evil.example.com], extra: [x.example.com] }, route: powershell }\n");
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.docsGroups()).containsExactly("core", "azure");
+        assertThat(c.getStringList("network.docsHosts.core")).containsExactly("docs.oracle.com");
+        assertThat(c.get("network.docsHosts.azure")).isNull();
+        assertThat(c.get("network.docsHosts.extra")).isNull();
+        assertThat(c.getString("network.route")).isEqualTo("java");
+        assertThat(c.warnings()).containsExactlyInAnyOrder(
+                "team.yaml: 'network.docsHosts' can only be set in platform.yaml; ignored",
+                "team.yaml: 'network.route' can only be set in platform.yaml; ignored");
+    }
+
+    @Test
+    void aBadDocsGroupsValueIsIgnoredWithAWarning() throws Exception {
+        Locations loc = locations(null, "network: { docsGroups: { a: b } }\n");
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.docsGroups()).containsExactly("core");
+        assertThat(c.warnings()).anyMatch(w -> w.contains("network.docsGroups") && w.contains("list"));
+    }
+
+    @Test
+    void theNewPlatformOnlyKeysAreDroppedFromTeamAndRepo() throws Exception {
+        Locations loc = locations("build: { javaHome: 'C:/jdk25' }\nteams: { alpha: { repo: 'https://example.invalid/a.git' } }\n",
+                "build: { javaHome: other, attemptsPerAgent: 3 }\nteams: { beta: { repo: x } }\nlint: { maxLines: { skill: 999 } }\n");
+        write(tmp.resolve("repo/.aisdlc/config.yaml"), "build:\n  javaHome: mine\nlint:\n  maxLines:\n    agent: 1\n");
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.getString("build.javaHome")).isEqualTo("C:/jdk25");
+        assertThat(c.getInt("build.attemptsPerAgent")).isEqualTo(3);
+        assertThat(c.getMap("teams")).containsOnlyKeys("alpha");
+        assertThat(c.getInt("lint.maxLines.skill")).isEqualTo(60);
+        assertThat(c.getInt("lint.maxLines.agent")).isEqualTo(250);
+        assertThat(c.warnings()).containsExactlyInAnyOrder(
+                "team.yaml: 'build.javaHome' can only be set in platform.yaml; ignored",
+                "team.yaml: 'teams.beta' can only be set in platform.yaml; ignored",
+                "team.yaml: 'lint.maxLines' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'build.javaHome' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'lint.maxLines' can only be set in platform.yaml; ignored");
+    }
+
+    @Test
+    void theProbeLayerSitsRightAbovePlatformYamlAndBelowTeamAndRepo() throws Exception {
+        Path user = tmp.resolve("user");
+        write(user.resolve("platform.local.yaml"), String.join("\n",
+                "guards: { form: powershell }",
+                "network: { route: powershell }",
+                "watch: { source: hooks }",
+                "ui: { sdk: legacy, runtime: { source: cli, cliPath: copilot } }",
+                "models: { tiers: { strong: claude-opus-5.5 } }",
+                ""));
+        Locations base = locations("guards: { form: java }\nnetwork: { route: java }\nmodels: { tiers: { strong: s, standard: t } }\n",
+                "branches: { prefix: team }\n");
+        Locations loc = Locations.of(base.platformHome(), base.teamDir(), user);
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.getString("guards.form")).isEqualTo("powershell");
+        assertThat(c.getString("network.route")).isEqualTo("powershell");
+        assertThat(c.getString("watch.source")).isEqualTo("hooks");
+        assertThat(c.getString("ui.sdk")).isEqualTo("legacy");
+        assertThat(c.getString("ui.runtime.source")).isEqualTo("cli");
+        assertThat(c.getString("ui.runtime.cliPath")).isEqualTo("copilot");
+        assertThat(c.getString("models.tiers.strong")).isEqualTo("claude-opus-5.5");
+        assertThat(c.getString("models.tiers.standard")).isEqualTo("t");
+        assertThat(c.getString("branches.prefix")).isEqualTo("team");
+        assertThat(c.warnings()).isEmpty();
+        // it is still the platform level: a team cannot override what the probe wrote
+        write(tmp.resolve("repo/.aisdlc/config.yaml"), "guards: { form: java }\n");
+        Config again = Config.load(tmp.resolve("repo"), loc);
+        assertThat(again.getString("guards.form")).isEqualTo("powershell");
+        assertThat(again.warnings()).hasSize(1);
+    }
+
+    @Test
+    void otherKeysInTheProbeLayerAreIgnoredWithWarnings() throws Exception {
+        Path user = tmp.resolve("user");
+        write(user.resolve("platform.local.yaml"), String.join("\n",
+                "guards: { form: powershell, webTools: [x] }",
+                "branches: { prefix: sneaky }",
+                "contract: { tests: off }",
+                "network: { route: powershell, docsGroups: [aws], docsHosts: { core: [evil.example.com] } }",
+                "build: { javaHome: other }",
+                "agents: { build: team-x:coder }",
+                "ui: { sdk: current, runtime: { mode: spawned }, other: 1 }",
+                "models: { agents: { builder: strong }, tiers: { standard: ok } }",
+                ""));
+        Locations loc = Locations.of(null, null, user);
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        // the allowed keys apply
+        assertThat(c.getString("guards.form")).isEqualTo("powershell");
+        assertThat(c.getString("network.route")).isEqualTo("powershell");
+        assertThat(c.getString("ui.sdk")).isEqualTo("current");
+        assertThat(c.getString("ui.runtime.mode")).isEqualTo("spawned");
+        assertThat(c.getString("models.tiers.standard")).isEqualTo("ok");
+        // the others do not
+        assertThat(c.getStringList("guards.webTools")).contains("web_fetch");
+        assertThat(c.getString("branches.prefix")).isEqualTo("aisdlc");
+        assertThat(c.getString("contract.tests")).isEqualTo("on");
+        assertThat(c.docsGroups()).containsExactly("core");
+        assertThat(c.getMap("network.docsHosts")).isEmpty();
+        assertThat(c.getString("build.javaHome")).isEmpty();
+        assertThat(c.getString("agents.build")).isEqualTo("aisdlc:builder");
+        assertThat(c.get("ui.other")).isNull();
+        assertThat(c.get("models.agents.builder")).isNull();
+        assertThat(c.warnings()).containsExactlyInAnyOrder(
+                "platform.local.yaml: 'guards.webTools' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'branches.prefix' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'contract.tests' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'network.docsGroups' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'network.docsHosts.core' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'build.javaHome' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'agents.build' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'ui.other' is not a setting the probe may write; ignored",
+                "platform.local.yaml: 'models.agents.builder' is not a setting the probe may write; ignored");
+    }
+
+    @Test
+    void noProbeFileOrNoUserHomeMeansNoProbeLayer() throws Exception {
+        assertThat(Config.load(tmp.resolve("r1"), Locations.of(null, null, tmp.resolve("empty-user"))).warnings()).isEmpty();
+        assertThat(Locations.of(null, null).probeLayerFile()).isNull();
+        assertThat(Locations.of(null, null, tmp.resolve("u")).probeLayerFile().getFileName().toString())
+                .isEqualTo("platform.local.yaml");
     }
 }

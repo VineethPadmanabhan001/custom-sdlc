@@ -21,6 +21,8 @@ public final class Paths {
     public static final List<String> EXCLUDES = List.of(LOCAL_REL + "/", COPILOT_LOCAL_SETTINGS_REL);
 
     private static final Pattern BRIEF_ID = Pattern.compile("^[0-9a-f]{16}$");
+    /** One path segment that is safe to join: letters, digits, dot, underscore, hyphen; no leading dot. */
+    private static final Pattern SEGMENT = Pattern.compile("^[A-Za-z0-9_][A-Za-z0-9._-]*$");
 
     private final Path root;
 
@@ -76,6 +78,176 @@ public final class Paths {
     /** The repo level of the templates: {@code .aisdlc/templates}. */
     public Path repoTemplatesDir() {
         return root.resolve(TEMPLATES_REL);
+    }
+
+    /** The copy kept by the first write over an older state file: {@code .aisdlc/local/<feature>.json.schema1.bak}. */
+    public Path stateBackup(String feature, int schema) {
+        return localDir().resolve(Feature.require(feature) + ".json.schema" + schema + ".bak");
+    }
+
+    // ---- slice 1b: .aisdlc/local ----
+
+    /** The temporary git index the tree hash uses: {@code .aisdlc/local/tree-index}. */
+    public Path treeIndex() {
+        return localDir().resolve("tree-index");
+    }
+
+    /** {@code .aisdlc/local/prechecks/<feature>}. */
+    public Path prechecksDir(String feature) {
+        return localDir().resolve("prechecks").resolve(Feature.require(feature));
+    }
+
+    /** {@code .aisdlc/local/prechecks/<feature>/PC-0001.json}. */
+    public Path precheckFile(String feature, String id) {
+        return prechecksDir(feature).resolve(segment(id, "precheck id") + ".json");
+    }
+
+    /** {@code .aisdlc/local/tests/<feature>}. */
+    public Path testsDir(String feature) {
+        return localDir().resolve("tests").resolve(Feature.require(feature));
+    }
+
+    /** {@code .aisdlc/local/tests/<feature>/T-0001.json}. */
+    public Path testRunFile(String feature, String id) {
+        return testsDir(feature).resolve(segment(id, "test run id") + ".json");
+    }
+
+    /** {@code .aisdlc/local/logs/<feature>}. */
+    public Path logsDir(String feature) {
+        return localDir().resolve("logs").resolve(Feature.require(feature));
+    }
+
+    /** The build log of a precheck or test run: {@code .aisdlc/local/logs/<feature>/<PC-or-T-id>.log}. */
+    public Path buildLog(String feature, String id) {
+        return logsDir(feature).resolve(segment(id, "run id") + ".log");
+    }
+
+    /** The pointer to the build that is running: {@code .aisdlc/local/logs/current.json}. */
+    public Path currentBuild() {
+        return localDir().resolve("logs").resolve("current.json");
+    }
+
+    public Path buildLock() {
+        return localDir().resolve("build.lock");
+    }
+
+    /** {@code .aisdlc/local/pr-<feature>-<short>.md}; {@code short} is the branch's last segment ({@code plan}, {@code p1}). */
+    public Path prFile(String feature, String shortName) {
+        return localDir().resolve("pr-" + Feature.require(feature) + "-" + segment(shortName, "branch name") + ".md");
+    }
+
+    /** {@code .aisdlc/local/rejected/<feature>-<REV id>-plan.md}. */
+    public Path rejectedPlan(String feature, String revisionId) {
+        return localDir().resolve("rejected").resolve(Feature.require(feature) + "-" + segment(revisionId, "revision id") + "-plan.md");
+    }
+
+    /** {@code .aisdlc/local/docs-log.jsonl}. */
+    public Path docsLog() {
+        return localDir().resolve("docs-log.jsonl");
+    }
+
+    // ---- slice 1b: docs/aisdlc/<feature> ----
+
+    public Path planMd(String feature) {
+        return featureDir(feature).resolve("plan.md");
+    }
+
+    public Path reviewsDir(String feature) {
+        return featureDir(feature).resolve("reviews");
+    }
+
+    /** Review comments on the plan before the plan PR: {@code reviews/plan.md}. */
+    public Path planReviewComments(String feature) {
+        return reviewsDir(feature).resolve("plan.md");
+    }
+
+    /** Reviewer findings of a phase: {@code reviews/p1.json}. {@code phase} is the number, 1-based. */
+    public Path reviewFindingsJson(String feature, int phase) {
+        return reviewsDir(feature).resolve("p" + positive(phase) + ".json");
+    }
+
+    /** The rendering of the findings: {@code reviews/p1.md}. */
+    public Path reviewFindingsMd(String feature, int phase) {
+        return reviewsDir(feature).resolve("p" + positive(phase) + ".md");
+    }
+
+    /** Human PR comments for the fix path: {@code reviews/<short>-pr.md}. */
+    public Path prComments(String feature, String shortName) {
+        return reviewsDir(feature).resolve(segment(shortName, "branch name") + "-pr.md");
+    }
+
+    public Path reportsDir(String feature) {
+        return featureDir(feature).resolve("reports");
+    }
+
+    /** The audit report: {@code reports/<short>.md}. */
+    public Path auditReport(String feature, String shortName) {
+        return reportsDir(feature).resolve(segment(shortName, "branch name") + ".md");
+    }
+
+    /** The quick-mode description: {@code description.md}. */
+    public Path quickDescription(String feature) {
+        return featureDir(feature).resolve("description.md");
+    }
+
+    /** Deviation patches written by the griller: {@code deviation-patches.yaml}. */
+    public Path deviationPatches(String feature) {
+        return featureDir(feature).resolve("deviation-patches.yaml");
+    }
+
+    /** The driver's choice text: {@code choice-<step id>.txt}. */
+    public Path choiceFile(String feature, String stepId) {
+        return featureDir(feature).resolve("choice-" + segment(stepId, "step id") + ".txt");
+    }
+
+    // ---- slice 1b: contract ----
+
+    /** Service deviations, jar-owned: {@code docs/aisdlc/contract/deviations.yaml}. */
+    public Path deviationsFile() {
+        return contractDir().resolve("deviations.yaml");
+    }
+
+    /** The effective contract, jar-owned and generated: {@code docs/aisdlc/contract/<name>.effective.yaml}. */
+    public Path effectiveContract(String name) {
+        return contractDir().resolve(segment(name, "contract name") + ".effective.yaml");
+    }
+
+    // ---- branches, refs, names ----
+
+    /** A phase branch: {@code <prefix>/<feature>/p<N>}. */
+    public static String phaseBranch(String prefix, String feature, int phase) {
+        return prefix + "/" + Feature.require(feature) + "/p" + positive(phase);
+    }
+
+    /** The last segment of a branch name: {@code plan}, {@code p1}. Used in report and PR file names. */
+    public static String shortName(String branch) {
+        if (branch == null || branch.isBlank()) {
+            throw AisdlcException.internal("branch name is empty");
+        }
+        String b = branch.endsWith("/") ? branch.substring(0, branch.length() - 1) : branch;
+        return b.substring(b.lastIndexOf('/') + 1);
+    }
+
+    /** The git ref that saves attempt {@code n} of a work item: {@code refs/aisdlc/attempts/<work id>/<n>}. Local only. */
+    public static String attemptRef(String workId, int n) {
+        if (n < 1) {
+            throw AisdlcException.internal("attempt number must be 1 or more: " + n);
+        }
+        return "refs/aisdlc/attempts/" + segment(workId, "work id") + "/" + n;
+    }
+
+    private static String segment(String value, String what) {
+        if (value == null || !SEGMENT.matcher(value).matches() || value.contains("..")) {
+            throw AisdlcException.internal(what + " is not a safe file name: " + value);
+        }
+        return value;
+    }
+
+    private static int positive(int n) {
+        if (n < 1) {
+            throw AisdlcException.internal("phase number must be 1 or more: " + n);
+        }
+        return n;
     }
 
     // ---- docs/aisdlc ----

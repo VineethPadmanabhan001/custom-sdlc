@@ -203,6 +203,11 @@ public final class Git {
 
     /** Runs git and returns its result; a non-zero exit is not an error here. */
     public Result exec(String... args) {
+        return execWithEnv(java.util.Map.of(), args);
+    }
+
+    /** Like {@link #exec}, with extra environment variables (for example {@code GIT_INDEX_FILE}). */
+    public Result execWithEnv(java.util.Map<String, String> env, String... args) {
         List<String> cmd = new ArrayList<>();
         cmd.add("git");
         cmd.add("-c");
@@ -211,6 +216,7 @@ public final class Git {
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(root.toFile());
         pb.environment().put("GIT_TERMINAL_PROMPT", "0");
         pb.environment().put("GIT_OPTIONAL_LOCKS", "0");
+        pb.environment().putAll(env);
         try {
             Process p = pb.start();
             p.getOutputStream().close();

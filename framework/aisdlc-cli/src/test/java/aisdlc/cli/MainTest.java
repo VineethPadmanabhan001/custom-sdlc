@@ -57,7 +57,7 @@ class MainTest {
     void configGetPrintsMapsAsJsonAndSupportsJsonFlag() {
         Result map = run("config", "get", "branches", "--repo", tmp.toString());
         assertThat(map.code()).isZero();
-        assertThat(map.out()).isEqualTo("{\n  \"prefix\": \"aisdlc\",\n  \"base\": \"main\"\n}\n");
+        assertThat(map.out()).isEqualTo("{\n  \"prefix\": \"aisdlc\",\n  \"base\": \"main\",\n  \"remote\": \"origin\"\n}\n");
         Result json = run("config", "get", "grill.maxRounds", "--json", "--repo", tmp.toString());
         assertThat(json.out()).isEqualTo("{\n  \"key\": \"grill.maxRounds\",\n  \"value\": 3\n}\n");
     }
@@ -76,7 +76,7 @@ class MainTest {
         Files.writeString(tmp.resolve(".aisdlc/config.yaml"), "guards:\n  form: java\n");
         Result r = run("config", "get", "guards.form", "--repo", tmp.toString());
         assertThat(r.code()).isZero();
-        assertThat(r.out()).isEqualTo("powershell\n");
+        assertThat(r.out()).isEqualTo("java\n");
         assertThat(r.err()).contains("warning:").contains("guards.form");
     }
 

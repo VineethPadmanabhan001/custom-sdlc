@@ -39,6 +39,42 @@ class GuardStateTest {
     }
 
     @Test
+    void theSlice1bFieldsRoundTrip() throws Exception {
+        GuardState.AgentStep step = new GuardState.AgentStep("team-x:coder", "builder", 8, "order-status", "P1-T2",
+                List.of("plan.md", "clarifications.md", "deviation-patches.yaml"), List.of("plan.md"));
+        GuardState.write(repo, new GuardState.Run("R-1", "2026-12-13T12:00:00Z", step), null);
+        GuardState s = GuardState.read(repo);
+        assertThat(s.agentStep()).isEqualTo(step);
+        assertThat(s.agentStep().role()).isEqualTo("builder");
+        assertThat(s.agentStep().work()).isEqualTo("P1-T2");
+        assertThat(s.agentStep().locked()).containsExactly("plan.md", "clarifications.md", "deviation-patches.yaml");
+        assertThat(s.agentStep().unlocked()).containsExactly("plan.md");
+        // schema stays 1, and the fields sit in agentStep under the names of spec section 6.9
+        var json = aisdlc.core.Json.readTree(GuardState.file(repo));
+        assertThat(json.get("schema").asInt()).isEqualTo(1);
+        assertThat(json.at("/run/agentStep").fieldNames()).toIterable()
+                .containsExactly("agent", "role", "stage", "feature", "work", "locked", "unlocked");
+        assertThat(json.at("/run/agentStep/unlocked").isArray()).isTrue();
+    }
+
+    @Test
+    void aOneAFileHasNoRoleAndReadsWithEmptyLists() throws Exception {
+        Files.createDirectories(GuardState.file(repo).getParent());
+        Files.writeString(GuardState.file(repo), "{ \"schema\": 1, \"run\": { \"id\": \"R-1\", \"leaseUntil\": \"2026-12-13T12:00:00Z\","
+                + " \"agentStep\": { \"agent\": \"aisdlc:griller\", \"stage\": 4, \"feature\": \"x\" } } }");
+        GuardState.AgentStep step = GuardState.read(repo).agentStep();
+        assertThat(step).isEqualTo(new GuardState.AgentStep("aisdlc:griller", 4, "x"));
+        assertThat(step.role()).isNull();
+        assertThat(step.work()).isNull();
+        assertThat(step.locked()).isEmpty();
+        assertThat(step.unlocked()).isEmpty();
+        // writing a 1a-shaped step gives the 1a shape back
+        GuardState.write(repo, new GuardState.Run("R-1", "2026-12-13T12:00:00Z", step), null);
+        assertThat(aisdlc.core.Json.readTree(GuardState.file(repo)).at("/run/agentStep").fieldNames()).toIterable()
+                .containsExactly("agent", "stage", "feature");
+    }
+
+    @Test
     void leaseDecidesWhetherARunIsActive() {
         GuardState.write(repo, new GuardState.Run("R-1", "2026-12-13T10:30:00Z", null), null);
         GuardState s = GuardState.read(repo);

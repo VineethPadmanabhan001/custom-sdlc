@@ -12,13 +12,18 @@
 
   <artifactId>aisdlc-engine</artifactId>
   <name>aisdlc-engine</name>
-  <description>Step engine, stages 0-5</description>
+  <description>Step engine: stages 0-11, quick mode, attempts, locks, fix path</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-plan</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-vcs</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-report</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

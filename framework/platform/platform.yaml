@@ -1,10 +1,13 @@
 # aisdlc platform settings. Lowest level of the three: team.yaml and
 # .aisdlc/config.yaml override these key by key, except the platform-only keys
-# (contract.tests, network.*, ui.runtime.*, guards.form, guards.fixed.*).
+# (contract.tests, network.* except network.docsGroups, ui.runtime.*, guards.form, guards.fixed.*, models.*,
+# build.javaHome, teams.*, lint.*). doctor --probe may add guards.form, network.route, watch.source, ui.sdk,
+# ui.runtime.* and models.tiers.* in <user home>/platform.local.yaml, which is read right above this file.
 
 branches:
   prefix: aisdlc
   base: main
+  remote: origin
 
 steps:
   leaseMinutes: 240
@@ -16,10 +19,22 @@ checks:
   contract: { blocking: false }
   grill: { blocking: false }
   clarify: { blocking: false }
+  plan: { blocking: false }
+  plan-pr: { blocking: false }
+  build: { blocking: false }
+  review: { blocking: false }
+  phase-pr: { blocking: false }
+  finish: { blocking: false }
+  coverage: { blocking: false }   # contract coverage (DD-22)
 
 agents:
   grill: "aisdlc:griller"
   clarify: "aisdlc:griller"
+  plan: "aisdlc:planner"
+  build: "aisdlc:builder"
+  build-escalation: "aisdlc:builder-opus"
+  review: "aisdlc:reviewer"
+  late-answer: "aisdlc:griller"
 
 grill:
   maxRounds: 3
@@ -29,13 +44,42 @@ clarifications:
 
 contract:
   tests: "on"   # on | report | off (quoted: bare on is a boolean in YAML 1.1)
+  validatorVersion: "2.44.9"
+  testPackage: ""               # empty = the @SpringBootApplication package + ".contract"
+
+plan:
+  attempts: 2                   # planner runs before the stage stops, like clarify
+  phase: { maxTasks: 8 }        # phase sizing; check plan warns above it
+
+build:
+  attemptsPerAgent: 2           # 2 on the builder, then 2 on the escalation agent (DD-4)
+  javaHome: ""                  # platform only: JDK 25 for the service build; empty = inherit JAVA_HOME
+
+precheck:
+  command: ["{mvnw}", "-B", "-ntp", "clean", "verify"]
+  timeoutMinutes: 30
+  inStep: true                  # false = the fallback of design section 9, item 13 (spec 9.7)
+
+test:
+  command: ["{mvnw}", "-B", "-ntp", "test", "-Dtest={selector}", "-Dsurefire.failIfNoSpecifiedTests=false"]
+  timeoutMinutes: 15
+
+review:
+  maxRounds: 3
+
+teams: {}                       # <name>: { repo: <git url of the team kit> }   (O-13; platform only)
+
+lint:
+  maxLines: { skill: 60, agent: 250 }   # platform only
 
 guards:
   form: java              # java | powershell; java works under any execution policy (laptop checks, D-056); doctor --probe may switch
   webTools: ["web_fetch", "fetch_copilot_cli_documentation", "github-mcp-server-*"]   # names from CLI 1.0.96 (laptop checks, 16c)
 
 network:
-  # Groups switched on for everyone. A team adds groups in team.yaml; it cannot add hosts.
+  route: java                   # java | powershell; doctor --probe writes its finding to platform.local.yaml (DD-25)
+  docs: { maxChars: 60000, maxUrlLength: 300, maxRedirects: 5, timeoutSeconds: 20 }
+  # Groups switched on for everyone. A team or repo may add groups (the effective list is `core` plus theirs); it cannot add hosts.
   docsGroups: [core]
   # Documentation allow list for `aisdlc docs web` (design, Appendix A).
   # An entry is a host, or a host with a path prefix.

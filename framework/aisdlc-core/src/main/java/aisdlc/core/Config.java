@@ -17,17 +17,35 @@ import java.util.Set;
  * key by key with the later file winning. Maps merge recursively; lists and scalars replace; a key with an empty value
  * is ignored. A built-in defaults file sits below {@code platform.yaml}.
  *
- * <p>Platform-only keys ({@code contract.tests}, {@code network.*}, {@code ui.runtime.*}, {@code guards.form},
- * {@code guards.fixed.*}, {@code models.*}) are read from the platform level only; in the other two files they are dropped and each is
- * reported in {@link #warnings()}.
+ * <p>Platform-only keys ({@code contract.tests}, {@code network.*} except {@code network.docsGroups}, {@code ui.runtime.*},
+ * {@code guards.form}, {@code guards.fixed.*}, {@code models.*}, {@code build.javaHome}, {@code teams.*}, {@code lint.*})
+ * are read from the platform level only; in the other two files they are dropped and each is reported in
+ * {@link #warnings()}.
+ *
+ * <p>{@code network.docsGroups} (DD-21, O-9) may be set by a team or a repo too: the effective list is {@code core} plus
+ * the groups of every level, without repeats. {@code network.docsHosts} stays platform-only.
+ *
+ * <p><b>The probe layer (O-10).</b> {@code <user home>/platform.local.yaml}, written by {@code doctor --probe}, is merged
+ * right above {@code platform.yaml} and still counts as the platform level. Only {@link #PROBE_KEYS} and the keys under
+ * {@link #PROBE_PREFIXES} may appear in it; any other key is ignored and reported in {@link #warnings()}.
  *
  * <p>{@code contract.tests} is always one of the strings {@code on}, {@code report}, {@code off}: a YAML boolean
  * (what YAML 1.1 makes of a bare {@code on}) becomes {@code on} or {@code off}.
  */
 public final class Config {
 
-    private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form");
-    private static final Set<String> PLATFORM_ONLY_PARENTS = Set.of("network", "ui.runtime", "guards.fixed", "models");
+    private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form", "build.javaHome");
+    private static final Set<String> PLATFORM_ONLY_PARENTS =
+            Set.of("network", "ui.runtime", "guards.fixed", "models", "teams", "lint");
+
+    /** The single keys the probe layer may set. */
+    public static final Set<String> PROBE_KEYS = Set.of("guards.form", "network.route", "watch.source", "ui.sdk");
+    /** The key prefixes the probe layer may set. */
+    public static final List<String> PROBE_PREFIXES = List.of("ui.runtime.", "models.tiers.");
+    /** The file name of the probe layer, in the user home. */
+    public static final String PROBE_FILE = "platform.local.yaml";
+    private static final String DOCS_GROUPS = "network.docsGroups";
+    private static final String CORE_GROUP = "core";
     private static final String DEFAULTS_RESOURCE = "/aisdlc/core/defaults.yaml";
 
     private final Map<String, Object> merged;
@@ -44,10 +62,15 @@ public final class Config {
     }
 
     public static Config load(Path repoRoot, Locations locations) {
+        List<String> warnings = new ArrayList<>();
         Map<String, Object> platform = builtInDefaults();
         Path platformFile = locations.platformFile("platform.yaml");
         if (platformFile != null && Files.isRegularFile(platformFile)) {
             platform = merge(platform, Json.readYamlMap(platformFile));
+        }
+        Path probeFile = locations.probeLayerFile();
+        if (probeFile != null && Files.isRegularFile(probeFile)) {
+            platform = merge(platform, probeLayer(Json.readYamlMap(probeFile), warnings));
         }
         Map<String, Object> team = Map.of();
         Path teamFile = locations.teamFile("team.yaml");
@@ -59,19 +82,134 @@ public final class Config {
         if (Files.isRegularFile(domainFile)) {
             domain = Json.readYamlMap(domainFile);
         }
-        return of(platform, team, domain);
+        return of(platform, team, domain, warnings);
     }
 
     /** Merges three already-read levels (platform, team, domain). Used by {@code load} and by tests. */
     public static Config of(Map<String, Object> platform, Map<String, Object> team, Map<String, Object> domain) {
-        List<String> warnings = new ArrayList<>();
+        return of(platform, team, domain, new ArrayList<>());
+    }
+
+    private static Config of(Map<String, Object> platform, Map<String, Object> team, Map<String, Object> domain,
+                             List<String> warnings) {
         Map<String, Object> teamClean = deepCopy(team);
         Map<String, Object> domainClean = deepCopy(domain);
+        List<String> groups = new ArrayList<>(List.of(CORE_GROUP));
+        addGroups(groups, valueAt(platform, DOCS_GROUPS), "platform.yaml", warnings);
+        addGroups(groups, takeDocsGroups(teamClean), "team.yaml", warnings);
+        addGroups(groups, takeDocsGroups(domainClean), Paths.CONFIG_REL, warnings);
         stripPlatformOnly(teamClean, "", "team.yaml", warnings);
         stripPlatformOnly(domainClean, "", Paths.CONFIG_REL, warnings);
         Map<String, Object> result = merge(merge(deepCopy(platform), teamClean), domainClean);
         normalizeContractTests(result);
+        putPath(result, DOCS_GROUPS, new ArrayList<Object>(groups));
         return new Config(result, Collections.unmodifiableList(warnings));
+    }
+
+    /** The groups the three levels name plus {@code core}, in that order, without repeats (DD-21). */
+    public List<String> docsGroups() {
+        return getStringList(DOCS_GROUPS);
+    }
+
+    // ---- the probe layer and docsGroups ----
+
+    /** Keeps the probe keys of the layer; reports every other key (O-10). */
+    private static Map<String, Object> probeLayer(Map<String, Object> layer, List<String> warnings) {
+        Map<String, Object> kept = new LinkedHashMap<>();
+        collectProbe(layer, "", kept, warnings);
+        return kept;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void collectProbe(Map<String, Object> node, String prefix, Map<String, Object> kept, List<String> warnings) {
+        for (Map.Entry<String, Object> e : node.entrySet()) {
+            String path = prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey();
+            Object v = e.getValue();
+            if (isProbeKey(path)) {
+                if (v != null) {
+                    putPath(kept, path, deepCopyValue(v));
+                }
+            } else if (v instanceof Map<?, ?> m && !m.isEmpty()) {
+                collectProbe((Map<String, Object>) m, path, kept, warnings);
+            } else if (v != null) {
+                warnings.add(PROBE_FILE + ": '" + path + "' is not a setting the probe may write; ignored");
+            }
+        }
+    }
+
+    private static boolean isProbeKey(String path) {
+        if (PROBE_KEYS.contains(path)) {
+            return true;
+        }
+        for (String prefix : PROBE_PREFIXES) {
+            if (path.startsWith(prefix) && path.length() > prefix.length()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Removes {@code network.docsGroups} from a team or domain layer and returns its value. */
+    private static Object takeDocsGroups(Map<String, Object> layer) {
+        Object network = layer.get("network");
+        if (network instanceof Map<?, ?> n && n.containsKey("docsGroups")) {
+            Object v = n.get("docsGroups");
+            n.remove("docsGroups");
+            return v;
+        }
+        return null;
+    }
+
+    private static void addGroups(List<String> groups, Object value, String label, List<String> warnings) {
+        if (value == null) {
+            return;
+        }
+        List<?> items;
+        if (value instanceof List<?> l) {
+            items = l;
+        } else if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+            items = List.of(value);
+        } else {
+            warnings.add(label + ": 'network.docsGroups' must be a list of group names; ignored");
+            return;
+        }
+        for (Object o : items) {
+            if (o == null || o instanceof Map || o instanceof List) {
+                warnings.add(label + ": 'network.docsGroups' must hold group names only; ignored");
+                continue;
+            }
+            String g = String.valueOf(o).trim();
+            if (!g.isEmpty() && !groups.contains(g)) {
+                groups.add(g);
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object valueAt(Map<String, Object> tree, String path) {
+        Object cur = tree;
+        for (String part : path.split("\\.")) {
+            if (!(cur instanceof Map<?, ?> m) || !m.containsKey(part)) {
+                return null;
+            }
+            cur = ((Map<String, Object>) m).get(part);
+        }
+        return cur;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void putPath(Map<String, Object> tree, String path, Object value) {
+        String[] parts = path.split("\\.");
+        Map<String, Object> cur = tree;
+        for (int i = 0; i < parts.length - 1; i++) {
+            Object next = cur.get(parts[i]);
+            if (!(next instanceof Map)) {
+                next = new LinkedHashMap<String, Object>();
+                cur.put(parts[i], next);
+            }
+            cur = (Map<String, Object>) next;
+        }
+        cur.put(parts[parts.length - 1], value);
     }
 
     // ---- reading ----

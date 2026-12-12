@@ -10,13 +10,20 @@ import java.util.Map;
  * The machine state of one feature ({@code .aisdlc/local/<feature>.json}, DD-9), written only by the jar through
  * {@link StateStore}. Fields are public and the key order is fixed. Unknown keys in a file are dropped on the next write.
  */
-@JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "branches", "skipped",
-    "overrides", "ingest", "contract", "grill", "clarify", "run", "openStep", "history"})
+@JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase", "quick",
+    "branches", "skipped", "overrides", "ingest", "contract", "grill", "clarify", "phases", "work", "prechecks",
+    "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
+    "run", "openStep", "history"})
 public class FeatureState {
 
-    public static final int SCHEMA = 1;
+    /** Schema 2 is slice 1b's. A schema-1 file reads as schema 2 with empty new fields (see {@link StateStore}). */
+    public static final int SCHEMA = 2;
     public static final String MODE_FULL = "full";
     public static final String MODE_UNDERSTAND = "understand";
+    public static final String MODE_QUICK = "quick";
+
+    /** The state keeps the last this many entries of {@link #prechecks}; the full results are files. */
+    public static final int MAX_PRECHECKS = 200;
 
     public int schema = SCHEMA;
     public String feature;
@@ -25,6 +32,10 @@ public class FeatureState {
     public long revision;
     public String createdAt;
     public String updatedAt;
+    /** The current phase number (1-based); 0 before the first phase starts. */
+    public int phase;
+    /** Quick mode only: the description and whether the API changes. */
+    public Quick quick;
     public Map<String, String> branches = new LinkedHashMap<>();
     public List<Skip> skipped = new ArrayList<>();
     public List<Override> overrides = new ArrayList<>();
@@ -32,6 +43,20 @@ public class FeatureState {
     public ContractRef contract;
     public Grill grill = new Grill();
     public Clarify clarify = new Clarify();
+    public List<Phase> phases = new ArrayList<>();
+    /** Work items by work ID ({@code P1-T2}, {@code P1-review}, {@code P1-fix-1}, ...), in creation order. */
+    public Map<String, Work> work = new LinkedHashMap<>();
+    /** An index of precheck results (last {@value #MAX_PRECHECKS}); the full result is a file under .aisdlc/local/prechecks. */
+    public List<PrecheckEntry> prechecks = new ArrayList<>();
+    public List<AcceptedSkip> acceptedSkips = new ArrayList<>();
+    public Documents documents = new Documents();
+    public PlanState plan = new PlanState();
+    public LateAnswers lateAnswers = new LateAnswers();
+    public List<Pr> prs = new ArrayList<>();
+    public Fix fix;
+    public Mechanical mechanical;
+    public String completedAt;
+    public String rebuiltAt;
     public Run run;
     public OpenStep openStep;
     public List<HistoryEntry> history = new ArrayList<>();
@@ -54,6 +79,87 @@ public class FeatureState {
         HistoryEntry h = new HistoryEntry(clock.iso(), event, detail == null ? new LinkedHashMap<>() : detail);
         history.add(h);
         return h;
+    }
+
+    /**
+     * Brings a state read from a file to the current schema: a schema-1 file gets schema 2, and every new list, map or
+     * object that the file lacks (or holds as null) gets its empty value. Never changes what the file already holds.
+     * A state with a schema above {@link #SCHEMA} is left alone.
+     */
+    public FeatureState migrate() {
+        if (schema < SCHEMA) {
+            schema = SCHEMA;
+        }
+        if (phases == null) {
+            phases = new ArrayList<>();
+        }
+        if (work == null) {
+            work = new LinkedHashMap<>();
+        }
+        if (prechecks == null) {
+            prechecks = new ArrayList<>();
+        }
+        if (acceptedSkips == null) {
+            acceptedSkips = new ArrayList<>();
+        }
+        if (documents == null) {
+            documents = new Documents();
+        }
+        documents.normalize();
+        if (plan == null) {
+            plan = new PlanState();
+        }
+        plan.normalize();
+        if (lateAnswers == null) {
+            lateAnswers = new LateAnswers();
+        }
+        lateAnswers.normalize();
+        if (prs == null) {
+            prs = new ArrayList<>();
+        }
+        for (Pr p : prs) {
+            if (p.retargets == null) {
+                p.retargets = new ArrayList<>();
+            }
+        }
+        for (Phase p : phases) {
+            if (p.review == null) {
+                p.review = new PhaseReview();
+            }
+        }
+        for (Work w : work.values()) {
+            if (w.attempts == null) {
+                w.attempts = new ArrayList<>();
+            }
+            if (w.redRuns == null) {
+                w.redRuns = new ArrayList<>();
+            }
+        }
+        if (skipped == null) {
+            skipped = new ArrayList<>();
+        }
+        if (overrides == null) {
+            overrides = new ArrayList<>();
+        }
+        return this;
+    }
+
+    /** Adds a precheck index entry and keeps only the last {@value #MAX_PRECHECKS}. */
+    public void addPrecheck(PrecheckEntry entry) {
+        prechecks.add(entry);
+        while (prechecks.size() > MAX_PRECHECKS) {
+            prechecks.remove(0);
+        }
+    }
+
+    /** The phase with this ID ({@code P1}), or null. */
+    public Phase phaseById(String id) {
+        for (Phase p : phases) {
+            if (p.id != null && p.id.equals(id)) {
+                return p;
+            }
+        }
+        return null;
     }
 
     /** A deep copy. */
@@ -102,11 +208,273 @@ public class FeatureState {
         public String at;
     }
 
-    @JsonPropertyOrder({"name", "pinnedSha256", "checkedSha256"})
+    @JsonPropertyOrder({"name", "pinnedSha256", "checkedSha256", "effectiveSha256", "redUntil"})
     public static class ContractRef {
         public String name;
         public String pinnedSha256;
         public String checkedSha256;
+        /** Hash of the effective contract the tests last ran against (schema 2). */
+        public String effectiveSha256;
+        /** Set when a late contract change leaves tests red until a task is done (N-19). */
+        public RedUntil redUntil;
+    }
+
+    @JsonPropertyOrder({"task", "since", "reason"})
+    public static class RedUntil {
+        public String task;
+        public String since;
+        public String reason;
+    }
+
+    // ---- schema 2 ----
+
+    @JsonPropertyOrder({"description", "apiChange"})
+    public static class Quick {
+        public String description;
+        public boolean apiChange;
+    }
+
+    @JsonPropertyOrder({"id", "title", "branch", "base", "baseCommit", "createdAt", "review"})
+    public static class Phase {
+        public String id;
+        public String title;
+        public String branch;
+        public String base;
+        /** The sha of the base tip when the phase was created or last restacked. */
+        public String baseCommit;
+        public String createdAt;
+        public PhaseReview review = new PhaseReview();
+    }
+
+    @JsonPropertyOrder({"rounds", "lastRoundAt", "lastFixAt"})
+    public static class PhaseReview {
+        public int rounds;
+        public String lastRoundAt;
+        public String lastFixAt;
+    }
+
+    /** Values of {@link Work#kind}. */
+    public static final List<String> WORK_KINDS = List.of("task", "contract-setup", "review-fix", "phase-fix", "violations");
+    /** Values of {@link Work#status}. */
+    public static final List<String> WORK_STATUSES = List.of("open", "done", "stopped", "by-hand", "partial", "superseded");
+    /** Values of {@link Attempt#result}. */
+    public static final List<String> ATTEMPT_RESULTS =
+            List.of("green", "red", "unchanged", "outside-files", "infrastructure", "abandoned");
+
+    @JsonPropertyOrder({"kind", "phase", "startCommit", "status", "failed", "pendingCheck", "attempts", "redRuns", "commit",
+        "finishedBy"})
+    public static class Work {
+        public String kind;
+        public String phase;
+        public String startCommit;
+        public String status = "open";
+        /** Counted failed attempts. */
+        public int failed;
+        /** The check still to run after a reported agent step; a free-form object owned by the engine (null: none). */
+        public Map<String, Object> pendingCheck;
+        public List<Attempt> attempts = new ArrayList<>();
+        /** Test runs that were red on purpose ({@code --expect-fail}), kept as evidence. */
+        public List<String> redRuns = new ArrayList<>();
+        public String commit;
+        public String finishedBy;
+    }
+
+    @JsonPropertyOrder({"n", "step", "agent", "model", "issuedAt", "reportedAt", "result", "counted", "precheck", "ref",
+        "summary"})
+    public static class Attempt {
+        public int n;
+        public String step;
+        public String agent;
+        public String model;
+        public String issuedAt;
+        public String reportedAt;
+        public String result;
+        public boolean counted;
+        public String precheck;
+        public String ref;
+        public String summary;
+    }
+
+    @JsonPropertyOrder({"id", "at", "treeHash", "result", "counted", "work"})
+    public static class PrecheckEntry {
+        public String id;
+        public String at;
+        public String treeHash;
+        public String result;
+        public boolean counted;
+        public String work;
+    }
+
+    @JsonPropertyOrder({"test", "reason", "at", "step"})
+    public static class AcceptedSkip {
+        public String test;
+        public String reason;
+        public String at;
+        public String step;
+    }
+
+    @JsonPropertyOrder({"plan", "clarifications", "patches", "pendingAgents"})
+    public static class Documents {
+        public DocLock plan = new DocLock();
+        public DocLock clarifications = new DocLock();
+        public DocLock patches = new DocLock();
+        /** Agents that wrote documents not yet committed; the next documents commit carries their trailers. */
+        public List<String> pendingAgents = new ArrayList<>();
+
+        void normalize() {
+            if (plan == null) {
+                plan = new DocLock();
+            }
+            if (clarifications == null) {
+                clarifications = new DocLock();
+            }
+            if (patches == null) {
+                patches = new DocLock();
+            }
+            if (pendingAgents == null) {
+                pendingAgents = new ArrayList<>();
+            }
+        }
+    }
+
+    @JsonPropertyOrder({"acceptedBlob", "lockedAt"})
+    public static class DocLock {
+        /** The git blob id of the version the jar last accepted (null: none yet). */
+        public String acceptedBlob;
+        /** When the document was locked (null: not locked). */
+        public String lockedAt;
+    }
+
+    @JsonPropertyOrder({"attempts", "commentsSha256", "revisions", "pendingRevise"})
+    public static class PlanState {
+        public int attempts;
+        public String commentsSha256;
+        public List<Revision> revisions = new ArrayList<>();
+        public PendingRevise pendingRevise;
+
+        void normalize() {
+            if (revisions == null) {
+                revisions = new ArrayList<>();
+            }
+            for (Revision r : revisions) {
+                r.normalize();
+            }
+        }
+    }
+
+    @JsonPropertyOrder({"id", "kind", "reason", "by", "question", "task", "at", "added", "changed", "superseded"})
+    public static class Revision {
+        public String id;
+        /** comments | late-answer | split | hand-edit */
+        public String kind;
+        public String reason;
+        /** developer | jar */
+        public String by;
+        public String question;
+        public String task;
+        public String at;
+        public List<String> added = new ArrayList<>();
+        public List<String> changed = new ArrayList<>();
+        public List<String> superseded = new ArrayList<>();
+
+        void normalize() {
+            if (added == null) {
+                added = new ArrayList<>();
+            }
+            if (changed == null) {
+                changed = new ArrayList<>();
+            }
+            if (superseded == null) {
+                superseded = new ArrayList<>();
+            }
+        }
+    }
+
+    @JsonPropertyOrder({"id", "kind", "reason", "question", "task", "attempts"})
+    public static class PendingRevise {
+        public String id;
+        public String kind;
+        public String reason;
+        public String question;
+        public String task;
+        public int attempts;
+    }
+
+    @JsonPropertyOrder({"processed", "pending"})
+    public static class LateAnswers {
+        public List<String> processed = new ArrayList<>();
+        public List<String> pending = new ArrayList<>();
+
+        void normalize() {
+            if (processed == null) {
+                processed = new ArrayList<>();
+            }
+            if (pending == null) {
+                pending = new ArrayList<>();
+            }
+        }
+    }
+
+    @JsonPropertyOrder({"kind", "phase", "branch", "target", "preparedAt", "headCommit", "file", "link", "number",
+        "recordedAt", "retargets", "merged", "outcome", "completedIntoPhaseBranch"})
+    public static class Pr {
+        /** plan | phase */
+        public String kind;
+        /** The phase ID for a phase PR; null for the plan PR. */
+        public String phase;
+        public String branch;
+        public String target;
+        public String preparedAt;
+        public String headCommit;
+        public String file;
+        public String link;
+        public Integer number;
+        public String recordedAt;
+        public List<Retarget> retargets = new ArrayList<>();
+        public Merged merged;
+        /** as-is | minor | major | abandoned | null */
+        public String outcome;
+        public boolean completedIntoPhaseBranch;
+    }
+
+    @JsonPropertyOrder({"target", "preparedAt", "recordedAt"})
+    public static class Retarget {
+        public String target;
+        public String preparedAt;
+        public String recordedAt;
+    }
+
+    @JsonPropertyOrder({"at", "commit", "by"})
+    public static class Merged {
+        public String at;
+        public String commit;
+        /** message | developer */
+        public String by;
+    }
+
+    @JsonPropertyOrder({"phase", "n", "commentsSha256", "startedAt", "returnTo"})
+    public static class Fix {
+        public String phase;
+        public int n;
+        public String commentsSha256;
+        public String startedAt;
+        public ReturnTo returnTo;
+    }
+
+    @JsonPropertyOrder({"branch", "stage"})
+    public static class ReturnTo {
+        public String branch;
+        public int stage;
+    }
+
+    /** A precheck or test run in progress (the mechanical marker of section 8.3). */
+    @JsonPropertyOrder({"kind", "id", "startedAt", "pid"})
+    public static class Mechanical {
+        /** precheck | test */
+        public String kind;
+        public String id;
+        public String startedAt;
+        public long pid;
     }
 
     @JsonPropertyOrder({"round", "batch", "lastRoundAt", "asked"})

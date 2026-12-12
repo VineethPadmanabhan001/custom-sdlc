@@ -24,6 +24,14 @@ import java.util.Map;
  *   "configurable": { "webTools": [ ... ] } }
  * </pre>
  *
+ * Slice 1b adds optional fields to {@code agentStep} (the schema stays 1, so a 1a reader still works):
+ * <pre>
+ * "agentStep": { "agent": "aisdlc:builder", "role": "griller|planner|builder|reviewer", "stage": 8, "feature": "order-status",
+ *                "work": "P1-T2", "locked": ["plan.md", "clarifications.md", "deviation-patches.yaml"], "unlocked": [] }
+ * </pre>
+ * {@code role} is set by the engine from the stage's purpose, not from the agent's name (O-37). {@code locked} lists the
+ * feature documents that are locked now; {@code unlocked} those this run may edit (a revise or late-answer run).
+ *
  * The fixed rules are in code, never in this file. A file that is there but cannot be read counts as a run in
  * progress (the guards fail closed), so that a damaged file cannot switch the guards off.
  */
@@ -38,8 +46,27 @@ public final class GuardState {
     public static final List<String> DEFAULT_WEB_TOOLS = List.of("web_fetch", "fetch_copilot_cli_documentation",
             "github-mcp-server-*", "fetch", "web_search", "web");
 
-    /** The agent step that is open, as written by the engine. Any field may be missing. */
-    public record AgentStep(String agent, Integer stage, String feature) {
+    /**
+     * The agent step that is open, as written by the engine. Any field may be missing. {@code locked} and
+     * {@code unlocked} are never null (empty when absent).
+     */
+    public record AgentStep(String agent, String role, Integer stage, String feature, String work, List<String> locked,
+                            List<String> unlocked) {
+
+        public AgentStep {
+            locked = locked == null ? List.of() : List.copyOf(locked);
+            unlocked = unlocked == null ? List.of() : List.copyOf(unlocked);
+        }
+
+        /** A 1a step: agent, stage and feature only. */
+        public AgentStep(String agent, Integer stage, String feature) {
+            this(agent, null, stage, feature, null, List.of(), List.of());
+        }
+
+        /** True when the step carries any slice 1b field. */
+        public boolean hasRoleFields() {
+            return role != null || work != null || !locked.isEmpty() || !unlocked.isEmpty();
+        }
     }
 
     /** A driver run. */
@@ -89,8 +116,9 @@ public final class GuardState {
                 AgentStep step = null;
                 JsonNode a = r.get("agentStep");
                 if (a != null && a.isObject()) {
-                    step = new AgentStep(text(a, "agent"), a.hasNonNull("stage") ? a.get("stage").asInt() : null,
-                            text(a, "feature"));
+                    step = new AgentStep(text(a, "agent"), text(a, "role"),
+                            a.hasNonNull("stage") ? a.get("stage").asInt() : null, text(a, "feature"), text(a, "work"),
+                            textList(a, "locked"), textList(a, "unlocked"));
                 }
                 run = new Run(text(r, "id"), text(r, "leaseUntil"), step);
             }
@@ -114,6 +142,19 @@ public final class GuardState {
         return v != null && v.isTextual() ? v.asText() : null;
     }
 
+    private static List<String> textList(JsonNode o, String key) {
+        List<String> out = new ArrayList<>();
+        JsonNode v = o.get(key);
+        if (v != null && v.isArray()) {
+            v.forEach(n -> {
+                if (n.isTextual() && !n.asText().isBlank()) {
+                    out.add(n.asText());
+                }
+            });
+        }
+        return out;
+    }
+
     /** Writes the guard file (used by the step engine). {@code run} null means no driver run. */
     public static void write(Path repoRoot, Run run, List<String> webTools) {
         Map<String, Object> o = new LinkedHashMap<>();
@@ -128,9 +169,18 @@ public final class GuardState {
                 r.put("agentStep", null);
             } else {
                 Map<String, Object> a = new LinkedHashMap<>();
-                a.put("agent", run.agentStep().agent());
-                a.put("stage", run.agentStep().stage());
-                a.put("feature", run.agentStep().feature());
+                AgentStep step = run.agentStep();
+                a.put("agent", step.agent());
+                if (step.hasRoleFields()) {
+                    a.put("role", step.role());
+                }
+                a.put("stage", step.stage());
+                a.put("feature", step.feature());
+                if (step.hasRoleFields()) {
+                    a.put("work", step.work());
+                    a.put("locked", step.locked());
+                    a.put("unlocked", step.unlocked());
+                }
                 r.put("agentStep", a);
             }
             o.put("run", r);

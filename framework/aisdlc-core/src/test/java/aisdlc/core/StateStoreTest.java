@@ -47,8 +47,10 @@ class StateStoreTest {
         Path file = repo.resolve(".aisdlc/local/order-status.json");
         String text = Files.readString(file);
         assertThat(text).doesNotContain("\r").endsWith("}\n");
-        List<String> keys = List.of("schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "branches",
-                "skipped", "overrides", "ingest", "contract", "grill", "clarify", "run", "openStep", "history");
+        List<String> keys = List.of("schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase",
+                "quick", "branches", "skipped", "overrides", "ingest", "contract", "grill", "clarify", "phases", "work",
+                "prechecks", "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical",
+                "completedAt", "rebuiltAt", "run", "openStep", "history");
         int last = -1;
         for (String k : keys) {
             int at = text.indexOf("\n  \"" + k + "\"");
@@ -57,7 +59,7 @@ class StateStoreTest {
         }
         FeatureState back = store.read("order-status");
         assertThat(back.feature).isEqualTo("order-status");
-        assertThat(back.schema).isEqualTo(1);
+        assertThat(back.schema).isEqualTo(2);
         assertThat(back.mode).isEqualTo("full");
         assertThat(back.stage).isZero();
         assertThat(back.createdAt).isEqualTo("2026-12-13T10:00:00Z");
@@ -317,7 +319,7 @@ class StateStoreTest {
         Path hash = repo.resolve(".aisdlc/local/order-status.hash");
         String text = Files.readString(file)
                 .replace("\"feature\": \"order-status\"", "\"feature\": \"other\"")
-                .replace("\"schema\": 1", "\"schema\": 7")
+                .replace("\"schema\": 2", "\"schema\": 7")
                 .replace("\"revision\": 1", "\"revision\": 0");
         Files.writeString(file, text);
         Files.writeString(hash, Ids.sha256(file) + "\n");

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "feature": "order-status",
+  "mode": "full",
+  "stage": 5,
+  "revision": 7,
+  "createdAt": "2026-12-01T09:00:00Z",
+  "updatedAt": "2026-12-02T10:30:00Z",
+  "branches": {
+    "plan": "aisdlc/order-status/plan"
+  },
+  "skipped": [
+    {
+      "stage": 2,
+      "reason": "no contract yet",
+      "at": "2026-12-01T09:10:00Z"
+    }
+  ],
+  "overrides": [
+    {
+      "stage": 4,
+      "check": "grill",
+      "reason": "enough answers",
+      "at": "2026-12-02T09:00:00Z"
+    }
+  ],
+  "ingest": {
+    "source": "design.docx",
+    "sha256": "abc123",
+    "at": "2026-12-01T09:05:00Z"
+  },
+  "contract": {
+    "name": "orders-api",
+    "pinnedSha256": "def456",
+    "checkedSha256": "def456"
+  },
+  "grill": {
+    "round": 2,
+    "batch": false,
+    "lastRoundAt": "2026-12-02T09:30:00Z",
+    "asked": ["GQ-001", "GQ-002"]
+  },
+  "clarify": {
+    "attempts": 1
+  },
+  "run": null,
+  "openStep": null,
+  "history": [
+    {
+      "at": "2026-12-01T09:00:00Z",
+      "event": "start",
+      "detail": {
+        "mode": "full"
+      }
+    }
+  ]
+}
