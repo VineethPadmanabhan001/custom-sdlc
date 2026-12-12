@@ -11,30 +11,12 @@ import com.microsoft.copilot.generated.SessionEvent;
 import com.microsoft.copilot.generated.SessionSkillsLoadedEvent;
 import com.microsoft.copilot.generated.SkillInvokedEvent;
 import com.microsoft.copilot.generated.SubagentStartedEvent;
-import com.microsoft.copilot.generated.rpc.SessionCommandsInvokeParams;
-import com.microsoft.copilot.generated.rpc.SessionCommandsListParams;
-import com.microsoft.copilot.generated.rpc.SlashCommandAgentPromptResult;
-import com.microsoft.copilot.generated.rpc.SlashCommandInfo;
-import com.microsoft.copilot.generated.rpc.SlashCommandInvocationResult;
-import com.microsoft.copilot.rpc.CopilotClientMode;
-import com.microsoft.copilot.rpc.CopilotClientOptions;
-import com.microsoft.copilot.rpc.CreateSessionInstructionOptions;
-import com.microsoft.copilot.rpc.CreateSessionOptions;
 import com.microsoft.copilot.rpc.GetAuthStatusResponse;
 import com.microsoft.copilot.rpc.GetStatusResponse;
 import com.microsoft.copilot.rpc.MessageOptions;
 import com.microsoft.copilot.rpc.PermissionHandler;
 import com.microsoft.copilot.rpc.PermissionRequestResult;
 import com.microsoft.copilot.rpc.PingResponse;
-import com.microsoft.copilot.rpc.ResumeSessionOptions;
-import com.microsoft.copilot.rpc.RuntimeConnection;
-import com.microsoft.copilot.rpc.SessionAgentOptions;
-import com.microsoft.copilot.rpc.SessionEventOptions;
-import com.microsoft.copilot.rpc.SessionGitHubOptions;
-import com.microsoft.copilot.rpc.SessionInstructionOptions;
-import com.microsoft.copilot.rpc.SessionPermissionOptions;
-import com.microsoft.copilot.rpc.SessionPluginOptions;
-import com.microsoft.copilot.rpc.SessionSkillOptions;
 
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -157,6 +139,7 @@ public final class SdkProbe {
         Path out = Path.of("out");
         List<Path> plugins = new ArrayList<>();
         String connection = "inprocess";
+        String cliPath;
         boolean approveAll;
         boolean skipPrompts;
         boolean noControl;
@@ -177,6 +160,7 @@ public final class SdkProbe {
                 case "--out" -> a.out = Path.of(argv[++i]);
                 case "--plugin" -> a.plugins.add(Path.of(argv[++i]));
                 case "--connection" -> a.connection = argv[++i];
+                case "--cli-path" -> a.cliPath = argv[++i];
                 case "--model" -> a.model = argv[++i];
                 case "--resume-id" -> a.resumeId = argv[++i];
                 case "--approve-all" -> a.approveAll = true;
@@ -187,6 +171,9 @@ public final class SdkProbe {
         }
         if (a.repo == null) {
             throw new IllegalArgumentException("--repo <scratch repo folder> is required");
+        }
+        if ("installed".equalsIgnoreCase(a.connection) && (a.cliPath == null || a.cliPath.isBlank())) {
+            throw new IllegalArgumentException("--connection installed needs --cli-path <copilot.exe>");
         }
         a.skills = a.skills.toAbsolutePath().normalize();
         a.agents = a.agents.toAbsolutePath().normalize();
@@ -255,7 +242,8 @@ public final class SdkProbe {
             String names = d.skills() == null ? "none" : d.skills().stream()
                     .map(s -> s.name() + "(" + s.source() + ",enabled=" + s.enabled() + ")")
                     .collect(Collectors.joining(", "));
-            return "skills=[" + names + "] warnings=" + d.warnings() + " errors=" + d.errors();
+            JsonNode dj = JSON.valueToTree(d);
+            return "skills=[" + names + "] warnings=" + dj.path("warnings") + " errors=" + dj.path("errors");
         }
         if (ev instanceof SessionCustomAgentsUpdatedEvent e) {
             var d = e.getData();
@@ -290,16 +278,6 @@ public final class SdkProbe {
         };
     }
 
-    static CopilotClient newClient(Args a) {
-        CopilotClientOptions o = new CopilotClientOptions().setMode(CopilotClientMode.CODING_AGENT);
-        if ("stdio".equalsIgnoreCase(a.connection)) {
-            o.setRuntime(RuntimeConnection.forSpawnedStdio());
-        } else {
-            o.setRuntime(RuntimeConnection.forInProcess());
-        }
-        return new CopilotClient(o);
-    }
-
     static void stopClient(CopilotClient c, String what) {
         try {
             await(c.stop(), 60);
@@ -311,25 +289,6 @@ public final class SdkProbe {
 
     static List<String> dirs(Path p) {
         return List.of(p.toString());
-    }
-
-    static CreateSessionOptions createOptions(Args a, Turn t, String model) {
-        CreateSessionOptions o = new CreateSessionOptions()
-                .setWorkingDirectory(a.repo.toString())
-                .setPermissions(new SessionPermissionOptions().setOnRequest(permissions(a)))
-                .setGitHub(new SessionGitHubOptions().setTelemetryEnabled(false))
-                .setSkills(new SessionSkillOptions().setDirectories(dirs(a.skills)))
-                .setAgents(new SessionAgentOptions().setDirectories(dirs(a.agents)))
-                .setInstructions(new CreateSessionInstructionOptions().setDirectories(dirs(a.instructions)))
-                .setEvents(new SessionEventOptions().setOnEvent(ev -> onEvent(t, ev)));
-        if (model != null) {
-            o.setModel(model);
-        }
-        if (!a.plugins.isEmpty()) {
-            o.setPlugins(new SessionPluginOptions()
-                    .setDirectories(a.plugins.stream().map(Path::toString).collect(Collectors.toList())));
-        }
-        return o;
     }
 
     /** Names (and a few fields) of the skills the session reports. */
@@ -352,7 +311,7 @@ public final class SdkProbe {
             if (arr.size() == 0) {
                 note("skills.list returned no skills");
             }
-            var diag = await(s.getRpc().skills.getDiagnostics(), 60);
+            Object diag = SdkAdapter.skillsDiagnostics(s);
             note("skills diagnostics: " + json(diag, 400));
         } catch (Throwable t) {
             failure("skills.list", t);
@@ -509,7 +468,11 @@ public final class SdkProbe {
     // ------------------------------------------------------------------ step 1: where is the engine
     static String classifier = "win32-x64";
 
-    static void stepEngine() {
+    static void stepEngine(Args a) {
+        if ("installed".equalsIgnoreCase(a.connection)) {
+            stepInstalledCli(a);
+            return;
+        }
         section("STEP 1: where the SDK finds the engine (before the client starts)");
         ClassLoader cl = CopilotClient.class.getClassLoader();
         note("SDK class loader: " + cl);
@@ -548,7 +511,7 @@ public final class SdkProbe {
             Path p = Path.of(cli);
             note("COPILOT_CLI_PATH is set. file exists=" + Files.isRegularFile(p) + " | runtime.node beside it="
                     + Files.isRegularFile(p.toAbsolutePath().getParent().resolve("runtime.node")));
-            note("(the SDK wants COPILOT_CLI_PATH to be the copilot.exe FILE, with runtime.node in the same folder)");
+            note("(the SDK wants COPILOT_CLI_PATH to be an existing non-empty FILE with runtime.node in the same folder: copilot.exe in older engines, copilot-runtime.exe in 2.0.12)");
         }
 
         if (loader == null) {
@@ -571,11 +534,19 @@ public final class SdkProbe {
         try {
             Object r = loader.getMethod("resolveEntrypoint").invoke(null);
             entry = (Path) r;
-            note("NativeRuntimeLoader.resolveEntrypoint() -> " + entry + " (the copilot.exe the engine starts as its embedded host)");
+            note("NativeRuntimeLoader.resolveEntrypoint() -> " + entry + " (the executable the in-process engine starts as its embedded host)");
         } catch (InvocationTargetException e) {
-            failure("NativeRuntimeLoader.resolveEntrypoint()", e.getCause() == null ? e : e.getCause());
+            note("NativeRuntimeLoader.resolveEntrypoint() found no copilot.exe: " + (e.getCause() == null ? e : e.getCause()).getMessage() + " (fine for engine 2.0.12, which has none; in-process start needs it only when COPILOT_CLI_PATH is set)");
         } catch (Throwable t) {
-            failure("NativeRuntimeLoader.resolveEntrypoint()", t);
+            note("NativeRuntimeLoader.resolveEntrypoint() not callable: " + t);
+        }
+        try {
+            Object r = loader.getMethod("resolveRuntimeWrapper").invoke(null);
+            note("NativeRuntimeLoader.resolveRuntimeWrapper() -> " + r + " (the executable the SDK would spawn for --connection stdio)");
+        } catch (InvocationTargetException e) {
+            note("resolveRuntimeWrapper failed: " + (e.getCause() == null ? e : e.getCause()));
+        } catch (Throwable t) {
+            note("resolveRuntimeWrapper not callable: " + t);
         }
         try {
             Object r = loader.getMethod("findRuntimeOnPath").invoke(null);
@@ -586,10 +557,179 @@ public final class SdkProbe {
         if (runtimeNode != null) {
             listTree("engine folder", runtimeNode.getParent(), 3);
         }
-        if (runtimeNode != null && Files.isRegularFile(runtimeNode) && entry != null && Files.isRegularFile(entry)) {
-            result("1a engine found", "PASS", "runtime.node and copilot.exe are on disk (" + runtimeNode.getParent() + ")");
+        if (runtimeNode != null && Files.isRegularFile(runtimeNode)) {
+            result("1a engine found", "PASS", "runtime.node is on disk (" + runtimeNode.getParent() + ")"
+                    + (entry == null ? "; no copilot.exe, which engine 2.0.12 does not carry" : "; copilot.exe present"));
         } else {
-            result("1a engine found", "FAIL", "runtime.node or copilot.exe missing; see errors above");
+            result("1a engine found", "FAIL", "runtime.node missing; see errors above");
+        }
+    }
+
+    // ------------------------------------------------------------------ mode D: the installed CLI
+    static void stepInstalledCli(Args a) {
+        section("STEP 1: the installed Copilot CLI (mode D: no engine JAR is used)");
+        note("SDK flavour: " + SdkAdapter.FLAVOR);
+        note("SDK class loader: " + CopilotClient.class.getClassLoader());
+        try {
+            note("SDK loaded from: " + CopilotClient.class.getProtectionDomain().getCodeSource().getLocation());
+        } catch (Throwable t) {
+            note("SDK location unknown: " + t);
+        }
+        note("class path has an engine JAR: " + System.getProperty("java.class.path", "").contains("copilot-sdk-runtime")
+                + " (must be false in mode D)");
+        Path cli = Path.of(a.cliPath);
+        note("CLI path: " + cli + " | is a file=" + Files.isRegularFile(cli));
+        if (!Files.isRegularFile(cli)) {
+            result("1a engine found", "FAIL", "the installed CLI path is not a file");
+            return;
+        }
+        String name = cli.getFileName().toString().toLowerCase();
+        if (!name.endsWith(".exe")) {
+            note("NOTE: this is not an .exe (" + name + "). The SDK starts the path directly. A .cmd or .ps1 shim may not start;"
+                    + " a .js file is run with node. If start fails here, try the real copilot.exe or the .js file the shim calls.");
+        }
+        String version = runForOutput(a, 30, a.cliPath, "--version");
+        note("`copilot --version` says: " + cut(version, 200));
+        result("1a engine found", "PASS", "installed CLI present; reports: " + cut(version, 80));
+        rawProtocol(a);
+    }
+
+    static String lastCliProtocol = "unknown";
+    static String gConnection = "";
+
+    /** Runs a command, returns its combined output (or an error text). Does not start Copilot sessions. */
+    static String runForOutput(Args a, int seconds, String... command) {
+        try {
+            List<String> cmd = new ArrayList<>(List.of(command));
+            if (command[0].toLowerCase().endsWith(".cmd") || command[0].toLowerCase().endsWith(".bat")) {
+                cmd.add(0, "/c");
+                cmd.add(0, "cmd");
+            } else if (command[0].toLowerCase().endsWith(".js")) {
+                cmd.add(0, "node");
+            }
+            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            Thread reader = null;
+            StringBuilder sb = new StringBuilder();
+            reader = new Thread(() -> {
+                try (InputStream in = p.getInputStream()) {
+                    sb.append(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                } catch (Throwable ignored) {
+                    // process ended
+                }
+            });
+            reader.setDaemon(true);
+            reader.start();
+            if (!p.waitFor(seconds, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return "(timed out after " + seconds + " s) " + sb;
+            }
+            reader.join(2000);
+            return sb.toString().trim();
+        } catch (Throwable t) {
+            return "(could not run: " + t + ")";
+        }
+    }
+
+    /**
+     * Independent of the SDK: start the installed CLI the way the SDK does (--server --stdio), send one JSON-RPC
+     * "ping" with Content-Length framing, and read the protocol version out of the answer. This works even when the
+     * SDK would refuse to connect, so the number is always printed.
+     */
+    static void rawProtocol(Args a) {
+        log("  -- raw protocol check: start the CLI with --server --no-auto-update --stdio and send one ping (no model call)");
+        Process p = null;
+        try {
+            List<String> cmd = new ArrayList<>();
+            String lower = a.cliPath.toLowerCase();
+            if (lower.endsWith(".cmd") || lower.endsWith(".bat")) {
+                cmd.add("cmd");
+                cmd.add("/c");
+            } else if (lower.endsWith(".js")) {
+                cmd.add("node");
+            }
+            cmd.add(a.cliPath);
+            cmd.addAll(List.of("--server", "--no-auto-update", "--stdio"));
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(a.repo.toFile());
+            p = pb.start();
+            final Process proc = p;
+            StringBuilder err = new StringBuilder();
+            Thread errReader = new Thread(() -> {
+                try (InputStream in = proc.getErrorStream()) {
+                    err.append(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                } catch (Throwable ignored) {
+                    // ended
+                }
+            });
+            errReader.setDaemon(true);
+            errReader.start();
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"message\":\"probe\"}}";
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            var os = p.getOutputStream();
+            os.write(("Content-Length: " + bytes.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            os.write(bytes);
+            os.flush();
+            var future = CompletableFuture.supplyAsync(() -> readFrame(proc.getInputStream()));
+            String reply;
+            try {
+                reply = future.get(30, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException te) {
+                reply = null;
+            }
+            if (reply == null) {
+                note("no answer to ping within 30 s. stderr so far: " + cut(err.toString(), 400));
+                lastCliProtocol = "unknown (no answer)";
+            } else {
+                note("ping answer: " + cut(reply, 400));
+                JsonNode n = JSON.readTree(reply);
+                JsonNode v = n.path("result").path("protocolVersion");
+                if (v.isMissingNode() || v.isNull()) {
+                    lastCliProtocol = "not reported" + (n.has("error") ? " (error: " + n.path("error").path("message").asText() + ")" : "");
+                } else {
+                    lastCliProtocol = v.asText();
+                }
+            }
+        } catch (Throwable t) {
+            failure("raw protocol check", t);
+            lastCliProtocol = "unknown (" + t.getClass().getSimpleName() + ")";
+        } finally {
+            if (p != null) {
+                p.descendants().forEach(ProcessHandle::destroyForcibly);
+                p.destroyForcibly();
+            }
+        }
+        result("1x CLI protocol version", "INFO", "the installed CLI reports protocol version: " + lastCliProtocol
+                + " (SDK 2.0.12 accepts 4 only; legacy SDK 1.0.34 accepts 2 to 3)");
+    }
+
+    /** Reads one Content-Length framed message; returns its body or null. */
+    static String readFrame(InputStream in) {
+        try {
+            int length = -1;
+            StringBuilder line = new StringBuilder();
+            while (true) {
+                int c = in.read();
+                if (c < 0) {
+                    return null;
+                }
+                if (c == '\n') {
+                    String l = line.toString().trim();
+                    line.setLength(0);
+                    if (l.isEmpty()) {
+                        if (length >= 0) {
+                            break;
+                        }
+                    } else if (l.toLowerCase().startsWith("content-length:")) {
+                        length = Integer.parseInt(l.substring(15).trim());
+                    }
+                } else {
+                    line.append((char) c);
+                }
+            }
+            byte[] buf = in.readNBytes(length);
+            return new String(buf, StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return null;
         }
     }
 
@@ -664,7 +804,7 @@ public final class SdkProbe {
     // ------------------------------------------------------------------ step 2: start, protocol, auth, models
     static CopilotClient stepStart(Args a) {
         section("STEP 2: start the client (telemetry off), protocol check");
-        CopilotClient client = newClient(a);
+        CopilotClient client = SdkAdapter.newClient(a);
         try {
             long t0 = System.currentTimeMillis();
             await(client.start(), 180);
@@ -672,9 +812,23 @@ public final class SdkProbe {
                     + " (this includes the SDK's protocol-version check)");
         } catch (Throwable t) {
             failure("client.start()", t);
-            String msg = String.valueOf(t.getMessage()) + (t.getCause() == null ? "" : " " + t.getCause().getMessage());
+            StringBuilder all = new StringBuilder();
+            for (Throwable c = t; c != null; c = c.getCause()) {
+                all.append(c.getMessage()).append(' ');
+            }
+            String msg = all.toString();
+            var reported = java.util.regex.Pattern.compile("server reports version (\\d+)").matcher(msg);
+            var range = java.util.regex.Pattern.compile("supports versions (\\d+)-(\\d+)").matcher(msg);
             if (msg.contains("protocol version mismatch")) {
-                result("1b client starts", "FAIL", "protocol mismatch: SDK and engine versions do not match. Set copilot.version so both are the same");
+                String got = reported.find() ? reported.group(1) : "not reported by the server";
+                String want = range.find() ? range.group(1) + " to " + range.group(2) : "unknown";
+                lastCliProtocol = got;
+                note("PROTOCOL: the server reports version " + got + "; this SDK accepts " + want);
+                result("1b client starts", "FAIL", "protocol mismatch: server reports " + got + ", SDK accepts " + want
+                        + ("installed".equalsIgnoreCase(a.connection)
+                        ? ". Try the other SDK (-Sdk legacy) or the SDK's own engine (modes A, B, C)"
+                        : ". Set copilot.version so SDK and engine match"));
+                result("1x CLI protocol version", "INFO", "server reports protocol " + got + "; SDK accepts " + want);
             } else {
                 result("1b client starts", "FAIL", "start failed. If the error says access denied, blocked, or cannot load a DLL, suspect application control (Q-019)");
             }
@@ -687,6 +841,8 @@ public final class SdkProbe {
             note("host diagnostics: " + json(st.getHostDiagnostics(), 400));
             PingResponse ping = await(client.ping("probe"), 30);
             note("ping: " + json(ping, 200));
+            lastCliProtocol = String.valueOf(st.getProtocolVersion());
+            result("1x CLI protocol version", "INFO", "the runtime reports protocol " + st.getProtocolVersion() + " and version " + st.getVersion());
             result("1b client starts", "PASS", "started; protocol check passed (engine " + st.getVersion() + ", protocol "
                     + st.getProtocolVersion() + ")");
         } catch (Throwable t) {
@@ -730,12 +886,12 @@ public final class SdkProbe {
     static void doModels(CopilotClient client, Args a) {
         section("STEP 4: listModels (check 2, SDK half)");
         try {
-            var models = await(client.listModels(), 90);
+            List<String[]> models = SdkAdapter.models(client);
             List<String> ids = new ArrayList<>();
             note(models.size() + " models:");
-            for (var m : models) {
-                ids.add(m.id());
-                note("   " + m.id() + " | name=" + m.name() + " | vendor=" + m.vendor() + " | policy=" + json(m.policy(), 80));
+            for (String[] m : models) {
+                ids.add(m[0]);
+                note("   " + m[0] + " | name=" + m[1] + " | vendor=" + m[2] + " | policy=" + m[3]);
             }
             List<String> missing = new ArrayList<>();
             for (String w : WANT_MODELS) {
@@ -777,7 +933,7 @@ public final class SdkProbe {
         skillTurn = t;
         CopilotSession s = null;
         try {
-            s = await(client.createSession(createOptions(a, t, chosenModel)), 120);
+            s = SdkAdapter.create(client, a, t, chosenModel, null);
             t.sessionId = s.getSessionId();
             skillSessionId = t.sessionId;
             note("session id: " + skillSessionId + "   (use it with -ResumeId in run-probe.ps1 for a resume in a fresh JVM)");
@@ -877,30 +1033,10 @@ public final class SdkProbe {
                 break;
         }
         try {
-            var list = await(s.getRpc().commands.list(
-                    SessionCommandsListParams.builder().includeBuiltins(false).includeSkills(true).build()), 30);
-            String name = null;
-            if (list != null && list.commands() != null) {
-                for (SlashCommandInfo c : list.commands()) {
-                    note("command: " + c.name() + " | skillName=" + c.skillName() + " | plugin=" + c.pluginName()
-                            + " | source=" + c.source() + " | kind=" + c.kind());
-                    if (name == null && (SKILL.equals(c.skillName()) || SKILL.equals(c.name())
-                            || (c.name() != null && c.name().endsWith(":" + SKILL)))) {
-                        name = c.name();
-                    }
-                }
-            }
-            if (name == null) {
-                note("commands.list has no command for skill " + SKILL + "; trying the plain name anyway");
-                name = SKILL;
-            }
-            log("  INVOKE (" + t.label + "): session.commands.invoke(name=" + name + ")");
             t.texts.clear();
-            SlashCommandInvocationResult r = await(
-                    s.getRpc().commands.invoke(SessionCommandsInvokeParams.builder().name(name).input("").build()), 60);
-            note("commands.invoke result: kind=" + (r == null ? "null" : r.getKind()) + " " + json(r, 300));
-            if (r instanceof SlashCommandAgentPromptResult ap && ap.getPrompt() != null) {
-                return send(s, t, ap.getPrompt());
+            String prompt = SdkAdapter.skillPrompt(s, t, SKILL);
+            if (prompt != null) {
+                return send(s, t, prompt);
             }
             // Another result kind: the runtime may already have run the skill; wait briefly for a reply.
             for (int i = 0; i < 120 && t.texts.isEmpty(); i++) {
@@ -920,7 +1056,7 @@ public final class SdkProbe {
         Turn t = new Turn("skill-" + form);
         CopilotSession s = null;
         try {
-            s = await(client.createSession(createOptions(a, t, chosenModel)), 120);
+            s = SdkAdapter.create(client, a, t, chosenModel, null);
             t.sessionId = s.getSessionId();
             String reply = runSkillForm(s, t, form);
             note("skill form " + form + ": skill events " + t.skillsInvoked);
@@ -1011,13 +1147,9 @@ public final class SdkProbe {
     static String runAgent(CopilotClient client, Args a, String agent, boolean asSelected) {
         String label = (asSelected ? "selected-" : "subagent-") + agent;
         Turn t = new Turn(label);
-        CreateSessionOptions o = createOptions(a, t, chosenModel);
-        if (asSelected) {
-            o.getAgents().setSelected(agent);
-        }
         CopilotSession s = null;
         try {
-            s = await(client.createSession(o), 120);
+            s = SdkAdapter.create(client, a, t, chosenModel, asSelected ? agent : null);
             t.sessionId = s.getSessionId();
             note(label + ": session " + t.sessionId);
             try {
@@ -1047,28 +1179,14 @@ public final class SdkProbe {
     // ------------------------------------------------------------------ step 7: cold resume
     static boolean[] resumeOutcome(String label, Args a, String id, boolean supply) {
         boolean[] out = new boolean[]{false, false, false, false}; // started, skill listed, agent listed, skill works
-        CopilotClient c = newClient(a);
+        CopilotClient c = SdkAdapter.newClient(a);
         Turn t = new Turn(label);
         CopilotSession s = null;
         try {
             await(c.start(), 180);
             out[0] = true;
-            ResumeSessionOptions r = new ResumeSessionOptions()
-                    .setPermissions(new SessionPermissionOptions().setOnRequest(permissions(a)))
-                    .setGitHub(new SessionGitHubOptions().setTelemetryEnabled(false))
-                    .setEvents(new SessionEventOptions().setOnEvent(ev -> onEvent(t, ev)));
-            if (supply) {
-                r.setWorkingDirectory(a.repo.toString())
-                        .setSkills(new SessionSkillOptions().setDirectories(dirs(a.skills)))
-                        .setAgents(new SessionAgentOptions().setDirectories(dirs(a.agents)))
-                        .setInstructions(new SessionInstructionOptions().setDirectories(dirs(a.instructions)));
-                if (!a.plugins.isEmpty()) {
-                    r.setPlugins(new SessionPluginOptions()
-                            .setDirectories(a.plugins.stream().map(Path::toString).collect(Collectors.toList())));
-                }
-            }
             note(label + ": resuming " + id + (supply ? " WITH folders and working directory" : " WITHOUT folders (only the permission handler and telemetry off)"));
-            s = await(c.resumeSession(id, r), 120);
+            s = SdkAdapter.resume(c, a, t, id, supply);
             out[1] = hasName(listSkills(s), SKILL);
             out[2] = hasName(listAgents(s), AGENT);
             note(label + ": skill listed=" + out[1] + " | agent listed=" + out[2]);
@@ -1143,6 +1261,7 @@ public final class SdkProbe {
         log("           1d model turn: " + statusOf("1d model turn")
                 + " (a real turn through the proxy and CA; run again with and without the proxy and CA settings)");
         log("           Not covered here: the mirror serving the engine JAR (see run-probe.ps1 -Mode Fetch)");
+        log("           SDK flavour: " + SdkAdapter.FLAVOR + " | connection: " + gConnection + " | protocol version the runtime reported: " + lastCliProtocol);
         log("  CHECK 2  SDK listModels has the three IDs ........................................ " + statusOf("2 model IDs (SDK listModels)"));
         log("  CHECK 4  SDK half: agent echoes the repo marker ................................... "
                 + (statusOf("4 selected agent echoes marker").equals("PASS") || statusOf("4 subagent echoes marker").equals("PASS")
@@ -1160,8 +1279,8 @@ public final class SdkProbe {
         } catch (Throwable t) {
             System.err.println("Argument error: " + t.getMessage());
             System.err.println("Usage: --repo <scratch repo> [--mode A|B|C] [--skills <dir>] [--agents <dir>] [--instructions <dir>]"
-                    + " [--plugin <dir>] [--out <dir>] [--connection inprocess|stdio] [--model <id>] [--resume-id <id>]"
-                    + " [--approve-all] [--skip-prompts] [--no-control]");
+                    + " [--plugin <dir>] [--out <dir>] [--connection inprocess|stdio|installed] [--model <id>] [--resume-id <id>]"
+                    + " [--cli-path <copilot.exe>] [--approve-all] [--skip-prompts] [--no-control]");
             System.exit(2);
             return;
         }
@@ -1174,11 +1293,12 @@ public final class SdkProbe {
         } catch (Throwable t) {
             System.err.println("Could not open the output file: " + t);
         }
-        log("SDK probe started " + LocalDateTime.now());
+        gConnection = a.connection;
+        log("SDK probe started " + LocalDateTime.now() + " | SDK flavour: " + SdkAdapter.FLAVOR + " | connection: " + a.connection);
         CopilotClient client = null;
         try {
             stepEnvironment(a);
-            stepEngine();
+            stepEngine(a);
             client = stepStart(a);
             if (client != null) {
                 doAuth(client);

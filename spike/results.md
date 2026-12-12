@@ -13,8 +13,9 @@ Fill this in by hand on the VDI. Write **pass**, **fail**, **partial** or **skip
 | Maven version (`mvn -version`) | |
 | PowerShell version and language mode (from the hook log in check 7) | |
 | Execution policy (`Get-ExecutionPolicy -List`, the effective one) | |
-| Copilot SDK version on the mirror (`com.microsoft:copilot-sdk`) | |
-| Engine version on the mirror (`com.microsoft:copilot-sdk-runtime`, `win32-x64`) | |
+| Copilot SDK version on the mirror (`com.microsoft:copilot-sdk`), or "not served" | |
+| Is `com.github:copilot-sdk-java` 1.0.34 on the mirror? | |
+| Engine version on the mirror (`com.microsoft:copilot-sdk-runtime`, `win32-x64`); only if the last fallback is needed | |
 | Spring Boot 4 version on the mirror | |
 | `swagger-request-validator` version on the mirror | |
 | Apache POI version on the mirror | |
@@ -23,12 +24,12 @@ Fill this in by hand on the VDI. Write **pass**, **fail**, **partial** or **skip
 
 | # | Check | Result | Note (what happened; which fallback applies) |
 |---|---|---|---|
-| 1a | SDK starts with the engine JAR on the class path (mode A) | | |
-| 1b | SDK starts through `PropertiesLauncher` with `-Dloader.path` (mode B) | | |
-| 1c | SDK starts with `COPILOT_CLI_PATH` at an unpacked engine (mode C) | | |
-| 1d | Application control allows the unpacked engine files in the user profile (Q-019) | | |
-| 1e | The SDK reuses the CLI's sign-in | | |
-| 1f | The SDK works through the proxy and the custom CA (Q-018) | | |
+| 1a | `com.microsoft:copilot-sdk` drives the installed CLI (mode D): the protocol check passes | | |
+| 1b | The protocol version CLI 1.0.96 reports (write the number) | | |
+| 1c | If 1a failed, or the mirror lacks that SDK: `com.github:copilot-sdk-java` 1.0.34 drives the installed CLI (mode D, legacy) | | |
+| 1d | The SDK reuses the CLI's sign-in | | |
+| 1e | The SDK works through the proxy and the custom CA (Q-018) | | |
+| 1f | Only if 1a and 1c both failed: the SDK's own engine from the mirror (modes A, B, C), and whether application control allows its files (Q-019) | | |
 | 2a | CLI 1.0.96 accepts `claude-opus-5.5`, `claude-sonnet-5.5`, `claude-haiku-5.5` | | |
 | 2b | The SDK's `listModels` lists the same IDs | | |
 | 3a | The CLI honours a plugin agent's `model` when a skill hands work to it as a subagent | | |

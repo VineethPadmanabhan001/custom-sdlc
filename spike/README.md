@@ -40,7 +40,7 @@ Some checks need others first. Run them in this order:
 
 | # | Check (short) | Folder |
 |---|---|---|
-| 1 | The Copilot Java SDK starts on the VDI: engine from the mirror, `PropertiesLauncher` with `loader.path`, `COPILOT_CLI_PATH`, sign-in, proxy and CA | `sdk-probe/` |
+| 1 | The UI's SDK drives the installed CLI (D-053): `com.microsoft:copilot-sdk` first, `com.github:copilot-sdk-java` 1.0.34 if that fails; sign-in, proxy and CA. The SDK's own engine only as the last fallback | `sdk-probe/` |
 | 2 | The three model IDs work in the CLI and in the SDK's `listModels` | `cli/`, `sdk-probe/` |
 | 3 | The CLI honours a plugin agent's `model`, as a subagent and with `--agent` | `cli/` |
 | 4 | `include-custom-instructions` gives a subagent the repo's instructions | `cli/`, `sdk-probe/` |

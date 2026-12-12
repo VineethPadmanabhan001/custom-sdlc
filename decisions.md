@@ -475,4 +475,14 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `com.github:copilot-sdk-java` 1.0.34 accepts protocols 2 to 3.
   - Which one CLI 1.0.96 accepts is unknown; spike item 1 records it. The lead's guess: 1.0.96 (about October 2026) speaks 3, so 1.0.34 would be the one that works. This is an inference only.
 - **Q-011 note:** the archived `github/copilot-sdk-java` repo has no licence file, but the published `com.github:copilot-sdk-java` POM declares MIT.
-- D-038, Q-019 and Q-037 now apply only with the `mirror` fallback. Q-035 is partly settled.
+- D-038, Q-019 and Q-037 now apply only with the `mirror` fallback. Q-035 is partly settled.- **SDK probe updated for D-053** (2026-12-13):
+  - **Mode D** starts the installed CLI.
+  - **`-Sdk legacy`** builds against `com.github:copilot-sdk-java` 1.0.34. The probe's SDK calls sit in one adapter class per SDK, the shape DD-16 now asks of the UI.
+  - **The protocol version** the CLI reports is shown three ways: a raw `ping` to `copilot --server --stdio`, the parsed mismatch message, and the summary line.
+  - **Mode C** now accepts `copilot-runtime.exe`, because the 2.0.12 engine has no `copilot.exe`.
+  - **Both variants compile** here: 2.0.12 and 1.0.34. Nothing was run.
+- **Not confirmed until the VDI:**
+  - the protocol number CLI 1.0.96 reports;
+  - whether 1.0.96 has every server method the probe calls (a missing one is printed by name);
+  - how 1.0.34 behaves at run time;
+  - whether `-Dloader.path` takes a folder in Spring Boot 4 (the last fallback only).

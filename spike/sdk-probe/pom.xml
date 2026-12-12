@@ -4,10 +4,17 @@
   No Spring framework code. Spring Boot's Maven plugin is used only to pack the jar
   in the ZIP layout, which starts through PropertiesLauncher. That lets mode B run
       java -Dloader.path=<folder with the engine JAR> -jar target/sdk-probe.jar
-  with the engine JAR NOT inside the fat jar (design.md DD-16, option B).
+  with the engine JAR NOT inside the fat jar (design.md DD-16, old option B).
 
-  Build:      mvn -q package                 (engine not included: modes B and C)
-              mvn -q -P with-engine package  (engine JAR as a normal dependency: mode A)
+  Two SDKs can be used. The sources are generated into target/gen-src at build time:
+    default            com.microsoft:copilot-sdk   (package com.microsoft.copilot, protocol 4 only in 2.0.12)
+    -Dsdk=legacy       com.github:copilot-sdk-java (package com.github.copilot, protocol 2 to 3 in 1.0.34)
+  The shared code is src/probe/common/probe/SdkProbe.java. Its com.microsoft.copilot text is renamed for the legacy build.
+  The few calls that differ live in src/probe/sdk-v2/probe/SdkAdapter.java and src/probe/sdk-legacy/probe/SdkAdapter.java.
+
+  Build:  mvn -B -q package                         current SDK, no engine in the jar (modes B, C, D)
+          mvn -B -q -P with-engine package          current SDK, engine JAR as a normal dependency (mode A)
+          mvn -B -q -Dsdk=legacy package            legacy SDK (mode D only: there is no legacy engine JAR)
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -26,33 +33,72 @@
 
     <!--
       SET THIS to the version of com.microsoft:copilot-sdk that the internal mirror serves.
-      The engine (com.microsoft:copilot-sdk-runtime, classifier win32-x64) MUST be the same
+      For modes A, B and C the engine (com.microsoft:copilot-sdk-runtime, classifier win32-x64) MUST be the same
       version: the SDK checks a protocol number against the engine and fails on a mismatch.
       Override on the command line with -Dcopilot.version=x.y.z (run-probe.ps1 -Version does this).
-      The checkout of the SDK source that this probe was written against is a 2.0.x preview;
-      its Java README still shows 1.0.28. If the compile fails on a method name, the mirror's
-      version has a different API: note the error in the results.
     -->
     <copilot.version>2.0.12</copilot.version>
+
+    <!-- SET THIS to the version of com.github:copilot-sdk-java that the mirror serves (used with -Dsdk=legacy). -->
+    <copilot.legacy.version>1.0.34</copilot.legacy.version>
 
     <!--
       SET THIS to a Spring Boot 4.x release of spring-boot-maven-plugin that the mirror serves.
       The plugin is used only for the repackage goal with the ZIP layout.
     -->
     <spring-boot.plugin.version>4.0.7</spring-boot.plugin.version>
+
+    <!-- Generated sources: see the comment at the top. -->
+    <probe.gen.src>${project.build.directory}/gen-src</probe.gen.src>
   </properties>
 
-  <dependencies>
-    <!-- The SDK. JNA and Jackson come with it. The engine is NOT included here. -->
-    <dependency>
-      <groupId>com.microsoft</groupId>
-      <artifactId>copilot-sdk</artifactId>
-      <version>${copilot.version}</version>
-    </dependency>
-  </dependencies>
-
   <profiles>
-    <!-- Mode A: the engine JAR is an ordinary dependency, so it is on the class path. Off by default. -->
+    <!-- The current SDK. Active unless -Dsdk=legacy is given. -->
+    <profile>
+      <id>current-sdk</id>
+      <activation>
+        <property>
+          <name>sdk</name>
+          <value>!legacy</value>
+        </property>
+      </activation>
+      <properties>
+        <probe.adapter.dir>src/probe/sdk-v2</probe.adapter.dir>
+        <probe.sdk.package>com.microsoft.copilot</probe.sdk.package>
+      </properties>
+      <dependencies>
+        <!-- The SDK. JNA and Jackson come with it. The engine is NOT included here. -->
+        <dependency>
+          <groupId>com.microsoft</groupId>
+          <artifactId>copilot-sdk</artifactId>
+          <version>${copilot.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+
+    <!-- The legacy SDK, for mode D (the installed CLI) when the CLI speaks protocol 2 or 3. -->
+    <profile>
+      <id>legacy-sdk</id>
+      <activation>
+        <property>
+          <name>sdk</name>
+          <value>legacy</value>
+        </property>
+      </activation>
+      <properties>
+        <probe.adapter.dir>src/probe/sdk-legacy</probe.adapter.dir>
+        <probe.sdk.package>com.github.copilot</probe.sdk.package>
+      </properties>
+      <dependencies>
+        <dependency>
+          <groupId>com.github</groupId>
+          <artifactId>copilot-sdk-java</artifactId>
+          <version>${copilot.legacy.version}</version>
+        </dependency>
+      </dependencies>
+    </profile>
+
+    <!-- Mode A: the engine JAR is an ordinary dependency, so it is on the class path. Off by default. Current SDK only. -->
     <profile>
       <id>with-engine</id>
       <dependencies>
@@ -69,7 +115,35 @@
 
   <build>
     <finalName>sdk-probe</finalName>
+    <sourceDirectory>${probe.gen.src}</sourceDirectory>
     <plugins>
+      <!-- Builds target/gen-src: the shared source (package renamed for the SDK in use) plus the matching adapter. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>gen-src</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <delete dir="${probe.gen.src}"/>
+                <mkdir dir="${probe.gen.src}/probe"/>
+                <copy todir="${probe.gen.src}/probe">
+                  <fileset dir="${basedir}/src/probe/common/probe" includes="*.java"/>
+                  <fileset dir="${basedir}/${probe.adapter.dir}/probe" includes="*.java"/>
+                </copy>
+                <replace dir="${probe.gen.src}/probe" includes="SdkProbe.java"
+                         token="com.microsoft.copilot" value="${probe.sdk.package}"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

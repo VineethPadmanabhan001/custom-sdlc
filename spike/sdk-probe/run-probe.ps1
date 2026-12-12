@@ -5,20 +5,28 @@
 #   A      Engine JAR on the normal class path (Maven profile with-engine). Runs with java -cp.
 #   B      The real UI shape: PropertiesLauncher, java -Dloader.path=<engine folder> -jar target\sdk-probe.jar.
 #          The engine JAR is NOT inside the fat jar.
-#   C      Installed engine: the JAR is unpacked to .\engine-unpacked and COPILOT_CLI_PATH points at its copilot.exe.
+#   C      Unpacked engine: the JAR is unpacked to .\engine-unpacked and COPILOT_CLI_PATH points at a file in it
+#          (copilot.exe if the JAR has one, else copilot-runtime.exe). Add -Connection stdio to spawn that file.
+#   D      The developer's INSTALLED Copilot CLI: the SDK spawns the installed copilot.exe (found with Get-Command,
+#          or -CliPath) over stdio. No engine JAR is used. Add -Sdk legacy to build against com.github:copilot-sdk-java.
+#          Order of use: D with the current SDK, then D with -Sdk legacy, then A, B, C as the last fallback.
 #
 # Examples (run from the spike\sdk-probe folder):
 #   .\run-probe.ps1 -Mode Fetch
 #   .\run-probe.ps1 -Mode A -Repo C:\spike\repo-a -SkipPrompts      # no model calls, no credits
 #   .\run-probe.ps1 -Mode B -Repo C:\spike\repo-a
 #   .\run-probe.ps1 -Mode C -Repo C:\spike\repo-a
+#   .\run-probe.ps1 -Mode D -Repo C:\spike\repo-a -SkipPrompts       # the installed CLI, current SDK, no credits
+#   .\run-probe.ps1 -Mode D -Repo C:\spike\repo-a -Sdk legacy        # the installed CLI, legacy SDK
 #   .\run-probe.ps1 -Mode B -Repo C:\spike\repo-a -ClearProxyVars    # a run without proxy and CA settings
 #
 # What this script changes: files under this folder (target, engine, engine-unpacked, out) and, for the
 # life of the java process only, some environment variables. Nothing is installed.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('Fetch', 'A', 'B', 'C')][string]$Mode,
+    [Parameter(Mandatory = $true)][ValidateSet('Fetch', 'A', 'B', 'C', 'D')][string]$Mode,
+    [ValidateSet('current', 'legacy')][string]$Sdk = 'current',
+    [string]$CliPath = '',
     [string]$Version = '',
     [string]$Repo = '',
     [string]$Skills = '..\cli\plugin\skills',
@@ -89,7 +97,7 @@ function Invoke-Fetch {
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     $artifact = 'com.microsoft:copilot-sdk-runtime:' + $ver + ':jar:win32-x64'
     Write-Host ('mvn dependency:copy -Dartifact=' + $artifact + ' -DoutputDirectory=' + $outDir)
-    & mvn dependency:copy ("-Dartifact=" + $artifact) ("-DoutputDirectory=" + $outDir) | Out-Host
+    & mvn -B dependency:copy ("-Dartifact=" + $artifact) ("-DoutputDirectory=" + $outDir) | Out-Host
     if ($LASTEXITCODE -ne 0) {
         throw ('mvn dependency:copy failed (exit ' + $LASTEXITCODE + '). If the log says "Could not find artifact", the mirror does not serve the engine JAR at version ' + $ver + ' with classifier win32-x64. Write that down: it is the answer to check 1, first bullet.')
     }
@@ -120,18 +128,25 @@ function Invoke-Unpack($jar) {
     } else {
         Write-Host ('Already unpacked: ' + $dest)
     }
+    # Engine 2.0.12 has no copilot.exe: its JAR holds copilot-runtime.exe, copilot-launcher.exe and runtime.node.
+    # The SDK accepts any non-empty file with runtime.node beside it as COPILOT_CLI_PATH. Prefer copilot.exe if present,
+    # else the copilot-runtime.exe wrapper (the one the SDK itself spawns for --connection stdio).
     $exe = @(Get-ChildItem -LiteralPath $dest -Recurse -Filter 'copilot.exe' -File)
     if ($exe.Count -eq 0) {
-        Write-Warning 'No copilot.exe found in the unpacked JAR. Listing the top of the tree so you can see what is there:'
+        Write-Host 'This engine JAR has no copilot.exe (normal for 2.0.12). Using copilot-runtime.exe instead.'
+        $exe = @(Get-ChildItem -LiteralPath $dest -Recurse -Filter 'copilot-runtime.exe' -File)
+    }
+    if ($exe.Count -eq 0) {
+        Write-Warning 'No copilot.exe or copilot-runtime.exe found in the unpacked JAR. Top of the tree:'
         Get-ChildItem -LiteralPath $dest -Recurse -File | Select-Object -First 30 | ForEach-Object { Write-Host ('  ' + $_.FullName) }
-        throw 'Cannot set COPILOT_CLI_PATH: copilot.exe is missing from the engine JAR.'
+        throw 'Cannot set COPILOT_CLI_PATH: no usable executable in the engine JAR.'
     }
     $cli = $exe[0].FullName
     $node = Join-Path (Split-Path -Parent $cli) 'runtime.node'
     Write-Host ('copilot.exe : ' + $cli)
     Write-Host ('runtime.node: ' + $node + '  exists=' + (Test-Path -LiteralPath $node))
     if (-not (Test-Path -LiteralPath $node)) { throw 'runtime.node is not beside copilot.exe; the SDK would refuse COPILOT_CLI_PATH.' }
-    Write-Host 'COPILOT_CLI_PATH must name the copilot.exe FILE above (not its folder). runtime.node must sit in the same folder.'
+    Write-Host 'COPILOT_CLI_PATH must name that FILE (not its folder). runtime.node must sit in the same folder.'
     Write-Host 'The image team would unpack this folder into a protected location and point COPILOT_CLI_PATH at that copy.'
     return $cli
 }
@@ -189,6 +204,41 @@ function Show-BlockEvents([datetime]$since) {
     }
 }
 
+function Get-InstalledCli {
+    if ($CliPath) {
+        $p = Resolve-Here $CliPath
+        if (-not (Test-Path -LiteralPath $p)) { throw ('-CliPath not found: ' + $p) }
+        return $p
+    }
+    $found = @(Get-Command copilot -All -ErrorAction SilentlyContinue | Where-Object { $_.Source })
+    if ($found.Count -eq 0) { throw 'No "copilot" command on PATH. Pass -CliPath <full path to the installed copilot.exe>.' }
+    foreach ($ext in @('.exe', '.cmd', '.bat', '.js')) {
+        $hit = @($found | Where-Object { $_.Source.ToLower().EndsWith($ext) })
+        if ($hit.Count -gt 0) {
+            if ($ext -ne '.exe') {
+                Write-Warning ('The installed CLI on PATH is ' + $hit[0].Source + ', not an .exe (probably an npm shim). The SDK starts the path directly, so it may not start. If it fails, pass -CliPath with the real copilot.exe, or with the .js file the shim runs.')
+            }
+            return $hit[0].Source
+        }
+    }
+    throw ('copilot on PATH is ' + $found[0].Source + ', which is not an .exe, .cmd or .js file. Pass -CliPath <full path to copilot.exe>.')
+}
+
+# The jar and classes in target\ are built for one SDK flavour at a time. A marker says which one, so that
+# -NoBuild cannot run the wrong SDK by accident.
+function Test-NeedBuild([string]$flavor, [string]$artifact) {
+    if (-not $NoBuild) { return $true }
+    if (-not (Test-Path -LiteralPath $artifact)) { return $true }
+    $marker = Join-Path $here 'target\built-flavor.txt'
+    if (-not (Test-Path -LiteralPath $marker)) { return $true }
+    return ((Get-Content -LiteralPath $marker -Raw).Trim() -ne $flavor)
+}
+
+function Set-BuiltFlavor([string]$flavor) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $here 'target') | Out-Null
+    Set-Content -LiteralPath (Join-Path $here 'target\built-flavor.txt') -Value $flavor -Encoding ASCII
+}
+
 # ---------------------------------------------------------------- start
 $javaMajor = Get-JavaMajor
 if ($javaMajor -lt 17) { throw ('Java 17 or later is needed on PATH. Found major version ' + $javaMajor + '.') }
@@ -225,7 +275,14 @@ foreach ($n in $touch) { $saved[$n] = [Environment]::GetEnvironmentVariable($n, 
 $exit = 1
 try {
     # Build the probe arguments.
-    $probeArgs = @('--mode', $Mode, '--repo', $repoAbs, '--skills', $skillsAbs, '--agents', $agentsAbs, '--out', $outDir, '--connection', $Connection)
+    if ($Sdk -eq 'legacy' -and $Mode -ne 'D') {
+        throw 'The legacy SDK has no engine JAR, so -Sdk legacy works only with -Mode D (the installed CLI).'
+    }
+    $label = $Mode
+    if ($Sdk -eq 'legacy') { $label = $Mode + '-legacy' }
+    $conn = $Connection
+    if ($Mode -eq 'D') { $conn = 'installed' }
+    $probeArgs = @('--mode', $label, '--repo', $repoAbs, '--skills', $skillsAbs, '--agents', $agentsAbs, '--out', $outDir, '--connection', $conn)
     if ($Instructions) { $probeArgs += @('--instructions', (Resolve-Here $Instructions)) }
     if ($PluginDir) { $probeArgs += @('--plugin', (Resolve-Here $PluginDir)) }
     if ($Model) { $probeArgs += @('--model', $Model) }
@@ -235,7 +292,13 @@ try {
     if ($ApproveAll) { $probeArgs += '--approve-all' }
 
     $verArgs = @()
-    if ($Version) { $verArgs = @('-Dcopilot.version=' + $Version) }
+    if ($Sdk -eq 'legacy') {
+        $verArgs = @('-Dsdk=legacy')
+        if ($Version) { $verArgs += ('-Dcopilot.legacy.version=' + $Version) }
+    } elseif ($Version) {
+        $verArgs = @('-Dcopilot.version=' + $Version)
+    }
+    $flavorPackage = $Sdk + '/package'
 
     $jarPath = Join-Path $here 'target\sdk-probe.jar'
     $javaPrefix = @('--enable-native-access=ALL-UNNAMED')
@@ -245,8 +308,9 @@ try {
         Write-Step 'Mode A: engine JAR on the normal class path (profile with-engine)'
         $cpFile = Join-Path $here 'target\classpath-A.txt'
         New-Item -ItemType Directory -Force -Path (Join-Path $here 'target') | Out-Null
-        if (-not $NoBuild -or -not (Test-Path -LiteralPath $cpFile)) {
-            Invoke-Mvn (@('-q', '-P', 'with-engine') + $verArgs + @('compile', 'dependency:build-classpath', ('-Dmdep.outputFile=' + $cpFile)))
+        if (Test-NeedBuild 'current/engine-compile' $cpFile) {
+            Invoke-Mvn (@('-B', '-q', '-P', 'with-engine') + $verArgs + @('compile', 'dependency:build-classpath', ('-Dmdep.outputFile=' + $cpFile)))
+            Set-BuiltFlavor 'current/engine-compile'
         }
         $cp = (Get-Content -LiteralPath $cpFile -Raw).Trim()
         if ($cp -notmatch 'copilot-sdk-runtime') { throw 'The class path file does not list copilot-sdk-runtime. Is the with-engine profile in pom.xml?' }
@@ -258,8 +322,9 @@ try {
         Write-Step 'Mode B: PropertiesLauncher with -Dloader.path (engine JAR outside the fat jar)'
         $jar = Get-EngineJar $engineAbs
         if (-not $jar) { $jar = Invoke-Fetch }
-        if (-not $NoBuild -or -not (Test-Path -LiteralPath $jarPath)) {
-            Invoke-Mvn (@('-q') + $verArgs + @('package'))
+        if (Test-NeedBuild $flavorPackage $jarPath) {
+            Invoke-Mvn (@('-B', '-q') + $verArgs + @('package'))
+            Set-BuiltFlavor $flavorPackage
         }
         Assert-JarWithoutEngine $jarPath
         Write-Host ('Engine folder for loader.path: ' + $engineAbs + ' (engine JAR: ' + $jar.Name + ')')
@@ -271,18 +336,47 @@ try {
         $jar = Get-EngineJar $engineAbs
         if (-not $jar) { $jar = Invoke-Fetch }
         $cli = Invoke-Unpack $jar
-        if (-not $NoBuild -or -not (Test-Path -LiteralPath $jarPath)) {
-            Invoke-Mvn (@('-q') + $verArgs + @('package'))
+        if (Test-NeedBuild $flavorPackage $jarPath) {
+            Invoke-Mvn (@('-B', '-q') + $verArgs + @('package'))
+            Set-BuiltFlavor $flavorPackage
         }
         Assert-JarWithoutEngine $jarPath
         $env:COPILOT_CLI_PATH = $cli
         Write-Host ('COPILOT_CLI_PATH = ' + $cli)
+        if ($Connection -eq 'stdio') {
+            Write-Host 'Connection stdio: the SDK starts that file itself with --server --no-auto-update --stdio.'
+        } else {
+            Write-Host 'Connection inprocess: the SDK loads runtime.node beside that file into this JVM. It also passes the file to the engine as its embedded host (argv[0]); whether copilot-runtime.exe accepts that is not confirmed.'
+            Write-Host 'If the in-process run fails at start, run mode C again with -Connection stdio.'
+        }
         $javaArgs = $javaPrefix + @('-jar', $jarPath) + $probeArgs
-    } else {
+    } elseif ($Mode -ne 'D') {
         if ($env:COPILOT_CLI_PATH) {
             Write-Warning 'COPILOT_CLI_PATH is set in your environment. It is cleared for this run so that the class-path engine is what gets tested.'
             Remove-Item Env:\COPILOT_CLI_PATH
         }
+    }
+
+    if ($Mode -eq 'D') {
+        Write-Step ('Mode D: the installed Copilot CLI, SDK flavour ' + $Sdk + ' (no engine JAR)')
+        $cli = Get-InstalledCli
+        Write-Host ('Installed CLI: ' + $cli)
+        $saveEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { $ver = (& $cli '--version' 2>&1 | Out-String).Trim() } catch { $ver = ('could not run: ' + $_.Exception.Message) }
+        $ErrorActionPreference = $saveEap
+        Write-Host ('copilot --version: ' + $ver)
+        if ($env:COPILOT_CLI_PATH) {
+            Write-Warning 'COPILOT_CLI_PATH is set in your environment. It is cleared: mode D passes the CLI path explicitly.'
+            Remove-Item Env:\COPILOT_CLI_PATH
+        }
+        if (Test-NeedBuild $flavorPackage $jarPath) {
+            Invoke-Mvn (@('-B', '-q') + $verArgs + @('package'))
+            Set-BuiltFlavor $flavorPackage
+        }
+        Assert-JarWithoutEngine $jarPath
+        $probeArgs += @('--cli-path', $cli)
+        $javaArgs = $javaPrefix + @('-jar', $jarPath) + $probeArgs
     }
 
     # Telemetry off. In-process mode reads this from the process environment, so it must be set before java starts.
@@ -308,7 +402,7 @@ try {
         $env:SSL_CERT_FILE = $caAbs
     }
 
-    Write-Step ('Run the probe (mode ' + $Mode + ')')
+    Write-Step ('Run the probe (mode ' + $label + ')')
     Write-Host ('java ' + ($javaArgs -join ' '))
     & java @javaArgs
     $exit = $LASTEXITCODE
