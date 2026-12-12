@@ -1519,3 +1519,15 @@ The design wins in each case; the resolution is the open point named.
 8. **`guards.form`.** D-057 makes `java` the default, and `platform.yaml` says `java`. But 1a's `defaults.yaml` and the 1a spec's config block say `powershell`. WP9 sets `java` in `defaults.yaml`.
 9. **`decisions.md` copies of DD-17 and DD-25** lack the D-060 additions that `design.md` has (the click-through to each agent; the agents' activity feed as a self-adapting point). `design.md` is current.
 10. **Agents' own commands.** Section 4.4's `guard-shell` row lists `test`, `docs`, `questions add`, `review record` and `status`; 1a also allows `questions set-status` and `config get`. Section 7 here sets the list per role.
+
+## 22. Agreements added during the build (binding for wave 2: WP14, WP18–WP21, WP24–WP26)
+
+- **A-1, quick-mode deviation patches.** The `quick-clarify` run writes patches with `D-` IDs to `deviation-patches.yaml`, and quick mode has no `clarifications.md` items. In quick mode a patch needs no clarifications item; the jar records it in `deviations.yaml` with owner `developer`, side `design` and the patch's own `title`. Every other check in section 10.2 applies.
+- **A-2, plan template copy.** The jar copies `templates/plan.md` to the plan file before the first planner run, in quick mode too (the `plan` brief says so).
+- **A-3, reviewer proof IDs.** An `aisdlc test` run prints its `T-` ID; `review record --test-run <T-id>` accepts it (section 9.6).
+- **A-4, `human.pr`.** It carries `link`, `title`, `descriptionFile`, `branch` and `target`. `link` is null when the remote is not ADO (O-41).
+- **A-5, `ask.report` text files.** For a `needsText` choice, `ask.report` names a text file inside the feature folder; the jar reads and deletes it, as with `--text-file`.
+- **A-6, planner may run `aisdlc check plan`**, and every role may run read-only git (`status`, `diff`, `show`, `log`) during a run (guards, WP16).
+- **A-7, quick description.** The `start` skill writes `docs/aisdlc/<feature>/quick-description.txt` and passes `--description-file`; `start` accepts a feature folder that holds only that file.
+- **A-8, brief placeholders.** WP22's templates treat `{{clarifications}}`, `{{requirements}}`, `{{deviations}}`, `{{assumptions}}` and `{{operations}}` as text; `{{planFile}}`, `{{contractFile}}` and `{{patchesFile}}` as repo-relative paths; `{{contractSetupNeeded}}` as `yes` or `no`; and `{{previousAttempt}}`, `{{violations}}` and `{{redUntil}}` as the word `none` when empty.
+- **A-9, the reviewer has no edit tools.** Its proofs are mostly file-and-line references; a test proof needs an existing failing test.
