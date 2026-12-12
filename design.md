@@ -49,12 +49,43 @@ Developer VDI (persistent, managed image)
     - The same files drive the UI's Q&A screen, so both front ends share one mechanism.
     - Evals can grade the files by code.
   - **The main session's model:** setup sets the CLI's default model to Sonnet once, because the account default is unknown (context.md). The main session only relays questions and runs commands.
+- **DD-19. The jar runs every stage's loop; both front ends carry out its answer** (user review comment R-3).
+  - **The problem:** most stages repeat steps until something is true: grilling rounds, build tasks with retries and escalation, up to three review rounds. Written as skill text, that loop would exist only in the CLI. The UI would then need a second copy in Java, and the two could drift apart, which D-001 rules out.
+  - **`aisdlc step`** answers "what is the single next step?".
+    - It first does the mechanical steps itself: `precheck`, `task done` (tick and commit), pushes, and PR preparation.
+    - It then returns the first step that needs a front end. Doing the mechanical steps inside `step` means no front end can skip them, and none needs to know them.
+    - The answers come in five kinds:
+
+    | Answer | Example | The CLI (the skill's driver) | The UI (the stage runner) |
+    |---|---|---|---|
+    | `agent` | Run `aisdlc:builder` (model `claude-sonnet-5.5`) on task P1-T3, with brief `.aisdlc/local/briefs/A-17.md` | Hands the brief to that agent as a subagent | Opens an SDK session with that agent selected and the brief as the prompt |
+    | `ask` | Ask the developer GQ-007, with its recommended answer | Asks in the chat and records the answer with `aisdlc questions answer` | Shows it on the Q&A screen |
+    | `human` | Press **Next**; open the PR in ADO (DD-18); wait for a BA's answers | Tells the developer and ends its turn | Shows the action with its button |
+    | `stop` | Task P1-T3 needs the developer after four failed attempts | Explains why and ends its turn | Shows the reason on the timeline |
+    | `done` | The stage is complete | Says so; the developer moves on with **Next** | Shows the **Next** button |
+
+  - **Reporting back:**
+    - Each answer carries an ID. The front end runs `aisdlc step --after <id>` once it has carried the step out.
+    - Calling `step` without reporting returns the same answer again, so an interrupted run resumes where it stopped.
+  - **Results come from files and checks, never from an agent's reply.** After each kind of run, the jar checks for itself:
+    - after a builder run, it runs `precheck`;
+    - after a griller round, it reads `questions.json`;
+    - after a review, it reads the recorded findings;
+    - after the planner, it runs `check plan`.
+  - **Briefs:** the jar writes each agent's brief from a template. A brief holds the task, its files, the clarifications it relies on, and the last attempt's failure summary. Every agent gets the same hand-off in both front ends. Brief templates layer like other templates (DD-14).
+  - **Stage boundaries:** `step` never crosses one on its own. Leaving a stage is always a `human` answer for **Next** (DD-5).
+  - **What lives where:**
+    - The jar holds the order of steps and the decisions, covered by ordinary unit tests.
+    - The agent files hold how to do each piece of work: grilling, TDD, reviewing.
+    - The skills become short drivers.
+  - **The cost:** more Java in slices 1a and 1b. The skills no longer describe their stage on their own; section 2 and the jar's documentation describe each stage's sequence once.
 
 ## 2. The first-slice workflow, stage by stage
 
 All gates are off at the start (D-022). The developer moves the workflow on with the UI's **Next** button or the CLI's `/aisdlc:next`.
 - Both call `aisdlc state advance`, a human-only command (DD-5). In the CLI the developer approves it at the permission prompt; that approval is the CLI's equivalent of the click.
 - If a stage's exit check fails, `advance` **warns** and records an override when the developer goes on (DD-8).
+- Inside a stage, `aisdlc step` decides each next step for both front ends (DD-19).
 
 | # | Stage | Who does it | Model | Outputs (in `docs/aisdlc/<feature>/` unless stated) | Exit check (jar; warns by default) |
 |---|---|---|---|---|---|
@@ -66,7 +97,7 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner |
 | 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
 | 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR opened by the developer in ADO from the jar's prepared link and text, then recorded (DD-18) | PR number recorded |
-| 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). `aisdlc task done` ticks each task in `plan.md` and commits it, after a green `precheck` on the same tree (DD-4) | Every task in the phase is done |
+| 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). After each builder attempt the step loop runs `precheck`; when it is green, the loop ticks the task in `plan.md` and commits it (DD-4, DD-19) | Every task in the phase is done |
 | 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
 | 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it, opened by the developer in ADO and recorded; retargeted by hand after a merge (DD-10, DD-18) | PR number recorded |
 | 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed):<br>• timestamps, attempts, escalations and overrides;<br>• counts of findings and questions;<br>• lead time split into agent work, hand PR steps, and waiting for review and merge;<br>• PR outcomes and human rework, for the "accepted output" measure;<br>• a requirement-to-test map for QA.<br>(D-039, D-041) | Every phase has a PR |
@@ -83,23 +114,26 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 **DD-4. The jar records results; agents cannot claim success.**
 - **Two ways to run tests, and only one is counted** (user review comment R-1):
   - `aisdlc test [<selector>]` runs chosen tests at any time and is **never counted**. Its `--expect-fail` form is the test-first red step: it records that the new test failed before the code existed, as evidence for the report. It warns if the test already passes, because then the test probably does not test the change.
-  - `aisdlc precheck` runs the full check (build, unit tests, contract tests). It records the result with a hash of the working tree. The `build` skill runs it once per attempt, when the builder believes the task is complete. Agents never report build results themselves.
-- **What counts as a failed attempt:** a red `precheck` during the build stage, while a task is open.
+  - `aisdlc precheck` runs the full check (build, unit tests, contract tests). It records the result with a hash of the working tree. The step loop runs it once per attempt, after the builder hands the task back (DD-19). Agents never report build results themselves.
+- **What counts as a failed attempt:** a red `precheck` run by the step loop after a builder attempt.
   - Running `precheck` again on an unchanged tree returns the earlier result without counting it twice; this is also the "never retry unchanged" rule.
-  - Red prechecks outside the build stage, during review for example, are recorded but never counted against a task.
+  - A `precheck` run any other way, by the reviewer or by hand for example, is recorded but never counted against a task.
 - **The tree hash** covers the working tree, new files included, minus git-ignored files and minus `plan.md`, which only the jar writes. Ticking a box therefore never changes what was checked.
-- **`aisdlc task done` does the check, the tick and the commit in one step.**
+- **`aisdlc task done` does the check, the tick and the commit in one step.** The step loop runs it after a green `precheck`.
   - It refuses unless the last `precheck` on the current tree was green.
   - It then ticks the task in `plan.md` and commits the code together with `plan.md`, adding the AI trailer.
   - Because nothing can change between the check and the commit, every agent commit of code is a tree that passed `precheck`.
   - Contract tests disabled for a declared deviation are skipped, not failed (DD-11).
-- **Other code commits**, such as review fixes, go through `aisdlc commit`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`.
+- **Other code commits**, such as review fixes, go through `aisdlc commit`, which the step loop runs after a green `precheck`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`.
 - **Escalation:**
-  - After the second failed attempt, the jar answers `escalate: aisdlc:builder-opus`, or the team's `agents.build-escalation`.
-  - After two more failures on the Opus agent, the task stops with `needs-developer`.
+  - After the second failed attempt, the next `step` answer hands the task to `aisdlc:builder-opus`, or to the team's `agents.build-escalation`.
+  - After two more failures on the Opus agent, `step` answers `stop`: the task needs the developer.
 - **Review:** the reviewer proves its findings with `aisdlc test` and records them with `aisdlc review record`. Rounds are counted per phase.
 - Every retry changes something: a fresh context, a stronger model, or a smaller task. Never retry unchanged (aiworkspace `tribunal`, Superpowers, pstack).
-- **Escalation in the CLI:** the `build` skill hands the next attempt to the Opus agent. If the spike shows the CLI ignores an agent's `model`, the skill asks the developer to switch with `/model claude-opus-5.5` and to switch back afterwards (D-045). The same fallback covers each stage's starting model.
+- **Escalation in the CLI:** the driver hands each attempt to the agent the `step` answer names.
+  - Every `agent` answer also names its model.
+  - If the spike shows the CLI ignores an agent's `model`, the driver asks the developer to switch with `/model <that model>`, and to switch back afterwards (D-045).
+  - The same fallback covers each stage's starting model.
 
 **DD-5. Human-only commands.**
 - **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, and, in the pilot, `pr record` and `pr merged` (DD-18).
@@ -219,38 +253,53 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 ## 4. Catalogue: skills, agents, instructions, hooks and the jar
 
 ### 4.1 Skills (platform plugin `aisdlc`, invoked as `/aisdlc:<name>`)
-| Skill | What it does | Ideas borrowed from (licence) |
-|---|---|---|
-| `start` | Creates the feature folder, branch and state through the jar | Spec Kit feature-branch script (MIT), idea only |
-| `ingest` | Runs `aisdlc ingest`, summarises the result, lists images that need a human description and the chunks that changed | awesome-copilot `convert-word-to-md` output layout (MIT); context-mode heading-path chunking (ELv2, idea only); Anthropic docx pitfall list (Apache 2.0) |
-| `check-contract` | Runs `aisdlc check contract` and explains the findings | New. The "re-check from files, don't trust the agent" idea from spec-gate (MIT) |
-| `grill` | Runs rounds. The griller agent writes the next batch of questions, each with a recommended answer and why. The main session asks them one at a time and records each answer. Repeats until the griller reports nothing blocking. Covers all four design parts and the contract, and tags BA and API-designer questions. `--batch` writes the questions and asks nothing (used by evals) | Spec Kit `clarify` (MIT); Addy `interview-me` (MIT); Kiro requirements analysis (idea only); aiworkspace stakes-based assumptions (Apache 2.0); aictrl untrusted-evidence paragraph (MIT); this session's grilling skill |
-| `clarify` | Has the griller write `clarifications.md` from the answers. Reads open review comments first | aictrl `spec-review` verdict words (MIT); ai-native-sdlc blocking/non-blocking concerns (MIT); spec-gate deferred/waived table (MIT); Kiro WHEN/SHALL criteria (idea only, used when scenarios are on) |
-| `plan` | Has the planner write `plan.md`: phases as PRs; tasks with files, requirements and tests; two approaches weighed before choosing. Reads open review comments first | pstack `multi-phase-plan` (MIT); Superpowers `writing-plans` (MIT); spec-gate plan fields (MIT); awesome-copilot `structured-autonomy` (MIT, adapted from commits to PRs); poteto `architect` (idea only) |
-| `build` | Per task, hands the work to the builder:<br>1. Where test-first makes sense, write the failing test and run `aisdlc test --expect-fail` (never counted).<br>2. Implement, running `aisdlc test` as often as needed (never counted).<br>3. Run `aisdlc precheck` once, as the attempt.<br>4. Run `aisdlc task done`, which ticks the task and commits it.<br>Follows the jar's escalation | Addy `incremental-implementation` and TDD (MIT); Superpowers resume protocol (MIT, ported to the jar); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
-| `review` | Hands the phase diff to the reviewer, which runs in a fresh context. Findings must be proven by a test run (`aisdlc test`). At most 3 rounds | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
-| `open-pr` | Opens the PR through the jar (stub). Never merges | aictrl `implement-code-change` "never merge or deploy" (MIT) |
-| `next` | Shows what is next, then runs `aisdlc state advance`, which the developer approves, and starts the next stage's skill. The CLI equivalent of the UI's **Next** | Addy `/build` resume (MIT); Superpowers resume protocol (MIT) |
-| `status` | Shows the stage, phase, tasks, attempts, open questions and stale items | — |
+**All stage skills share one short driver** (`references/drive.md`):
+1. Run `aisdlc step`.
+2. Carry out its answer.
+3. Report back with `step --after <id>`.
+4. Repeat until the answer is `human`, `stop` or `done` (DD-19).
+
+Skills never decide the order of steps themselves. The know-how for each piece of work lives in the agents (section 4.2).
+
+| Skill | Entry point for |
+|---|---|
+| `start` | Stage 0: the feature folder, branch and state |
+| `ingest` | Stage 1. Summarises the result, lists the images that need a human description, and lists the chunks that changed |
+| `check-contract` | Stages 2–3: pin the contract and check it against the design's final mapping table; explains the findings |
+| `grill` | Stage 4: the grilling rounds. `--batch` writes the questions and asks nothing (used by evals) |
+| `clarify` | Stage 5 |
+| `plan` | Stage 6 |
+| `build` | Stage 8, for the current phase |
+| `review` | Stage 9, for the current phase |
+| `open-pr` | Stages 7 and 10: prepare the PR and give the developer the ADO steps (DD-18). Never merges |
+| `next` | Shows what is next, runs `aisdlc state advance` (which the developer approves), then starts the next stage's driver. The CLI equivalent of the UI's **Next** |
+| `status` | Shows the stage, phase, tasks, attempts, open questions and stale items |
 
 Skill rules (Anthropic conventions, Apache 2.0):
 - Frontmatter has `name` and `description` only, plus `disable-model-invocation` where a skill must not trigger on its own.
-- Bodies stay under about 500 lines; `references/` files are loaded on demand.
-- Every skill starts with `aisdlc status`, so it never relies on context injected by hooks alone.
-- Every skill names the exact jar commands and what to do with each result.
+- Bodies are short; the shared driver is in `references/drive.md`.
+
+**Ideas borrowed by the jar** (the step engine and ingest):
+- the resume protocols of Superpowers and Addy's `/build` (MIT);
+- spec-gate's "re-check from files, don't trust the agent" (MIT);
+- Spec Kit's feature-branch script (MIT, idea only);
+- awesome-copilot's `convert-word-to-md` output layout (MIT);
+- context-mode's heading-path chunking (ELv2, idea only);
+- Anthropic's docx pitfall list (Apache 2.0).
 
 ### 4.2 Agents (platform plugin)
 Every agent file sets `model` and `include-custom-instructions: true`. Without that key, a CLI subagent never sees the three instruction levels (CLI 1.0.86 or later; the spike checks the exact spelling).
 - The CLI's `tools` field takes tool names only. It cannot limit which shell commands run.
 - Command limits therefore come from the hooks in the CLI and from the permission handler in the UI.
+- Each agent's body holds the know-how for its work. The jar's brief tells it which piece of work to do now (DD-19).
 
-| Agent | Model | Used for | Tools |
-|---|---|---|---|
-| `aisdlc:griller` | `claude-opus-5.5` | Stages 4–5: questions, clarifications | read, search, edit (the feature folder, by guard), shell |
-| `aisdlc:planner` | `claude-opus-5.5` | Stage 6 | read, search, edit (the feature folder, by guard), shell |
-| `aisdlc:builder` | `claude-sonnet-5.5` | Stage 8 | read, search, edit, shell |
-| `aisdlc:builder-opus` | `claude-opus-5.5` | Stage 8 after two failed attempts | as `builder` |
-| `aisdlc:reviewer` | `claude-sonnet-5.5` | Stage 9 | read, search, shell (to run `aisdlc test` as proof); no edit |
+| Agent | Model | Used for, and what its body teaches | Tools | Ideas borrowed from (licence) |
+|---|---|---|---|---|
+| `aisdlc:griller` | `claude-opus-5.5` | **Stages 4–5.**<br>• Grilling: questions with a recommended answer and why; all four design parts and the contract; BA and API-designer questions tagged; untrusted evidence.<br>• Writing `clarifications.md` | read, search, edit (the feature folder, by guard), shell | Spec Kit `clarify` (MIT); Addy `interview-me` (MIT); Kiro requirements analysis and WHEN/SHALL criteria (idea only); aiworkspace stakes-based assumptions (Apache 2.0); aictrl untrusted-evidence paragraph and `spec-review` verdict words (MIT); ai-native-sdlc blocking/non-blocking concerns (MIT); spec-gate deferred/waived table (MIT); this session's grilling skill |
+| `aisdlc:planner` | `claude-opus-5.5` | **Stage 6.** Phases as PRs; tasks with files, requirements, the clarifications relied on, and tests; two approaches weighed before choosing | read, search, edit (the feature folder, by guard), shell | pstack `multi-phase-plan` (MIT); Superpowers `writing-plans` (MIT); spec-gate plan fields (MIT); awesome-copilot `structured-autonomy` (MIT, adapted from commits to PRs); poteto `architect` (idea only) |
+| `aisdlc:builder` | `claude-sonnet-5.5` | **Stage 8, one task per run.**<br>1. Where test-first makes sense, the failing test plus `aisdlc test --expect-fail`.<br>2. Implement, with `aisdlc test` as often as needed.<br>3. Hand back; the loop runs `precheck` | read, search, edit, shell | Addy `incremental-implementation` and TDD (MIT); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
+| `aisdlc:builder-opus` | `claude-opus-5.5` | **Stage 8, after two failed attempts** | as `builder` | as `builder` |
+| `aisdlc:reviewer` | `claude-sonnet-5.5` | **Stage 9, fresh context.** Reviews the phase diff against the plan and the clarifications; proves each finding with `aisdlc test`; records findings with `aisdlc review record` | read, search, shell; no edit | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
 
 - **Model IDs:** these are the IDs the CLI lists in its 1.0.125 help. The spike checks that 1.0.96 and the SDK accept them.
 - **Where the model is set:** only in the agent file. There is no model key in configuration, so the CLI and the UI cannot disagree (D-001).
@@ -297,8 +346,8 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Contract | `contract pin` (the ADO stub reads a local path) |
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
-| State | `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
-| Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only in the build stage with a task open; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
+| State | `step [--stage <s>] [--after <id>]`: the stage loop (DD-19); `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
+| Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only when the step loop runs it after a builder attempt; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
 | Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`; `pr record`, `pr merged` (human-only). The PR commands use the **ADO adapter, a stub for the pilot** (D-033): it pushes with git and prepares each ADO step for the developer (DD-18). The in-house Picocli tool plugs in behind the same interface after the pilot. **There is no merge, approve, complete or deploy command** (D-036) |
 | Hooks | `hook context`, `hook stop` |
 | Config | `config get <key>` (merged: domain over team over platform) |
@@ -376,6 +425,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 1. **Jar unit tests:**
    - ingest and re-ingest against the sample `.docx`;
    - `check contract` against C1–C5 and issues 4 and 7 of the answer key;
+   - the step engine: each stage's sequence and decisions, and resuming after an interruption (DD-19);
    - state transitions, precheck recording, escalation, locking and rebuild;
    - test-first red runs, review runs and repeated prechecks are never counted as failed attempts, and `task done`'s tick never invalidates its own precheck (R-1);
    - configuration merging;
@@ -411,9 +461,10 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 | Instructions | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` (platform, team) plus repo files; `include-custom-instructions` for subagents | `instructions.setDirectories(...)`, same folders |
 | Hooks | Plugin hooks and `.github/hooks` (trusted folder) | The same rules as Java callbacks from the jar; file hooks for team and repo additions |
 | Model per stage | The agent's `model` field; `/model` fallback (D-045) | The agent's `model` field, and `setModel` (checked in the source) |
+| Order of steps inside a stage | The skill's driver runs `aisdlc step` and carries out each answer | The stage runner calls the same step engine in-process (DD-19) |
 | State, checks, escalation | The `aisdlc` command, called from skills | The same classes, called in-process |
 | Stage advance | `/aisdlc:next`, which runs `aisdlc state advance` with the developer's approval | **Next** button, which calls `advance` |
-| Questions to the human | The main session reads `questions.json` and asks in the chat | The Q&A screen reads `questions.json`; **Next round** re-runs the griller |
+| Questions to the human | `ask` answers from `step`: the main session asks in the chat | `ask` answers from `step`, shown on the Q&A screen |
 
 **DD-17. The Spring MVC UI.**
 - **How it runs:**
@@ -428,9 +479,11 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
   - review pages for `clarifications.md` and `plan.md`, with block comments and **Send back**;
   - progress (phases and tasks);
   - usage: model and tokens per stage, from SDK events if the spike confirms they carry them, otherwise from the session-end metrics (D-044).
-- **Per stage run:** one SDK session with that stage's agent selected.
-  - An interrupted run resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires.
-  - The local state records where the run stopped.
+- **Stage runner:** the UI drives each stage with the jar's step engine, in-process (DD-19). It carries out each answer:
+  - for an `agent` answer, it opens one SDK session with that agent selected and the jar's brief as the prompt;
+  - for an `ask` answer, it uses the Q&A screen;
+  - for a `human`, `stop` or `done` answer, it uses the timeline.
+- **Resuming:** an interrupted SDK session resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires. The step engine re-issues the open step.
 - **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the `aisdlc` command. It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
 - **Runtime:** the engine comes from the source set in `ui.runtime.source` (DD-16).
   - It runs in-process by default (`ui.runtime.mode: in-process`).
@@ -443,9 +496,9 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 | Step | Weeks (estimate) | Delivers | Done when |
 |---|---|---|---|
 | **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
-| **Slice 1a: understand the design** | 2–5 | **Jar core:** state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
-| **Slice 1c: the UI** | 10–14 | **First:** timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
+| **Slice 1a: understand the design** | 2–5 | **Jar core:** the step engine for stages 0–5, state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
+| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** the step engine for stages 6–11, precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
+| **Slice 1c: the UI** | 10–14 | **First:** the stage runner on the step engine, timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
 | **Pilot** | after week 14 | 1–2 real features with the pilot team, on the ADO stub: developers open, retarget and record PRs by hand from the jar's prepared steps (DD-18) | Measures recorded against the baselines (D-041, Q-036). Lead time includes the hand PR steps, reported separately |
 | **After the pilot** | — | Real ADO integration (the user's tool) replaces the hand PR steps behind the same commands; gates and the write guard; Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
 
@@ -467,6 +520,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | 10 | Does Apache POI read the sample `.docx`, and a real Confluence export when one is available (Q-024)? | Ingest | Add the Word re-save path (`--via-word`) |
 | 11 | On 1.0.96, do repo hooks run in `-p` mode when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set? | Whether CLI evals cover hooks | CLI evals cover skills only; hooks are tested in the SDK and by hand |
 | 12 | The hand PR steps against the real ADO, in a test repo:<br>• Does git push work with the developer's existing sign-in?<br>• Does the prefilled "create pull request" link open with both branches set?<br>• Do the pilot repos keep ADO's default merge message ("Merged PR <id>:")? | DD-18 and the lead-time and accepted-output measures | The developer picks the branches in ADO's form, and records merges with `pr merged` |
+| 13 | Does a shell call lasting several minutes (`aisdlc step` running the Maven build) finish in a CLI 1.0.96 session without a timeout? | The CLI driver (DD-19) | `step` returns `precheck` as its own `human` step, and the developer runs it in a terminal; or the driver runs it in the background and polls `aisdlc status` |
 
 ## 10. Design decisions in this document
 
@@ -475,7 +529,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-1 | Work in Markdown, control in Java: the jar decides state and records facts itself |
 | DD-2 | One jar used two ways: the `aisdlc` command for the CLI, a library for the UI |
 | DD-3 | Agents write, the main session asks: the thinking agents run as subagents on their own models and write files; the CLI chat or the UI asks the developer |
-| DD-4 | The jar records build results and counts failures. Only `precheck` counts, once per attempt, in the build stage; `aisdlc test` (test-first red runs, review proof) is never counted; an unchanged tree is not counted twice. `task done` checks, ticks and commits in one step, and the tree hash leaves out `plan.md`. Escalation goes to Opus after two failures, then to the developer after two more; every retry changes context, model or task size |
+| DD-4 | The jar records build results and counts failures. Only the `precheck` that the step loop runs after a builder attempt counts. `aisdlc test` (test-first red runs, review proof) is never counted, and an unchanged tree is not counted twice. `task done` checks, ticks and commits in one step; the tree hash leaves out `plan.md`. Escalation goes to Opus after two failures, then to the developer after two more. Every retry changes context, model or task size |
 | DD-5 | Human-only commands (advance, import answers, overrides, gate approval) need a human: buttons in the UI, approval prompts in the CLI; chat answers are recorded as the developer's |
 | DD-6 | BA and API-designer questions are tagged, exported (Markdown first), and imported back with who answered |
 | DD-7 | No agent blocks waiting for a human; review comments are read by the stage that produced the artefact, and **Send back** re-runs it |
@@ -490,6 +544,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off; the Copilot engine fetched unchanged from the Maven mirror (or installed by the image), never bundled |
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
 | DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
+| DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`), with an ID to report back. The CLI's skills and the UI's stage runner only carry out its answers; agents carry the know-how, and the jar writes their briefs |
 
 ## 11. What needs your decision
 
@@ -541,3 +596,4 @@ Comments are numbered R-1, R-2 and so on, in the order the user gave them.
 |---|---|---|
 | R-1 | "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and `task done` changes the tree its precheck hashed." | **Accepted** (DD-4). The same flaw also hit the reviewer, which ran `precheck` as proof, and repeated prechecks on an unchanged tree. Changes:<br>• `aisdlc test`, including the `--expect-fail` red step, is never counted; only `precheck` counts, once per attempt, in the build stage with a task open.<br>• An unchanged tree returns its earlier result without counting again.<br>• The tree hash leaves out `plan.md`.<br>• `task done` checks, ticks and commits in one step.<br>• `aisdlc commit` refuses code changes without a green precheck.<br>• The reviewer proves its findings with `aisdlc test`.<br>• Jar unit tests cover each case. |
 | R-2 | "The pilot runs on the ADO stub. Section 8 puts real ADO integration after the pilot, so pilot developers would open and retarget every stacked PR by hand, and two of the four success measures depend on real PRs. Keep the stub for the pilot and accept PRs opened by hand. Then the design should give developers the manual steps and note that lead time includes hand work." | **Accepted as decided** (DD-18).<br>• The stub pushes with git and prepares each step: a prefilled ADO link, plus the title and description.<br>• Developers open, retarget and record PRs (`pr record`, `pr merged`, both human-only); the UI has a PR panel.<br>• Merges are detected from ADO's default merge message where possible.<br>• Lead time includes the hand steps, reported as a separate part.<br>• "Accepted output" uses the recorded PR outcome plus human rework commits.<br>• Spike item 12 checks the steps against real ADO. |
+| R-3 | "One definition" does not say who runs each stage's loop in the UI. In the CLI the skill text runs the grill, build and review loops; for the UI the design leaves it open. "I suggest moving the loop into the jar so both front ends only carry out its answer." | **Accepted** (DD-19).<br>• `aisdlc step` holds each stage's sequence and decisions. It runs the mechanical steps itself (precheck, task done, commit, push, PR preparation) and returns one of five answers (`agent`, `ask`, `human`, `stop`, `done`), each with an ID; asking again resumes an interrupted step.<br>• The jar judges each result from files and its own checks, and writes every agent's brief.<br>• Skills become one shared driver; the know-how moved into the agent files, together with the credits for borrowed ideas.<br>• The UI's stage runner uses the same engine in-process.<br>• Escalation and the `/model` fallback now come from the `agent` answer.<br>• Spike item 13 checks long shell calls in the CLI.<br>• Cost: more Java in slices 1a and 1b. |

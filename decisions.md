@@ -301,3 +301,7 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - The report splits lead time into agent work, hand PR steps, and waiting for review and merge.
   - "Accepted output" uses the recorded outcome plus human rework commits.
   - → design.md DD-18, spike item 12.
+- **R-3 (user):** move each stage's loop into the jar, so both front ends only carry out its answer. Accepted.
+  - `aisdlc step` returns the single next step (`agent`, `ask`, `human`, `stop` or `done`) and does the mechanical steps itself.
+  - Skills become one shared driver; agent files carry the know-how; the UI's stage runner uses the same engine.
+  - → design.md DD-19, spike item 13.
