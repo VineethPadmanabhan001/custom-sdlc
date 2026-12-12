@@ -327,3 +327,4 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `messaging` is Kafka (`kafka.apache.org`), RabbitMQ (`www.rabbitmq.com`) and IBM MQ (`www.ibm.com/docs/`). Confluent, ActiveMQ and Camel are removed; they can be added later as a platform change.
   - `core` and `data` stand as proposed.
   - Still open: whether the security or network team approves the catalogue once. → design.md Appendix A, D-047.
+- **The user:** "You can keep ActiveMQ and Camel." `messaging` is now Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Only Confluent stays out. → design.md Appendix A.

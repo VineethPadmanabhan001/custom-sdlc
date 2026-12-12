@@ -635,12 +635,12 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 5. **AI trailer wording** (section 4.5).
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
-8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ and IBM MQ. Still open: does the security or network team approve the catalogue once, as a whole?
+8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Still open: does the security or network team approve the catalogue once, as a whole?
 
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 
-The catalogue is for an integration team that builds Spring Boot APIs. The entries are official documentation sites only. The user confirmed it on 2026-12-12: both cloud groups are kept, and the messaging group covers Kafka, RabbitMQ and IBM MQ. The `core` and `data` groups stand as proposed. `core` is on for everyone; a team switches on the other groups it needs.
+The catalogue is for an integration team that builds Spring Boot APIs. The entries are official documentation sites only. The user confirmed it on 2026-12-12: both cloud groups are kept, and the messaging group covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. The `core` and `data` groups stand as proposed. `core` is on for everyone; a team switches on the other groups it needs.
 
 | Group | Sites (host or host/path) | What it covers |
 |---|---|---|
@@ -657,7 +657,7 @@ The catalogue is for an integration team that builds Spring Boot APIs. The entri
 | `core` | `maven.apache.org`, `www.jacoco.org`, `docs.sonarsource.com`, `rules.sonarsource.com` | Build, coverage, and the Sonar rules the pipeline enforces (D-026) |
 | `azure` | `learn.microsoft.com` | Azure services and the Azure SDK for Java, Service Bus, Entra ID, SQL Server |
 | `aws` | `docs.aws.amazon.com` | AWS services and the AWS SDK for Java (SQS, SNS, and others) |
-| `messaging` | `kafka.apache.org`, `www.rabbitmq.com`, `www.ibm.com/docs/` (IBM MQ) | Kafka, RabbitMQ, IBM MQ. Spring's own Kafka and AMQP documentation is in `core` |
+| `messaging` | `kafka.apache.org`, `www.rabbitmq.com`, `www.ibm.com/docs/` (IBM MQ), `activemq.apache.org`, `camel.apache.org` | Kafka, RabbitMQ, IBM MQ, ActiveMQ, Apache Camel. Spring's own Kafka and AMQP documentation is in `core` |
 | `data` | `redis.io`, `www.postgresql.org/docs/`, `dev.mysql.com/doc/`, `www.mongodb.com/docs/`, `documentation.red-gate.com/flyway/`, `docs.liquibase.com` | Redis, PostgreSQL, MySQL, MongoDB, Flyway, Liquibase |
 
 **Left out on purpose:**
@@ -669,7 +669,7 @@ The catalogue is for an integration team that builds Spring Boot APIs. The entri
 | `javadoc.io` | Duplicates `docs api` | `docs api` from the Maven mirror |
 | Search engines | A search sends the agent's words outside (DD-21) | Known documentation pages only |
 | Testcontainers documentation | Testcontainers is not used (D-026) | — |
-| Confluent, ActiveMQ, Apache Camel | Not in the team's messaging set (the user, 2026-12-12) | Added as a platform change if a team needs them |
+| Confluent | Not in the team's messaging set (the user, 2026-12-12) | Added as a platform change if a team needs it |
 
 ## 12. Adversarial review: how each finding was handled
 
