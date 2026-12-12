@@ -7,6 +7,51 @@ Each fact is marked:
 - **[assumed]**: our working assumption, waiting for the user to confirm.
 - **[open]**: not known yet; tracked in `decisions.md`.
 
+## Summary for sign-off (2026-12-12)
+The grilling's agreed picture in one page. The sections below hold the detail and sources.
+
+1. **Goal.** Our own AI workflows and skills for building Spring Boot APIs, adaptable by teams. Pilot: one team of 5–15. Roles: developers run it; the tech lead reviews; BA or product owner, QA and API designers take part through the developer.
+2. **First slice.** A greenfield API, from a Word design doc to PRs:
+   - Ingest the Word file in Java or PowerShell.
+   - Grill all four parts of the design (requirements, flow, each integration's mappings, the final API mapping) against each other and against the existing Swagger contract.
+   - Record clarifications and deviations in a Markdown file.
+   - Open a plan PR, then one stacked PR per phase, with TDD where it makes sense.
+   - The slice ends at PRs. Flux is out of scope. A fictional sample design stands in until a real one is available.
+3. **Where it runs.** A persistent, image-managed Windows VDI with Java 17+ (projects use Java 25), Word and Windows PowerShell 5.1. There is no PowerShell 7, no Azure CLI and no Node. Copilot CLI is 1.0.96. Outbound traffic: Copilot, ADO Services and the internal Maven mirror only; not github.com. The user's personal laptop is not representative.
+4. **Two front ends, one definition.** The CLI and a local Spring MVC UI on the Copilot Java SDK (`com.microsoft:copilot-sdk`) share the same skill and agent folders. The engine-version gap between them is accepted, and changes are tested in both. The UI adds:
+   - Click-to-advance between stages.
+   - Review pages.
+   - A grilling Q&A screen with export.
+   - A progress view with resume.
+   - A usage view.
+   - Live progress while a task runs.
+5. **Autonomy.** Agents draft, branch, commit and open PRs, and never merge or deploy. That limit and the traffic limit are fixed in the tooling. All gates start off: the developer clicks to move on. When a team turns a gate on, it passes only by an ADO PR approval.
+6. **State and record.**
+   - Task state: a plan file with checkboxes, committed with the code.
+   - Audit record: git history, the clarifications record and the plan, with an AI trailer on AI-assisted commits.
+   - The Swagger repo is read-only at a pinned commit; humans raise contract changes.
+7. **Engineering.**
+   - Baseline: Java 25, Spring Boot 4, JUnit 6 and contract tests. Build, unit and contract tests run locally before each PR.
+   - Branch policies, pipelines, JaCoCo, SonarQube and security scans belong to the enterprise.
+   - Standards come from the parent POM, then a sample repo, then our own three instruction levels (platform, team, domain), with nothing locked.
+8. **Models and cost.** Haiku, Sonnet and Opus are enabled.
+   - Each step's agent names its model: Sonnet by default, Opus for planning and after two failures, Haiku where a test checks the output. The CLI behaviour gets tested on the VDI first.
+   - Enterprise plan, $250 per developer per month. Token efficiency becomes a goal after the pilot.
+9. **Build choices.**
+   - Java or PowerShell by default; MCP is optional and never required.
+   - ADO through the in-house Java module (PAT authentication), stubbed for now.
+   - Low setup: intelligent defaults and a one-time setup.
+10. **Success measures.** Lead time; fewer late requirement defects; accepted output; adoption and satisfaction.
+
+**Carried into the design as open items**, none blocking:
+- Q-019: the SDK runtime on the VDI.
+- Q-021: the CLI model test, in the first build spike.
+- Q-024: the format of a real Confluence export.
+- Q-029: pipeline thresholds.
+- Q-031: PAT scopes and lifetime.
+- Q-035: details of the user's laptop SDK app.
+- Q-036: baselines for the success measures.
+
 ## Mission
 Design an enterprise "software factory": our own AI workflows and skills covering the SDLC for Spring Boot APIs, flexible enough for teams to adapt. Learn from public projects, reuse their approaches, and build a framework that fits our context. [confirmed, kickoff]
 
@@ -78,7 +123,7 @@ These apply to every design choice that follows.
   - Haiku only on steps whose output a script or test can check.
   - The workflow switches models, not the developer by hand.
   - Phase 4's skill evals measure each step on each tier; Haiku is adopted only on evidence.
-- Whether the CLI and the SDK can set the model per step, which the rule needs. [open, agents 8 and 9 + Step 4 check]
+- **How routing works** [confirmed, round 9]: each workflow step is a custom agent whose `model` field picks its tier, with an Opus twin of each step's agent used after two failed attempts. The CLI and the UI read the same agent files. The SDK honours per-agent models (checked in source). For the CLI, the behaviour is documented in its own help but not yet run; the test runs on the VDI in the first build spike (Q-021). If the CLI ignores the field, the CLI prompts the developer to switch with `/model`, while the UI keeps switching automatically.
 - **All three tiers are enabled for the company:** Haiku is enabled [confirmed, round 8], and Sonnet and Opus are in use [confirmed, round 1].
 
 ## Runtime

@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after round 8. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after round 9 (summary presented for sign-off). Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -22,7 +22,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | 13 | What the UI must do that the CLI does not | answered | Stage advance by click (round 4); review pages, grilling Q&A screen with export, progress view, usage view, and live progress while a task runs (round 8, D-044). |
 | 14 | How we will measure success | answered | Lead time; fewer late requirement defects; accepted output; adoption and satisfaction (round 7). Baselines: Q-036. |
 | 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec (round 3). Input until a real doc exists: the sample design in `docs/sample-design/` (follow-ups, D-031). |
-| 16 | Model routing | open | Starting rule agreed (round 2, D-011). Stays open until Q-005 confirms the CLI and SDK can set the model per step. |
+| 16 | Model routing | answered | Rule: D-011 (round 2). Mechanism: a model per custom agent, with an Opus twin after two failures; tested on the VDI first, with a `/model` prompt fallback in the CLI (round 9, D-045). |
 
 ## Decisions
 | ID | Date | Decision | Why | Source |
@@ -71,6 +71,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-042 | 2026-12-12 | The audit record is the git history, the clarifications record and the plan file. Every AI-assisted commit carries a trailer line marking it. No separate run log in the pilot. | Traceable without extra tooling. | Round 8 |
 | D-043 | 2026-12-12 | Flux and deployment are out of scope for the pilot; the first slice ends at PRs. | Agents never deploy; keep the slice thin. | Round 8 |
 | D-044 | 2026-12-12 | The UI adds, beyond the CLI: stage advance by click, review pages with comments back to the agent, a grilling Q&A screen with export, a progress view with resume, a usage view (model and AI credits), and live progress while a task runs, never a blank screen. | The user's list. | Round 8 |
+| D-045 | 2026-12-12 | Model routing is done per custom agent: each step's agent names its model (Sonnet default; Opus for spec and plan; Haiku where a script or test checks the output), with an Opus twin used after two failed attempts. The CLI and UI share the agent files. The CLI behaviour is tested on the VDI first; if the CLI ignores the field, it prompts the developer to switch with `/model`, while the UI switches automatically. | One definition for both front ends; the SDK supports it (source-checked); the CLI documents it. | Round 9 |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -141,7 +142,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
 
 ## Grill queue
-**Round 9 (next):** model routing (16): how routing works if the Q-021 runtime test shows the CLI ignores an agent's `model`. Then the full context summary for sign-off.
+**Grilling complete pending sign-off.** No tracker row is open (row 9 deferred by the user). The context summary is at the top of `context.md`; Phase 3 starts only after the user explicitly agrees.
 
 **Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
 
@@ -224,3 +225,6 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **Flux:** out of scope for the pilot (recommended option). → D-043, row 9 deferred.
 - **Model policy:** "Haiku is enabled. My current laptop does not have a Copilot licence; that's why you are not seeing Haiku." → row 10, Q-033 settled.
 - **UI features:** review pages, grilling Q&A screen, progress view, usage view, and "when a task is happening, don't keep the developer staring at a blank screen; there should be progress visible on the screen." → D-044.
+
+### Round 9 (2026-12-12)
+- **Routing:** model per agent, test first (recommended option). → D-045, row 16 answered. All tracker rows now answered or deferred; summary presented for sign-off.
