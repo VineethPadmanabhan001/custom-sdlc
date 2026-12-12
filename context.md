@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after the CLI model test and the user's clarification that the laptop is personal. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12, after round 6. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
@@ -22,6 +22,8 @@ These apply to every design choice that follows.
 ## What we build and how it ships
 - Spring Boot APIs, built with Maven. [confirmed, kickoff]
 - Code and CI in Azure DevOps (ADO): ADO repos and ADO Pipelines. [confirmed, kickoff] It is **ADO Services** (cloud, `dev.azure.com`). [confirmed, round 2b]
+- **ADO branch policies, pipelines and security scanning are the enterprise's.** The framework does not define or change them; it works with whatever a repo has. [confirmed, round 6]
+- **Local pre-checks:** before opening each PR, the framework runs the build, unit tests and contract tests locally, so PRs rarely fail in the pipeline. JaCoCo, SonarQube and security scans stay in the enterprise pipeline. [confirmed, round 6]
 - Deployment through Flux CD. [confirmed, kickoff]
 - **Engineering baseline:** Java 25, Spring Boot 4, JUnit 6. Mockito: [assumed]. [confirmed, round 4]
 - **Quality practices in use:** contract tests against the OpenAPI, a JaCoCo coverage gate and SonarQube (or similar static analysis) in the ADO pipeline. Testcontainers is not standard. [confirmed, round 4] Coverage threshold and Sonar quality-gate settings: [open]
@@ -29,7 +31,9 @@ These apply to every design choice that follows.
   1. The internal **parent POM**.
   2. A **sample repo**, where one is provided.
   3. **Instructions at three levels:** common to the whole platform, per team, and per domain used by teams.
-  The framework's own layering (enterprise core, team, repo) should mirror these three instruction levels. Where each level lives today (Confluence, ADO wiki, repo files) and in what format: [open, Q-030]
+  The framework defines **its own three instruction levels** (platform, team, domain): their format, where they live and which level wins. The organisation's real instructions are mapped into them later; until then the framework ships its own sample content. [confirmed, 2026-12-12] Designed in Phase 4.
+- **Nothing is locked at the platform level.** The platform level supplies defaults; teams and domains may change anything in the instructions. [confirmed, round 6]
+- The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the network controls traffic. So "nothing locked" does not reopen them. [assumed, round 6; to confirm in round 7]
 - Flux repo layout and environment promotion. [open]
 
 ## Developer machines and stack limits
@@ -44,7 +48,8 @@ These apply to every design choice that follows.
 - Copilot CLI on the user's personal PC: version 1.0.96, installed manually. [confirmed, round 2] **Not** evidence for the VDI.
 - Copilot CLI on the VDI: **version 1.0.96**. [confirmed, 2026-12-12] Install route: [open, low priority]
 - By agent 9's reading of the changelog, 1.0.96 has what interactive use needs: skills, custom agents with `model`, `preToolUse` hooks, session resume. It lacks hooks in headless `-p` mode (1.0.100) and the JSON failure record for `-p` (1.0.110). [agent 9, changelog paraphrase; not re-checked]
-- The Copilot Java SDK carries its own runtime, built from a newer CLI release (the SDK repo pins 1.0.126-2). So the CLI (1.0.96) and the UI would run different engine versions. [confirmed by the lead, `refs/copilot-sdk/nodejs/package.json:8`] Whether the image can pin both to the same version: [open, Q-032]
+- The Copilot Java SDK carries its own runtime, built from a newer CLI release (the SDK repo pins 1.0.126-2). So the CLI (1.0.96) and the UI run different engine versions. [confirmed by the lead, `refs/copilot-sdk/nodejs/package.json:8`]
+- **The version gap is accepted.** Instead of pinning both to one version, every skill and agent change is tested in both the CLI and the UI. [confirmed, round 6]
 - Local MCP servers (for example a Spring AI MCP server run by the developer) are allowed. [assumed, round 2: "let's assume"]
 
 ## Network
@@ -104,7 +109,13 @@ Personal laptop only (says nothing about the company):
 
 ## Users
 - One pilot team of 5–15 people. [confirmed, round 1]
-- Team topology and roles. [open]
+- **Roles that use the workflow** [confirmed, round 6]:
+  - **Developers** run it (ingest, grilling, plan, build) from the CLI or the UI.
+  - The **tech lead** reviews plans and PRs (gates are off, but they still read them).
+  - A **BA or product owner** answers grilling questions about requirements and mappings.
+  - **QA** uses the clarifications and plan to design tests, or reviews the generated tests.
+  - **API designers** take part. Presumably they own the design doc's API mappings and the Swagger contract, so contract deviations go to them. [assumed]
+- How non-developers (BA, product owner, QA, API designers) take part, given that the CLI and UI run on developers' VDIs: [open, round 7]
 
 ## Autonomy
 - Agents draft, and may create branches, commits and PRs. [confirmed, round 1]
@@ -170,7 +181,7 @@ Terms we use in this work. Fuzzy terms are flagged until the user settles them.
 - A Confluence "Export to Word" file may be HTML with a .doc extension, not OOXML .docx, which changes the ingest parser. Risk: medium (Word on the VDI can re-save it as .docx). Cheap resolution: open one export in Notepad (Q-024).
 - Without PowerShell 7, hooks that run PowerShell are untested on 5.1. Java through `exec` + `args` avoids the question. Risk: medium.
 - ADO PATs expire (organisation policy sets the maximum lifetime), so the "one-time" setup becomes a recurring renewal. Risk: medium, deferred while ADO is a stub (Q-031).
-- The CLI (1.0.96) and the SDK's bundled runtime (1.0.126) are different engine versions, so the same skill or agent could behave differently in the CLI and the UI. Risk: medium. Cheap resolution: pin both to one version in the image (Q-032).
+- The CLI (1.0.96) and the SDK's bundled runtime (1.0.126) are different engine versions, so the same skill or agent could behave differently in the CLI and the UI. Risk: medium, accepted (round 6). Mitigation: test every skill and agent change in both front ends (D-038).
 - The CLI and the SDK may parse the same skill and agent files differently, and the CLI may ignore an agent's `model`. Risk: medium (both are supported on paper). Cheap resolution: a 15-minute test (Q-021).
 - An agent can "pass" a gate by committing its own artefact if approval is just "committed" (seen in ai-native-sdlc). Risk: medium (Q-023).
 - Copilot traffic from the VDI may need proxy settings and a custom CA certificate for both the CLI and the Java SDK (two configs to keep in step). Risk: medium.
