@@ -91,7 +91,374 @@
         ]
       }
     },
-    "corrupt": "{ this is not json"
+    "corrupt": "{ this is not json",
+    "b1-builder": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:builder",
+          "role": "builder",
+          "stage": 8,
+          "feature": "order-status",
+          "work": "P1-T2",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-builder-team": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "team-x:coder",
+          "role": "builder",
+          "stage": 8,
+          "feature": "order-status",
+          "work": "P1-T2",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-reviewer": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:reviewer",
+          "role": "reviewer",
+          "stage": 9,
+          "feature": "order-status",
+          "work": "P1-review",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-reviewer-team": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "team-x:checker",
+          "role": "reviewer",
+          "stage": 9,
+          "feature": "order-status",
+          "work": "P1-review",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-reviewer-upper": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:reviewer",
+          "role": "Reviewer",
+          "stage": 9,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-reviewer-expired": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T09:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:reviewer",
+          "role": "reviewer",
+          "stage": 9,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-first": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-locked": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-revise": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": [
+            "plan.md"
+          ]
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-team": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "team-x:architect",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-1a": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "stage": 6,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-odd-locked": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [
+            5,
+            "",
+            "plan.md"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-planner-paths": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "order-status",
+          "locked": [
+            "./Clarifications.md",
+            "docs\\aisdlc\\order-status\\deviation-patches.yaml",
+            "reviews/plan.md"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-griller": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "role": "griller",
+          "stage": 4,
+          "feature": "order-status",
+          "locked": [],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-griller-late": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "role": "griller",
+          "stage": 8,
+          "feature": "order-status",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": [
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ]
+        }
+      },
+      "configurable": {}
+    },
+    "b1-griller-team": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "team-x:interviewer",
+          "role": "griller",
+          "stage": 4,
+          "feature": "order-status",
+          "locked": [],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-role-beats-name-reviewer": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:builder",
+          "role": "reviewer",
+          "stage": 9,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-role-beats-name-builder": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:reviewer",
+          "role": "builder",
+          "stage": 8,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-unknown-role": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "role": "wizard",
+          "stage": 4,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "b1-step-no-feature": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:planner",
+          "role": "planner",
+          "stage": 6,
+          "feature": "",
+          "locked": [
+            "plan.md"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "b1-run-no-step": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": null
+      },
+      "configurable": {}
+    }
   },
   "cases": [
     {
@@ -2767,6 +3134,5715 @@
         "sessionId": "s-1",
         "timestamp": 1,
         "traceparent": "00-x"
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-humanonly-accept-edit",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state accept-edit plan.md --reason \"typo\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "1b-humanonly-accept-edit-run",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state accept-edit plan.md --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "1b-humanonly-accept-edit-builder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state accept-edit plan.md --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "ask comes before the command list"
+    },
+    {
+      "id": "1b-humanonly-accept-edit-jar",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:/tools/aisdlc.jar state accept-edit plan.md --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "1b-humanonly-accept-edit-nofile",
+      "guard": null,
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state accept-edit plan.md --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-humanonly-state-rebuild-idle",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state rebuild",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "only accept-edit joins the list"
+    },
+    {
+      "id": "1b-humanonly-state-rebuild-run",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state rebuild",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "no agent step: the driver may run it"
+    },
+    {
+      "id": "1b-humanonly-restack-run",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc restack",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-1",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-2",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test --expect-fail",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-3",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test OrderLookupTest#found",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-4",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api org.springframework:spring-web",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-5",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs web https://docs.example.org/page",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-6",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-7",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-8",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc config get build.attemptsPerAgent",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-9",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0004 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-allow-10",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --help",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-deny-1",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-2",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-3",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions answer GQ-001 --text x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-4",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-5",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-6",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc precheck",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-7",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc task done P1-T1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-8",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc contract effective",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-9",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state rebuild",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-10",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc restack",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-11",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc pr status",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-12",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc report",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-13",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc fix --phase p1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-14",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc lint-kit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-15",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc doctor",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-team-allow-1",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-team-allow-2",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-team-allow-3",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-1 --token t",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-team-deny-1",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-team-deny-2",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-allow-1",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-2",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc config get plan.phase.maxTasks",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-3",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api org.springframework:spring-web",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-4",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs web https://docs.example.org/page",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-5",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-6",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0004 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-7",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc -h",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-8",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-9",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-allow-10",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json check plan",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-deny-1",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-2",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-3",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-4",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc precheck",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-5",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-6",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check clarifications",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-7",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check state",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-8",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-9",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-deny-10",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc contract effective",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-team-allow-1",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-team-allow-2",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-team-allow-3",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-team-deny-1",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-planner-team-deny-2",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test --expect-fail Foo#bar",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api org.springframework:spring-web",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t --detail d --test-run T-0004",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --finding RF-001 --status resolved --note n",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc config get review.maxRounds",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0004 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-allow-9",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --version",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc precheck",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc task done P1-T1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review show",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc contract effective",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-reviewer-team-allow-1",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --finding RF-001 --status open --note n",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-team-allow-2",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-reviewer-team-deny-1",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-allow-1",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-allow-2",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-allow-3",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-allow-4",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc config get questions.max",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-allow-5",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api org.springframework:spring-web",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-allow-6",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0004 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-deny-1",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-deny-2",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-deny-3",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions answer GQ-001 --text x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-deny-4",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check clarifications",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-deny-5",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-griller-team-allow-1",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-griller-team-deny-1",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-cmd-builder-deny-named",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "`test`, `docs`, `questions add`, `status`, `config get` and `step`",
+      "note": "the denial lists this role's commands"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-named",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "`test`, `docs`, `review record`, `status`, `config get` and `step`"
+    },
+    {
+      "id": "1b-cmd-planner-deny-named",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`"
+    },
+    {
+      "id": "1b-cmd-builder-deny-check-plan-only-planner",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon",
+      "note": "check plan is the planner's own"
+    },
+    {
+      "id": "1b-cmd-reviewer-deny-check-plan-only-planner",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon",
+      "note": "check plan is the planner's own"
+    },
+    {
+      "id": "1b-cmd-griller-deny-check-plan-only-planner",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon",
+      "note": "check plan is the planner's own"
+    },
+    {
+      "id": "1b-cmd-builder-team-deny-check-plan-only-planner",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon",
+      "note": "check plan is the planner's own"
+    },
+    {
+      "id": "1b-cmd-planner-1a-name-check-plan",
+      "guard": "b1-planner-1a",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "no role field: the 1a list, which has no check plan"
+    },
+    {
+      "id": "1b-cmd-planner-check-plan-chained-deny",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan; aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-planner-check-plan-wrapped",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -NoProfile -Command \"aisdlc check plan --json\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-check-plan-jar",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:/tools/aisdlc.jar check plan",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-planner-check-plan-override-ask",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check plan --override",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "--override is human-only everywhere"
+    },
+    {
+      "id": "1b-cmd-planner-revise-ask",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc plan revise",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "human-only comes before the role list"
+    },
+    {
+      "id": "1b-cmd-builder-wrapped-deny",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -NoProfile -Command \"aisdlc commit\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-builder-jar-deny",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:/tools/aisdlc.jar precheck",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-builder-jar-allow",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:/tools/aisdlc.jar test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-chained-deny",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test; aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-builder-json-option-allow",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-builder-by-hand-ask",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc task done P1-T1 --by-hand",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "1b-cmd-1a-builder-review-record",
+      "guard": "builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a 1a step has no role: the 1a list"
+    },
+    {
+      "id": "1b-cmd-1a-builder-test",
+      "guard": "builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-1a-builder-questions-set-status",
+      "guard": "builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-1 answered",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-1a-reviewer-questions-add",
+      "guard": "reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-1a-builder-commit",
+      "guard": "builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-unknown-role-uses-1a-list",
+      "guard": "b1-unknown-role",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-unknown-role-denies-others",
+      "guard": "b1-unknown-role",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-no-step-driver-commit",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc commit",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "no agent step: commands are not restricted"
+    },
+    {
+      "id": "1b-cmd-role-beats-name",
+      "guard": "b1-role-beats-name-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from q.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "agent name says builder, role says reviewer"
+    },
+    {
+      "id": "1b-cmd-role-beats-name-2",
+      "guard": "b1-role-beats-name-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-cmd-role-beats-name-3",
+      "guard": "b1-role-beats-name-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --finding RF-1 --status open --note n",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-cmd-role-case-insensitive",
+      "guard": "b1-reviewer-upper",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --finding RF-1 --status open --note n",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-1",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-2",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-3",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-4",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-5",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-6",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-7",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-8",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-9",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-10",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-11",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-12",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-13",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-1",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-2",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-3",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-4",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-5",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-6",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-7",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-8",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-9",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-10",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-11",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-12",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-builder-team-13",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-9",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-10",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-11",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-12",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-13",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-1",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-2",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-3",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-4",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-5",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-6",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-7",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-8",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-9",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-10",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-11",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-12",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-reviewer-team-13",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-1",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-2",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-3",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-4",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-5",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-6",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-7",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-8",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-9",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-10",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-11",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-12",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-13",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-1",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-2",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-3",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-4",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-5",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-6",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-7",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-8",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-9",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-10",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-11",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-12",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-locked-13",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-1",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-2",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-3",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-4",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-5",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-6",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-7",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-8",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-9",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-10",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-11",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-12",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-planner-team-13",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-1",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-2",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-3",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-4",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-5",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-6",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-7",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-8",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-9",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-10",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-11",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-12",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-13",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-1",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-2",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-3",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-4",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-5",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-6",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-7",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-8",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-9",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-10",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-11",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-12",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-griller-team-13",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-1",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-2",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short --branch",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-3",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-4",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --stat main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-5",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff aisdlc/order-status/p1..HEAD -- src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-6",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-7",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show abc1234:src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-8",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-9",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20 --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-10",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log main..HEAD --format=%H",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-11",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff --name-only HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-12",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-run-13",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff | Select-Object -First 50",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-deny-still-commit",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status; git commit -m x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "the read-only commands do not widen the denials"
+    },
+    {
+      "id": "1b-git-readonly-deny-still-push",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff && git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-git-readonly-with-config-option",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git -c core.pager=cat diff main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-with-c-dir",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git -C . log --oneline -5",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-git-readonly-uppercase",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "GIT DIFF",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/src/test/java/NewTest.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "write",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "str_replace_editor",
+        "toolArgs": {
+          "path": "{repo}/README.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/../outside.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/target/x.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-relative",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-team",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-upper-role",
+      "guard": "b1-reviewer-upper",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-by-role-not-name",
+      "guard": "b1-role-beats-name-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-edit-no-path",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-apply-patch",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: src/main/java/App.java\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-allow-edit-expired",
+      "guard": "b1-reviewer-expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "the lease has run out: the guards stand down"
+    },
+    {
+      "id": "1b-reviewer-allow-edit-after-role-swap",
+      "guard": "b1-role-beats-name-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "name says reviewer, role says builder"
+    },
+    {
+      "id": "1b-reviewer-allow-tool-view",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "view",
+        "toolArgs": {
+          "path": "{repo}/src",
+          "pattern": "x"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-tool-grep",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "grep",
+        "toolArgs": {
+          "path": "{repo}/src",
+          "pattern": "x"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-tool-glob",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "glob",
+        "toolArgs": {
+          "path": "{repo}/src",
+          "pattern": "x"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-deny-write-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content src/main/java/App.java 'x'",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff main...HEAD > out.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff main...HEAD | Out-File changes.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "'x' | Add-Content notes.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "rm -rf target",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "del src\\x.java",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "mkdir scratch",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-9",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "New-Item -ItemType File t.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-10",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Copy-Item a.txt b.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-11",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "cp a b",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-12",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "mv a b",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-13",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log | tee log.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-14",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "sed -i 's/a/b/' src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-15",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo hi >> notes.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-16",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "[IO.File]::WriteAllText('a.txt','x')",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-17",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "touch a.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-18",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff > nul.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-19",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff > $nullx",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-20",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x > docs/aisdlc/order-status/choice-S-1.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-team",
+      "guard": "b1-reviewer-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content a.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "reviewer"
+    },
+    {
+      "id": "1b-reviewer-deny-write-chained",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status; Set-Content a.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-write-wrapped",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -Command \"Set-Content a.txt x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-write-by-role-not-name",
+      "guard": "b1-role-beats-name-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content a.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-allow-read-1",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff main...HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-2",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline -20",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-3",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD --stat",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-4",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status --short",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-5",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-6",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Select-String -Path src -Pattern TODO -Recurse",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-7",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "ls src/main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-8",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem -Recurse src | Select-Object -First 5",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-9",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff main...HEAD 2>$null",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-10",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff main...HEAD 2>/dev/null",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-11",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff 2> $null",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-12",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff >$null",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-13",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff > /dev/null",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-14",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff >nul",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-15",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-16",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff 2>&1 | Select-String foo",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-17",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "cat src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-18",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title t --detail \"returns 404 -> expected 200\" --test-run T-0004",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-read-19",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test OrderLookupTest#found 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-allow-write-expired",
+      "guard": "b1-reviewer-expired",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content a.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-reviewer-deny-git-push",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "git push"
+    },
+    {
+      "id": "1b-reviewer-deny-curl",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl http://localhost",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-reviewer-deny-local-write",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc/local/x.json x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": ".aisdlc/local",
+      "note": "the 1a message still comes first"
+    },
+    {
+      "id": "1b-builder-allow-write-shell",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content src/main/java/App.java 'x'",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "the no-write rule is the reviewer's only"
+    },
+    {
+      "id": "1b-builder-allow-redirect-shell",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff > out.txt",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-allow-write-shell",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/notes.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-griller-allow-write-shell",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/q.json x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-builder-deny-edit-feature-doc",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "builder step may not edit"
+    },
+    {
+      "id": "1b-builder-deny-edit-feature-doc-team",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "builder step may not edit"
+    },
+    {
+      "id": "1b-builder-deny-edit-contract",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/contract/orders.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-builder-deny-edit-local",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/state/order-status.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": ".aisdlc/local"
+    },
+    {
+      "id": "1b-builder-deny-edit-effective",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/contract/orders.effective.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-builder-allow-edit-source",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-builder-allow-create-test",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/src/test/java/OrderLookupTest.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-builder-allow-edit-plan-lookalike",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/docs/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "locked names bind only inside the feature folder"
+    },
+    {
+      "id": "1b-builder-allow-edit-notes-lookalike",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc-notes/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-builder-allow-edit-source-team",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-builder-deny-git-commit-team",
+      "guard": "b1-builder-team",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git commit -m x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-builder-deny-git-push",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-builder-deny-shell-write-contract",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/contract/orders.yaml x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-allow-edit-plan-first",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-allow-create-plan-first",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-allow-edit-notes",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-allow-edit-relative",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-deny-edit-source",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "feature folder"
+    },
+    {
+      "id": "1b-planner-deny-edit-other-feature",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/other/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-plan",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-pr",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1-pr.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-new",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-dotdot",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/tasks/../reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-backslash",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs\\aisdlc\\order-status\\reviews\\plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-mixed-case",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/Reviews/Plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-json",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-team",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-deny-edit-reviews-1a-name",
+      "guard": "b1-planner-1a",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "no role field: the name match gives planner"
+    },
+    {
+      "id": "1b-planner-allow-edit-plan-1a-name",
+      "guard": "b1-planner-1a",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-allow-edit-reviewslike",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews-summary.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "only the reviews/ folder"
+    },
+    {
+      "id": "1b-planner-expired-allow-edit-reviews",
+      "guard": "b1-reviewer-expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-deny-apply-patch-reviews",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/plan.md\n@@\n-a\n+b\n*** Update File: docs/aisdlc/order-status/reviews/plan.md\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-planner-allow-apply-patch-plan",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/plan.md\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-planner-deny-edit-no-path",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "no path under a planner step: refused"
+    },
+    {
+      "id": "1b-griller-allow-edit-reviews",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "the reviews/ rule is the planner's"
+    },
+    {
+      "id": "1b-lock-planner-deny-plan",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-planner-deny-clarifications",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-planner-deny-patches",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/deviation-patches.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-planner-deny-create",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-deny-relative",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-deny-mixed-case",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/Docs/Aisdlc/Order-Status/PLAN.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-deny-backslash",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs\\aisdlc\\order-status\\plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-deny-dotdot",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/tasks/../plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-allow-other-file",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-planner-allow-plan-lookalike",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md.bak",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-planner-allow-plan-in-subfolder",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/old/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "a lock names one file"
+    },
+    {
+      "id": "1b-lock-planner-revise-allow-plan",
+      "guard": "b1-planner-revise",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "unlocked for this run"
+    },
+    {
+      "id": "1b-lock-planner-revise-deny-clarifications",
+      "guard": "b1-planner-revise",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-planner-revise-deny-patches",
+      "guard": "b1-planner-revise",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/deviation-patches.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-team-deny-plan",
+      "guard": "b1-planner-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-planner-odd-list-deny",
+      "guard": "b1-planner-odd-locked",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "entries that are not text are skipped"
+    },
+    {
+      "id": "1b-lock-planner-paths-dot-slash",
+      "guard": "b1-planner-paths",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "./Clarifications.md"
+    },
+    {
+      "id": "1b-lock-planner-paths-full-backslash",
+      "guard": "b1-planner-paths",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/deviation-patches.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-paths-subfolder",
+      "guard": "b1-planner-paths",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-planner-first-allow-plan",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "nothing is locked yet"
+    },
+    {
+      "id": "1b-lock-griller-deny-plan",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-griller-allow-clarifications",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "a late-answer run edits these"
+    },
+    {
+      "id": "1b-lock-griller-allow-patches",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/deviation-patches.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-griller-allow-notes",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-griller-deny-outside",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "the 1a folder rule still holds"
+    },
+    {
+      "id": "1b-lock-builder-deny-plan",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked",
+      "note": "the lock message comes before the builder rule"
+    },
+    {
+      "id": "1b-lock-builder-deny-clarifications",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-reviewer-deny-plan",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-no-step-allow-plan",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "locks bind during agent steps only"
+    },
+    {
+      "id": "1b-lock-expired-allow-plan",
+      "guard": "b1-reviewer-expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-no-feature-deny",
+      "guard": "b1-step-no-feature",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "no feature: the folder is docs/aisdlc/"
+    },
+    {
+      "id": "1b-lock-apply-patch-one-locked",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/clarifications.md\n@@\n-a\n+b\n*** Update File: docs/aisdlc/order-status/plan.md\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-apply-patch-none-locked",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/clarifications.md\n@@\n-a\n+b\n*** Update File: docs/aisdlc/order-status/deviation-patches.yaml\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-shell-deny-set-content",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/plan.md 'x'",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "1b-lock-shell-deny-redirect",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x > docs/aisdlc/order-status/clarifications.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-shell-deny-backslash",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Add-Content docs\\aisdlc\\order-status\\plan.md 'x'",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-shell-deny-builder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/plan.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-shell-allow-nothing-locked",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/deviation-patches.yaml x",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "this griller step locks nothing"
+    },
+    {
+      "id": "1b-lock-shell-allow-read",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/order-status/plan.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-shell-allow-other",
+      "guard": "b1-planner-locked",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/notes.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-shell-allow-revise-plan",
+      "guard": "b1-planner-revise",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/plan.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-shell-deny-revise-clarifications",
+      "guard": "b1-planner-revise",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/clarifications.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-shell-allow-late-clarifications",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/clarifications.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-lock-shell-deny-late-plan",
+      "guard": "b1-griller-late",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/plan.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-lock-shell-allow-no-step",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/plan.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-run-deny-1",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-2",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-3",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p12.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-4",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p2.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-5",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-6",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-7",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/sub/x.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-8",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-run-deny-9",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-deny-backslash",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs\\aisdlc\\order-status\\reports\\p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-mixed-case",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/Reports/P1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-dotdot",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/../description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-builder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-planner",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "1b-jarowned-deny-planner-description",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-griller-description",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-deny-griller-review-json",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-allow-reviews-plan",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "human comments, not jar-owned"
+    },
+    {
+      "id": "1b-jarowned-allow-reviews-pr",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1-pr.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-reviews-p1-lookalike",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/p1.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-reviews-name-lookalike",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/px.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-choice-file",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/choice-S-0007.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "the driver writes these during a run"
+    },
+    {
+      "id": "1b-jarowned-allow-choice-file-griller",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/choice-S-0007.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-description-elsewhere",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-description-deeper",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/description.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "only the feature folder's own description.md"
+    },
+    {
+      "id": "1b-jarowned-allow-reports-elsewhere",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/reports/q1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-allow-reports-name-lookalike",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports-notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-idle-allow-reports",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-expired-allow-reports",
+      "guard": "expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-nofile-allow-reports",
+      "guard": null,
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reports/p1.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-deny-no-path-mentions-report",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "note": "docs/aisdlc/order-status/reports/p1.md"
+        }
+      },
+      "expect": "deny",
+      "note": "no path field but the text names a jar-owned file"
+    },
+    {
+      "id": "1b-jarowned-deny-patch-report",
+      "guard": "run",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Add File: docs/aisdlc/order-status/reports/p1.md\n+x\n*** End Patch"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-shell-deny-report",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/reports/p1.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "jar owns"
+    },
+    {
+      "id": "1b-jarowned-shell-deny-description",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/description.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-shell-deny-review-json",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x > docs/aisdlc/order-status/reviews/p1.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-shell-deny-review-md",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Add-Content docs/aisdlc/order-status/reviews/p3.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-shell-deny-report-backslash",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item docs\\aisdlc\\order-status\\reports\\plan.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-read-report",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/order-status/reports/p1.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-read-review",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "cat docs/aisdlc/order-status/reviews/p1.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-write-reviews-plan",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/reviews/plan.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-write-choice",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/choice-S-0007.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-write-description-elsewhere",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content src/description.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1b-jarowned-shell-allow-idle-report",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/reports/p1.md x",
+          "description": "test"
+        }
       },
       "expect": "allow"
     }

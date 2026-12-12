@@ -36,7 +36,11 @@ class GuardVectorsTest {
         assertThat(ids).doesNotHaveDuplicates();
         for (String prefix : List.of("nofile-", "idle-ask-", "expired-", "run-deny-git-", "run-deny-net-",
                 "run-deny-local-", "run-deny-jarfile-", "griller-deny-edit-", "griller-allow-aisdlc-",
-                "griller-deny-aisdlc-", "run-deny-web-", "malformed-", "builder-")) {
+                "griller-deny-aisdlc-", "run-deny-web-", "malformed-", "builder-",
+                // slice 1b
+                "1b-humanonly-", "1b-cmd-", "1b-git-readonly-", "1b-reviewer-deny-edit-", "1b-reviewer-deny-write-",
+                "1b-reviewer-allow-read-", "1b-planner-deny-edit-reviews-", "1b-lock-planner-", "1b-lock-griller-",
+                "1b-lock-shell-", "1b-jarowned-")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }

@@ -92,4 +92,35 @@ class GuardRulesTest {
             assertThat(GuardRules.agentMayRun(List.of(c.split(" ")))).as(c).isFalse();
         }
     }
+
+    @Test
+    void humanOnlyHoldsStateAcceptEdit() {
+        assertThat(GuardRules.humanOnly(List.of("state", "accept-edit", "plan.md", "--reason", "x"))).isTrue();
+        assertThat(GuardRules.humanOnly(List.of("state", "rebuild"))).isFalse();
+    }
+
+    @Test
+    void commandsPerRoleFollowSectionSevenOfTheBuildSpec() {
+        String[][] allowed = {
+            {"griller", "questions add", "questions set-status", "status", "config get", "docs api", "step --after S-1"},
+            {"planner", "questions add", "status", "config get", "docs web", "check plan --json", "step"},
+            {"builder", "test --expect-fail", "docs api", "questions add", "status", "config get", "step"},
+            {"reviewer", "test", "docs api", "review record --finding RF-1", "status", "config get", "step"}};
+        String[][] refused = {
+            {"griller", "test", "review record", "check plan", "commit"},
+            {"planner", "test", "review record", "questions set-status GQ-1 x", "check contract", "commit"},
+            {"builder", "questions set-status GQ-1 x", "review record", "check plan", "commit", "precheck"},
+            {"reviewer", "questions add", "questions set-status GQ-1 x", "check plan", "commit"}};
+        for (String[] row : allowed) {
+            for (int i = 1; i < row.length; i++) {
+                assertThat(GuardRules.agentMayRun(row[0], List.of(row[i].split(" ")))).as(row[0] + ": " + row[i]).isTrue();
+            }
+        }
+        for (String[] row : refused) {
+            for (int i = 1; i < row.length; i++) {
+                assertThat(GuardRules.agentMayRun(row[0], List.of(row[i].split(" ")))).as(row[0] + ": " + row[i]).isFalse();
+            }
+        }
+        assertThat(GuardRules.agentMayRun("", List.of("review", "record"))).as("1a list").isTrue();
+    }
 }

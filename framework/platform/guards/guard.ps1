@@ -28,11 +28,13 @@ $CommandFlags = @('-command', '-c', '/c', '/k')
 $RxAisdlcExe = '^aisdlc(-[a-z0-9._-]+)?(\.(cmd|bat|exe|ps1|jar))?$'
 $RxWriteVerb = '>|(?<![\w./\-])(?:set-content|add-content|out-file|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes|appendalltext|appendallbytes)(?![\w\-])|\bsed\s+-\S*i'
 $RxLocalText = '\.aisdlc/local'
-$RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json'
+$RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json|docs/aisdlc/[^/]+/(description\.md|reports/|reviews/p[0-9]+\.(json|md)(?![\w]))'
+$RxNullRedirect = '[0-9]*>>?\s*(\$null|/dev/null|nul)(?![\w./])'
 $RxWebClient = 'webclient|httpclient'
 $RxLocalPath = '(^|/)\.aisdlc/local(/|$)'
 $RxContractPath = '(^|/)docs/aisdlc/contract(/|$)'
-$RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json)$'
+$RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json|description\.md|reviews/p[0-9]+\.(json|md)|reports/.+)$'
+$Roles = @('griller', 'planner', 'builder', 'reviewer')
 $RxSettingsPath = '(^|/)\.github/copilot/settings\.local\.json$'
 $RxRooted = '^([a-z]:)?/.*'
 
@@ -175,7 +177,7 @@ function Get-Now {
 
 # Returns a hashtable: present, unreadable, hasRun, leaseUntil, agent, feature, webTools.
 function Read-State([string]$RepoRoot) {
-    $s = @{ present = $true; unreadable = $false; hasRun = $false; hasStep = $false; leaseUntil = $null; agent = ''; feature = ''; webTools = @() }
+    $s = @{ present = $true; unreadable = $false; hasRun = $false; hasStep = $false; leaseUntil = $null; agent = ''; feature = ''; role = ''; locked = @(); unlocked = @(); webTools = @() }
     $text = $null
     try { $text = Get-Content -Raw -LiteralPath (Join-Path $RepoRoot '.aisdlc\local\guard.json') -Encoding UTF8 } catch { $text = $null }
     $g = $null
@@ -196,6 +198,21 @@ function Read-State([string]$RepoRoot) {
             $f = Get-Prop $step 'feature'
             if ($a -is [string]) { $s.agent = $a }
             if ($f -is [string]) { $s.feature = $f }
+            $ro = Get-Prop $step 'role'
+            if ($ro -is [string]) { $s.role = $ro }
+            foreach ($lk in @('locked', 'unlocked')) {
+                # read the property directly: a function's return would unroll a one-item array into its item
+                $lv = $null
+                $lp = $step.PSObject.Properties[$lk]
+                if ($null -ne $lp) { $lv = $lp.Value }
+                $items = @()
+                if ($lv -is [array]) {
+                    foreach ($x in $lv) {
+                        if (($x -is [string]) -and ($x.Trim().Length -gt 0)) { $items += $x }
+                    }
+                }
+                $s[$lk] = $items
+            }
             $s.hasStep = $true
         }
     }
@@ -338,7 +355,7 @@ function Test-HumanOnly($A) {
     foreach ($x in $A) {
         if (($x -eq '--override') -or ($x -like '--override=*')) { return $true }
     }
-    if (($c0 -eq 'state') -and (($c1 -eq 'advance') -or ($c1 -eq 'skip'))) { return $true }
+    if (($c0 -eq 'state') -and (($c1 -eq 'advance') -or ($c1 -eq 'skip') -or ($c1 -eq 'accept-edit'))) { return $true }
     if (($c0 -eq 'questions') -and ($c1 -eq 'import')) { return $true }
     if ($c0 -eq 'mode') { return $true }
     if (($c0 -eq 'step') -and ($A -contains '--abandon')) { return $true }
@@ -360,6 +377,32 @@ function Test-AgentMayRun($A) {
     if (@('docs', 'test', 'step') -contains $c0) { return $true }
     if (($c0 -eq 'review') -and ($c1 -eq 'record')) { return $true }
     return $false
+}
+
+# The commands one role may run (1b). An empty role gets the 1a list.
+function Test-RoleMayRun([string]$Role, $A) {
+    if ($Role -eq '') { return (Test-AgentMayRun $A) }
+    $c0 = Get-Arg $A 0
+    $c1 = Get-Arg $A 1
+    if ($A.Count -eq 0) { return $true }
+    if (@('-h', '--help', '-v', '--version', 'step') -contains $c0) { return $true }
+    $questionsAdd = (($c0 -eq 'questions') -and ($c1 -eq 'add'))
+    $status = ($c0 -eq 'status')
+    $configGet = (($c0 -eq 'config') -and ($c1 -eq 'get'))
+    $docs = ($c0 -eq 'docs')
+    if ($Role -eq 'griller') { return ($questionsAdd -or (($c0 -eq 'questions') -and ($c1 -eq 'set-status')) -or $status -or $configGet -or $docs) }
+    if ($Role -eq 'planner') { return ($questionsAdd -or $status -or $configGet -or $docs -or (($c0 -eq 'check') -and ($c1 -eq 'plan'))) }
+    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or $docs -or $questionsAdd -or $status -or $configGet) }
+    if ($Role -eq 'reviewer') { return (($c0 -eq 'test') -or $docs -or (($c0 -eq 'review') -and ($c1 -eq 'record')) -or $status -or $configGet) }
+    return (Test-AgentMayRun $A)
+}
+
+function Get-MayRunText([string]$Role) {
+    if ($Role -eq 'griller') { return '`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`' }
+    if ($Role -eq 'planner') { return '`questions add`, `status`, `config get`, `docs`, `check plan` and `step`' }
+    if ($Role -eq 'builder') { return '`test`, `docs`, `questions add`, `status`, `config get` and `step`' }
+    if ($Role -eq 'reviewer') { return '`test`, `docs`, `review record`, `status`, `config get` and `step`' }
+    return '`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`'
 }
 
 function Test-GitRule($Tokens, [int]$From) {
@@ -387,7 +430,7 @@ function Test-GitRule($Tokens, [int]$From) {
     return $null
 }
 
-function Test-GenericSegment([string]$Segment) {
+function Test-GenericSegment([string]$Segment, $State) {
     $tokens = @(Get-Tokens $Segment)
     $flat = $Segment.ToLowerInvariant().Replace('\', '/')
     foreach ($t in $tokens) {
@@ -416,22 +459,71 @@ function Test-GenericSegment([string]$Segment) {
     if ($writes -and ($flat -match $RxJarOwnedText)) {
         return (New-Deny 'shell writes to files the aisdlc jar owns are not allowed during an aisdlc run.')
     }
+    if ($writes -and $State.hasStep) {
+        foreach ($lp in @(Get-LockedNow $State)) {
+            if ($flat.Contains($lp)) {
+                return (New-Deny ('`' + $lp + '` is locked; shell writes to it are not allowed. Only a run the aisdlc jar opens for a recorded reason may change it.'))
+            }
+        }
+    }
+    $role = Get-Role $State
+    if ($role.explicit -and ($role.name -eq 'reviewer')) {
+        $flatRev = ($flat -replace $RxNullRedirect, ' ')
+        if ($flatRev -match $RxWriteVerb) {
+            return (New-Deny 'a reviewer step may not write anything; shell commands with a write verb are refused.')
+        }
+    }
     return $null
 }
 
 # ---- edit tools ----
 
+# The role of the open step: from the engine's role field (1b, explicit) or from the agent's name (1a).
 function Get-Role($State) {
-    if (-not $State.hasStep) { return '' }
+    $r = @{ name = ''; explicit = $false }
+    if (-not $State.hasStep) { return $r }
+    $given = ([string]$State.role).Trim().ToLowerInvariant()
+    if ($Roles -contains $given) { $r.name = $given; $r.explicit = $true; return $r }
     $a = ([string]$State.agent).ToLowerInvariant()
-    if ($a.Contains('griller')) { return 'griller' }
-    if ($a.Contains('planner')) { return 'planner' }
-    if ($a.Contains('builder')) { return 'builder' }
-    return ''
+    if ($a.Contains('griller')) { $r.name = 'griller' }
+    elseif ($a.Contains('planner')) { $r.name = 'planner' }
+    elseif ($a.Contains('builder')) { $r.name = 'builder' }
+    return $r
+}
+
+function Get-FeatureFolder($State) {
+    if ($State.hasStep -and ($State.feature.Length -gt 0)) { return ('docs/aisdlc/' + $State.feature.ToLowerInvariant() + '/') }
+    return 'docs/aisdlc/'
+}
+
+# A feature document named in locked or unlocked, as a repo-relative lower-case path.
+function Get-DocumentPath([string]$Folder, [string]$Entry) {
+    $e = $Entry.Trim().Replace('\', '/').ToLowerInvariant()
+    while ($e.StartsWith('./')) { $e = $e.Substring(2) }
+    if ($e.StartsWith('docs/aisdlc/')) { return $e }
+    return ($Folder + $e)
+}
+
+# The documents locked now: locked without unlocked.
+function Get-LockedNow($State) {
+    $out = @()
+    if (-not $State.hasStep) { return $out }
+    $folder = Get-FeatureFolder $State
+    $open = @()
+    foreach ($u in @($State.unlocked)) { $open += (Get-DocumentPath $folder $u) }
+    foreach ($l in @($State.locked)) {
+        $p = Get-DocumentPath $folder $l
+        if (($open -notcontains $p) -and ($out -notcontains $p)) { $out += $p }
+    }
+    return $out
 }
 
 function Test-EditRules($In, $State, [string]$RepoRoot) {
-    $role = Get-Role $State
+    $r = Get-Role $State
+    $role = $r.name
+    if ($r.explicit -and ($role -eq 'reviewer')) {
+        return (New-Deny 'a reviewer step may not edit anything.')
+    }
     $rels = @()
     foreach ($p in $In.paths) { $rels += (Get-RelativePath $p $In.cwd $RepoRoot) }
     if ($rels.Count -eq 0) {
@@ -444,8 +536,8 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
         }
         return $null
     }
-    $folder = 'docs/aisdlc/'
-    if ($State.feature.Length -gt 0) { $folder = 'docs/aisdlc/' + $State.feature.ToLowerInvariant() + '/' }
+    $folder = Get-FeatureFolder $State
+    $locked = @(Get-LockedNow $State)
     foreach ($rel in $rels) {
         if ($rel -match $RxLocalPath) {
             return (New-Deny ('edits under .aisdlc/local are not allowed during an aisdlc run (' + $rel + ').'))
@@ -456,10 +548,16 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
         if ($rel -match $RxSettingsPath) {
             return (New-Deny 'the repo''s local Copilot settings (guards) cannot be edited during an aisdlc run.')
         }
+        if ($locked -contains $rel) {
+            return (New-Deny ('`' + $rel + '` is locked. Only a run the aisdlc jar opens for a recorded reason may change it; raise a mismatch with `aisdlc questions add` instead.'))
+        }
         $inFeature = $rel.StartsWith($folder)
         if (($role -eq 'griller') -or ($role -eq 'planner')) {
             if (-not $inFeature) {
                 return (New-Deny ('a ' + $role + ' step may edit files only inside its feature folder `' + $folder + '` (' + $rel + ').'))
+            }
+            if (($role -eq 'planner') -and $rel.StartsWith($folder + 'reviews/')) {
+                return (New-Deny ('a planner step may not edit the review files (' + $rel + ').'))
             }
         } elseif (($role -eq 'builder') -and $inFeature) {
             return (New-Deny ('a builder step may not edit the feature''s documents (' + $rel + ').'))
@@ -512,14 +610,17 @@ function Get-Decision($In, $State, [string]$RepoRoot) {
     }
     if ($isShell) {
         if ($State.hasStep) {
+            $rr = Get-Role $State
+            $mayRole = ''
+            if ($rr.explicit) { $mayRole = $rr.name }
             foreach ($a in $calls) {
-                if (-not (Test-AgentMayRun $a)) {
-                    return (New-Deny ('`aisdlc ' + ($a -join ' ') + '` is not allowed while an agent step is open. Agents may run only `questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`.'))
+                if (-not (Test-RoleMayRun $mayRole $a)) {
+                    return (New-Deny ('`aisdlc ' + ($a -join ' ') + '` is not allowed while an agent step is open. Agents may run only ' + (Get-MayRunText $mayRole) + '.'))
                 }
             }
         }
         foreach ($g in $generic) {
-            $d = Test-GenericSegment $g
+            $d = Test-GenericSegment $g $State
             if ($null -ne $d) { return $d }
         }
     }

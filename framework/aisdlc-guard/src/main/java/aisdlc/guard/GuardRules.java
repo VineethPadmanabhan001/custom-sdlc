@@ -16,6 +16,11 @@ import java.util.regex.Pattern;
  * has run out: allow. (4) a run is active: deny what the fixed rules list. Text matching catches mistakes, not a
  * determined agent (DD-15).
  *
+ * <p>Slice 1b (section 14 of its spec) adds: the role from {@code agentStep.role} (else the 1a name match), the
+ * aisdlc commands per role, the reviewer rules (no edit tool call, no shell write verb), the planner's ban on
+ * {@code reviews/}, the locks ({@code locked} minus {@code unlocked}), more jar-owned files, and the human-only
+ * {@code state accept-edit}.
+ *
  * <p>Two decisions beyond the written rules, both fail-safe: an unreadable guard file counts as a run in progress, and
  * the restriction on {@code aisdlc} commands applies only while an agent step is open (the main session must be able
  * to run {@code questions answer} and {@code step} between agent steps).
@@ -48,13 +53,18 @@ public final class GuardRules {
             + "|appendalltext|appendallbytes)(?![\\w\\-])|\\bsed\\s+-\\S*i");
     private static final Pattern LOCAL_TEXT = Pattern.compile("\\.aisdlc/local");
     private static final Pattern JAR_OWNED_TEXT = Pattern.compile("docs/aisdlc/contract|(?<![\\w\\-])questions\\.(json|md)"
-            + "(?![\\w])|(?<![\\w\\-])findings\\.(json|md)(?![\\w])|(?<![\\w\\-])manifest\\.json|settings\\.local\\.json");
+            + "(?![\\w])|(?<![\\w\\-])findings\\.(json|md)(?![\\w])|(?<![\\w\\-])manifest\\.json|settings\\.local\\.json"
+            + "|docs/aisdlc/[^/]+/(description\\.md|reports/|reviews/p[0-9]+\\.(json|md)(?![\\w]))");
+    /** A redirect to the null device: harmless, so the reviewer's no-write rule lets it pass. */
+    private static final Pattern NULL_REDIRECT = Pattern.compile("[0-9]*>>?\\s*(\\$null|/dev/null|nul)(?![\\w./])");
+    private static final Set<String> ROLES = Set.of("griller", "planner", "builder", "reviewer");
     private static final Pattern WEB_CLIENT_TEXT = Pattern.compile("webclient|httpclient");
 
     private static final Pattern LOCAL_PATH = Pattern.compile("(^|/)\\.aisdlc/local(/|$)");
     private static final Pattern CONTRACT_PATH = Pattern.compile("(^|/)docs/aisdlc/contract(/|$)");
     private static final Pattern JAR_FILE_PATH = Pattern.compile(
-            "(^|/)docs/aisdlc/[^/]+/(questions\\.(json|md)|findings\\.(json|md)|design/manifest\\.json)$");
+            "(^|/)docs/aisdlc/[^/]+/(questions\\.(json|md)|findings\\.(json|md)|design/manifest\\.json|description\\.md"
+                    + "|reviews/p[0-9]+\\.(json|md)|reports/.+)$");
     private static final Pattern SETTINGS_PATH = Pattern.compile("(^|/)\\.github/copilot/settings\\.local\\.json$");
     private static final Pattern ROOTED = Pattern.compile("^([a-z]:)?/.*");
 
@@ -250,7 +260,7 @@ public final class GuardRules {
                 return true;
             }
         }
-        return (c0.equals("state") && (c1.equals("advance") || c1.equals("skip")))
+        return (c0.equals("state") && (c1.equals("advance") || c1.equals("skip") || c1.equals("accept-edit")))
                 || (c0.equals("questions") && c1.equals("import"))
                 || c0.equals("mode")
                 || (c0.equals("step") && a.contains("--abandon"))
@@ -260,7 +270,7 @@ public final class GuardRules {
                 || (c0.equals("pr") && (c1.equals("record") || c1.equals("merged")));
     }
 
-    /** The commands an agent may run while its step is open, and the token-gated step. */
+    /** The commands an agent of a 1a step (no role field) may run while its step is open, and the token-gated step. */
     static boolean agentMayRun(List<String> a) {
         String c0 = arg(a, 0);
         String c1 = arg(a, 1);
@@ -275,18 +285,68 @@ public final class GuardRules {
                 || c0.equals("step");
     }
 
+    /**
+     * The commands one role may run while its step is open (section 7 of the 1b spec). {@code step} and help are for
+     * all. An empty or unknown role gets the 1a list.
+     */
+    static boolean agentMayRun(String role, List<String> a) {
+        String c0 = arg(a, 0);
+        String c1 = arg(a, 1);
+        boolean questionsAdd = c0.equals("questions") && c1.equals("add");
+        boolean status = c0.equals("status");
+        boolean configGet = c0.equals("config") && c1.equals("get");
+        boolean docs = c0.equals("docs");
+        switch (role) {
+            case "griller":
+                return a.isEmpty() || isHelpOrStep(c0) || questionsAdd
+                        || (c0.equals("questions") && c1.equals("set-status")) || status || configGet || docs;
+            case "planner":
+                return a.isEmpty() || isHelpOrStep(c0) || questionsAdd || status || configGet || docs
+                        || (c0.equals("check") && c1.equals("plan"));
+            case "builder":
+                return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs || questionsAdd || status
+                        || configGet;
+            case "reviewer":
+                return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs
+                        || (c0.equals("review") && c1.equals("record")) || status || configGet;
+            default:
+                return agentMayRun(a);
+        }
+    }
+
+    private static boolean isHelpOrStep(String c0) {
+        return c0.equals("-h") || c0.equals("--help") || c0.equals("-v") || c0.equals("--version") || c0.equals("step");
+    }
+
+    private static String mayRunText(String role) {
+        switch (role) {
+            case "griller":
+                return "`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`";
+            case "planner":
+                return "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`";
+            case "builder":
+                return "`test`, `docs`, `questions add`, `status`, `config get` and `step`";
+            case "reviewer":
+                return "`test`, `docs`, `review record`, `status`, `config get` and `step`";
+            default:
+                return "`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record`"
+                        + " and `step`";
+        }
+    }
+
     private static GuardDecision shellRules(List<List<String>> aisdlcCalls, List<String[]> generic, AgentStep step) {
+        Role role = roleOf(step);
         if (step != null) {
+            String mayRole = role.explicit() ? role.name() : "";
             for (List<String> args : aisdlcCalls) {
-                if (!agentMayRun(args)) {
+                if (!agentMayRun(mayRole, args)) {
                     return deny("`aisdlc " + String.join(" ", args) + "` is not allowed while an agent step is open."
-                            + " Agents may run only `questions add`, `questions set-status`, `status`, `config get`,"
-                            + " `docs`, `test`, `review record` and `step`.");
+                            + " Agents may run only " + mayRunText(mayRole) + ".");
                 }
             }
         }
         for (String[] g : generic) {
-            GuardDecision d = genericSegment(g[0]);
+            GuardDecision d = genericSegment(g[0], step, role);
             if (d != null) {
                 return d;
             }
@@ -294,7 +354,7 @@ public final class GuardRules {
         return null;
     }
 
-    private static GuardDecision genericSegment(String seg) {
+    private static GuardDecision genericSegment(String seg, AgentStep step, Role role) {
         String[] tokens = tokens(seg);
         String flat = seg.toLowerCase(Locale.ROOT).replace('\\', '/');
         for (String t : tokens) {
@@ -327,6 +387,18 @@ public final class GuardRules {
         }
         if (writes && JAR_OWNED_TEXT.matcher(flat).find()) {
             return deny("shell writes to files the aisdlc jar owns are not allowed during an aisdlc run.");
+        }
+        if (writes && step != null) {
+            for (String path : lockedNow(step)) {
+                if (flat.contains(path)) {
+                    return deny("`" + path + "` is locked; shell writes to it are not allowed. Only a run the aisdlc jar"
+                            + " opens for a recorded reason may change it.");
+                }
+            }
+        }
+        if (role.explicit() && role.name().equals("reviewer")
+                && WRITE_VERB.matcher(NULL_REDIRECT.matcher(flat).replaceAll(" ")).find()) {
+            return deny("a reviewer step may not write anything; shell commands with a write verb are refused.");
         }
         return null;
     }
@@ -376,7 +448,11 @@ public final class GuardRules {
 
     private static GuardDecision editRules(HookInput input, RepoContext ctx) {
         AgentStep step = ctx.state().agentStep();
-        String role = roleOf(step);
+        Role r = roleOf(step);
+        String role = r.name();
+        if (r.explicit() && role.equals("reviewer")) {
+            return deny("a reviewer step may not edit anything.");
+        }
         List<String> rels = new ArrayList<>();
         for (String p : input.paths()) {
             rels.add(relative(p, input.cwd(), ctx.repoRoot()));
@@ -391,6 +467,8 @@ public final class GuardRules {
             }
             return null;
         }
+        String folder = featureFolder(step);
+        List<String> locked = lockedNow(step);
         for (String rel : rels) {
             if (LOCAL_PATH.matcher(rel).find()) {
                 return deny("edits under .aisdlc/local are not allowed during an aisdlc run (" + rel + ").");
@@ -401,12 +479,18 @@ public final class GuardRules {
             if (SETTINGS_PATH.matcher(rel).find()) {
                 return deny("the repo's local Copilot settings (guards) cannot be edited during an aisdlc run.");
             }
-            String folder = featureFolder(step);
+            if (locked.contains(rel)) {
+                return deny("`" + rel + "` is locked. Only a run the aisdlc jar opens for a recorded reason may change it;"
+                        + " raise a mismatch with `aisdlc questions add` instead.");
+            }
             boolean inFeature = rel.startsWith(folder);
             if (role.equals("griller") || role.equals("planner")) {
                 if (!inFeature) {
                     return deny("a " + role + " step may edit files only inside its feature folder `" + folder + "` (" + rel
                             + ").");
+                }
+                if (role.equals("planner") && rel.startsWith(folder + "reviews/")) {
+                    return deny("a planner step may not edit the review files (" + rel + ").");
                 }
             } else if (role.equals("builder") && inFeature) {
                 return deny("a builder step may not edit the feature's documents (" + rel + ").");
@@ -415,26 +499,67 @@ public final class GuardRules {
         return null;
     }
 
-    private static String roleOf(AgentStep step) {
-        if (step == null || step.agent() == null) {
-            return "";
+    /** The role of a step, and whether it came from the engine's {@code role} field (1b) or the agent's name (1a). */
+    private record Role(String name, boolean explicit) {
+        static final Role NONE = new Role("", false);
+    }
+
+    private static Role roleOf(AgentStep step) {
+        if (step == null) {
+            return Role.NONE;
+        }
+        String given = step.role() == null ? "" : step.role().trim().toLowerCase(Locale.ROOT);
+        if (ROLES.contains(given)) {
+            return new Role(given, true);
+        }
+        if (step.agent() == null) {
+            return Role.NONE;
         }
         String a = step.agent().toLowerCase(Locale.ROOT);
         if (a.contains("griller")) {
-            return "griller";
+            return new Role("griller", false);
         }
         if (a.contains("planner")) {
-            return "planner";
+            return new Role("planner", false);
         }
         if (a.contains("builder")) {
-            return "builder";
+            return new Role("builder", false);
         }
-        return "";
+        return Role.NONE;
     }
 
     private static String featureFolder(AgentStep step) {
         String f = step == null || step.feature() == null ? "" : step.feature().toLowerCase(Locale.ROOT);
         return f.isEmpty() ? "docs/aisdlc/" : "docs/aisdlc/" + f + "/";
+    }
+
+    /** A feature document named in {@code locked} or {@code unlocked}, as a repo-relative lower-case path. */
+    private static String documentPath(String folder, String entry) {
+        String e = entry.trim().replace('\\', '/').toLowerCase(Locale.ROOT);
+        while (e.startsWith("./")) {
+            e = e.substring(2);
+        }
+        return e.startsWith("docs/aisdlc/") ? e : folder + e;
+    }
+
+    /** The documents locked now: {@code locked} without {@code unlocked}, as repo-relative lower-case paths. */
+    private static List<String> lockedNow(AgentStep step) {
+        List<String> out = new ArrayList<>();
+        if (step == null || step.locked().isEmpty()) {
+            return out;
+        }
+        String folder = featureFolder(step);
+        List<String> open = new ArrayList<>();
+        for (String u : step.unlocked()) {
+            open.add(documentPath(folder, u));
+        }
+        for (String l : step.locked()) {
+            String p = documentPath(folder, l);
+            if (!open.contains(p) && !out.contains(p)) {
+                out.add(p);
+            }
+        }
+        return out;
     }
 
     // ---- paths ----
