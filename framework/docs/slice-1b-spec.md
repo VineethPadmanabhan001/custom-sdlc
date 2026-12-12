@@ -1449,7 +1449,7 @@ The steps:
 
 ## 20. Open points
 
-Each is **Proposed**; the lead decides.
+**Decided (D-064, 2026-12-13):** every point below is accepted as proposed, except O-43 and O-44, which D-065 replaces: `setup` and `copilot plugin install` are checked against a sandbox aisdlc home and a sandbox `COPILOT_HOME` (no sign-in needed there); model runs use the normal Copilot home with `--plugin-dir` set to the plugin `setup` rendered, with model invocation allowed in that run's copy of the stage's skill (as in 1a's eval). Nothing is installed into the user's real Copilot profile on the laptop.
 
 | ID | Point | Proposed |
 |---|---|---|

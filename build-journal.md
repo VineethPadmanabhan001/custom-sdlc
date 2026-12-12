@@ -6,9 +6,17 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 *(Updated as the work goes; the full entries are below.)*
 
-- Decisions for review: D-060 (asked for by the user; recorded for completeness), and those listed under each entry below.
-- Slice 1a: built; first eval baseline in progress.
-- Slice 1b: not started.
+**Decisions to review** (all in `decisions.md`, marked "Lead's call, for review"):
+- D-061: answers are recorded through a file, so the shell cannot change the developer's words.
+- D-062: CLI evals in `-p` run the skill through the model; the hooks variable must be `true`.
+- D-063: griller v2 (four systematic passes) and the pass mark for batch grilling (average recall at least 80% over 3 runs per sample; at most 1 question per run matching neither an issue nor a deviation).
+- D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
+- D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
+- Q-042 (new, open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+
+**Where things stand:**
+- Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built. Full build 699 tests.
+- Slice 1b: spec accepted; WP9 (foundation) being built; then nine packages in parallel.
 - Slice 1c: not started.
 
 ## How the work runs
@@ -54,3 +62,28 @@ What was built, what the lead decided on the user's behalf, and what is still op
 ### Griller v2 (lead's call, for review)
 - Added four systematic passes to the griller's method (`griller.agent.md`, step 6): every field end to end (formats, time zones, amounts, fields dropped on purpose); every code by meaning; every failure as the client sees it (partial answers, later-step failures, repeats); every must-have where it happens in the flow.
 - These are general review habits, not hints about the sample. To check that, a second sample design is being written by a separate agent and held out from the lead (only counts and categories are reported). v2 is kept only if it does better on sample 1 and no worse on sample 2.
+
+### Griller v2 on sample 1
+| Run | Griller | Recall | Questions | About deviations | Match neither | Missed |
+|---|---|---|---|---|---|---|
+| 3 | v1 | 12/16 (75%) | 11 | 2 | 0 | 3, 5, 14, 15 |
+| 4 | v1 | 12/16 (75%) | 11 | 2 | 0 | 5, 11, 14, 15 |
+| 5 | v1 | 11/16 (69%) | 13 | 2 | 1 | 5, 7, 11, 14, 15 |
+| 6 | v2 | 12/16 (75%) | 11 | 2 | 0 | 3, 5, 15, 16 |
+| 7 | v2 | 15/16 (94%) | 16 | 2 | 1 | 16 |
+| 8 | v2 | 16/16 (100%) | 13 | 2 | 0 | none |
+
+- Average recall: v1 73%, v2 90%, with about the same number of questions (11–16).
+- The two questions that matched neither an issue nor a deviation (runs 5 and 7) ask the same real thing: can any caller with `orders.read` read any customer's order (object-level authorisation)? A genuine gap the key does not list, not a false alarm. The key is left unchanged so runs stay comparable.
+- Runs vary a lot (75% to 100% with the same griller), so thresholds need several runs: proposed for slice 1a's "done when": **average recall of at least 80% over 3 runs on each sample, and at most 1 question per run that matches neither an issue nor a deviation** (lead's call, for review).
+- v2 is still to be checked on the held-out sample 2.
+
+### Slice 1a finished
+- **WP8 `aisdlc watch`** (commit `9a5f06e`): new module `aisdlc-watch`; the guard installs `subagentStart`/`subagentStop` hooks that record the session log's path; a tool feed from the guard as the fallback. Checked read-only on three real test sessions. Found: a subagent's brief arrives as a `user.message` marked `source: agent-<id>`, which watch skips.
+- **Held-out sample 2** (commit `f17d2df`): a Return Request API (POST), 14 seeded issues, 4 contract deviations, written by a separate agent that reported only counts to the lead. Found: 1a's `check contract` reads only GET operations; the sample's contract therefore also has a GET. POST support is for slice 1b.
+- **Griller v2 on sample 2:** v1 93/93/93%, v2 93/93/100%; no question matched neither an issue nor a deviation. v2 kept (commit `cae6bc5`). Pass mark met on both samples (D-063).
+- **Grader** (commit `6b17363`): questions about contract deviations are credited.
+
+### Slice 1b spec
+- Drafted by an Opus agent from the approved design (1,500 lines, 18 work packages WP9–WP26, 52 open points), reviewed by the lead and accepted (D-064). It found ten places where the design disagreed with itself or with later decisions; five were corrected in `design.md` (commit `f2a01cd`).
+- Checked for the "clean profile" requirement: `COPILOT_HOME` is a documented variable; a fresh one has no sign-in, so a model run fails there, but `copilot plugin install` works. Hence D-065. The CLI warned that local-path plugin installs are deprecated in a future release: Q-042.
