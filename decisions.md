@@ -338,3 +338,10 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **The user:** "Currently we do not have contract tests. Will there be huge overheads?" Q-038 is settled, and D-026 and `context.md` are corrected: contract tests are introduced by the framework, not current practice.
   - **Overhead, as assessed by the lead:** about one extra week of framework work in slice 1b; one dependency and one base class per service, added by the first plan task; seconds per build; no pipeline change.
   - **Timeline:** re-estimated at 15 weeks to the pilot.
+- **R-9 (user):** setup changed all of a developer's Copilot use: user-wide guards, instructions and default model. The user added: "We want to encourage adoption and provide ability to either use partially this framework for certain changes and normal Copilot for other cases." Accepted (DD-23, DD-24).
+  - User-wide, setup changes only the `/aisdlc` commands, auto-update and telemetry.
+  - Instructions are inlined into agent briefs.
+  - Guards are installed per repo, act only during agent steps, allow everything without `guard.json`, and keep their fixed rules in the scripts.
+  - The `state-context` and `run-log` hooks are dropped.
+  - Modes: `full`, `understand`, `quick`. Stages can be skipped and tasks done by hand.
+  - Spike items 4, 6, 7 and 8 revised.
