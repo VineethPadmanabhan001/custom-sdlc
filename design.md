@@ -100,7 +100,7 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). After each builder attempt the step loop runs `precheck`; when it is green, the loop ticks the task in `plan.md` and commits it (DD-4, DD-19) | Every task in the phase is done |
 | 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
 | 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it, opened by the developer in ADO and recorded; retargeted by hand after a merge (DD-10, DD-18) | PR number recorded |
-| 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed):<br>• timestamps, attempts, escalations and overrides;<br>• counts of findings and questions;<br>• lead time split into agent work, hand PR steps, and waiting for review and merge;<br>• PR outcomes and human rework, for the "accepted output" measure;<br>• a requirement-to-test map for QA.<br>(D-039, D-041) | Every phase has a PR |
+| 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed):<br>• timestamps, attempts, escalations and overrides;<br>• counts of findings and questions;<br>• lead time split into agent work, hand PR steps, and waiting for review and merge;<br>• PR outcomes and human rework, for the "accepted output" measure;<br>• every plan revision, with its reason;<br>• a requirement-to-test map for QA.<br>(D-039, D-041) | Every phase has a PR |
 
 **Human approval.** With gates off, humans approve only by merging PRs in ADO under the enterprise branch policy (D-035). Agents never merge (D-036).
 
@@ -129,14 +129,14 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - After the second failed attempt, the next `step` answer hands the task to `aisdlc:builder-opus`, or to the team's `agents.build-escalation`.
   - After two more failures on the Opus agent, `step` answers `stop`: the task needs the developer.
 - **Review:** the reviewer proves its findings with `aisdlc test` and records them with `aisdlc review record`. Rounds are counted per phase.
-- Every retry changes something: a fresh context, a stronger model, or a smaller task. Never retry unchanged (aiworkspace `tribunal`, Superpowers, pstack).
+- Every retry changes something: a fresh context, a stronger model, or a smaller task. A smaller task means splitting it in a revise run, which the developer chooses after a `stop` (DD-20). Never retry unchanged (aiworkspace `tribunal`, Superpowers, pstack).
 - **Escalation in the CLI:** the driver hands each attempt to the agent the `step` answer names.
   - Every `agent` answer also names its model.
   - If the spike shows the CLI ignores an agent's `model`, the driver asks the developer to switch with `/model <that model>`, and to switch back afterwards (D-045).
   - The same fallback covers each stage's starting model.
 
 **DD-5. Human-only commands.**
-- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, and, in the pilot, `pr record` and `pr merged` (DD-18).
+- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, `plan revise` (DD-20), and, in the pilot, `pr record` and `pr merged` (DD-18).
 - **In the UI** they are buttons. The UI's permission handler refuses them when an agent tries to run them.
 - **In the CLI** the `guard-shell` hook answers `ask` for them, so the developer approves each one at the prompt.
 - **Who runs them in the CLI:** only the main session (the `next` skill) or the developer, never a subagent. So their prompts appear where the developer is typing. How prompts behave inside subagents is spike item 15.
@@ -154,7 +154,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - Review pages and the Q&A screen write to files. They do not wait inside an agent's call (Plannotator moved away from blocking for the same reason; see `analysis/plannotator.md`).
 - **Revising after review:**
   - Review comments go to `reviews/<artefact>.md`.
-  - When the stage that produced an artefact runs again, `step` first returns an `agent` answer to revise it, and the brief carries the open comments.
+  - When the stage that produced an artefact runs again, `step` first returns an `agent` answer to revise it, and the brief carries the open comments. For `plan.md` after the plan PR opens, this is a revise run (DD-20).
   - The UI's **Send back** button re-runs that stage. In the CLI, the developer runs the stage's skill again.
 
 **DD-8. Exit checks warn by default.**
@@ -185,7 +185,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 **DD-9. `plan.md` is committed; machine state stays local.**
 - **`plan.md`** holds the phases and tasks with checkboxes. It is committed with each task's code (D-019).
   - On stacked branches, each phase branch adds ticks for its own tasks only, so the branches merge cleanly.
-  - Once the plan PR is open, only the jar changes `plan.md`. The `guard-files` hook denies agent edits.
+  - Once the plan PR is open, `plan.md` is locked. Agents may change it only in a revise run that the jar opens for a recorded reason (DD-20).
 - **`.aisdlc/local/<feature>.json`** holds everything that changes often:
   - stage, attempts, precheck results with tree hashes, escalations and overrides;
   - PR records, timestamps and SDK session IDs.
@@ -196,6 +196,35 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **If the local file is lost,** `aisdlc state rebuild` restores the stage and tasks from `plan.md` and the branches. Attempt counts and timestamps are lost, and the report says so.
 - **The audit record:** `report.md`, committed at the finish, carries the timestamps, attempts and escalations. The audit record (D-042) and the pilot measures (D-041) therefore do not depend on the local file.
 
+**DD-20. Changing the plan after the plan PR opens** (user review comment R-6).
+- **The lock stays.** Once the plan PR is open, no agent edits `plan.md` except in a **revise run** that the step loop opens for a recorded reason. This still stops the builder from quietly rewriting the plan to match what it built.
+- **Three reasons open a revise run**, and each is recorded:
+
+  | Reason | Who triggers it | Recorded |
+  |---|---|---|
+  | Review comments on the plan (DD-7). With gates off they arrive on the plan PR | The developer brings them into `reviews/plan.md`, on the UI's review page or by hand, and asks with `aisdlc plan revise` (human-only) | The comments, and the developer |
+  | A late answer that differs from the assumption the plan used (DD-11) | The jar, when the developer imports or records the answer | The question ID, and who answered |
+  | A task too big to finish (DD-4). After a `stop`, the developer chooses to split it | `aisdlc plan revise --split <task>` (human-only) | The task, its failed attempts, and the developer |
+
+- **How a revise run works:**
+  - `step` returns an `agent` answer for the planner, with the reason in its brief. For that run only, `guard.json` allows edits to `plan.md`.
+  - When the run ends, the jar checks the change before accepting it:
+    - ticked tasks are unchanged, because done work is history;
+    - no tick was added or removed, because ticks belong to the jar;
+    - every new or changed task names this run's reason;
+    - `check plan` passes (it warns by default, DD-8).
+  - The jar then adds an entry to the revision log at the end of `plan.md`: date, reason, who asked, and the tasks added, split or changed.
+- **Edits outside a revise run are caught.**
+  - At each `step`, the jar compares `plan.md` with the version it last accepted.
+  - A change the jar did not open answers `stop`, showing the difference. The developer either keeps it, recorded as a revision, or reverts it.
+  - This also covers the case where guards do not fire inside subagents (spike item 14).
+- **Where changes are committed:**
+  - Before the plan PR opens, they go on the plan branch.
+  - After it opens, every change to the feature's documents (plan, clarifications, questions, findings) is committed on the branch at the top of the stack: the phase being worked on. As a result:
+    - a late answer never forces a rebase of the branches below;
+    - tasks already done in lower phases are never edited; follow-up work goes into the current or next phase (DD-11);
+    - each phase PR's description lists what changed in the plan and the clarifications since the PR below it, taken from the revision log, so reviewers see how the plan moved;
+    - the plan PR shows the plan as first agreed. The final plan is on the last phase branch, and `report.md` lists every revision.
 **DD-10. Stacked branches.**
 - **Branch names:** `<prefix>/<feature>/plan`, `<prefix>/<feature>/p1`, `<prefix>/<feature>/p2` and so on.
   - The prefix comes from configuration (default `aisdlc`), so it can fit any enterprise branch policy (D-035).
@@ -227,7 +256,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **Unanswered questions don't block either.** The developer accepts the griller's recommended answer as an assumption and moves on. Each PR lists the assumptions its code relies on.
 - **When an answer arrives late** and differs from the assumption:
   - the jar lists the plan tasks and PRs built on it (each task names the clarifications and assumptions it relies on);
-  - the planner adds a follow-up task to the current or next phase.
+  - the jar opens a revise run, in which the planner adds a follow-up task to the current or next phase (DD-20).
 - **Contract deviations follow the same rule.** Each one records which side the answer chose:
 
   | Answer | What gets built | Contract tests |
@@ -326,7 +355,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Hook | Event | Written in | Does |
 |---|---|---|---|
 | `state-context` | `sessionStart`, and `subagentStart` where supported | Java (`aisdlc hook context`) | Adds `additionalContext`: the current feature, stage, phase, task and next action. Injection on every prompt (`userPromptSubmitted`) is optional, and used only if the CLI version supports it (changelog, around 1.0.114) |
-| `guard-files` | `preToolUse` (edit tools) | PowerShell 5.1 | Denies edits under `.aisdlc/local/`, and edits to `plan.md` once the plan PR is open. After the pilot, a team can switch on a write guard: it denies source edits outside the current phase's file list (the ai-native-sdlc idea) |
+| `guard-files` | `preToolUse` (edit tools) | PowerShell 5.1 | Denies edits under `.aisdlc/local/`, and edits to `plan.md` once the plan PR is open, except during a revise run (DD-20). After the pilot, a team can switch on a write guard: it denies source edits outside the current phase's file list (the ai-native-sdlc idea) |
 | `guard-shell` | `preToolUse` (shell) | PowerShell 5.1 | **Denies:**<br>• `git commit`, `git push`, `git merge`, `git rebase`<br>• direct calls to the in-house ADO tool<br>• `Invoke-RestMethod`, `Invoke-WebRequest` and `curl` to `dev.azure.com`<br>• shell writes to `.aisdlc/local/`<br>**Answers `ask`** for the human-only jar commands (DD-5) |
 | `run-log` | `agentStop`, `sessionEnd` | Java (`aisdlc hook stop`) | Records timestamps in the local state, so the working tree stays clean |
 
@@ -350,6 +379,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Ingest | `ingest <docx>`. Uses Apache POI: headings, lists and tables become Markdown; images are saved out; comments are kept; chunk IDs are stable and re-ingest marks stale items (DD-12) |
 | Contract | `contract pin` (the ADO stub reads a local path) |
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
+| Plan | `plan revise [--split <task>]` (human-only): asks for a revise run. The jar also opens one itself when a late answer differs (DD-20) |
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
 | State | `step [--stage <s>] [--after <id>]`: the stage loop (DD-19); `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
 | Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only when the step loop runs it after a builder attempt; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
@@ -434,6 +464,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
    - `check contract` against C1–C5 and issues 4 and 7 of the answer key;
    - the step engine: each stage's sequence and decisions, and resuming after an interruption (DD-19);
    - state transitions, precheck recording, escalation, locking and rebuild;
+   - revise runs: ticked tasks and ticks protected, every change carries its reason, and edits to `plan.md` outside a revise run detected (DD-20);
    - test-first red runs, review runs and repeated prechecks are never counted as failed attempts, and `task done`'s tick never invalidates its own precheck (R-1);
    - configuration merging;
    - the ADO adapter interface has no merge method.
@@ -554,6 +585,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
 | DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
 | DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`), with an ID to report back. The CLI's skills and the UI's stage runner only carry out its answers; agents carry the know-how, and the jar writes their briefs |
+| DD-20 | `plan.md` stays locked after the plan PR opens, except in revise runs the jar opens for a recorded reason: review comments, a late answer that differs, or a split the developer chose. The jar checks each change (done tasks and ticks untouched, reasons named) and logs it; edits outside a revise run stop the loop. After the plan PR, document changes are committed at the top of the stack, and each phase PR lists the plan changes since the PR below |
 
 ## 11. What needs your decision
 
@@ -607,3 +639,4 @@ Comments are numbered R-1, R-2 and so on, in the order the user gave them.
 | R-2 | "The pilot runs on the ADO stub. Section 8 puts real ADO integration after the pilot, so pilot developers would open and retarget every stacked PR by hand, and two of the four success measures depend on real PRs. Keep the stub for the pilot and accept PRs opened by hand. Then the design should give developers the manual steps and note that lead time includes hand work." | **Accepted as decided** (DD-18).<br>• The stub pushes with git and prepares each step: a prefilled ADO link, plus the title and description.<br>• Developers open, retarget and record PRs (`pr record`, `pr merged`, both human-only); the UI has a PR panel.<br>• Merges are detected from ADO's default merge message where possible.<br>• Lead time includes the hand steps, reported as a separate part.<br>• "Accepted output" uses the recorded PR outcome plus human rework commits.<br>• Spike item 12 checks the steps against real ADO. |
 | R-3 | "One definition" does not say who runs each stage's loop in the UI. In the CLI the skill text runs the grill, build and review loops; for the UI the design leaves it open. "I suggest moving the loop into the jar so both front ends only carry out its answer." | **Accepted** (DD-19).<br>• `aisdlc step` holds each stage's sequence and decisions. It runs the mechanical steps itself (precheck, task done, commit, push, PR preparation) and returns one of five answers (`agent`, `ask`, `human`, `stop`, `done`), each with an ID; asking again resumes an interrupted step.<br>• The jar judges each result from files and its own checks, and writes every agent's brief.<br>• Skills become one shared driver; the know-how moved into the agent files, together with the credits for borrowed ideas.<br>• The UI's stage runner uses the same engine in-process.<br>• Escalation and the `/model` fallback now come from the `agent` answer.<br>• Spike item 13 checks long shell calls in the CLI.<br>• Cost: more Java in slices 1a and 1b. |
 | R-5 | "All the work now runs in subagents, but the spike doesn't test whether guards fire, or how permission prompts behave, inside one." Suggests two checks of about fifteen minutes each. | **Accepted.** Spike items 14 and 15 test them, with a fallback for each outcome. Further changes:<br>• Human-only commands are run only from the main session or by the developer (DD-5).<br>• The guards learn which agent is running from `guard.json`, not from the CLI.<br>• DD-15 now states which hard-limit layers hold without hooks.<br>• In the UI the question does not arise, because each agent is its session's own agent (DD-19).<br>• The three other spike checks the review lists under R-5 (network reach, the UI's packaging, guards in unrelated repos) will be added with the findings they belong to. |
+| R-6 | "The plan file is locked, but three parts of the design need to change it" (DD-7 revise from comments, DD-11 follow-up tasks, DD-4 smaller task). Also, no rule for which branch late changes go on. Suggested: jar commands for add, split and revise, and committing changes on the current phase branch | **Accepted, with one refinement** (DD-20). One revise run covers add, split and revise, because the planner writes the task text in every case. Its details:<br>• The jar opens a revise run only for a recorded reason, then checks the change: done tasks and ticks untouched, every change naming its reason.<br>• The jar logs each revision in `plan.md`.<br>• Edits to `plan.md` outside a revise run stop the loop.<br>• After the plan PR opens, changes are committed at the top of the stack, and each phase PR lists the plan changes. |

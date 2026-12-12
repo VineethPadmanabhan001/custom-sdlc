@@ -309,3 +309,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Spike items 14 and 15 test this, with fallbacks: git hooks while an agent step is open; allow rules for the agents' working set; human-only commands run in a terminal.
   - Human-only commands are run only from the main session.
   - DD-15 notes the layers that hold without hooks.
+- **R-6 (user):** the locked plan file conflicts with three rules that need to change it (revise from comments, follow-up tasks, smaller tasks), and there was no rule for which branch late changes go on. Accepted with one refinement.
+  - A single revise run, opened by the jar for a recorded reason, covers add, split and revise.
+  - The jar checks and logs each revision.
+  - Edits outside a revise run stop the loop.
+  - After the plan PR opens, changes are committed at the top of the stack, and phase PRs list the plan changes.
+  - → design.md DD-20.
