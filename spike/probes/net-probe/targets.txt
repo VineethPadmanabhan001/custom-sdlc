@@ -1,0 +1,65 @@
+# net-probe targets. One per line: <URL> <tag>
+# Lines starting with # are comments. GET only. No query strings.
+# Tag "maven-mirror" means: the internal Maven mirror (fill in the URL below).
+# If a page returns 404, put another stable page from the same host in its place.
+# Only the Maven mirror and the Appendix A documentation hosts (allowed destinations, D-047) are listed.
+# Appendix A of design.md lists 45 documentation hosts. Each appears exactly once below.
+
+# --- Fill this one in. Use the base URL from the "url" of the mirror in your Maven settings.xml.
+# --- Lines with FILL-IN-MIRROR-URL in them are skipped.
+https://FILL-IN-MIRROR-URL/ maven-mirror
+
+# --- Group core
+https://docs.oracle.com/en/java/javase/17/docs/api/index.html core/docs.oracle.com
+https://openjdk.org/jeps/0 core/openjdk.org
+https://docs.spring.io/spring-boot/index.html core/docs.spring.io
+https://spring.io/projects/spring-boot core/spring.io
+https://jakarta.ee/specifications/ core/jakarta.ee
+https://docs.jboss.org/hibernate/orm/current/introduction/html_single/Hibernate_Introduction.html core/docs.jboss.org/hibernate
+https://hibernate.org/orm/documentation/ core/hibernate.org
+https://spec.openapis.org/oas/v3.0.3.html core/spec.openapis.org
+https://swagger.io/docs/specification/about/ core/swagger.io/docs
+https://springdoc.org/ core/springdoc.org
+https://json-schema.org/understanding-json-schema/ core/json-schema.org
+https://www.rfc-editor.org/rfc/rfc9110.html core/www.rfc-editor.org
+https://datatracker.ietf.org/doc/html/rfc9457 core/datatracker.ietf.org
+https://developer.mozilla.org/en-US/docs/Web/HTTP/Status core/developer.mozilla.org
+https://openid.net/specs/openid-connect-core-1_0.html core/openid.net/specs
+https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html core/cheatsheetseries.owasp.org
+https://resilience4j.readme.io/docs/getting-started core/resilience4j.readme.io
+https://hc.apache.org/ core/hc.apache.org
+https://docs.micrometer.io/micrometer/reference/ core/docs.micrometer.io
+https://opentelemetry.io/docs/languages/java/ core/opentelemetry.io
+https://mapstruct.org/documentation/stable/reference/html/ core/mapstruct.org
+https://projectlombok.org/features/ core/projectlombok.org
+https://logback.qos.ch/manual/index.html core/logback.qos.ch
+https://www.slf4j.org/manual.html core/www.slf4j.org
+https://junit.org/ core/junit.org
+https://wiremock.org/docs/ core/wiremock.org
+https://rest-assured.io/ core/rest-assured.io
+https://assertj.github.io/doc/ core/assertj.github.io/doc
+https://maven.apache.org/guides/index.html core/maven.apache.org
+https://www.jacoco.org/jacoco/trunk/doc/ core/www.jacoco.org
+https://docs.sonarsource.com/ core/docs.sonarsource.com
+https://rules.sonarsource.com/java/ core/rules.sonarsource.com
+
+# --- Group azure
+https://learn.microsoft.com/en-us/azure/developer/java/sdk/ azure/learn.microsoft.com
+
+# --- Group aws
+https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/home.html aws/docs.aws.amazon.com
+
+# --- Group messaging
+https://kafka.apache.org/documentation/ messaging/kafka.apache.org
+https://www.rabbitmq.com/docs messaging/www.rabbitmq.com
+https://www.ibm.com/docs/en/ibm-mq messaging/www.ibm.com/docs
+https://activemq.apache.org/ messaging/activemq.apache.org
+https://camel.apache.org/manual/ messaging/camel.apache.org
+
+# --- Group data
+https://redis.io/docs/latest/ data/redis.io
+https://www.postgresql.org/docs/current/index.html data/www.postgresql.org/docs
+https://dev.mysql.com/doc/refman/8.4/en/ data/dev.mysql.com/doc
+https://www.mongodb.com/docs/manual/ data/www.mongodb.com/docs
+https://documentation.red-gate.com/flyway data/documentation.red-gate.com/flyway
+https://docs.liquibase.com/home.html data/docs.liquibase.com

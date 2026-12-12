@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "shell(git status)",
+      "shell(git diff:*)",
+      "shell(git log:*)",
+      "shell(git show:*)",
+      "shell(mvn:*)",
+      "shell(mvnw:*)",
+      "shell(./mvnw:*)",
+      "write"
+    ]
+  }
+}

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <!-- set to the version the internal mirror serves (a 4.x version) -->
+    <version>4.0.7</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>probe</groupId>
+  <artifactId>validator-probe</artifactId>
+  <version>1.0</version>
+  <name>validator-probe (spike check 17)</name>
+
+  <properties>
+    <!-- JDK 25 on the VDI. The Boot parent turns this into maven.compiler.release. -->
+    <java.version>25</java.version>
+    <!-- set to the version the internal mirror serves -->
+    <swagger-request-validator.version>2.44.9</swagger-request-validator.version>
+    <!-- JUnit is NOT set here. The Boot 4 parent manages it (JUnit Jupiter 6.0.x at Boot 4.0.7). -->
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <profiles>
+    <!-- Default (no -D flag): the Atlassian MockMvc module. It brings the core module with it.
+         Both test classes run: the MockMvc one and the core-adapter sketch. -->
+    <profile>
+      <id>mockmvc</id>
+      <activation>
+        <property>
+          <name>!probe</name>
+        </property>
+      </activation>
+      <dependencies>
+        <dependency>
+          <groupId>com.atlassian.oai</groupId>
+          <artifactId>swagger-request-validator-mockmvc</artifactId>
+          <version>${swagger-request-validator.version}</version>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+    </profile>
+
+    <!-- Fallback: mvn -q test -Dprobe=core
+         Only the core module. The MockMvc test class is left out of the build. -->
+    <profile>
+      <id>core-only</id>
+      <activation>
+        <property>
+          <name>probe</name>
+          <value>core</value>
+        </property>
+      </activation>
+      <dependencies>
+        <dependency>
+          <groupId>com.atlassian.oai</groupId>
+          <artifactId>swagger-request-validator-core</artifactId>
+          <version>${swagger-request-validator.version}</version>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+              <testExcludes>
+                <testExclude>**/mockmvc/**</testExclude>
+              </testExcludes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

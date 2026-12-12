@@ -157,7 +157,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-016 | Copilot CLI version on the VDI. | User | **settled**: 1.0.96. Install route still unknown (low priority). |
 | Q-017 | Copilot plan and allowance. | User | **settled**: Enterprise, $250 per developer per month (D-016). Who sets model policy, and is Haiku enabled: still open. |
 | Q-018 | Can Copilot CLI and the Java SDK both use the corporate proxy and a custom CA certificate, and with one config? | Agents 8, 9 + lead check | open |
-| Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`? If not, the image installs them and `COPILOT_CLI_PATH` points the SDK there. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | **deferred** to the first build spike (needs the SDK through the Maven mirror). |
+| Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`, and JNA's helper DLL from the temp folder (`%TEMP%\jna-*`)? If not, the image installs the engine and `COPILOT_CLI_PATH` names its `copilot.exe`, with `runtime.node` beside it. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | **deferred** to the first build spike (needs the SDK through the Maven mirror). |
 | Q-020 | Which PowerShell is on the VDI image? | User | **settled (assumed)**: 5.1 only; PowerShell 7 not selected in round 3 (D-021). Confirm when convenient. |
 | Q-021 | Does Copilot CLI honour `model:` in a `.agent.md`, and do the CLI and the SDK load the same `.github/skills` and `.github/agents` identically? | Experiment: one agent file with `model:`, run from both, check which model answered (about 15 minutes) | **partly**: the CLI's own help (1.0.125) documents it. The runtime test (2026-12-12) was blocked by a 403 on every session (Q-033). Re-run once the CLI works: test files are ready (see the round log). |
 | Q-022 | How do agents create ADO PRs and read work items? | User | **settled**: the in-house Java module (D-025). |
@@ -437,3 +437,19 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Check 16a (does the proxy block other sites?) becomes a question for the network team. The design does not depend on the answer: the proxy is an extra layer only (DD-15).
   - The user suggested `localhost:5456`. A local request bypasses the proxy, so it cannot answer 16a. It is used instead in check 14 (new 14c): a subagent's network command to `http://localhost:5456/`, which the guard should refuse, and which never leaves the VDI if the guard fails.
   - `design.md` section 9, items 14 and 16, updated.
+- **The kit is complete** (2026-12-13). Three Sonnet agents wrote its parts, and the lead reviewed each:
+  - `spike/sdk-probe/` (checks 1, 2, 4, 9);
+  - `spike/cli/` (checks 2–8, 11, 13–15 and 16c);
+  - `spike/probes/` (checks 10, 16, 17).
+  - The lead wrote `spike/README.md`, `spike/results.md` and `spike/ado/` (check 12).
+- **Review changes:**
+  - **`-ExecutionPolicy Bypass` and `Unblock-File` are removed everywhere,** because security tools flag them. If the policy blocks a script, the user records it and stops that step. For the guards, the fallback is `exec` to `java`, or signed scripts.
+  - **The `out\` logs stay on the VDI;** only `results.md` comes back.
+  - **Check 16 is lettered 16a to 16d** in every file.
+  - **The SDK probe calls the test skill explicitly,** because it has `disable-model-invocation`.
+- **Compiled:** the network and Word probes (with `javac`) and the SDK probe (against the SDK's classes). **Not compiled:** the validator probe.
+- **Facts from the SDK source, now in `design.md`:**
+  - `COPILOT_CLI_PATH` names the `copilot.exe` file, with `runtime.node` beside it;
+  - telemetry is off through the environment variable plus each session's options;
+  - JNA unpacks a helper DLL to the temp folder, which application control may also block (Q-019).
+- **Found while reviewing:** VS Code's Java extension had imported the Maven projects in `refs/copilot-sdk` and `refs/copilot-sdk-java` (2026-12-12, about 19:08). That downloaded about 480 files from Maven Central into `~/.m2` and compiled the SDK into `refs/copilot-sdk/java/sdk/target/`. No session transcript shows a build command run there, and the Java extension's workspace lists those projects as imported. The imports go against the rule that nothing in `refs/` is built. Reported to the user.

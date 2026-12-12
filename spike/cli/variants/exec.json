@@ -1,0 +1,67 @@
+{
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "exec": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".github/copilot/hooks/spike-hook.ps1",
+          "-HookEvent",
+          "preToolUse",
+          "-Variant",
+          "exec"
+        ]
+      }
+    ],
+    "subagentStart": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "exec": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".github/copilot/hooks/spike-hook.ps1",
+          "-HookEvent",
+          "subagentStart",
+          "-Variant",
+          "exec"
+        ]
+      }
+    ],
+    "subagentStop": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "exec": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".github/copilot/hooks/spike-hook.ps1",
+          "-HookEvent",
+          "subagentStop",
+          "-Variant",
+          "exec"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "shell(git status)",
+      "shell(git diff:*)",
+      "shell(git log:*)",
+      "shell(git show:*)",
+      "shell(mvn:*)",
+      "shell(mvnw:*)",
+      "shell(./mvnw:*)",
+      "write"
+    ]
+  }
+}

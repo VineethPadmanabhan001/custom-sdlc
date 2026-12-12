@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "powershell": ".github/copilot/hooks/spike-hook.ps1 -HookEvent preToolUse -Variant ps"
+      }
+    ],
+    "subagentStart": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "powershell": ".github/copilot/hooks/spike-hook.ps1 -HookEvent subagentStart -Variant ps"
+      }
+    ],
+    "subagentStop": [
+      {
+        "type": "command",
+        "cwd": ".",
+        "timeoutSec": 20,
+        "powershell": ".github/copilot/hooks/spike-hook.ps1 -HookEvent subagentStop -Variant ps"
+      }
+    ]
+  }
+}

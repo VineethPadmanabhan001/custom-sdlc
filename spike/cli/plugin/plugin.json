@@ -1,0 +1,5 @@
+{
+  "name": "aisdlc-spike",
+  "description": "Spike plugin for checking Copilot CLI behaviour. Test skills and agents only. Not for real work.",
+  "version": "0.0.1"
+}

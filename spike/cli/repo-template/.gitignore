@@ -1,0 +1,4 @@
+out/
+.aisdlc/local/
+.github/copilot/settings.local.json
+.github/hooks/spike-hooks.json
