@@ -31,8 +31,8 @@ contract:
   tests: "on"   # on | report | off (quoted: bare on is a boolean in YAML 1.1)
 
 guards:
-  form: powershell        # powershell | java; set by doctor --probe
-  webTools: ["web_fetch", "fetch", "web_search", "web"]
+  form: java              # java | powershell; java works under any execution policy (laptop checks, D-056); doctor --probe may switch
+  webTools: ["web_fetch", "fetch_copilot_cli_documentation", "github-mcp-server-*"]   # names from CLI 1.0.96 (laptop checks, 16c)
 
 network:
   # Groups switched on for everyone. A team adds groups in team.yaml; it cannot add hosts.

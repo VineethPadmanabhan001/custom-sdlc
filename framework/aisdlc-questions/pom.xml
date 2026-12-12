@@ -15,5 +15,6 @@
   <description>Questions, export and import, check clarifications</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

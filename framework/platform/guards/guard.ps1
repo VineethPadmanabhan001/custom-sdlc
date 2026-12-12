@@ -1,0 +1,544 @@
+# aisdlc guard for the Copilot CLI preToolUse hook.
+# Windows PowerShell 5.1 syntax only; ASCII only; no .NET method calls that Constrained Language mode blocks.
+# Reads the hook JSON from stdin. Prints {"permissionDecision":"deny|ask","permissionDecisionReason":"..."} for deny
+# and ask, and nothing for allow (so the CLI's own permission prompts still happen). Exit code is always 0: a failing
+# preToolUse hook denies every call in the CLI.
+# The rules are the same as aisdlc.guard.GuardRules in the jar; guards/test-vectors.json holds the cases both pass.
+# -NowIso is for the test runner only (a fixed time for the lease check).
+param(
+    [string]$HookEvent = 'preToolUse',
+    [string]$NowIso = ''
+)
+$ErrorActionPreference = 'Stop'
+
+$script:RunActive = $false
+$script:Root = ''
+$script:Raw = ''
+$script:Abandon = ' If this run is stuck, the developer can end it with `aisdlc step --abandon`.'
+
+$DefaultWebTools = @('web_fetch', 'fetch', 'web_search', 'web')
+$EditTools = @('edit', 'create', 'write', 'str_replace', 'str_replace_editor', 'str_replace_based_edit_tool', 'apply_patch', 'multi_edit', 'multiedit', 'write_file', 'edit_file', 'insert', 'create_file', 'replace', 'patch')
+$NetworkWords = @('invoke-webrequest', 'invoke-restmethod', 'iwr', 'irm', 'curl', 'wget', 'start-bitstransfer')
+$GitAlwaysDenied = @('commit', 'push', 'merge', 'rebase', 'clean', 'fetch', 'pull', 'remote', 'clone', 'ls-remote')
+$Wrappers = @('call', 'cmd', 'cmd.exe', '/c', '/k', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', '-command', '-c', '-noprofile', '-nologo', '-noninteractive', 'env', 'time')
+
+$RxNoise = '["''`(){},=]'
+$RxAisdlcExe = '^aisdlc(-[a-z0-9._-]+)?(\.(cmd|bat|exe|ps1|jar))?$'
+$RxWriteVerb = '>|(?<![\w./\-])(?:set-content|add-content|out-file|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes|appendalltext|appendallbytes)(?![\w\-])|\bsed\s+-\S*i'
+$RxLocalText = '\.aisdlc/local'
+$RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json'
+$RxWebClient = 'webclient|httpclient'
+$RxLocalPath = '(^|/)\.aisdlc/local(/|$)'
+$RxContractPath = '(^|/)docs/aisdlc/contract(/|$)'
+$RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json)$'
+$RxSettingsPath = '(^|/)\.github/copilot/settings\.local\.json$'
+$RxRooted = '^([a-z]:)?/.*'
+
+function New-Decision([string]$Kind, [string]$Reason) {
+    return @{ kind = $Kind; reason = $Reason }
+}
+
+function New-Deny([string]$What) {
+    return (New-Decision 'deny' ('aisdlc guard: ' + $What + $script:Abandon))
+}
+
+function Get-Prop($Object, [string]$Name) {
+    if ($null -eq $Object) { return $null }
+    $p = $Object.PSObject.Properties[$Name]
+    if ($null -eq $p) { return $null }
+    return $p.Value
+}
+
+function Get-FirstText($Object, $Names) {
+    foreach ($n in $Names) {
+        $v = Get-Prop $Object $n
+        if (($v -is [string]) -and ($v.Length -gt 0)) { return $v }
+    }
+    return ''
+}
+
+function Get-FirstNode($Object, $Names) {
+    foreach ($n in $Names) {
+        $v = Get-Prop $Object $n
+        if ($null -ne $v) { return $v }
+    }
+    return $null
+}
+
+function Get-CommandOf($Object) {
+    foreach ($k in @('command', 'cmd', 'script', 'commandLine', 'command_line')) {
+        $v = Get-Prop $Object $k
+        if (($v -is [string]) -and ($v.Length -gt 0)) { return $v }
+        if (($v -is [array]) -and ($v.Count -gt 0)) { return ((@($v) | ForEach-Object { [string]$_ }) -join ' ') }
+    }
+    return $null
+}
+
+function Get-PathsOf($Object) {
+    $out = @()
+    foreach ($k in @('path', 'file_path', 'filePath', 'file', 'filename', 'target_file', 'filepath')) {
+        $v = Get-Prop $Object $k
+        if (($v -is [string]) -and ($v.Length -gt 0) -and ($out -notcontains $v)) { $out += $v }
+    }
+    foreach ($k in @('paths', 'files')) {
+        $v = Get-Prop $Object $k
+        if ($v -is [array]) {
+            foreach ($x in $v) {
+                if (($x -is [string]) -and ($x.Length -gt 0) -and ($out -notcontains $x)) { $out += $x }
+            }
+        }
+    }
+    foreach ($k in @('patch', 'input', 'diff')) {
+        $v = Get-Prop $Object $k
+        if ($v -is [string]) {
+            foreach ($m in [regex]::Matches($v, '(?m)^\*\*\* (?:Add|Update|Delete) File:\s*(.+?)\s*$')) {
+                $p = $m.Groups[1].Value
+                if ($out -notcontains $p) { $out += $p }
+            }
+        }
+    }
+    return $out
+}
+
+# Parses the hook JSON. Never throws. Returns a hashtable: problem, tool, command, paths, cwd.
+function Read-HookInput([string]$Text) {
+    $r = @{ problem = ''; tool = ''; command = ''; paths = @(); cwd = '' }
+    if ([string]::IsNullOrWhiteSpace($Text)) { $r.problem = 'the hook input is empty'; return $r }
+    $root = $null
+    try { $root = $Text | ConvertFrom-Json } catch { $r.problem = 'the hook input is not valid JSON'; return $r }
+    if ($root -isnot [System.Management.Automation.PSCustomObject]) {
+        $r.problem = 'the hook input is not a JSON object'
+        return $r
+    }
+    $r.tool = Get-FirstText $root @('toolName', 'tool_name', 'tool', 'name', 'toolname')
+    $args0 = Get-FirstNode $root @('toolArgs', 'tool_input', 'toolInput', 'input', 'arguments', 'args', 'parameters')
+    $plain = $null
+    if ($args0 -is [string]) {
+        $inner = $null
+        if ($args0.Trim().StartsWith('{')) {
+            try { $inner = $args0 | ConvertFrom-Json } catch { $inner = $null }
+        }
+        if ($inner -is [System.Management.Automation.PSCustomObject]) {
+            $args0 = $inner
+        } else {
+            $plain = $args0
+            $args0 = $null
+        }
+    } elseif (($null -ne $args0) -and ($args0 -isnot [System.Management.Automation.PSCustomObject])) {
+        $args0 = $null
+    }
+    $cmd = $null
+    $paths = @()
+    if ($null -ne $args0) {
+        $cmd = Get-CommandOf $args0
+        $paths = @(Get-PathsOf $args0)
+    }
+    if ($null -eq $cmd) { $cmd = Get-CommandOf $root }
+    if ($null -eq $cmd) { $cmd = $plain }
+    foreach ($p in @(Get-PathsOf $root)) {
+        if ($paths -notcontains $p) { $paths += $p }
+    }
+    if ($null -ne $cmd) { $r.command = $cmd }
+    $r.paths = $paths
+    $r.cwd = Get-FirstText $root @('cwd', 'workingDirectory', 'working_directory')
+    return $r
+}
+
+# ---- repo and state ----
+
+function Find-Root([string]$Start) {
+    $d = $Start
+    $n = 0
+    while ($d -and ($n -lt 60)) {
+        $n++
+        try {
+            if (Test-Path -LiteralPath (Join-Path $d '.aisdlc\local\guard.json') -PathType Leaf) { return $d }
+        } catch { }
+        $parent = Split-Path -Parent $d
+        if ((-not $parent) -or ($parent -eq $d)) { break }
+        $d = $parent
+    }
+    return ''
+}
+
+function ConvertTo-Utc($Value) {
+    if ($Value -is [datetime]) { return $Value.ToUniversalTime() }
+    return ([datetime]([string]$Value)).ToUniversalTime()
+}
+
+function Get-Now {
+    if ($NowIso) { return (ConvertTo-Utc $NowIso) }
+    return ((Get-Date).ToUniversalTime())
+}
+
+# Returns a hashtable: present, unreadable, hasRun, leaseUntil, agent, feature, webTools.
+function Read-State([string]$RepoRoot) {
+    $s = @{ present = $true; unreadable = $false; hasRun = $false; hasStep = $false; leaseUntil = $null; agent = ''; feature = ''; webTools = @() }
+    $text = $null
+    try { $text = Get-Content -Raw -LiteralPath (Join-Path $RepoRoot '.aisdlc\local\guard.json') -Encoding UTF8 } catch { $text = $null }
+    $g = $null
+    if (-not [string]::IsNullOrWhiteSpace($text)) {
+        try { $g = $text | ConvertFrom-Json } catch { $g = $null }
+    }
+    if ($g -isnot [System.Management.Automation.PSCustomObject]) {
+        $s.unreadable = $true
+        return $s
+    }
+    $run = Get-Prop $g 'run'
+    if ($run -is [System.Management.Automation.PSCustomObject]) {
+        $s.hasRun = $true
+        $s.leaseUntil = Get-Prop $run 'leaseUntil'
+        $step = Get-Prop $run 'agentStep'
+        if ($step -is [System.Management.Automation.PSCustomObject]) {
+            $a = Get-Prop $step 'agent'
+            $f = Get-Prop $step 'feature'
+            if ($a -is [string]) { $s.agent = $a }
+            if ($f -is [string]) { $s.feature = $f }
+            $s.hasStep = $true
+        }
+    }
+    $conf = Get-Prop $g 'configurable'
+    $web = Get-Prop $conf 'webTools'
+    if ($web -is [array]) {
+        foreach ($w in $web) {
+            if (($w -is [string]) -and ($w.Trim().Length -gt 0)) { $s.webTools += $w }
+        }
+    }
+    return $s
+}
+
+function Test-RunActive($State) {
+    if ($State.unreadable) { return $true }
+    if (-not $State.hasRun) { return $false }
+    if ($null -eq $State.leaseUntil) { return $false }
+    try {
+        $until = ConvertTo-Utc $State.leaseUntil
+        return ((Get-Now) -lt $until)
+    } catch {
+        return $false
+    }
+}
+
+# ---- paths ----
+
+function Resolve-PathText([string]$Path, [string]$Base) {
+    $p = $Path.Replace('\', '/').ToLowerInvariant()
+    if (($p -notmatch $RxRooted) -and $Base) { $p = $Base + '/' + $p }
+    $slash = $p.StartsWith('/')
+    $parts = @()
+    foreach ($s in ($p -split '/')) {
+        if (($s -eq '') -or ($s -eq '.')) { continue }
+        if ($s -eq '..') {
+            if (($parts.Count -gt 0) -and (-not $parts[$parts.Count - 1].EndsWith(':'))) {
+                if ($parts.Count -eq 1) { $parts = @() } else { $parts = @($parts[0..($parts.Count - 2)]) }
+            }
+            continue
+        }
+        $parts += $s
+    }
+    $joined = ($parts -join '/')
+    if ($slash) { return ('/' + $joined) }
+    return $joined
+}
+
+function Get-RelativePath([string]$Path, [string]$Cwd, [string]$RepoRoot) {
+    $root = Resolve-PathText $RepoRoot ''
+    $p = $Path.Replace('\', '/').ToLowerInvariant()
+    if ($p -notmatch $RxRooted) {
+        $base = $root
+        if ($Cwd.Trim().Length -gt 0) { $base = Resolve-PathText $Cwd $root }
+        $p = $base + '/' + $p
+    }
+    $p = Resolve-PathText $p $root
+    if ($p -eq $root) { return '' }
+    if ($p.StartsWith($root + '/')) { return $p.Substring($root.Length + 1) }
+    return $p
+}
+
+# ---- shell commands ----
+
+function Get-Tokens([string]$Segment) {
+    $s = ($Segment -replace $RxNoise, ' ').Trim()
+    if ($s.Length -eq 0) { return @() }
+    return @($s -split '\s+')
+}
+
+function Get-BaseName([string]$Token) {
+    $i = [Math]::Max($Token.LastIndexOf('/'), $Token.LastIndexOf('\'))
+    if ($i -ge 0) { return $Token.Substring($i + 1).ToLowerInvariant() }
+    return $Token.ToLowerInvariant()
+}
+
+# The lower-case arguments after the aisdlc program name in this segment, or $null when it is not an aisdlc call.
+# Returns a hashtable { args = @(...) } so that an empty list is told apart from no call.
+function Get-AisdlcCall($Tokens) {
+    for ($i = 0; $i -lt $Tokens.Count; $i++) {
+        if ((Get-BaseName $Tokens[$i]) -notmatch $RxAisdlcExe) { continue }
+        $atCommand = (($i -gt 0) -and ($Tokens[$i - 1] -eq '-jar'))
+        if (-not $atCommand) {
+            $atCommand = $true
+            for ($j = 0; $j -lt $i; $j++) {
+                if ($Wrappers -notcontains $Tokens[$j].ToLowerInvariant()) { $atCommand = $false; break }
+            }
+        }
+        if (-not $atCommand) { continue }
+        $a = @()
+        for ($k = $i + 1; $k -lt $Tokens.Count; $k++) { $a += $Tokens[$k].ToLowerInvariant() }
+        while ($a.Count -gt 0) {
+            if ($a[0] -eq '--json') {
+                if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
+            } elseif ($a[0] -eq '--repo') {
+                if ($a.Count -le 2) { $a = @() } else { $a = @($a[2..($a.Count - 1)]) }
+            } else {
+                break
+            }
+        }
+        return @{ args = $a }
+    }
+    return $null
+}
+
+function Get-Arg($A, [int]$I) {
+    if ($I -lt $A.Count) { return [string]$A[$I] }
+    return ''
+}
+
+function Test-HumanOnly($A) {
+    $c0 = Get-Arg $A 0
+    $c1 = Get-Arg $A 1
+    if ($A -contains '--override') { return $true }
+    if (($c0 -eq 'state') -and (($c1 -eq 'advance') -or ($c1 -eq 'skip'))) { return $true }
+    if (($c0 -eq 'questions') -and ($c1 -eq 'import')) { return $true }
+    if ($c0 -eq 'mode') { return $true }
+    if (($c0 -eq 'step') -and ($A -contains '--abandon')) { return $true }
+    if (($c0 -eq 'precheck') -and ($A -contains '--force')) { return $true }
+    if (($c0 -eq 'task') -and ($c1 -eq 'done') -and ($A -contains '--by-hand')) { return $true }
+    if (($c0 -eq 'plan') -and ($c1 -eq 'revise')) { return $true }
+    if (($c0 -eq 'pr') -and (($c1 -eq 'record') -or ($c1 -eq 'merged'))) { return $true }
+    return $false
+}
+
+function Test-AgentMayRun($A) {
+    $c0 = Get-Arg $A 0
+    $c1 = Get-Arg $A 1
+    if ($A.Count -eq 0) { return $true }
+    if (@('-h', '--help', '-v', '--version') -contains $c0) { return $true }
+    if (($c0 -eq 'questions') -and (($c1 -eq 'add') -or ($c1 -eq 'set-status'))) { return $true }
+    if ($c0 -eq 'status') { return $true }
+    if (($c0 -eq 'config') -and ($c1 -eq 'get')) { return $true }
+    if (@('docs', 'test', 'step') -contains $c0) { return $true }
+    if (($c0 -eq 'review') -and ($c1 -eq 'record')) { return $true }
+    return $false
+}
+
+function Test-GitRule($Tokens, [int]$From) {
+    $j = $From
+    while ($j -lt $Tokens.Count) {
+        $t = $Tokens[$j]
+        if (($t -ceq '-c') -or ($t -ceq '-C')) { $j += 2 }
+        elseif ($t.StartsWith('-')) { $j += 1 }
+        else { break }
+    }
+    if ($j -ge $Tokens.Count) { return $null }
+    $sub = $Tokens[$j].ToLowerInvariant()
+    $rest = @()
+    for ($k = $j + 1; $k -lt $Tokens.Count; $k++) { $rest += $Tokens[$k].ToLowerInvariant() }
+    if ($GitAlwaysDenied -contains $sub) { return (New-Deny ('`git ' + $sub + '` is not allowed during an aisdlc run.')) }
+    if (($sub -eq 'reset') -and ($rest -contains '--hard')) { return (New-Deny '`git reset --hard` is not allowed during an aisdlc run.') }
+    if (($sub -eq 'checkout') -or ($sub -eq 'restore')) {
+        $force = (($sub -eq 'checkout') -and (($rest -contains '-f') -or ($rest -contains '--force')))
+        $whole = $false
+        foreach ($r in $rest) {
+            if (@('.', './', '.\', '*', ':/') -contains $r) { $whole = $true }
+        }
+        if ($force -or $whole) { return (New-Deny ('`git ' + $sub + '` of the whole tree is not allowed during an aisdlc run.')) }
+    }
+    return $null
+}
+
+function Test-GenericSegment([string]$Segment) {
+    $tokens = @(Get-Tokens $Segment)
+    $flat = $Segment.ToLowerInvariant().Replace('\', '/')
+    foreach ($t in $tokens) {
+        $b = Get-BaseName $t
+        if ($b.EndsWith('.exe')) { $b = $b.Substring(0, $b.Length - 4) }
+        if ($NetworkWords -contains $b) {
+            return (New-Deny ('network commands are not allowed during an aisdlc run (`' + $t + '`), whatever the host.'))
+        }
+    }
+    if ($flat -match $RxWebClient) {
+        return (New-Deny 'network commands are not allowed during an aisdlc run (a web client), whatever the host.')
+    }
+    for ($i = 0; $i -lt $tokens.Count; $i++) {
+        $b = Get-BaseName $tokens[$i]
+        if (($b -eq 'git') -or ($b -eq 'git.exe')) {
+            $d = Test-GitRule $tokens ($i + 1)
+            if ($null -ne $d) { return $d }
+        }
+    }
+    $writes = ($flat -match $RxWriteVerb)
+    if ($writes -and ($flat -match $RxLocalText)) {
+        return (New-Deny 'shell writes to .aisdlc/local are not allowed during an aisdlc run.')
+    }
+    if ($writes -and ($flat -match $RxJarOwnedText)) {
+        return (New-Deny 'shell writes to files the aisdlc jar owns are not allowed during an aisdlc run.')
+    }
+    return $null
+}
+
+# ---- edit tools ----
+
+function Get-Role($State) {
+    if (-not $State.hasStep) { return '' }
+    $a = ([string]$State.agent).ToLowerInvariant()
+    if ($a.Contains('griller')) { return 'griller' }
+    if ($a.Contains('planner')) { return 'planner' }
+    if ($a.Contains('builder')) { return 'builder' }
+    return ''
+}
+
+function Test-EditRules($In, $State, [string]$RepoRoot) {
+    $role = Get-Role $State
+    $rels = @()
+    foreach ($p in $In.paths) { $rels += (Get-RelativePath $p $In.cwd $RepoRoot) }
+    if ($rels.Count -eq 0) {
+        $flat = $script:Raw.ToLowerInvariant().Replace('\', '/')
+        if (($flat -match $RxLocalText) -or ($flat -match $RxJarOwnedText)) {
+            return (New-Deny 'this edit may touch files the aisdlc jar owns, and the guard cannot tell which file.')
+        }
+        if (($role -ne '') -and ($role -ne 'builder')) {
+            return (New-Deny ('the guard cannot tell which file this edit changes, and a ' + $role + ' step is open.'))
+        }
+        return $null
+    }
+    $folder = 'docs/aisdlc/'
+    if ($State.feature.Length -gt 0) { $folder = 'docs/aisdlc/' + $State.feature.ToLowerInvariant() + '/' }
+    foreach ($rel in $rels) {
+        if ($rel -match $RxLocalPath) {
+            return (New-Deny ('edits under .aisdlc/local are not allowed during an aisdlc run (' + $rel + ').'))
+        }
+        if (($rel -match $RxContractPath) -or ($rel -match $RxJarFilePath)) {
+            return (New-Deny ('`' + $rel + '` is owned by the aisdlc jar; change it only through aisdlc commands.'))
+        }
+        if ($rel -match $RxSettingsPath) {
+            return (New-Deny 'the repo''s local Copilot settings (guards) cannot be edited during an aisdlc run.')
+        }
+        $inFeature = $rel.StartsWith($folder)
+        if (($role -eq 'griller') -or ($role -eq 'planner')) {
+            if (-not $inFeature) {
+                return (New-Deny ('a ' + $role + ' step may edit files only inside its feature folder `' + $folder + '` (' + $rel + ').'))
+            }
+        } elseif (($role -eq 'builder') -and $inFeature) {
+            return (New-Deny ('a builder step may not edit the feature''s documents (' + $rel + ').'))
+        }
+    }
+    return $null
+}
+
+# ---- the decision ----
+
+function Get-Decision($In, $State, [string]$RepoRoot) {
+    $active = Test-RunActive $State
+    $script:RunActive = $active
+    if ($In.problem) {
+        if ($active) { return (New-Deny ('the guard could not read this tool call (' + $In.problem + ') and a run is active.')) }
+        return (New-Decision 'allow' '')
+    }
+    $tool = $In.tool.ToLowerInvariant()
+    $cmd = [string]$In.command
+    $isEdit = ($EditTools -contains $tool)
+    $isShell = ((-not $isEdit) -and ($cmd.Trim().Length -gt 0))
+
+    $calls = @()
+    $generic = @()
+    if ($isShell) {
+        $cleaned = $cmd -replace '[0-9]*>&[0-9]', ' '
+        foreach ($seg in ($cleaned -split '[;&|\r\n]+')) {
+            if ($seg.Trim().Length -eq 0) { continue }
+            $tokens = @(Get-Tokens $seg)
+            $call = Get-AisdlcCall $tokens
+            if ($null -ne $call) { $calls += , @($call.args) } else { $generic += $seg }
+        }
+        foreach ($a in $calls) {
+            if (Test-HumanOnly $a) {
+                return (New-Decision 'ask' ('`aisdlc ' + ($a -join ' ') + '` is a command only the developer may run. Confirm to run it.'))
+            }
+        }
+    }
+    if (-not $active) { return (New-Decision 'allow' '') }
+
+    if ($tool.Length -gt 0) {
+        $web = @($DefaultWebTools) + @($State.webTools)
+        if ($web -contains $tool) { return (New-Deny ('web tools are not allowed during an aisdlc run (' + $In.tool + ').')) }
+    }
+    if ($isShell) {
+        if ($State.hasStep) {
+            foreach ($a in $calls) {
+                if (-not (Test-AgentMayRun $a)) {
+                    return (New-Deny ('`aisdlc ' + ($a -join ' ') + '` is not allowed while an agent step is open. Agents may run only `questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`.'))
+                }
+            }
+        }
+        foreach ($g in $generic) {
+            $d = Test-GenericSegment $g
+            if ($null -ne $d) { return $d }
+        }
+    }
+    if ($isEdit) {
+        $d = Test-EditRules $In $State $RepoRoot
+        if ($null -ne $d) { return $d }
+    }
+    return (New-Decision 'allow' '')
+}
+
+function Write-GuardError([string]$Message) {
+    try {
+        if (-not $script:Root) { return }
+        $log = Join-Path $script:Root '.aisdlc\local\guard-errors.log'
+        $one = ($script:Raw -replace '[\r\n\t]+', ' ')
+        if ($one.Length -gt 300) { $one = $one.Substring(0, 300) + '...' }
+        $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        Add-Content -LiteralPath $log -Value ($stamp + ' ' + $Message + ' | input: ' + $one) -Encoding ASCII
+    } catch { }
+}
+
+function Write-Answer($Decision) {
+    if ($Decision.kind -eq 'allow') { return }
+    $o = [ordered]@{ permissionDecision = $Decision.kind; permissionDecisionReason = $Decision.reason }
+    Write-Output ($o | ConvertTo-Json -Compress)
+}
+
+# ---- main ----
+
+try {
+    if ($HookEvent -ne 'preToolUse') { exit 0 }
+    $raw = ''
+    try { $raw = (@($input) -join "`n") } catch { $raw = '' }
+    if (-not $raw.Trim()) {
+        try { $raw = [Console]::In.ReadToEnd() } catch { $raw = '' }
+    }
+    $script:Raw = $raw
+    $in = Read-HookInput $raw
+    $start = $in.cwd
+    if (-not $start) { $start = (Get-Location).Path }
+    $root = Find-Root $start
+    if ((-not $root) -and $in.cwd) { $root = Find-Root (Get-Location).Path }
+    if (-not $root) { exit 0 }
+    $script:Root = $root
+    $state = Read-State $root
+    if ($in.problem) { Write-GuardError $in.problem }
+    $decision = Get-Decision $in $state $root
+    Write-Answer $decision
+} catch {
+    Write-GuardError ('internal error: ' + $_.Exception.Message)
+    if ($script:RunActive) {
+        Write-Answer (New-Deny 'the guard failed on this tool call and a run is active.')
+    } elseif ($script:Root) {
+        # the failure came before the run state was known: look once more, and fail closed when a run is active
+        try {
+            $s2 = Read-State $script:Root
+            if (Test-RunActive $s2) { Write-Answer (New-Deny 'the guard failed on this tool call and a run is active.') }
+        } catch { }
+    }
+}
+exit 0

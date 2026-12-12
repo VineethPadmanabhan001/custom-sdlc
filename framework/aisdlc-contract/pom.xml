@@ -15,5 +15,6 @@
   <description>Contract pin, OpenAPI model, check contract</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

@@ -4,7 +4,7 @@ Every stage skill uses this loop. The `aisdlc` jar decides the order of steps. Y
 
 ## Loop
 
-1. Run `aisdlc step --front-end cli`. Add `--feature <name>` if the developer named a feature, and `--batch` if the skill says so. The answer is one JSON object.
+1. Run `aisdlc step --front-end cli`. Add `--feature <name>` if the developer named a feature, and `--batch` if the skill says so. The answer is one JSON object. Give this command a long timeout (30 minutes or more): `step` may run the Maven build, and the CLI stops a shell call after 30 seconds by default.
 2. Carry out the answer by its `kind` (below).
 3. For `agent` and `ask` answers, report back with `aisdlc step --after <id> --token <token>`, using the `id` and `token` from that answer. The report prints the next answer. If it prints only a confirmation, run `aisdlc step --front-end cli` again.
 4. Repeat from step 2 until the answer is `human`, `stop` or `done`.
