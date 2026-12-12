@@ -1,0 +1,368 @@
+package aisdlc.plan;
+
+import aisdlc.core.Paths;
+import aisdlc.questions.ClarificationsDoc;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** {@code aisdlc check plan}, the stage 6 exit check (section 6.1 of the 1b spec). */
+public final class PlanCheck {
+
+    /** The failure codes, in the order they are reported. */
+    public static final List<String> CODES = List.of("structure", "phase-numbering", "task-key", "task-duplicate", "files",
+            "requirement-uncovered", "requirement-unknown", "relies-unknown", "deviation-unhandled", "deviation-no-task",
+            "contract-setup-first", "operation-uncovered", "tests-missing", "phase-size", "quick-one-phase");
+
+    /** One failure. {@code code} is stable text for tools; {@code item} is the task, phase or ID it is about (may be empty). */
+    public record Failure(String code, String item, String message) {
+    }
+
+    /** The result; the check passes when there are no failures. */
+    public record Result(List<Failure> failures) {
+        public boolean ok() {
+            return failures.isEmpty();
+        }
+
+        public List<String> messages() {
+            List<String> out = new ArrayList<>();
+            for (Failure f : failures) {
+                out.add(f.message());
+            }
+            return out;
+        }
+
+        public List<Failure> withCode(String code) {
+            return failures.stream().filter(f -> f.code().equals(code)).toList();
+        }
+    }
+
+    private static final Pattern RELIES = Pattern.compile("^[CDAX]-\\d+$");
+    private static final String QUICK_REQUIREMENT = "QR-01";
+
+    private PlanCheck() {
+    }
+
+    /** Reads the feature's files and checks its {@code plan.md}. */
+    public static Result check(Path repoRoot, String feature) {
+        Paths paths = new Paths(repoRoot);
+        Path file = paths.planMd(feature);
+        if (!Files.isRegularFile(file)) {
+            return new Result(List.of(new Failure("structure", "plan.md", "plan.md does not exist in the feature folder")));
+        }
+        return check(PlanDoc.read(file), PlanInputs.gather(repoRoot, feature));
+    }
+
+    public static Result check(String planText, PlanInputs in) {
+        return check(PlanDoc.parse(planText), in);
+    }
+
+    public static Result check(PlanDoc plan, PlanInputs in) {
+        List<Failure> out = new ArrayList<>();
+        structure(plan, in, out);
+        numbering(plan, out);
+        keys(plan, out);
+        duplicates(plan, out);
+        files(plan, out);
+        List<PlanDoc.Task> live = plan.tasks().stream().filter(t -> !t.isSuperseded()).toList();
+        requirements(plan, in, live, out);
+        relies(plan, in, out);
+        deviations(plan, in, live, out);
+        contractSetupFirst(plan, in, out);
+        operations(in, live, out);
+        testsMissing(live, out);
+        phaseSize(plan, in, out);
+        if (in.quick() && plan.phases().size() > 1) {
+            out.add(new Failure("quick-one-phase", "", "quick mode allows one phase; the plan has " + plan.phases().size()));
+        }
+        return new Result(out);
+    }
+
+    // ---- structure ----
+
+    private static void structure(PlanDoc plan, PlanInputs in, List<Failure> out) {
+        if (plan.title() == null) {
+            out.add(new Failure("structure", "title", "the title line '# Plan: <feature>' is missing"));
+        } else if (plan.title().isBlank() || plan.title().contains("<feature>")) {
+            out.add(new Failure("structure", "title", "the title '# Plan:' has no feature name"));
+        }
+        for (String s : PlanDoc.SECTIONS) {
+            if (!plan.hasSection(s)) {
+                out.add(new Failure("structure", s, "the section '## " + s + "' is missing"));
+            }
+        }
+        if (plan.hasSection("Approach") && !plan.hasChosen()) {
+            out.add(new Failure("structure", "Approach", "'## Approach' has no 'Chosen:' line"));
+        }
+        for (String s : List.of("Approach", "Deviations", "Risks", "Deferred and waived")) {
+            if (plan.sectionLines(s).stream().anyMatch(l -> l.contains("EXAMPLE, replace"))) {
+                out.add(new Failure("structure", s, "'## " + s + "' still has the template's example; replace it"));
+            }
+        }
+        if (plan.hasSection("Phases") && plan.phases().isEmpty()) {
+            out.add(new Failure("structure", "Phases", "'## Phases' has no phase ('### P1: <title>')"));
+        }
+        for (PlanDoc.Phase p : plan.phases()) {
+            if (p.title().toUpperCase(Locale.ROOT).startsWith("EXAMPLE")) {
+                out.add(new Failure("structure", p.id(), "phase " + p.id() + " is still the template's example; replace it"));
+            }
+            if (p.tasks().isEmpty()) {
+                out.add(new Failure("structure", p.id(), "phase " + p.id() + " has no task"));
+            }
+        }
+        for (PlanDoc.Task t : plan.tasks()) {
+            if (t.title().toUpperCase(Locale.ROOT).startsWith("EXAMPLE")) {
+                out.add(new Failure("structure", t.id(), "task " + t.id() + " is still the template's example; replace it"));
+            }
+        }
+        if (in.clarifications() == null && !in.quick()) {
+            out.add(new Failure("structure", "clarifications.md", "clarifications.md does not exist; the plan cannot be checked against it"));
+        }
+    }
+
+    private static void numbering(PlanDoc plan, List<Failure> out) {
+        int expected = 1;
+        for (PlanDoc.Phase p : plan.phases()) {
+            if (p.number() != expected) {
+                out.add(new Failure("phase-numbering", p.id(), "phases must be numbered 1, 2, 3 in order; found " + p.id()
+                        + " where P" + expected + " belongs"));
+            }
+            expected = p.number() + 1;
+        }
+        for (String h : plan.badPhaseHeadings()) {
+            out.add(new Failure("phase-numbering", h, "'### " + h + "' under '## Phases' is not a phase heading ('### P<n>: <title>')"));
+        }
+        for (String line : plan.strayTaskLines()) {
+            out.add(new Failure("phase-numbering", line, "a task line sits outside any phase: " + line));
+        }
+        for (PlanDoc.Task t : plan.tasks()) {
+            if (t.idPhase() < 0) {
+                out.add(new Failure("phase-numbering", t.id(), "task ID '" + t.id() + "' is not of the form P<n>-T<m>"));
+            } else if (t.idPhase() != t.phase()) {
+                out.add(new Failure("phase-numbering", t.id(), "task " + t.id() + " sits in phase P" + t.phase()
+                        + " but its ID names P" + t.idPhase()));
+            }
+        }
+    }
+
+    private static void keys(PlanDoc plan, List<Failure> out) {
+        for (PlanDoc.Task t : plan.tasks()) {
+            for (String k : List.of("Files", "Requirements", "Relies on", "Tests")) {
+                if (!t.hasKey(k) || t.key(k).isBlank()) {
+                    out.add(new Failure("task-key", t.id(), "task " + t.id() + " has no '" + k + "' line"
+                            + ("Files".equals(k) ? "" : " (write 'none' if there is nothing)")));
+                }
+            }
+            if (t.hasKey("Kind") && !PlanDoc.KINDS.contains(t.kind())) {
+                out.add(new Failure("task-key", t.id(), "task " + t.id() + " has Kind '" + t.key("Kind")
+                        + "'; it must be code or contract-setup"));
+            }
+        }
+    }
+
+    private static void duplicates(PlanDoc plan, List<Failure> out) {
+        Set<String> seen = new HashSet<>();
+        Set<String> reported = new HashSet<>();
+        for (PlanDoc.Task t : plan.tasks()) {
+            if (!seen.add(t.id()) && reported.add(t.id())) {
+                out.add(new Failure("task-duplicate", t.id(), "task ID " + t.id() + " is used more than once"));
+            }
+        }
+    }
+
+    private static void files(PlanDoc plan, List<Failure> out) {
+        for (PlanDoc.Task t : plan.tasks()) {
+            if (!t.hasKey("Files")) {
+                continue;
+            }
+            List<String> files = t.files();
+            if (files.isEmpty()) {
+                out.add(new Failure("files", t.id(), "task " + t.id() + " has an empty Files line"));
+            }
+            for (String f : files) {
+                String problem = filesProblem(f);
+                if (problem != null) {
+                    out.add(new Failure("files", t.id(), "task " + t.id() + ": Files entry '" + f + "' " + problem));
+                }
+            }
+        }
+    }
+
+    /** Null when the path or glob is fine. */
+    static String filesProblem(String f) {
+        if (f.contains("\\")) {
+            return "uses a backslash; write forward slashes";
+        }
+        if (f.startsWith("/") || f.matches("^[A-Za-z]:.*") || f.startsWith("~")) {
+            return "is absolute; use a path relative to the repo root";
+        }
+        for (String seg : f.split("/")) {
+            if (seg.equals("..")) {
+                return "has '..'";
+            }
+        }
+        String n = f;
+        while (n.startsWith("./")) {
+            n = n.substring(2);
+        }
+        if (n.equals("docs/aisdlc") || n.startsWith("docs/aisdlc/") || n.equals(".aisdlc") || n.startsWith(".aisdlc/")) {
+            return "is under docs/aisdlc/ or .aisdlc/, which a task never edits";
+        }
+        return null;
+    }
+
+    // ---- coverage ----
+
+    private static Set<String> deferredIds(PlanDoc plan) {
+        Set<String> out = new HashSet<>();
+        for (PlanDoc.DeferredRow r : plan.deferred()) {
+            if (r.isDeferredOrWaived()) {
+                out.add(r.item());
+            }
+        }
+        return out;
+    }
+
+    private static void requirements(PlanDoc plan, PlanInputs in, List<PlanDoc.Task> live, List<Failure> out) {
+        Set<String> known = new LinkedHashSet<>();
+        if (in.clarifications() != null) {
+            for (ClarificationsDoc.Requirement r : in.clarifications().requirements()) {
+                known.add(r.id());
+            }
+        }
+        if (in.quick()) {
+            known.add(QUICK_REQUIREMENT);
+        }
+        Set<String> named = new HashSet<>();
+        Set<String> reported = new HashSet<>();
+        for (PlanDoc.Task t : plan.tasks()) {
+            for (String r : t.requirements()) {
+                if (!known.contains(r)) {
+                    if (reported.add(t.id() + "/" + r)) {
+                        out.add(new Failure("requirement-unknown", t.id(), "task " + t.id() + " names requirement " + r
+                                + ", which clarifications.md does not have"));
+                    }
+                }
+            }
+        }
+        for (PlanDoc.Task t : live) {
+            named.addAll(t.requirements());
+        }
+        Set<String> deferred = deferredIds(plan);
+        for (String r : known) {
+            if (!named.contains(r) && !deferred.contains(r)) {
+                out.add(new Failure("requirement-uncovered", r, "requirement " + r
+                        + " is named by no task and is not in '## Deferred and waived'"));
+            }
+        }
+    }
+
+    private static void relies(PlanDoc plan, PlanInputs in, List<Failure> out) {
+        Set<String> items = new HashSet<>();
+        if (in.clarifications() != null) {
+            for (ClarificationsDoc.Item i : in.clarifications().items()) {
+                items.add(i.id());
+            }
+        }
+        Set<String> reported = new HashSet<>();
+        for (PlanDoc.Task t : plan.tasks()) {
+            for (String r : t.reliesOn()) {
+                if (!(RELIES.matcher(r).matches() && items.contains(r)) && reported.add(t.id() + "/" + r)) {
+                    out.add(new Failure("relies-unknown", t.id(), "task " + t.id() + " relies on " + r
+                            + ", which clarifications.md does not have"));
+                }
+            }
+        }
+    }
+
+    private static void deviations(PlanDoc plan, PlanInputs in, List<PlanDoc.Task> live, List<Failure> out) {
+        if (in.clarifications() == null) {
+            return;
+        }
+        Map<String, PlanDoc.DeviationRow> rows = new LinkedHashMap<>();
+        for (PlanDoc.DeviationRow r : plan.deviations()) {
+            rows.putIfAbsent(r.deviation(), r);
+        }
+        Set<String> relied = new HashSet<>();
+        for (PlanDoc.Task t : live) {
+            relied.addAll(t.reliesOn());
+        }
+        Set<String> deferred = deferredIds(plan);
+        for (ClarificationsDoc.Item d : in.clarifications().items()) {
+            if (d.kind() != 'D') {
+                continue;
+            }
+            PlanDoc.DeviationRow row = rows.get(d.id());
+            if (row == null) {
+                out.add(new Failure("deviation-unhandled", d.id(), "deviation " + d.id() + " is missing from '## Deviations'"));
+            } else {
+                String side = d.key("Side");
+                if (!side.isEmpty() && !side.equalsIgnoreCase(row.side())) {
+                    out.add(new Failure("deviation-unhandled", d.id(), "deviation " + d.id() + " has Side '" + row.side()
+                            + "' in the plan but '" + side + "' in clarifications.md"));
+                } else if (row.handling().isBlank()) {
+                    out.add(new Failure("deviation-unhandled", d.id(), "deviation " + d.id() + " has no Handling in '## Deviations'"));
+                }
+            }
+            if (!relied.contains(d.id()) && !deferred.contains(d.id())) {
+                out.add(new Failure("deviation-no-task", d.id(), "no task relies on deviation " + d.id()
+                        + " (put it in a task's 'Relies on', or in '## Deferred and waived')"));
+            }
+        }
+    }
+
+    private static void contractSetupFirst(PlanDoc plan, PlanInputs in, List<Failure> out) {
+        if (in.contractName() == null || !in.contractTestsOn() || in.setupPresent()) {
+            return;
+        }
+        boolean ok = plan.task("P1-T1").map(PlanDoc.Task::isContractSetup).orElse(false);
+        if (!ok) {
+            out.add(new Failure("contract-setup-first", "P1-T1", "the service has no contract-test setup yet, so P1-T1 must be a "
+                    + "task with 'Kind: contract-setup'"));
+        }
+    }
+
+    private static void operations(PlanInputs in, List<PlanDoc.Task> live, List<Failure> out) {
+        if (in.operations() == null) {
+            return;
+        }
+        Set<String> names = new HashSet<>();
+        for (PlanDoc.Task t : live) {
+            for (String o : t.operations()) {
+                names.add(ContractOperations.normalize(o));
+            }
+        }
+        for (ContractOperations.Operation op : in.operations()) {
+            if (!op.namedBy(names)) {
+                out.add(new Failure("operation-uncovered", op.label(), "operation " + op.label()
+                        + " is named in the 'Operations' line of no task"));
+            }
+        }
+    }
+
+    private static void testsMissing(List<PlanDoc.Task> live, List<Failure> out) {
+        for (PlanDoc.Task t : live) {
+            if (t.hasKey("Tests") && !t.key("Tests").isBlank() && t.tests().isEmpty() && "code".equals(t.kind())) {
+                out.add(new Failure("tests-missing", t.id(), "task " + t.id() + " has 'Tests: none' but is a code task"));
+            }
+        }
+    }
+
+    private static void phaseSize(PlanDoc plan, PlanInputs in, List<Failure> out) {
+        for (PlanDoc.Phase p : plan.phases()) {
+            long n = p.tasks().stream().filter(t -> !t.isSuperseded()).count();
+            if (n > in.maxTasks()) {
+                out.add(new Failure("phase-size", p.id(), "phase " + p.id() + " has " + n + " tasks; the limit is "
+                        + in.maxTasks() + " (plan.phase.maxTasks)"));
+            }
+        }
+    }
+}
