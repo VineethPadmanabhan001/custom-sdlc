@@ -63,8 +63,8 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 2 | **Pin contract** | jar `aisdlc contract pin` | none | `contract/<name>.yaml`; `contract/pin.json` (repo, path, commit) | File parses as OpenAPI |
 | 3 | **Contract check** | jar `aisdlc check contract` | none | `findings.md` and `findings.json` (F-001...): differences between the design's final API mapping table and the pinned contract (names, enum values, types and formats, required fields) | Runs to completion. Findings feed stage 4; they are not a pass/fail |
 | 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, answer, source, status | Every finding and question is answered, accepted as an assumption, or deferred |
-| 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and a build decision, DD-11), assumptions, deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default) | Every finding resolved; every deviation has an owner and a build decision |
-| 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation's decision is reflected; phases and tasks well formed |
+| 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner |
+| 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
 | 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR (the stub records it) | PR record exists |
 | 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10); one commit per task through `aisdlc commit`; box ticked in `plan.md` by `aisdlc task done` | Every task in the phase is done (each needs a green `precheck`) |
 | 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
@@ -160,17 +160,25 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **`aisdlc pr retarget`:** points the next PR at its new base.
 - **Who runs them:** the developer, when a human review asks for changes lower in the stack. The skills do not run them automatically.
 
-**DD-11. Contract deviations carry a build decision.**
-- **The two decisions:** each deviation in `clarifications.md` gets one of these.
-  - `follow-contract` is the default, because consumers rely on the contract.
-  - `follow-design` applies while a contract change, raised by the deviation's owner, is pending (D-024).
-- **Enforcement:** `aisdlc check plan` reports any deviation whose decision the plan does not reflect.
-- **Under `follow-design`:**
-  - The builder disables the affected contract tests, giving the deviation ID as the reason (JUnit 6 `@Disabled("DEV-01: pending contract change")`). They are then skipped everywhere, the enterprise pipeline included, so the PR is not red.
-  - `precheck` refuses any disabled test that does not name a declared deviation, so nothing is switched off silently.
-  - `pr open` lists the disabled tests in the PR description.
-  - When a newer contract is pinned, `aisdlc contract pin` lists the disabled tests to switch back on.
-- **Without this rule,** an accepted deviation (sample C1–C5) would keep the contract tests red for good. That would trigger escalation for nothing.
+**DD-11. Build from the clarifications; never wait for the spec to be updated** (the user's rule, 2026-12-12).
+- **The clarifications record is the working spec.** When a designer, BA or API designer answers a question, the developer builds from that answer at once. Updating the Confluence design or the contract is the owner's job, done in their own time, and the workflow never waits for it.
+- **Unanswered questions don't block either.** The developer accepts the griller's recommended answer as an assumption and moves on. Each PR lists the assumptions its code relies on.
+- **When an answer arrives late** and differs from the assumption:
+  - the jar lists the plan tasks and PRs built on it (each task names the clarifications and assumptions it relies on);
+  - the planner adds a follow-up task to the current or next phase.
+- **Contract deviations follow the same rule.** Each one records which side the answer chose:
+
+  | Answer | What gets built | Contract tests |
+  |---|---|---|
+  | The contract is right | The contract | Pass. The design document gets a correction note for its owner |
+  | The design is right; the contract will change | The clarification | The tests that check the old contract are disabled, with the deviation ID as the reason: JUnit 6 `@Disabled("DEV-01: contract change pending")`. They are skipped everywhere, the enterprise pipeline included, so the PR is not red. `pr open` lists them |
+  | No answer yet | The recommended answer, as an assumption | As the recommended answer implies |
+
+- **No hidden switch-offs.** `precheck` refuses any disabled test that does not name a declared deviation.
+- **When the owners catch up:**
+  - Pinning a newer contract (`aisdlc contract pin`) lists the disabled tests to switch back on. Anywhere the new contract still differs from the clarification becomes a new finding.
+  - Re-ingesting an updated design (DD-12) marks the clarifications the design now includes as `incorporated`. Anything that still differs becomes a new finding.
+- **Why contract tests are the only special case:** they are the only automated check of the code against the original spec. The design document has no automated test, so an out-of-date design document blocks nothing.
 
 **DD-12. Re-ingest after the design changes.**
 - **Stable chunk IDs:** each ID comes from the heading path, for example `5-3-carrier-service`, not from the chunk's position. It survives edits elsewhere in the document.
@@ -178,7 +186,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **On a new export,** `aisdlc ingest` compares the hashes:
   - unchanged chunks keep their IDs;
   - findings and questions that point to a changed or removed chunk become `stale`;
-  - the griller's next round covers only what changed.
+  - the griller's next round covers only what changed. It marks the clarifications the updated design now includes as `incorporated`, and raises anything that still differs as a new finding.
 - **The previous version** stays in git history.
 
 ## 4. Catalogue: skills, agents, instructions, hooks and the jar
@@ -261,7 +269,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Ingest | `ingest <docx>`. Uses Apache POI: headings, lists and tables become Markdown; images are saved out; comments are kept; chunk IDs are stable and re-ingest marks stale items (DD-12) |
 | Contract | `contract pin` (the ADO stub reads a local path) |
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
-| Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md` |
+| Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
 | State | `state show`, `advance` (human-only), `rebuild`; `task done` (refuses without a green precheck); `review record` |
 | Build | `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash. JUnit 6 and the contract-test setup come from the service's POM |
 | Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`. The PR commands use the **ADO adapter, a stub for now** (D-033); the in-house Picocli tool plugs in behind the same interface. **There is no merge, approve, complete or deploy command** (D-036) |
@@ -444,8 +452,8 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-8 | Exit checks warn by default and record overrides; teams can make a check blocking |
 | DD-9 | `plan.md` is committed; changing machine state is local and git-ignored, written by one writer at a time with a lock; `report.md` carries the audit data |
 | DD-10 | Stacked branches `<prefix>/<feature>/plan` and `/pN`; restack and retarget commands |
-| DD-11 | Each contract deviation carries a build decision (`follow-contract` by default). Under `follow-design`, the affected contract tests are disabled with the deviation ID (skipped in the pipeline too) and listed in the PR; any other disabled test is refused |
-| DD-12 | Stable chunk IDs and hashes; re-ingest marks changed items stale |
+| DD-11 | Build from the clarifications received; never wait for the design or contract to be updated. Unanswered items go ahead on the recommended answer as a listed assumption; late answers that differ become follow-up tasks. Contract tests for a deviation awaiting a contract change are disabled with its ID (skipped in the pipeline too) and listed in the PR |
+| DD-12 | Stable chunk IDs and hashes; re-ingest marks changed items stale, and clarifications the updated design now includes as incorporated |
 | DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
 | DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
 | DD-15 | The hard limits rest on six layers: no command, the adapter holds the PAT, guards, no agent push, branch policy, network |
@@ -457,7 +465,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 1. **Approve the design**, so that Phase 5 starts with the spike.
 2. **D-025 amendment:** agents reach ADO only through the jar's adapter, never through the in-house tool directly (DD-15).
 3. **Acceptance scenarios** are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
-4. **The default for contract deviations** is `follow-contract` (DD-11).
+4. **Contract deviations: decided by the user's rule (2026-12-12).** The build follows the clarifications received and never waits for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption (DD-11). No separate default is needed.
 5. **AI trailer wording** (section 4.5).
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.

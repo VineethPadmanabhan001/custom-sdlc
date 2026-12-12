@@ -281,3 +281,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - the engine does reuse the CLI's sign-in.
 - **The user: "Let's go with B."** The engine is fetched unchanged from the Maven mirror (`ui.runtime.source: mirror`), with C (`installed`) kept as the alternative. → design.md DD-16, Q-037 narrowed.
 - **DD-11 corrected by the lead:** under `follow-design`, affected contract tests are disabled with the deviation ID, not tagged. Tags would leave the enterprise pipeline red.
+- **The user's rule for deviations and spec updates:** "The discussion with the designer and his time to update the spec should not block the developer from proceeding. He should move ahead with the clarifications which have been received."
+  - The clarifications record is the working spec; the build never waits for the design or contract to be updated.
+  - Unanswered items go ahead on the recommended answer, as a listed assumption.
+  - A late answer that differs from the assumption becomes a follow-up task.
+  - Contract tests for a deviation awaiting a contract change are disabled with its ID, and listed in the PR.
+  - This replaces the proposed `follow-contract` default (item 4). → design.md DD-11, DD-12.
