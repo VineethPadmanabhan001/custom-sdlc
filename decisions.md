@@ -328,3 +328,4 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `core` and `data` stand as proposed.
   - Still open: whether the security or network team approves the catalogue once. → design.md Appendix A, D-047.
 - **The user:** "You can keep ActiveMQ and Camel." `messaging` is now Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Only Confluent stays out. → design.md Appendix A.
+- **The user:** "We are able to access these links from our VDI, so security should be OK." The catalogue needs no separate security approval. Spike item 16 still checks the jar's own route through the proxy.

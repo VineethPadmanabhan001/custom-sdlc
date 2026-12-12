@@ -103,6 +103,7 @@ These apply to every design choice that follows.
 
 ## Network
 - Internet access exists through a corporate proxy. [confirmed, round 2]
+- The documentation sites in the catalogue (design.md Appendix A) are reachable from the VDI, and the user considers that enough for security. [confirmed by the user, 2026-12-12] Whether the jar reaches them through the proxy with the Windows sign-in is spike item 16.
 - The framework must generate no internet traffic from developer machines. [confirmed, round 2] Consequences: no hosted doc-lookup services (Context7's hosted API, for example), no run-time package or template downloads, no telemetry. **Exception (D-047):** agents may read documentation pages from a platform-owned allow list of documentation sites, only through the jar, with no web search. [user decision, review comment R-7]
 - Allowed outbound from the VDI: Copilot model endpoints (CLI and SDK), ADO Services at `dev.azure.com`, and Maven through the internal mirror. Nothing else, github.com included. [confirmed, round 2b]
 - Consequence: our skills, agents and plugins reach developers through an internal route (an ADO repo, the managed image, or the internal Maven mirror), never from GitHub. The Copilot SDK's Maven artefacts must be available through the internal mirror. [assumed, follows from round 2b]
