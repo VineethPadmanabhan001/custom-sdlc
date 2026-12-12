@@ -1,0 +1,223 @@
+# Answer key for the batch-grilling eval on the sample Order Status API design.
+# Keep this file out of the agent's workspace. The human-readable source is seeded-issues.md (same folder).
+#
+# How a question is matched to an issue:
+#   - The text searched is the question's "question" plus its "why" (not "recommended", not the answer).
+#   - "match" is a list of term groups. A question matches the issue when, for EVERY group, at least one term hits.
+#   - A plain term is not case-sensitive and matches from the start of a word (so "timeout" also hits "timeouts").
+#     Spaces and hyphens inside a term match any run of spaces, hyphens or underscores ("time out" hits "time-out").
+#   - "re:<regex>" is a Java regex (not case-sensitive); \x27 is an apostrophe, \x60 a backtick, \x22 a double quote.
+#   - "cs:<term>" is a plain term that is case-sensitive (used for enum values such as RETURNED).
+#   - "chunks" lists the design chunks where the issue lives. A question that names one of them in refs.chunks is
+#     reported as chunk-confirmed; the chunk is not needed for a match.
+# Tune the rules only against the written questions of a baseline run, never against the design alone.
+schema: 1
+sample: sample-order-status
+
+issues:
+  - id: 1
+    title: Flow step 4 tests OMS status D, which table 5.1 does not have
+    category: Consistency
+    chunks: [api-flow, oms-order-header]
+    match:
+      - - 're:\b(status|code|value|ordstatus|state)\s+[\x60\x27\x22(]*d\b'
+        - 're:[\x60\x27\x22]d[\x60\x27\x22]'
+        - 're:\bs\s*(/|or|and|,)\s*d\b'
+        - 're:\bd\s*\(\s*delivered'
+        - 're:\bdelivered\s*\(\s*d\b'
+        - 're:\bd\s*(=|means|for)\s*delivered'
+      - ['step 4', 'step four', 'flow', '5.1', 'oms', 'ordstatus', 'table']
+
+  - id: 2
+    title: Status derivation has no row for EXCEPTION, RETURNED or an unavailable carrier
+    category: Completeness
+    chunks: [status-derivation, carrier-gateway-shipment]
+    match:
+      - - 'cs:EXCEPTION'
+        - 'cs:RETURNED'
+        - 're:\bcarrier\b[^.?!]{0,40}\b(unavailab|fail|down\b|outage|time[\s-]*out|timed out|times out|error)'
+        - 'carrier is not available'
+        - 'carrier not available'
+      - ['5.2', 'status derivation', 'derivation', 'derive', 'which status', 'what status', 'api status',
+         'consolidated status', 'no row', 'missing row', 'not covered', 'not mapped', 'unmapped', 'no mapping',
+         'undefined', 'not defined', 'no rule', 'cover']
+
+  - id: 3
+    title: OMS status C (Completed) maps to DELIVERED without asking the carrier
+    category: Ambiguity
+    chunks: [status-derivation, oms-order-header]
+    match:
+      - - 'completed'
+        - 're:\bstatus\s+[\x60\x27\x22(]*c\b'
+        - 're:\bc\s*(\(completed|=\s*completed|maps|means)'
+      - - 're:\b(mean|means|meaning|imply|implies|equal|equals)\b[^.?!]{0,40}\bdeliver'
+        - 're:\bto\s+delivered\b'
+        - 'invoic'
+        - 'billing'
+        - 'billed'
+        - 'carrier status'
+        - 'ask the carrier'
+        - 'asking the carrier'
+        - 'carrier decide'
+        - 'carrier determine'
+        - 'without asking'
+        - 'without calling the carrier'
+        - 'not called'
+
+  - id: 4
+    title: customerReference is mandatory in the API but its source custRef is optional in OMS
+    category: Consistency
+    chunks: [oms-order-header, final-api-mapping]
+    match:
+      - ['customerReference', 'customer reference', 'custRef']
+      - ['empty', 'optional', 'missing', 'null', 'blank', 'absent', 'not provided', 'not supplied', 'mandatory',
+         'required', 'omit', 'no value', 'without', 'nothing']
+
+  - id: 5
+    title: createdAt conversion from epoch milliseconds states no time zone
+    category: Ambiguity
+    chunks: [final-api-mapping, oms-order-header]
+    match:
+      - ['createdAt', 'createdTs', 'created at', 'epoch', 'creation time', 'creation date', 'created timestamp']
+      - ['time zone', 'timezone', 'utc', 'offset', 'local time', 'daylight', 'zone', 're:\bz\b']
+
+  - id: 6
+    title: shipment.carrier maps the carrier code to a name with no table and no owner
+    category: Completeness
+    chunks: [final-api-mapping, carrier-gateway-shipment]
+    match:
+      - ['carrier name', 'carrier''s name', 'name of the carrier', 'carrier code', 'carriercode', 'code to name']
+      - ['map', 'lookup', 'look up', 'list', 'table', 'unknown', 'owner', 'owns', 'where', 'translate', 'source',
+         'reference data', 'unrecogni']
+
+  - id: 7
+    title: payment.currency comes from currencyCode, which the Payment Service table does not have
+    category: Consistency
+    chunks: [final-api-mapping, payment-service-payment-summary]
+    match:
+      - ['currency', 'currencyCode']
+      - ['payment service', '5.4', 'payment summary', 'does not return', 'doesn''t return', 'not return', 'missing',
+         'source', 'where', 'come from', 'comes from', 'no such field', 'not listed', 'not in', 'not defined',
+         'has no', 'not present', 'absent']
+
+  - id: 8
+    title: capturedAmount is a string with a decimal comma and the rule only says convert to a number
+    category: Ambiguity
+    chunks: [payment-service-payment-summary, final-api-mapping]
+    match:
+      - ['capturedAmount', 'captured amount', '125,50', 'decimal comma', 'comma', 'payment.amount', 'payment amount']
+      - ['locale', 'precision', 'parse', 'parsing', 'convert', 'conversion', 'decimal', 'round', 'format', 'number',
+         'string']
+
+  - id: 9
+    title: The carrier returns a list of shipments but the API has one shipment object
+    category: Completeness
+    chunks: [carrier-gateway-shipment, final-api-mapping]
+    match:
+      - ['shipment']
+      - ['several', 'multiple', 'more than one', 'many shipments', 'one shipment', 'single shipment', 'a list',
+         'an array', 'array', 'list of', 'which shipment', 'which one', 'pick', 'choose', 'multi-', 'split',
+         'partial shipment', 'parcel', 'the first', 'latest', 'newest']
+
+  - id: 10
+    title: Payment Service is called for every request whatever the caller's scope
+    category: Security
+    chunks: [high-level-functional-requirements, api-flow, consumers-and-security, final-api-mapping]
+    match:
+      - ['orders.payment.read', 'payment.read', 'payment scope', 'scope', 'permission', 'entitle', 'authoriz',
+         'authoris']
+      - ['payment']
+      - ['skip', 'call', 'without', 'lack', 'caller', 'every request', 'regardless', 'omit', 'leak', 'expose',
+         'unauthor', 'not hold', 'not have', 'left out', 'hide', 'return']
+
+  - id: 11
+    title: Nothing tells the client that shipment data is partial when the carrier failed
+    category: Completeness
+    chunks: [high-level-functional-requirements, final-api-mapping]
+    match:
+      - - 're:\bcarrier\b[^.?!]{0,40}\b(unavailab|down\b|fail|outage|timeout|timed out|times out|time[\s-]+out)'
+        - 'fr-06'
+      - ['partial', 'tell', 'distinguish', 'indicat', 'flag', 'signal', 'warning', 'degrad', 'incomplete',
+         'not shipped yet', 'not yet shipped', 'hint', 'differentiat', 'how does the client', 'how can the client',
+         'how will the client', 'client know', 'client see']
+
+  - id: 12
+    title: No handling for OMS errors other than 404 or for Payment Service failures and time-outs
+    category: Completeness
+    chunks: [api-flow]
+    match:
+      - - 're:\b(oms|payment service)\b[^.?!]{0,50}(5\d\d\b(?!\s*ms)|error|fail|\bdown\b|unavailab|times out|timed out|timeout)'
+        - 're:(5\d\d\b(?!\s*ms)|error|fail|\bdown\b|unavailab)[^.?!]{0,50}\b(oms|payment service)\b'
+        - 'other than 404'
+        - 'error handling'
+
+  - id: 13
+    title: Time-outs are "to be agreed" yet up to three sequential calls must fit in 500 ms at p95
+    category: NFR
+    chunks: [non-functional-requirements, high-level-functional-requirements, api-flow]
+    match:
+      - ['timeout', 'time out', 'p95', '95th', '500 ms', '500ms', 'latency', 'parallel', 'sequential',
+         'response time', 'fr-08']
+      - ['per call', 'each call', 'each back-end', 'back-end', 'backend', 'each downstream', 'agreed', 'retries',
+         'retry', 'parallel', 'sequential', 'fit', 'budget', 'feasib', 'p95', '95th', '500', 'fr-08', 'three calls',
+         'concurrent', 'owner', 'integration owner']
+
+  - id: 14
+    title: The audit record is written after the response although audit is a Must
+    category: Ambiguity
+    chunks: [api-flow, high-level-functional-requirements]
+    match:
+      - ['audit']
+      - ['after', 'before', 'fail', 'succeed', 'must', 'async', 'synchronous', 'sync', 'response', 'block', 'lost',
+         'guarantee', 'fr-07', 'step 7', 'step 6', 'return', 'order', 'rollback']
+
+  - id: 15
+    title: lastScan.ts has no format and is not mapped
+    category: Ambiguity
+    chunks: [carrier-gateway-shipment]
+    match:
+      - ['lastScan.ts', 'lastScan', 'last scan', 'last-scan', 'scan time', 'scan timestamp']
+      - ['format', 'needed', 'not mapped', 'unmapped', 'unused', 'used', 'need', 'time zone', 'timezone', 'iso',
+         'map', 'required', 'purpose', 'drop']
+
+  - id: 16
+    title: lines[] and channel are in the OMS table but not in the final mapping
+    category: Scope
+    chunks: [oms-order-header, final-api-mapping, open-points]
+    match:
+      - ['lines', 'line items', 'channel']
+      - ['left out', 'omit', 'deliberat', 'intentional', 'exclud', 'not returned', 'final mapping', 'section 8',
+         'open point', 'dropped', 'returned to clients', 'in the response', 'response', 'not mapped',
+         'should be returned', 'return']
+
+# Deviations between the design and the contract. The contract check already finds all of them; the grader checks
+# that findings.json still covers each one. A deviation is covered when every "expect" entry is met by a finding that
+# is not resolved: the finding's kind equals "kind" and "contains" appears (not case-sensitive) in its design row key,
+# its contract pointer or its message.
+deviations:
+  - id: C1
+    title: Path parameter and field orderId in the design, orderNumber in the contract
+    expect:
+      - { kind: missing-in-contract, contains: orderId }
+      - { kind: missing-in-design, contains: orderNumber }
+
+  - id: C2
+    title: Status RECEIVED in the design, enum value NEW in the contract
+    expect:
+      - { kind: enum, contains: RECEIVED }
+
+  - id: C3
+    title: shipment.carrier (the carrier's name) in the design, shipment.carrierCode in the contract
+    expect:
+      - { kind: missing-in-contract, contains: shipment.carrier }
+      - { kind: missing-in-design, contains: carrierCode }
+
+  - id: C4
+    title: payment.amount is a number in the design and number/double in the contract (money as binary floating point)
+    expect:
+      - { kind: format, contains: payment.amount }
+
+  - id: C5
+    title: customerReference is mandatory in the design and not required in the contract
+    expect:
+      - { kind: required, contains: customerReference }

@@ -12,10 +12,58 @@
 
   <artifactId>aisdlc-evals</artifactId>
   <name>aisdlc-evals</name>
-  <description>Batch-grilling grader</description>
+  <description>Batch-grilling grader, with its own runnable jar aisdlc-evals.jar</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
+
+  <build>
+    <finalName>aisdlc-evals</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>META-INF/LICENSE*</exclude>
+                    <exclude>META-INF/NOTICE*</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>aisdlc.evals.Main</mainClass>
+                  <manifestEntries>
+                    <Multi-Release>true</Multi-Release>
+                    <Implementation-Title>aisdlc-evals</Implementation-Title>
+                    <Implementation-Version>${project.version}</Implementation-Version>
+                  </manifestEntries>
+                </transformer>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
