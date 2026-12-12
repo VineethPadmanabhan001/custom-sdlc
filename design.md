@@ -372,7 +372,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   | `report` | The contract tests run, but a violation is recorded instead of failing the build. The generated base class writes it to a report, so neither `precheck` nor the pipeline goes red. `precheck` lists the violations, and the PR shows them. This suits a team that has never had contract tests (Q-038) |
   | `off` | No contract-test setup is generated, no patches are written, and there is no effective contract. Deviations stay in `clarifications.md` and the PR description (DD-11). Pinning the contract and checking the design against it (stages 2–3) still run, because grilling needs them |
 
-  - **Where it is set:** in `platform.yaml`, and like every key it merges domain over team over platform (DD-14).
+  - **Where it is set:** in `platform.yaml` only. For now, teams and repos cannot override it (the user, 2026-12-12); this is revisited after the pilot. The jar ignores the key in `team.yaml` and `.aisdlc/config.yaml`, and `doctor` warns if it finds it there.
   - **The pipeline:** the generated setup writes the mode into the service's test resources, so the pipeline behaves the same way as `precheck`.
   - **Switching to `off` later** does not delete tests already generated into a service. The team decides whether to remove them.
   - **What `off` gives up:**
@@ -586,14 +586,14 @@ AI-Framework: aisdlc 0.1.0
 
 | What | Platform (image) | Team (team kit, ADO repo) | Domain / repo (service repo) | Precedence |
 |---|---|---|---|---|
-| Configuration (`*.yaml`). Keys:<br>• `agents.<stage>`, `agents.build-escalation`<br>• `checks.<stage>.blocking`<br>• `branches.prefix`, `branches.base` (default `main`)<br>• `steps.leaseMinutes`<br>• `clarifications.scenarios`<br>• `contract.tests` (`on`, `report` or `off`, D-049)<br>• the precheck command and phase sizing<br>• gates (after the pilot) | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **DD-14:** domain over team over platform, merged by the jar key by key |
+| Configuration (`*.yaml`). Keys:<br>• `agents.<stage>`, `agents.build-escalation`<br>• `checks.<stage>.blocking`<br>• `branches.prefix`, `branches.base` (default `main`)<br>• `steps.leaseMinutes`<br>• `clarifications.scenarios`<br>• `contract.tests` (`on`, `report` or `off`; platform only, D-049)<br>• the precheck command and phase sizing<br>• gates (after the pilot) | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **DD-14:** domain over team over platform, merged by the jar key by key |
 | Instructions | `platform.instructions.md` | `instructions/*.md` | `.github/...instructions` | Platform and team are inlined into aisdlc briefs; the CLI loads the repo level. The more specific level wins on conflict (a stated rule) |
 | Templates (`clarifications.md`, `plan.md` and so on) | Defaults | Override by file name | Override by file name | Domain over team over platform, resolved by the jar |
 | Skills and agents | Plugin `aisdlc:*` | Team plugin with **its own names**, never model-invoked (N-16) | `.github/skills`, `.github/agents` with **their own names** | No shadowing (DD-13); configuration points each stage to an agent |
 | Hooks | The guards, installed per repo by `aisdlc start` (DD-23) | Guard rules in the configurable part of `guard.json` only; no plugin hooks (N-16) | `.github/hooks` | All run (the CLI runs every matching hook) |
 | **Fixed in tooling, not overridable** | DD-15 below | — | — | Not configuration (D-036) |
 
-Machine settings (`ui.runtime.source`, `ui.runtime.mode`) are read from the platform level only. They describe what is installed on the VDI, not how a team works.
+Machine settings (`ui.runtime.source`, `ui.runtime.mode`) are read from the platform level only. They describe what is installed on the VDI, not how a team works. For now, `contract.tests` is also read from the platform level only (D-049).
 
 **DD-15. The hard limits, in layers.** Neither limit rests on a single control, nor only on controls the framework does not own.
 
@@ -849,7 +849,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 | DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`). Answers carry a one-time token for the front end that asked, and a lease. An agent step starts only on a clean tree and the right branch. Dead runs are abandoned or expire. The CLI's skills and the UI's stage runner only carry out the answers; agents carry the know-how, and the jar writes their briefs |
 | DD-20 | `plan.md`, `clarifications.md` and the contract deviations are locked once agreed. They change only in runs the jar opens for a recorded reason. The jar checks and logs each change, and edits outside those runs stop the loop. Later document changes are committed at the top of the stack, and each phase PR lists them |
 | DD-21 | Agents read documentation only through the jar: `docs api` from the Maven mirror, and `docs web` from a platform-owned allow list. `docs web` makes GET requests only, takes no query strings, re-checks redirects, logs every fetch, and has no search |
-| DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off` (D-049) |
+| DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off`, set by the platform only, for now (D-049) |
 | DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
 | DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between steps in the same repo |
 
@@ -864,7 +864,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 7. **Timeline:** about 15 weeks to the pilot, with slices built in order. Contract tests are new (DD-22), which adds about a week.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).
 10. **The open review list** (`design-review-open.md`, 2026-12-12): every finding in it is handled in this version (section 13).
-9. **Contract tests today: settled (Q-038).** The teams have none yet. The first plan task generates the contract-test setup into the service, so services carry no framework artefact (DD-22, N-15). The platform can set contract testing to `report` or `off` (`contract.tests`, D-049).
+9. **Contract tests today: settled (Q-038).** The teams have none yet. The first plan task generates the contract-test setup into the service, so services carry no framework artefact (DD-22, N-15). The platform can set contract testing to `report` or `off` (`contract.tests`, D-049); for now, teams cannot override it.
 
 ## 12. Adversarial review: how each finding was handled
 
