@@ -1,0 +1,92 @@
+# aisdlc platform settings. Lowest level of the three: team.yaml and
+# .aisdlc/config.yaml override these key by key, except the platform-only keys
+# (contract.tests, network.*, ui.runtime.*, guards.form, guards.fixed.*).
+
+branches:
+  prefix: aisdlc
+  base: main
+
+steps:
+  leaseMinutes: 240
+
+checks:
+  start: { blocking: false }
+  ingest: { blocking: false }
+  pin: { blocking: false }
+  contract: { blocking: false }
+  grill: { blocking: false }
+  clarify: { blocking: false }
+
+agents:
+  grill: "aisdlc:griller"
+  clarify: "aisdlc:griller"
+
+grill:
+  maxRounds: 3
+
+clarifications:
+  scenarios: false
+
+contract:
+  tests: "on"   # on | report | off (quoted: bare on is a boolean in YAML 1.1)
+
+guards:
+  form: powershell        # powershell | java; set by doctor --probe
+  webTools: ["web_fetch", "fetch", "web_search", "web"]
+
+network:
+  # Groups switched on for everyone. A team adds groups in team.yaml; it cannot add hosts.
+  docsGroups: [core]
+  # Documentation allow list for `aisdlc docs web` (design, Appendix A).
+  # An entry is a host, or a host with a path prefix.
+  docsHosts:
+    core:
+      - docs.oracle.com
+      - openjdk.org
+      - docs.spring.io
+      - spring.io
+      - jakarta.ee
+      - docs.jboss.org/hibernate/
+      - hibernate.org
+      - spec.openapis.org
+      - swagger.io/docs/
+      - springdoc.org
+      - json-schema.org
+      - www.rfc-editor.org
+      - datatracker.ietf.org
+      - developer.mozilla.org
+      - openid.net/specs/
+      - cheatsheetseries.owasp.org
+      - resilience4j.readme.io
+      - hc.apache.org
+      - docs.micrometer.io
+      - opentelemetry.io
+      - mapstruct.org
+      - projectlombok.org
+      - logback.qos.ch
+      - www.slf4j.org
+      - junit.org
+      - wiremock.org
+      - rest-assured.io
+      - assertj.github.io/doc/
+      - maven.apache.org
+      - www.jacoco.org
+      - docs.sonarsource.com
+      - rules.sonarsource.com
+    azure:
+      - learn.microsoft.com
+    aws:
+      - docs.aws.amazon.com
+    messaging:
+      - kafka.apache.org
+      - www.rabbitmq.com
+      - www.ibm.com/docs/
+      - activemq.apache.org
+      - camel.apache.org
+    data:
+      - redis.io
+      - www.postgresql.org/docs/
+      - dev.mysql.com/doc/
+      - www.mongodb.com/docs/
+      - documentation.red-gate.com/flyway/
+      - docs.liquibase.com

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aisdlc</groupId>
+    <artifactId>aisdlc-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>aisdlc-engine</artifactId>
+  <name>aisdlc-engine</name>
+  <description>Step engine, stages 0-5</description>
+  <dependencies>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
+  </dependencies>
+</project>

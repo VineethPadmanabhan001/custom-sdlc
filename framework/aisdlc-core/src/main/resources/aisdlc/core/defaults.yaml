@@ -1,0 +1,29 @@
+# Built-in fallback for the platform level. platform.yaml overrides it key by key.
+# It lets the jar work (for example in tests) when no platform home is found.
+branches:
+  prefix: aisdlc
+  base: main
+steps:
+  leaseMinutes: 240
+checks:
+  start: { blocking: false }
+  ingest: { blocking: false }
+  pin: { blocking: false }
+  contract: { blocking: false }
+  grill: { blocking: false }
+  clarify: { blocking: false }
+agents:
+  grill: "aisdlc:griller"
+  clarify: "aisdlc:griller"
+grill:
+  maxRounds: 3
+clarifications:
+  scenarios: false
+contract:
+  tests: "on"
+guards:
+  form: powershell
+  webTools: ["web_fetch", "fetch", "web_search", "web"]
+network:
+  docsGroups: [core]
+  docsHosts: {}

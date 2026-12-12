@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>aisdlc</groupId>
+  <artifactId>aisdlc-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>aisdlc parent</name>
+
+  <modules>
+    <module>aisdlc-core</module>
+    <module>aisdlc-ingest</module>
+    <module>aisdlc-contract</module>
+    <module>aisdlc-questions</module>
+    <module>aisdlc-guard</module>
+    <module>aisdlc-engine</module>
+    <module>aisdlc-cli</module>
+    <module>aisdlc-evals</module>
+  </modules>
+
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <picocli.version>4.7.7</picocli.version>
+    <jackson.version>2.22.4</jackson.version>
+    <poi.version>5.4.0</poi.version>
+    <junit.version>6.1.3</junit.version>
+    <assertj.version>3.27.7</assertj.version>
+
+    <compiler.plugin.version>3.14.0</compiler.plugin.version>
+    <surefire.plugin.version>3.5.4</surefire.plugin.version>
+    <shade.plugin.version>3.6.0</shade.plugin.version>
+    <jar.plugin.version>3.4.2</jar.plugin.version>
+    <resources.plugin.version>3.3.1</resources.plugin.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- this build's own modules -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version></dependency>
+
+      <!-- libraries -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>info.picocli</groupId>
+        <artifactId>picocli</artifactId>
+        <version>${picocli.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.poi</groupId>
+        <artifactId>poi-ooxml</artifactId>
+        <version>${poi.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${assertj.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!-- Test libraries for every module. -->
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${compiler.plugin.version}</version>
+          <configuration>
+            <release>${maven.compiler.release}</release>
+            <encoding>UTF-8</encoding>
+            <parameters>true</parameters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${surefire.plugin.version}</version>
+          <configuration>
+            <argLine>-Dfile.encoding=UTF-8</argLine>
+            <trimStackTrace>true</trimStackTrace>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${jar.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${resources.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-shade-plugin</artifactId>
+          <version>${shade.plugin.version}</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>
