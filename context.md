@@ -71,7 +71,7 @@ These apply to every design choice that follows.
 - **Local pre-checks:** before opening each PR, the framework runs the build, unit tests and contract tests locally, so PRs rarely fail in the pipeline. JaCoCo, SonarQube and security scans stay in the enterprise pipeline. [confirmed, round 6]
 - Deployment through Flux CD. [confirmed, kickoff]
 - **Engineering baseline:** Java 25, Spring Boot 4, JUnit 6. Mockito: [assumed]. [confirmed, round 4]
-- **Quality practices in use:** contract tests against the OpenAPI, a JaCoCo coverage gate and SonarQube (or similar static analysis) in the ADO pipeline. Testcontainers is not standard. [confirmed, round 4] Coverage threshold and Sonar quality-gate settings: [open]
+- **Quality practices in use:** a JaCoCo coverage gate and SonarQube (or similar static analysis) in the ADO pipeline. **Contract tests are not in use today**: the framework introduces them (design.md DD-22). [corrected by the user, 2026-12-12; round 4 had listed them as in use] Testcontainers is not standard. [confirmed, round 4] Coverage threshold and Sonar quality-gate settings: [open]
 - **Standards come in layers**, in this order [confirmed, round 5]:
   1. The internal **parent POM**.
   2. A **sample repo**, where one is provided.

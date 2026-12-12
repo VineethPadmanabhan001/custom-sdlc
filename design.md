@@ -276,7 +276,14 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - Contract tests call the API with test scenarios. A validator library checks every request and response against the contract file.
   - The agent writes the scenarios, but it cannot bend the judgement.
   - The platform's test library `aisdlc-contract-test` (test scope, DD-16) sets the validator up. The default is Atlassian's `swagger-request-validator` (Apache 2.0; the licence is checked again when it is added).
-  - If a team's parent POM already validates against OpenAPI, the library wraps that instead (Q-038).
+  - The teams have no contract tests today (Q-038), so the library brings the validator. The validator reads both Swagger 2.0 and OpenAPI 3.0 files. OpenAPI 3.1 is checked if a spec uses it.
+  - When a service has no contract-test setup, the planner makes adding it the first task of phase 1: one test-scope dependency and one base test class.
+- **What it costs:**
+  - **For the framework, once:** the library, the patching and the reading of test reports add about a week to slice 1b (section 8).
+  - **For each service, once:** a dependency and a base class, added by the first task.
+  - **For each feature:** a few scenario tests per endpoint, written by the builder. The evals measure the extra AI credits.
+  - **For each build:** seconds. The validator loads the contract once and checks each call in memory, inside the normal `mvn verify`, so the pipeline needs no change.
+  - **For people:** reading the deviation list in each PR. The first features may also turn up defects in the Swagger files themselves. Those go to the API designers as findings, which is part of the point.
 - **Coverage, so the happy path alone cannot pass.**
   - The library records which operation and which response code each validated call hit.
   - `precheck` reports every operation, and every documented response code, that no test exercised. This warns by default; a team can make it blocking (DD-8).
@@ -601,12 +608,12 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 |---|---|---|---|
 | **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
 | **Slice 1a: understand the design** | 2–5 | **Jar core:** the step engine for stages 0–5, state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** the step engine for stages 6–11, `docs api` and `docs web` with the egress controls (DD-15, DD-21), precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, the effective contract and `aisdlc-contract-test` (DD-22), `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests validated against the effective contract (C1–C5 decided and listed), after installing through `setup` on a clean profile |
-| **Slice 1c: the UI** | 10–14 | **First:** the stage runner on the step engine, timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
-| **Pilot** | after week 14 | 1–2 real features with the pilot team, on the ADO stub: developers open, retarget and record PRs by hand from the jar's prepared steps (DD-18) | Measures recorded against the baselines (D-041, Q-036). Lead time includes the hand PR steps, reported separately |
+| **Slice 1b: plan and build** | 6–10 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** the step engine for stages 6–11, `docs api` and `docs web` with the egress controls (DD-15, DD-21), precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, the effective contract and `aisdlc-contract-test` (DD-22), `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests validated against the effective contract (C1–C5 decided and listed), after installing through `setup` on a clean profile |
+| **Slice 1c: the UI** | 11–15 | **First:** the stage runner on the step engine, timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
+| **Pilot** | after week 15 | 1–2 real features with the pilot team, on the ADO stub: developers open, retarget and record PRs by hand from the jar's prepared steps (DD-18) | Measures recorded against the baselines (D-041, Q-036). Lead time includes the hand PR steps, reported separately |
 | **After the pilot** | — | Real ADO integration (the user's tool) replaces the hand PR steps behind the same commands; gates and the write guard; Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
 
-The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks with slices in order. It matches synthesis's "2–3 months" for Shape C. If a second developer joins, slice 1c can start after 1a, because the UI's first screens need only the jar's state and the design stages.
+The first estimate was 10 weeks with slices in parallel. With the slices in order it became 14 weeks, matching synthesis's "2–3 months" for Shape C. It is now **15 weeks**: contract tests are new to the teams (Q-038), so the framework must bring the validator, the effective contract and the report checks (DD-22). The step engine (DD-19) also adds Java. The estimate is revisited after the spike. If a second developer joins, slice 1c can start after 1a, because the UI's first screens need only the jar's state and the design stages.
 
 ## 9. Spike: assumptions to check on the VDI before building
 
@@ -664,9 +671,9 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 4. **Contract deviations: decided by the user's rule (2026-12-12).** The build follows the clarifications received and never waits for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption (DD-11). No separate default is needed.
 5. **AI trailer wording** (section 4.5).
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
-7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
+7. **Timeline:** about 15 weeks to the pilot, with slices built in order. Contract tests are new (DD-22), which adds about a week.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).
-9. **Contract tests today (Q-038):** what do your teams use for "contract tests against OpenAPI" (D-026)? If the parent POM already provides a validator, `aisdlc-contract-test` wraps it.
+9. **Contract tests today: settled (Q-038).** The teams have none yet, so `aisdlc-contract-test` brings the validator, and the first plan task adds the setup to a service (DD-22).
 
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
