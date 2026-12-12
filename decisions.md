@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after round 9 (summary presented for sign-off). Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after the user approved the Phase 4 design. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -51,7 +51,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-022 | 2026-12-12 | **All gates are disabled at first.** The developer moves the workflow from one stage to the next with a click in the UI (the CLI gets an equivalent explicit step). Gates can be enabled later per team; an enabled gate passes only by an ADO PR approval (D-020). Agents still never merge or deploy (D-002). | Adoption first. Supersedes D-018, which turned off only the spec gate. | Round 4 (user follow-up) |
 | D-023 | 2026-12-12 | PR shape: a plan PR (plan file + clarifications record) first, then one PR per implementation phase. | Small reviewable PRs; ready for the plan gate when a team enables it. | Round 4 |
 | D-024 | 2026-12-12 | The Swagger/OpenAPI repo in the other ADO project is read-only for the workflow, read at a pinned commit. Deviations go in the clarifications record; a human raises contract changes. | Agents do not write to a second project. | Round 4 |
-| D-025 | 2026-12-12 | Agents reach ADO (create PRs, read work items, fetch the Swagger repo) through the in-house Java module (Azure SDK + Picocli CLI), called from skills. | It already covers ADO; no `az` on the image; Copilot CLI has no ADO PR tooling. | Round 4 |
+| D-025 | 2026-12-12 | Agents reach ADO (create PRs, read work items, fetch the Swagger repo) through the in-house Java module (Azure SDK + Picocli CLI), called from skills. | It already covers ADO; no `az` on the image; Copilot CLI has no ADO PR tooling. Amended by D-051: agents call ADO only through the `aisdlc` jar's adapter, which calls the module. | Round 4 |
 | D-026 | 2026-12-12 | Engineering baseline for generated code and the TDD step: Java 25, Spring Boot 4, JUnit 6 (Mockito assumed), contract tests against the OpenAPI; the pipeline enforces JaCoCo coverage and SonarQube. No Testcontainers. | The team's current practice, except contract tests: the teams have none today, so the framework introduces them (Q-038; corrected by the user 2026-12-12). | Round 4 |
 | D-027 | 2026-12-12 | Phase branches stack: each phase branches from the previous phase's branch; its PR shows only that phase's diff and is retargeted once the PR before it merges. | Gates are off, so the developer must not wait for merges (D-022). | Round 5 |
 | D-028 | 2026-12-12 | The in-house Java module authenticates to ADO with a PAT. The one-time setup asks for it once and stores it securely (Windows Credential Manager assumed). | The module's existing auth. | Round 5 |
@@ -76,7 +76,38 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-047 | 2026-12-12 | Agents may read documentation from safe sites (Java, Microsoft, AWS, Redis and similar). The list of sites is owned at the platform level, and the framework enforces it itself. Every other destination stays closed, and there is no web search. Amends D-010 and D-015: "no internet traffic" becomes "no traffic beyond Copilot, ADO, the Maven mirror and the documentation allow list". | The user: "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." (review comment R-4). | Phase 4 review |
 | D-048 | 2026-12-12 | The hard limits (D-002 never merge or deploy; D-015/D-047 egress) bind the framework's own agents. A developer's own use of normal Copilot, inside or outside a workflow repo, stays under the enterprise's Copilot and branch policies, which the framework does not change. | Adoption: developers use the framework for some changes and normal Copilot for others (review comment R-8). | Phase 4 review |
 | D-049 | 2026-12-12 | Contract testing is configurable with `contract.tests`: `on` (the default: validator, effective contract, coverage), `report` (tests run and violations are listed, but nothing fails), or `off` (no setup generated, no patches, no effective contract; deviations stay in the clarifications and the PR). The platform sets it. For now, teams and repos cannot override it: an exception to "nothing locked" (D-036), to be revisited after the pilot. Pinning the contract and checking the design against it still run in every mode. | The user: "Can we make contract testing configurable, so that it can be disabled if the platform feels so." | Phase 4 |
+| D-050 | 2026-12-12 | **The Phase 4 design is approved** (`design.md`, draft v3 with N-24 fixed). Its decisions DD-1 to DD-24 are copied below with their IDs. The approval also covers the lead's choices made during review: services carry no framework artefact (N-15), "never merge" rests on no command plus the base branch's policy (R-13), permission allow rules live in the repo's local settings (R-15), and AI trailers carry one value per line (R-14). | The user: "Approved" (2026-12-12), after the final review's "Approve" (`design-review-open.md`). | Phase 4 |
+| D-051 | 2026-12-12 | Amends D-025: agents reach ADO only through the `aisdlc` jar's adapter, never by calling the in-house module directly. The adapter is the ADO stub in the pilot (D-033, DD-18). | One place to log and limit ADO calls; part of the egress and merge limits (DD-15). | Approved with the design (D-050) |
+| D-052 | 2026-12-12 | Acceptance scenarios are optional and off by default. Requirements are traced to the design document's own IDs (FR-01 and so on), so the workflow writes no new spec content. | Keeps D-017: the spec exists before development. | Approved with the design (D-050) |
+## Design decisions (DD-1 to DD-24)
+Approved with the design on 2026-12-12 (D-050). Each row is copied unchanged from `design.md` section 10, which, with the sections it points to, holds the detail and the reasons. The IDs stay DD- so the design's references still hold.
 
+| ID | Decision |
+|---|---|
+| DD-1 | Work in Markdown, control in Java: the jar decides state and records facts itself |
+| DD-2 | One jar used two ways: the `aisdlc` command for the CLI, a library for the UI |
+| DD-3 | Agents write, the main session asks: the thinking agents run as subagents on their own models and write files; the CLI chat or the UI asks the developer |
+| DD-4 | The jar records build results and counts failures. Only the `precheck` that the step loop runs after a builder attempt counts. An attempt that changes nothing fails; infrastructure failures do not count; review fixes count like tasks. `task done` checks, ticks and commits in one step; the tree hash leaves out the feature's documents. Each retry starts from a clean tree. Escalation goes to Opus after two failures, then to the developer after two more |
+| DD-5 | Human-only commands need a human: buttons in the UI, approval prompts in the CLI. Chat answers are recorded in the developer's words, and the griller sets their status |
+| DD-6 | BA and API-designer questions are tagged, exported (Markdown first), and imported back with who answered |
+| DD-7 | No agent blocks waiting for a human; review comments are read by the stage that produced the artefact, and **Send back** re-runs it |
+| DD-8 | Exit checks warn by default and record overrides; teams can make a check blocking |
+| DD-9 | `plan.md` is committed; machine state is local, locked and written by one writer. Each PR carries its audit report; the measures come from the local state at any time |
+| DD-10 | Stacked branches `<prefix>/<feature>/plan` and `/pN`, merged from the bottom after each is moved onto the base branch. Restack and retarget commands, and a fix path for review comments on a phase PR |
+| DD-11 | Build from the clarifications received; never wait for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption. A late answer marked as different becomes a follow-up task. A deviation awaiting a contract change is tested through the effective contract (DD-22) |
+| DD-12 | Chunk IDs come from heading text without numbers. Re-ingest matches by content hash first, and table rows are keyed by their first column. Changed items are marked stale |
+| DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
+| DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
+| DD-15 | **Never merge:** no command, and the branch policy on the base branch. Guards and "no agent push" catch mistakes, since agents use the developer's credentials. **Egress:** no web tools for agents, documentation only through the jar, network commands refused, Maven kept on the mirror, the same rules in the UI, no MCP added. The proxy is an extra layer only |
+| DD-16 | Three artefacts (platform zip, tool jar, UI jar), one version, internal Maven feed; services get none. Image plus one-time setup plus per-user `aisdlc update`; the team kit taken at a release tag. Telemetry off. The Copilot engine is fetched unchanged from the Maven mirror, or installed by the image, and joins the UI through `loader.path`; it is never bundled |
+| DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK. It has a launch token exchanged for an HttpOnly cookie, live streaming progress, and the jar in-process |
+| DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. PR descriptions carry the AI marker. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
+| DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`). Answers carry a one-time token for the front end that asked, and a lease. An agent step starts only on a clean tree and the right branch. Dead runs are abandoned or expire. The CLI's skills and the UI's stage runner only carry out the answers; agents carry the know-how, and the jar writes their briefs |
+| DD-20 | `plan.md`, `clarifications.md` and the contract deviations are locked once agreed. They change only in runs the jar opens for a recorded reason. The jar checks and logs each change, and edits outside those runs stop the loop. Later document changes are committed at the top of the stack, and each phase PR lists them |
+| DD-21 | Agents read documentation only through the jar: `docs api` from the Maven mirror, and `docs web` from a platform-owned allow list. `docs web` makes GET requests only, takes no query strings, re-checks redirects, logs every fetch, and has no search |
+| DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off`, set by the platform only, for now (D-049) |
+| DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
+| DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between driver runs in the same repo |
 ## Rejected options
 | Option | Why rejected | When |
 |---|---|---|
@@ -152,10 +183,10 @@ A claim that neither source nor docs can settle is not recorded as fact. It goes
 
 **Phase 3 delivered (2026-12-12):** `synthesis.md` holds the comparison matrix, the stack-equivalents table and three framework shapes. The user chose **C** (D-046).
 
-**Phase 4, draft v2 awaiting approval (2026-12-12):**
+**Phase 4 approved (2026-12-12):**
 - **Review:** a fresh-context reviewer reviewed the first draft (DD-1 to DD-10), as the kickoff asks. It returned 15 findings: 2 blockers, 11 major, 2 minor. The lead checked the evidence for each and accepted all 15; `design.md` section 12 records how each was handled.
-- **Draft v2:** now holds DD-1 to DD-17. Section 11 lists what needs the user's decision, including a proposed amendment to D-025 and Q-037.
-- **Phase 5 (build)** starts only after approval.
+- **Then:** the user's review comments and the review files took the design to draft v3 (DD-1 to DD-24; `design.md` section 13). The final review said "Approve", and the user approved it (D-050).
+- **Phase 5 (build)** has started. Its first step is the one-week spike on the VDI (`design.md` section 9). It needs the user on a licensed VDI.
 
 Platform facts settled for the design (CLI built-in help, 1.0.125; SDK docs), to re-check on 1.0.96 in the spike:
 - Skills: when names clash, the project wins over personal, plugins and added directories.
@@ -390,3 +421,10 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - N-22: in `report` mode the builder gets one uncounted fix attempt;
   - N-23: seven text fixes.
 - **Final review** (`design-review-open.md`, against `086f2ed`): "Approve." Nothing needing a decision or a design change is open. One text slip, N-24, is fixed: `--adopt` added to the command table and to the human-only list.
+
+### Approval (2026-12-12)
+- **The user:** "Approved." The design (`design.md`, draft v3 with N-24 fixed) is approved → D-050.
+- **Taken as approved with it,** because they are written into the design: the D-025 amendment (D-051), acceptance scenarios off by default (D-052), and the lead's review choices N-15, R-13, R-15 and R-14 (listed in D-050).
+- **DD-1 to DD-24** are copied to the new "Design decisions" section above, with their IDs unchanged.
+- **Still open, not blocking the spike:** Q-018, Q-019 and Q-021 (settled by the spike), Q-024, Q-029, Q-031, Q-035, Q-036, and Q-037 (library approval for the SDK and engine, before the pilot).
+- **Next:** Phase 5 begins with the spike (section 9's 17 checks) on a licensed VDI.

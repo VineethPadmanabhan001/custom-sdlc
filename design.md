@@ -1,8 +1,8 @@
 # Phase 4 design: the AI software factory (Shape C)
 
-Date: 2026-12-12. Status: **draft v3 for the user's approval**. It was revised after an adversarial review by a fresh-context reviewer (section 12), and after the user's review rounds (section 13, which uses the IDs in `design-review-open.md`). Nothing is built before approval (Phase 5).
+Date: 2026-12-12. Status: **approved by the user on 2026-12-12** (draft v3, with N-24 fixed). It was revised after an adversarial review by a fresh-context reviewer (section 12), and after the user's review rounds (section 13, which uses the IDs in `design-review-open.md`). Phase 5 (build) starts with the spike in section 9.
 
-Inputs: `context.md` (signed off), `decisions.md` (D-001 to D-048), `synthesis.md` (Shape C chosen, D-046), and the verified `analysis/` files.
+Inputs: `context.md` (signed off), `decisions.md` (D-001 to D-049), `synthesis.md` (Shape C chosen, D-046), and the verified `analysis/` files.
 
 **Version caveat.** Statements about Copilot CLI behaviour come from three sources: the CLI's own help (version 1.0.125, read 2026-12-12), docs.github.com, and the SDK source in `refs/copilot-sdk`. The VDI runs CLI **1.0.96**. Every CLI-dependent choice below appears in the spike (section 9), which checks it on the VDI before the build relies on it, and each has a fallback.
 
@@ -11,7 +11,7 @@ Inputs: `context.md` (signed off), `decisions.md` (D-001 to D-048), `synthesis.m
 - Workflow state gets prevention on the normal paths and detection on the rest.
 - Agents run with the developer's own credentials. So these controls stop mistakes, not a determined attacker. For merging, the stop that cannot be stepped around is the enterprise branch policy on the base branch (DD-15).
 
-Design decisions are numbered DD-1 onwards. Once the design is approved, they move to `decisions.md`.
+Design decisions are numbered DD-1 onwards. On approval they were copied to `decisions.md` with the same IDs, so the references in this document still hold (D-050).
 
 ## 1. The shape in one picture
 
@@ -867,13 +867,13 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 | DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
 | DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between driver runs in the same repo |
 
-## 11. What needs your decision
+## 11. Decisions at approval (2026-12-12)
 
-1. **Approve the design**, so that Phase 5 starts with the spike.
-2. **D-025 amendment:** agents reach ADO only through the jar's adapter, never through the in-house tool directly (DD-15).
-3. **Acceptance scenarios** are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
+1. **The design: approved** by the user on 2026-12-12 (D-050). Phase 5 starts with the spike.
+2. **D-025 amendment: approved with the design** (D-051). Agents reach ADO only through the jar's adapter, never through the in-house tool directly (DD-15).
+3. **Acceptance scenarios: approved with the design** (D-052). They are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
 4. **Contract deviations: decided by the user's rule (2026-12-12).** The build follows the clarifications received and never waits for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption (DD-11). No separate default is needed.
-5. **AI trailers** (section 4.5): now one value per line, with the model marked as configured (R-14).
+5. **AI trailers: approved with the design** (section 4.5, R-14). One value per line, with the model marked as configured.
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 15 weeks to the pilot, with slices built in order. Contract tests are new (DD-22), which adds about a week.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).

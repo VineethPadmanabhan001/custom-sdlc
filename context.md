@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12. **Signed off by the user on 2026-12-12** ("Please go ahead"). Phase 2 (grilling) is closed; Phase 3 (synthesis) is under way. Facts found later are added here and flagged to the user.
+Last updated: 2026-12-12. **Signed off by the user on 2026-12-12** ("Please go ahead"). Phase 2 (grilling) is closed. Phase 3 chose Shape C (D-046). The Phase 4 design was approved on 2026-12-12 (D-050), and Phase 5 (build) starts with the spike on the VDI. Facts found later are added here and flagged to the user.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
