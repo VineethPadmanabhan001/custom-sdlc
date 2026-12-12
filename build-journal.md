@@ -87,3 +87,8 @@ What was built, what the lead decided on the user's behalf, and what is still op
 ### Slice 1b spec
 - Drafted by an Opus agent from the approved design (1,500 lines, 18 work packages WP9–WP26, 52 open points), reviewed by the lead and accepted (D-064). It found ten places where the design disagreed with itself or with later decisions; five were corrected in `design.md` (commit `f2a01cd`).
 - Checked for the "clean profile" requirement: `COPILOT_HOME` is a documented variable; a fresh one has no sign-in, so a model run fails there, but `copilot plugin install` works. Hence D-065. The CLI warned that local-path plugin installs are deprecated in a future release: Q-042.
+
+### Slice 1c spec and slice 1b wave 1
+- **Slice 1c spec** drafted by an Opus agent (WP27–WP40, open points O-53 to O-95), accepted (D-066, commit `0f3970f`). It read the real SDK 1.0.34 API with `javap` and found that the design named 2.x calls: 1.0.34 uses `RuntimeConnection.forStdio` and `setEnableSessionTelemetry(false)`, and its `setEnvironment` replaces the whole child environment. The `mirror` fallback needs the 2.x adapter, so both adapters are built. The design was corrected.
+- **WP9 foundation** committed (`481303a`): ten new module skeletons, state schema 2, tree hashing, trailers, process runner. Full build 756 tests.
+- **Wave 1 started**, nine builders in parallel, each owning separate files and building only its own module offline: WP10 plan library, WP11 precheck and build logs, WP12 effective contract and contract-test setup, WP13 branches and PRs, WP15 docs commands, WP16 guards, WP17 engine foundation (Opus, critical path), WP22 agents and skills, WP23 lint-kit and packaging.
