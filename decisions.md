@@ -389,3 +389,4 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - N-21: a blocking question can be carried as an assumption, recorded as an override;
   - N-22: in `report` mode the builder gets one uncounted fix attempt;
   - N-23: seven text fixes.
+- **Final review** (`design-review-open.md`, against `086f2ed`): "Approve." Nothing needing a decision or a design change is open. One text slip, N-24, is fixed: `--adopt` added to the command table and to the human-only list.

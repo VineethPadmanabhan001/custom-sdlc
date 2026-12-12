@@ -183,7 +183,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - The same fallback covers each stage's starting model.
 
 **DD-5. Human-only commands.**
-- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, `plan revise` (DD-20), `state skip`, `task done --by-hand` and `mode` (DD-24), `precheck --force` (DD-4), `step --abandon` (DD-19), and, in the pilot, `pr record` and `pr merged` (DD-18).
+- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, `plan revise` (DD-20), `state skip`, `task done --by-hand` and `mode` (DD-24), `precheck --force` (DD-4), `step --abandon` and `step --abandon --adopt` (DD-19), and, in the pilot, `pr record` and `pr merged` (DD-18).
 - **In the UI** they are buttons. The UI's permission handler refuses them when an agent tries to run them.
 - **In the CLI** the `guard-shell` hook answers `ask` for them, so the developer approves each one at the prompt.
 - **Who runs them in the CLI:** only the main session (the `next` skill) or the developer, never a subagent. So their prompts appear where the developer is typing. How prompts behave inside subagents is spike item 15.
@@ -572,7 +572,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
 | Plan | `plan revise [--split <task>]` (human-only): asks for a revise run. The jar also opens one itself when a late answer differs (DD-20) |
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
-| State | `step [--stage <s>] [--after <id> --token <t>] [--abandon]`: the stage loop, with tokens and leases (DD-19); `task reset` (R-19); `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step; `--by-hand` is human-only, DD-24); `state skip <stage>` (human-only, DD-24); `review record` |
+| State | `step [--stage <s>] [--after <id> --token <t>] [--abandon [--adopt]]`: the stage loop, with tokens and leases (DD-19); `task reset` (R-19); `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step; `--by-hand` is human-only, DD-24); `state skip <stage>` (human-only, DD-24); `review record` |
 | Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck [--force]` (`--force` is human-only, N-6): runs the Maven wrapper (compile, unit tests, and contract tests unless `contract.tests` is `off`), records the result and tree hash, and tells infrastructure failures from code failures; reads the test reports for skipped and missing tests and for contract coverage (DD-22); counted as an attempt only when the step loop runs it after a builder attempt; an unchanged tree returns its earlier result. JUnit 6 comes from the service's POM; the contract-test setup is generated into the service (DD-22) |
 | Git and ADO | `commit` (adds the AI trailers); `restack`, `restack --onto`; `fix --phase <p>` (N-2); `pr open`, `pr status`, `pr retarget`; `pr record`, `pr merged` (human-only). The PR commands use the **ADO adapter, a stub for the pilot** (D-033): it pushes with git and prepares each ADO step for the developer (DD-18). The in-house Picocli tool plugs in behind the same interface after the pilot. **There is no merge, approve, complete or deploy command** (D-036) |
 | Config | `config get <key>` (merged: domain over team over platform) |
@@ -973,6 +973,7 @@ The reviewer judged draft v3 "ready to approve", with five minor points left. Al
 | N-20 | An abandoned step leaves its work in the tree | `--abandon` saves and restores the tree without counting a failure; `--adopt` keeps the work and checks it. Guard refusals name `--abandon` (DD-19) |
 | N-21 | "Blocking" questions read against the never-wait rule | A blocking question can be carried as an assumption, recorded as an override and listed first in each PR (DD-11, stage 4) |
 | N-22 | In `report` mode nobody fixes a violation | The builder's brief lists the violations; it gets one uncounted attempt to fix them (DD-22) |
+| N-24 | `--adopt` missing from the command table and DD-5 (text only) | Added to section 4.5's State row and to DD-5's human-only list |
 | N-23 | Text fixes | Line break in DD-22; `--token` in the driver; "driver runs" in DD-23 and DD-24; no team hook files in section 4.4 and section 7; the UI's start command in DD-17; section 11 in order; `fix` refreshes the audit report (DD-10) |
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
