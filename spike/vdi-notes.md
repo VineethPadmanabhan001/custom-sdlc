@@ -51,6 +51,7 @@ Then type `/exit`, and:
 |---|---|---|---|---|
 | C5 | `Get-ChildItem "$env:USERPROFILE\.copilot\session-state" \| Sort-Object LastWriteTime -Descending \| Select-Object -First 1 \| Get-ChildItem -Filter events.jsonl` and `Get-ChildItem env: \| Where-Object Name -match 'COPILOT\|XDG' \| Select-Object Name` | Is there an `events.jsonl` in the newest session folder (yes or no)? The names only of any `COPILOT` or `XDG` variables | 18 | |
 | C6 | `powershell -NoProfile -NonInteractive -Command "(Invoke-WebRequest -UseBasicParsing -Method Get -Uri 'https://docs.oracle.com/en/java/javase/25/').StatusCode"` (only if the network team agrees a documentation request is fine; otherwise skip) | The status code, or the error's first line. Whether a proxy prompt appeared | 16 | |
+| C7 | `powershell -NoProfile -Command "$ExecutionContext.SessionState.LanguageMode"` | `FullLanguage` or `ConstrainedLanguage`. Under Constrained Language mode, `aisdlc setup`'s registry calls for the user's `Path` and `COPILOT_AUTO_UPDATE` may be refused; then the developer sets those two by hand (setup prints them) | setup | |
 
 ## D. PowerShell and scripts
 
