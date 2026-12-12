@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after round 5. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12, after the round 5 follow-ups. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
@@ -37,11 +37,14 @@ These apply to every design choice that follows.
 - The VDI is **persistent**, built from a **managed image**. The user profile (`~/.copilot` included) survives logoff, and tools arrive through the image, so the one-time setup can ship in the image or as one approved installer. [confirmed, round 2b]
 - The image includes **Java 17 or later** and **Microsoft Word**. [confirmed, round 3]
 - PowerShell 7 (`pwsh`) and the Azure CLI (`az`) were not selected, so they are taken as absent: scripts target **Windows PowerShell 5.1**, or the logic lives in Java. [assumed, round 3]
-- An **in-house Java module** exists that calls Azure through the Azure SDK, with a command-line client built on Picocli. It **covers ADO** (repos, PRs, work items), and agents may call it as a tool. [confirmed, rounds 3–4] It authenticates with a **personal access token (PAT)**. [confirmed, round 5] The one-time setup asks for the PAT once and stores it in the Windows Credential Manager. [assumed] The PAT's scopes and the organisation's maximum PAT lifetime: [open, Q-031]
+- An **in-house Java module** exists that calls Azure through the Azure SDK, with a command-line client built on Picocli. It **covers ADO** (repos, PRs, work items), and agents may call it as a tool. [confirmed, rounds 3–4] It authenticates with a **personal access token (PAT)**. [confirmed, round 5]
+- **For now, ADO is a stub:** the workflow calls an ADO interface with a dummy implementation. The in-house CLI tool is plugged in later by the user. [confirmed, 2026-12-12] PAT storage, scopes and lifetime wait until then. [deferred, Q-031]
 - Developer machines have Java and PowerShell only. Skills, scripts, hooks and tools must run on that stack. [confirmed, kickoff]
 - Where a project depends on Node, Python, Bash or a downloaded binary, the default is to build our own equivalent in Java or PowerShell. Use what Copilot CLI, ADO, Maven or the pipelines already provide where that covers the need. Suggest a third-party Java or PowerShell tool only if clearly better than building. Where building is not realistic, the user decides on an exception after seeing what we would lose and the effort. [confirmed, kickoff]
 - Copilot CLI on the user's personal PC: version 1.0.96, installed manually. [confirmed, round 2] **Not** evidence for the VDI.
-- Copilot CLI on the VDI: install route and version. [open, round 2b]
+- Copilot CLI on the VDI: **version 1.0.96**. [confirmed, 2026-12-12] Install route: [open, low priority]
+- By agent 9's reading of the changelog, 1.0.96 has what interactive use needs: skills, custom agents with `model`, `preToolUse` hooks, session resume. It lacks hooks in headless `-p` mode (1.0.100) and the JSON failure record for `-p` (1.0.110). [agent 9, changelog paraphrase; not re-checked]
+- The Copilot Java SDK carries its own runtime, built from a newer CLI release (the SDK repo pins 1.0.126-2). So the CLI (1.0.96) and the UI would run different engine versions. [confirmed by the lead, `refs/copilot-sdk/nodejs/package.json:8`] Whether the image can pin both to the same version: [open, Q-032]
 - Local MCP servers (for example a Spring AI MCP server run by the developer) are allowed. [assumed, round 2: "let's assume"]
 
 ## Network
@@ -104,7 +107,9 @@ Each was checked by the lead against source or official docs (Step 4). Details a
 7. TDD where it makes sense.
 
 What the design docs contain: tables, diagrams or images, and endpoint or payload details. Comments and tracked changes were not selected, so they are not usual. [confirmed, round 3]
-- Whether an export is a real OOXML .docx or HTML with a .doc extension: [open, Q-024]. Word is on the VDI, so a PowerShell script can have Word re-save either form as .docx before Apache POI reads it. That fallback lowers the risk.
+- A design doc normally has four parts: **high-level functional requirements**, the **flow of the API**, a **mapping table for each integration**, and the **final API mapping table**. All four must be reviewed and grilled to make sure they are good enough. [confirmed, 2026-12-12]
+- No real design doc is available. Slice 1 works from a fictional sample with those four parts, `docs/sample-design/` (Order Status API, with a Word file, a diagram and a stand-in OpenAPI contract). It contains seeded gaps; the answer key is in `evals/sample-design/`. [confirmed, 2026-12-12]
+- Whether a real export is OOXML .docx or HTML with a .doc extension: [deferred, Q-024; no real export to check]. Word is on the VDI, so a PowerShell script can have Word re-save either form as .docx before Apache POI reads it.
 - Diagrams and images cannot be read as text. Ingest saves them as files and flags them for the grilling step. [assumed]
 - Ingestion runs on the developer's machine, because the UI does too. [assumed]
 
@@ -149,7 +154,8 @@ Terms we use in this work. Fuzzy terms are flagged until the user settles them.
 - VDI application control may block the SDK's extracted `runtime.node` and `copilot.exe` in the user profile. Risk: high. Cheap resolution: run a minimal SDK app on the VDI (Q-019).
 - A Confluence "Export to Word" file may be HTML with a .doc extension, not OOXML .docx, which changes the ingest parser. Risk: medium (Word on the VDI can re-save it as .docx). Cheap resolution: open one export in Notepad (Q-024).
 - Without PowerShell 7, hooks that run PowerShell are untested on 5.1. Java through `exec` + `args` avoids the question. Risk: medium.
-- ADO PATs expire (organisation policy sets the maximum lifetime), so the "one-time" setup becomes a recurring renewal. Risk: medium. Cheap resolution: ask the ADO admins for the PAT lifetime policy; have the tool warn before expiry (Q-031).
+- ADO PATs expire (organisation policy sets the maximum lifetime), so the "one-time" setup becomes a recurring renewal. Risk: medium, deferred while ADO is a stub (Q-031).
+- The CLI (1.0.96) and the SDK's bundled runtime (1.0.126) are different engine versions, so the same skill or agent could behave differently in the CLI and the UI. Risk: medium. Cheap resolution: pin both to one version in the image (Q-032).
 - The CLI and the SDK may parse the same skill and agent files differently, and the CLI may ignore an agent's `model`. Risk: medium (both are supported on paper). Cheap resolution: a 15-minute test (Q-021).
 - An agent can "pass" a gate by committing its own artefact if approval is just "committed" (seen in ai-native-sdlc). Risk: medium (Q-023).
 - Copilot traffic from the VDI may need proxy settings and a custom CA certificate for both the CLI and the Java SDK (two configs to keep in step). Risk: medium.

@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after round 5. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after the round 5 follow-ups. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -16,12 +16,12 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | 7 | How far agents may act without a human | answered | Draft; create branches, commits, PRs. Never merge or deploy (round 1). |
 | 8 | ADO work items, PR policies, pipeline templates | open | Task state in a repo file (round 3). Plan PR, then one PR per phase; agents reach ADO through the in-house Java module (round 4). Phase branches stack; the module uses a PAT (round 5). Still open: branch policies, pipeline templates (round 6). |
 | 9 | Flux repo layout and environment promotion | open | Later round. |
-| 10 | Copilot licensing, allowed models, MCP policy | open | Answered: local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month, fine for the pilot (round 2b). Still open: who sets model policy and whether Haiku is enabled; the VDI's CLI install route and version (Q-016). |
+| 10 | Copilot licensing, allowed models, MCP policy | open | Answered: local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month (round 2b); VDI CLI is 1.0.96 (follow-ups). Still open: who sets model policy and whether Haiku is enabled; pinning the CLI to the SDK's runtime version (Q-032). |
 | 11 | Network and proxy limits | answered | Corporate proxy exists. Only Copilot endpoints, ADO Services and the internal Maven mirror may be reached from the VDI; github.com may not (rounds 2 and 2b). Proxy and CA settings for the CLI and SDK: Q-018. |
 | 12 | What teams may customise; what is mandatory | open | Gates are configurable and all off at first (rounds 3–4). Standards already exist at platform, team and domain levels, which the framework's layering should mirror (round 5). Still open: what is mandatory and cannot be overridden. |
 | 13 | What the UI must do that the CLI does not | open | Partly: the UI is where the developer clicks to advance stages (round 4). Rest in a later round. |
 | 14 | How we will measure success | open | Later round. |
-| 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec, not a new spec (round 3). |
+| 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec (round 3). Input until a real doc exists: the sample design in `docs/sample-design/` (follow-ups, D-031). |
 | 16 | Model routing | open | Starting rule agreed (round 2, D-011). Stays open until Q-005 confirms the CLI and SDK can set the model per step. |
 
 ## Decisions
@@ -57,6 +57,9 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-028 | 2026-12-12 | The in-house Java module authenticates to ADO with a PAT. The one-time setup asks for it once and stores it securely (Windows Credential Manager assumed). | The module's existing auth. | Round 5 |
 | D-029 | 2026-12-12 | Standards are applied in layers: internal parent POM → sample repo (where provided) → instructions at three levels (platform, team, domain). The framework's instruction layering mirrors these three levels. | How standards already work in the organisation. | Round 5 |
 | D-030 | 2026-12-12 | This design workspace is a local git repo; `refs/` is ignored; a commit follows every grilling round. Nothing is pushed. | History for `context.md` and `decisions.md`. | Round 5 |
+| D-031 | 2026-12-12 | Until a real design doc is available, slice 1 uses the fictional sample in `docs/sample-design/`: an Order Status API design with the four usual parts, as Markdown source and a generated Word file, plus a stand-in OpenAPI contract. It contains seeded issues; the answer key in `evals/sample-design/` is the first eval of the grilling step. | No access to a real design doc. | Follow-ups |
+| D-032 | 2026-12-12 | The review and grilling step covers all four parts of a design doc (functional requirements, API flow, each integration's mapping table, the final API mapping table) and checks each is complete, consistent with the others, and consistent with the OpenAPI contract. | "All will need to be reviewed and grilled to make sure they are good enough." | Follow-ups |
+| D-033 | 2026-12-12 | ADO integration is a stub for now: the workflow calls an ADO interface with a dummy implementation. The user plugs in the in-house CLI tool later; D-025 stays the target. | Keeps the build moving without ADO access. | Follow-ups |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -88,7 +91,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-001 | Does the Copilot SDK (Java) need the Copilot CLI binary? | Agent 8 + lead check | **settled**: no separate CLI install. The runtime ships in the `com.microsoft:copilot-sdk-runtime` classifier JAR (`win32-x64`), which also carries a bundled `copilot.exe` started as an embedded host during the Rust migration. Both are extracted under `~/.copilot/runtime-cache/`. Residual risk: Q-019. |
 | Q-002 | Can Copilot CLI be installed on Windows without Node? | Agent 9 + lead re-fetch | **settled**: yes, WinGet or the standalone executable. Node 22+ only for the npm route. (On the VDI the image delivers it, D-014.) |
 | Q-003 | Can the CLI and the SDK load the same skill and agent folders? | Agents 8, 9 + lead check | **settled, feasible**: the CLI reads `.github/skills` and `.github/agents`; the SDK takes explicit skill, agent, hook, instruction and plugin directories per session, or discovers them with `enableConfigDiscovery: true` (default false). Residual: confirm both parse the same files identically (Q-021 test). |
-| Q-004 | Does the CLI version on the VDI support the skills, agents and hooks we will use? | User (Q-016) + agent 9 | open: needs the VDI version. Current release 1.0.125. |
+| Q-004 | Does the CLI version on the VDI support the skills, agents and hooks we will use? | User (Q-016) + agent 9 | **mostly settled**: 1.0.96 has skills, agents with `model`, `preToolUse` hooks and resume. It lacks hooks in headless `-p` mode (1.0.100) and the JSON failure record (1.0.110), per agent 9's changelog reading. Fine for interactive use; headless CLI runs need a newer pin (Q-032). |
 | Q-005 | Can a workflow set the model per step, in the CLI and in the SDK? | Agents 8, 9 + lead check | **SDK settled**: per session, per custom agent, and mid-session (`setModel`, from the next message); not per message. **CLI partly**: `--model` per invocation and `model` in the custom-agent schema, but the docs do not say explicitly that the CLI honours the agent's `model`. Settled by test Q-021. |
 | Q-006 | Do Spec Kit's PowerShell scripts run without Bash, Python or `uv`? | Agent 4 + lead check | **settled**: yes, no bash or uv. Python only for preset template composition and a YAML-parse fallback. Requires PowerShell 7 (Q-020). |
 | Q-007 | Licence of every item given an "adopt" or "adapt" verdict | Agents + lead check | **settled for the current list**: awesome-copilot adopt/adapt folders root MIT; Anthropic docx Apache 2.0; superpowers, addyosmani, ai-native-sdlc, aictrl MIT; Copilot SDK MIT. Re-check when Phase 4 picks items. |
@@ -100,10 +103,10 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-013 | Is the VDI persistent or non-persistent? | User | **settled**: persistent (D-014) |
 | Q-014 | How does software reach the VDI? | User | **settled**: managed image (D-014) |
 | Q-015 | Which traffic is allowed out of the VDI? | User | **settled**: Copilot, ADO Services, Maven mirror only (D-015) |
-| Q-016 | Copilot CLI install route and version on the VDI (1.0.96 on the personal PC is not evidence; current release is 1.0.125 per agent 9). | User | open |
+| Q-016 | Copilot CLI version on the VDI. | User | **settled**: 1.0.96. Install route still unknown (low priority). |
 | Q-017 | Copilot plan and allowance. | User | **settled**: Enterprise, $250 per developer per month (D-016). Who sets model policy, and is Haiku enabled: still open. |
 | Q-018 | Can Copilot CLI and the Java SDK both use the corporate proxy and a custom CA certificate, and with one config? | Agents 8, 9 + lead check | open |
-| Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`? If not, the image installs them and `COPILOT_CLI_PATH` points the SDK there. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | open |
+| Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`? If not, the image installs them and `COPILOT_CLI_PATH` points the SDK there. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | **deferred** to the first build spike (needs the SDK through the Maven mirror). |
 | Q-020 | Which PowerShell is on the VDI image? | User | **settled (assumed)**: 5.1 only; PowerShell 7 not selected in round 3 (D-021). Confirm when convenient. |
 | Q-021 | Does Copilot CLI honour `model:` in a `.agent.md`, and do the CLI and the SDK load the same `.github/skills` and `.github/agents` identically? | Experiment: one agent file with `model:`, run from both, check which model answered (about 15 minutes) | open |
 | Q-022 | How do agents create ADO PRs and read work items? | User | **settled**: the in-house Java module (D-025). |
@@ -114,8 +117,9 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-028 | Do phase branches stack or wait for merges? | User | **settled**: stack (D-027). |
 | Q-029 | JaCoCo threshold and SonarQube quality-gate settings, so the workflow can run the same checks locally before opening a PR. | User, later | open |
 | Q-030 | Where do the platform, team and domain instructions live today (Confluence, ADO wiki, repo files), in what format, and can the parent POM and a sample repo be read through ADO? | User, round 6 | open |
-| Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | open |
-| Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | open |
+| Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
+| Q-032 | The CLI on the VDI is 1.0.96; the Java SDK bundles a runtime built from CLI 1.0.126-2. Can the image pin the CLI to the same version the SDK bundles, and move both together? Otherwise the same skill can behave differently in the CLI and the UI. | User / image owners | open (recommended: yes) |
+| Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | **deferred**: no real export available; slice 1 uses the sample .docx (D-031). Word on the VDI is the fallback converter. |
 
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
 
@@ -164,3 +168,9 @@ All 20 analysis files passed the mechanical check (headings present, every cited
 - **ADO auth:** personal access token. → D-028, Q-031.
 - **Conventions:** "Parent POM, then any provided sample repo, and then we have some common instructions for all platform, a few for teams, and a few for individual domains used by teams, so 3 levels of standards." → D-029, Q-030.
 - **Git history:** yes, local git (recommended option). → D-030.
+
+### Follow-ups after round 5 (2026-12-12)
+- **Design doc:** "I don't have access to an actual design. Just create a simple design in docs and work with it. It normally has high-level functional requirements, the flow of the API, mapping tables for each integration, and the final API mappings in a table. All will need to be reviewed and grilled to make sure they are good enough." → D-031, D-032; sample built in `docs/sample-design/`, answer key in `evals/sample-design/`.
+- **VDI CLI version:** 1.0.96. → Q-016, Q-004, Q-032.
+- **ADO:** "Keep ADO bits as dummy/stub now. I will integrate with the CLI tool available later." → D-033, Q-031 deferred.
+- **The two VDI checks (Q-019, Q-021):** the user asked what they meant; explained in plain terms. Q-019 is deferred to the first build spike; Q-021 can be tested on the personal PC, which runs the same CLI version.
