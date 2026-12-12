@@ -29,8 +29,14 @@ import java.util.Map;
  */
 public final class GuardState {
 
-    /** Names of Copilot's web tools when the configuration does not say (config key {@code guards.webTools}). */
-    public static final List<String> DEFAULT_WEB_TOOLS = List.of("web_fetch", "fetch", "web_search", "web");
+    /**
+     * Names of the tools that reach the network, refused during a run (config key {@code guards.webTools} may add
+     * more). A trailing {@code *} means a prefix. From CLI 1.0.96: {@code web_fetch}, {@code fetch_copilot_cli_documentation}
+     * and the 18 {@code github-mcp-server-*} tools (laptop check 16c); {@code fetch}, {@code web_search} and
+     * {@code web} are kept in case another version names them so.
+     */
+    public static final List<String> DEFAULT_WEB_TOOLS = List.of("web_fetch", "fetch_copilot_cli_documentation",
+            "github-mcp-server-*", "fetch", "web_search", "web");
 
     /** The agent step that is open, as written by the engine. Any field may be missing. */
     public record AgentStep(String agent, Integer stage, String feature) {

@@ -139,6 +139,28 @@ class IngestServiceTest {
     }
 
     @Test
+    void designMarkdownMatchesTheHandWrittenSampleExceptForTheImageLink() {
+        service.ingest(docx, "order-status");
+        List<String> ours = lines(TextFiles.read(paths.designMarkdown("order-status")));
+        List<String> expected = lines(new String(readResource("order-status-api-design.md"), java.nio.charset.StandardCharsets.UTF_8));
+        ours.removeIf(l -> l.startsWith("![") || l.startsWith("Figure 1:"));
+        expected.removeIf(l -> l.startsWith("!["));
+        assertThat(ours).isEqualTo(expected);
+    }
+
+    private static List<String> lines(String text) {
+        return new java.util.ArrayList<>(text.lines().filter(l -> !l.isBlank()).toList());
+    }
+
+    private static byte[] readResource(String name) {
+        try (var in = IngestServiceTest.class.getResourceAsStream("/" + name)) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
     void writesNoBomAndLfOnly() throws IOException {
         service.ingest(docx, "order-status");
         for (Path p : List.of(paths.designMarkdown("order-status"), paths.designManifest("order-status"),

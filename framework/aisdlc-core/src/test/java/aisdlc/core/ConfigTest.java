@@ -135,7 +135,8 @@ class ConfigTest {
         assertThat(c.getString("agents.grill")).isEqualTo("aisdlc:griller");
         assertThat(c.getBool("clarifications.scenarios", true)).isFalse();
         assertThat(c.getString("contract.tests")).isEqualTo("on");
-        assertThat(c.getString("guards.form")).isEqualTo("powershell");
+        assertThat(c.getString("guards.form")).isEqualTo("java");
+        assertThat(new ModelResolver(c).configured("aisdlc:griller")).contains("claude-sonnet-5.5");
         assertThat(c.getStringList("guards.webTools")).contains("web_fetch");
         assertThat(c.getStringList("network.docsGroups")).containsExactly("core");
         // proof that the file was read, not only the built-in defaults: the catalogue is in platform.yaml

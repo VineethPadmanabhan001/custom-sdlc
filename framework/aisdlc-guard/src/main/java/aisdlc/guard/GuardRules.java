@@ -118,13 +118,11 @@ public final class GuardRules {
         if (tool.isEmpty()) {
             return false;
         }
-        for (String w : GuardState.DEFAULT_WEB_TOOLS) {
-            if (w.equalsIgnoreCase(tool)) {
-                return true;
-            }
-        }
-        for (String w : state.webTools()) {
-            if (w.equalsIgnoreCase(tool)) {
+        List<String> all = new ArrayList<>(GuardState.DEFAULT_WEB_TOOLS);
+        all.addAll(state.webTools());
+        for (String w : all) {
+            String name = w.toLowerCase(Locale.ROOT);
+            if (name.endsWith("*") ? tool.startsWith(name.substring(0, name.length() - 1)) : name.equals(tool)) {
                 return true;
             }
         }

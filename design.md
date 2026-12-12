@@ -505,7 +505,11 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | `aisdlc:reviewer` | `claude-sonnet-5.5` | **Stage 9, fresh context.** Reviews the phase diff against the plan and the clarifications; proves each finding with `aisdlc test`, or with a file-and-line reference against a named requirement or clarification (R-26); records findings with `aisdlc review record` | read, search, shell; no edit | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
 
 - **Model IDs:** these are the IDs the CLI lists in its 1.0.125 help. The spike checks that 1.0.96 and the SDK accept them.
-- **Where the model is set:** only in the agent file. There is no model key in configuration, so the CLI and the UI cannot disagree (D-001).
+- **Where the model is set** (D-058): the agent file's `model` line is what both front ends read, so the CLI and the UI cannot disagree (D-001).
+  - The platform level maps each agent to a tier, and each tier to a model (`models.agents`, `models.tiers` in `platform.yaml`; platform only).
+  - The mapping is written into the agent files when the plugin is installed (`aisdlc plugin render`, used by setup and update), and the jar resolves the same mapping for its `agent` answers.
+  - For now both tiers are `claude-sonnet-5.5`, because the laptop's Copilot Pro plan has no Opus. On the VDI, `models.tiers.strong: claude-opus-5.5` gives the griller, planner and builder-opus their Opus model again.
+  - While both tiers name the same model, escalating to builder-opus still changes something: a fresh context and the failed attempt's summary (DD-4).
 - **Haiku** is not assigned at the start.
   - Candidates are steps whose output a test checks, such as generating DTOs and mappers from the final mapping table; the contract tests verify those.
   - Haiku is adopted for a step only when the evals show it matches Sonnet (D-011).

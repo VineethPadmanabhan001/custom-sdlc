@@ -90,3 +90,17 @@ network:
       - www.mongodb.com/docs/
       - documentation.red-gate.com/flyway/
       - docs.liquibase.com
+
+# Models (D-058). Platform only: teams and repos cannot change them.
+# Written into each agent file's `model:` line when the plugin is installed, so the CLI
+# and the UI read one model from the agent file (D-001). The jar resolves the same way.
+models:
+  tiers:
+    strong: claude-sonnet-5.5     # set to claude-opus-5.5 where the Copilot plan allows it (the VDI)
+    standard: claude-sonnet-5.5
+  agents:
+    griller: strong
+    planner: strong
+    builder: standard
+    builder-opus: strong
+    reviewer: standard

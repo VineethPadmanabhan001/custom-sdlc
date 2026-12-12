@@ -94,7 +94,9 @@ public class GuardCommand implements Callable<Integer> {
 
     private void failSafe(Path knownRoot, Throwable t, String raw) {
         try {
-            Path root = knownRoot != null ? knownRoot : RepoContext.locate(Path.of("").toAbsolutePath());
+            Path root = knownRoot != null ? knownRoot
+                    : repo != null ? repo.toAbsolutePath().normalize()
+                    : RepoContext.locate(Path.of("").toAbsolutePath());
             if (root == null) {
                 return;
             }

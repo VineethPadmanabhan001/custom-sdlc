@@ -1,7 +1,7 @@
 ---
 name: griller
 description: Works only from an aisdlc brief, for stages 4 and 5 (grilling a design and writing the clarifications record). Never pick it for a normal request. Use only when a prompt names an aisdlc brief file.
-model: claude-opus-5.5
+model: claude-sonnet-5.5
 include-custom-instructions: true
 tools: ["view", "glob", "grep", "create", "edit", "powershell"]
 ---

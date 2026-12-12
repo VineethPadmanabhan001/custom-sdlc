@@ -47,6 +47,16 @@ public final class DocxReader {
     private static final Set<String> CODE_FONTS = Set.of("consolas", "courier new", "courier", "lucida console", "menlo",
             "monaco", "source code pro", "cascadia code", "cascadia mono");
 
+    static {
+        // POI logs through log4j-api and no logging provider is shipped: keep its one-line status message off the console.
+        for (String key : new String[] {"log4j2.statusLoggerLevel", "log4j2.StatusLogger.level",
+            "org.apache.logging.log4j.simplelog.StatusLogger.level"}) {
+            if (System.getProperty(key) == null) {
+                System.setProperty(key, "OFF");
+            }
+        }
+    }
+
     private final XWPFDocument word;
     private final List<Doc.Block> blocks = new ArrayList<>();
     private final List<Doc.Image> images = new ArrayList<>();

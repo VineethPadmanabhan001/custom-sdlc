@@ -1,0 +1,106 @@
+package aisdlc.guard;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import aisdlc.core.Clock;
+import aisdlc.core.Json;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Runs every case of {@code platform/guards/test-vectors.json} against {@link GuardRules}. */
+class GuardVectorsTest {
+
+    static final Path VECTORS = Path.of("..", "platform", "guards", "test-vectors.json");
+
+    @TempDir
+    Path tmp;
+
+    @Test
+    void thereAreEnoughVectorsAndEveryRuleHasOne() {
+        JsonNode doc = Json.readTree(VECTORS);
+        assertThat(doc.get("cases").size()).isGreaterThanOrEqualTo(40);
+        List<String> ids = new ArrayList<>();
+        doc.get("cases").forEach(c -> ids.add(c.get("id").asText()));
+        assertThat(ids).doesNotHaveDuplicates();
+        for (String prefix : List.of("nofile-", "idle-ask-", "expired-", "run-deny-git-", "run-deny-net-",
+                "run-deny-local-", "run-deny-jarfile-", "griller-deny-edit-", "griller-allow-aisdlc-",
+                "griller-deny-aisdlc-", "run-deny-web-", "malformed-", "builder-")) {
+            assertThat(ids).anyMatch(i -> i.startsWith(prefix));
+        }
+    }
+
+    @TestFactory
+    Stream<DynamicTest> vectors() {
+        JsonNode doc = Json.readTree(VECTORS);
+        Clock clock = Clock.fixed(Instant.parse(doc.get("now").asText()));
+        JsonNode guards = doc.get("guards");
+        List<DynamicTest> tests = new ArrayList<>();
+        int n = 0;
+        for (JsonNode c : doc.get("cases")) {
+            Path repo = tmp.resolve("r" + (n++));
+            tests.add(DynamicTest.dynamicTest(c.get("id").asText(), () -> run(c, guards, repo, clock)));
+        }
+        return tests.stream();
+    }
+
+    private void run(JsonNode c, JsonNode guards, Path repo, Clock clock) throws Exception {
+        Files.createDirectories(repo.resolve(".aisdlc/local"));
+        JsonNode g = c.get("guard");
+        if (g != null && !g.isNull()) {
+            JsonNode def = guards.get(g.asText());
+            String text = def.isTextual() ? def.asText() : Json.pretty(def) + "\n";
+            Files.writeString(repo.resolve(".aisdlc/local/guard.json"), text);
+        }
+        String root = repo.toAbsolutePath().normalize().toString().replace('\\', '/');
+        JsonNode in = c.get("input");
+        String raw;
+        if (in.isTextual()) {
+            raw = in.asText().replace("{repo}", root);
+        } else {
+            JsonNode filled = fill(in, root);
+            if (filled instanceof ObjectNode o && !o.has("cwd")) {
+                o.put("cwd", root);
+            }
+            raw = Json.compact(filled);
+        }
+        GuardDecision d = GuardRules.decide(HookInput.parse(raw), RepoContext.of(repo, clock));
+        assertThat(d.kind().word()).as(c.get("id").asText() + " -> " + d.reason()).isEqualTo(c.get("expect").asText());
+        if (c.has("reasonContains")) {
+            assertThat(d.reason()).contains(c.get("reasonContains").asText());
+        }
+        if (d.isAllow()) {
+            assertThat(d.toHookOutput()).isNull();
+        } else {
+            assertThat(Json.parse(d.toHookOutput()).get("permissionDecision").asText()).isEqualTo(d.kind().word());
+        }
+    }
+
+    static JsonNode fill(JsonNode n, String root) {
+        if (n.isTextual()) {
+            return TextNode.valueOf(n.asText().replace("{repo}", root));
+        }
+        if (n.isObject()) {
+            ObjectNode o = Json.mapper().createObjectNode();
+            n.fields().forEachRemaining(e -> o.set(e.getKey(), fill(e.getValue(), root)));
+            return o;
+        }
+        if (n.isArray()) {
+            ArrayNode a = Json.mapper().createArrayNode();
+            n.forEach(x -> a.add(fill(x, root)));
+            return a;
+        }
+        return n;
+    }
+}

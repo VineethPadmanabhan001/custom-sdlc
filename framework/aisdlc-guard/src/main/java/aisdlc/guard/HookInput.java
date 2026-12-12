@@ -35,20 +35,23 @@ public final class HookInput {
     private final String command;
     private final List<String> paths;
     private final String cwd;
+    private final String sessionId;
     private final String parseProblem;
 
-    private HookInput(String raw, String toolName, String command, List<String> paths, String cwd, String problem) {
+    private HookInput(String raw, String toolName, String command, List<String> paths, String cwd, String sessionId,
+            String problem) {
         this.raw = raw == null ? "" : raw;
         this.toolName = toolName == null ? "" : toolName;
         this.command = command == null ? "" : command;
         this.paths = List.copyOf(paths);
         this.cwd = cwd == null ? "" : cwd;
+        this.sessionId = sessionId == null ? "" : sessionId;
         this.parseProblem = problem;
     }
 
     /** Builds an input directly (for tests). */
     public static HookInput of(String toolName, String command, List<String> paths, String cwd) {
-        return new HookInput("", toolName, command, paths == null ? List.of() : paths, cwd, null);
+        return new HookInput("", toolName, command, paths == null ? List.of() : paths, cwd, "", null);
     }
 
     public static HookInput parse(String rawText) {
@@ -100,11 +103,12 @@ public final class HookInput {
             command = plainCommand;
         }
         collectPaths(root, paths);
-        return new HookInput(text, tool, command, paths, firstText(root, CWD_KEYS), null);
+        return new HookInput(text, tool, command, paths, firstText(root, CWD_KEYS),
+                firstText(root, new String[] {"sessionId", "session_id"}), null);
     }
 
     private static HookInput problem(String raw, String why) {
-        return new HookInput(raw, "", "", List.of(), "", why);
+        return new HookInput(raw, "", "", List.of(), "", "", why);
     }
 
     private static String firstText(JsonNode o, String[] keys) {
@@ -198,6 +202,14 @@ public final class HookInput {
     /** The working folder the CLI reports, or empty. */
     public String cwd() {
         return cwd;
+    }
+
+    /**
+     * The session ID. The CLI's hook input names no agent; a subagent's calls carry their own session ID (the
+     * {@code agentId} of the {@code subagentStop} hook), so this tells the main session's calls from a subagent's.
+     */
+    public String sessionId() {
+        return sessionId;
     }
 
     /** Null when the input could be read; else what was wrong. */

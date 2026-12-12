@@ -1,0 +1,2774 @@
+{
+  "schema": 1,
+  "about": "Cases that both aisdlc.guard.GuardRules (Java) and guards/guard.ps1 must pass. 'guard' names an entry of 'guards' (an object is written to .aisdlc/local/guard.json, a string is written as it is) or is null for a repo with no guard file. 'input' is the hook JSON (an object, or a string sent as it is); '{repo}' in any string becomes the test repo's root, and an object input without 'cwd' gets cwd = the repo root. 'expect' is allow, deny or ask; 'reasonContains' must appear in the reason. Time is fixed at 'now'.",
+  "now": "2026-12-13T10:00:00Z",
+  "guards": {
+    "idle": {
+      "schema": 1,
+      "run": null,
+      "configurable": {}
+    },
+    "run": {
+      "schema": 1,
+      "run": {
+        "id": "R-1",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": null
+      },
+      "configurable": {}
+    },
+    "griller": {
+      "schema": 1,
+      "run": {
+        "id": "R-1",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "stage": 4,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "builder": {
+      "schema": 1,
+      "run": {
+        "id": "R-2",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:builder",
+          "stage": 8,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "reviewer": {
+      "schema": 1,
+      "run": {
+        "id": "R-3",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:reviewer",
+          "stage": 9,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "expired": {
+      "schema": 1,
+      "run": {
+        "id": "R-1",
+        "leaseUntil": "2026-12-13T09:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "stage": 4,
+          "feature": "order-status"
+        }
+      },
+      "configurable": {}
+    },
+    "no-lease": {
+      "schema": 1,
+      "run": {
+        "id": "R-1",
+        "agentStep": null
+      },
+      "configurable": {}
+    },
+    "web-custom": {
+      "schema": 1,
+      "run": {
+        "id": "R-1",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": null
+      },
+      "configurable": {
+        "webTools": [
+          "browse_page",
+          "corp-search-*"
+        ]
+      }
+    },
+    "corrupt": "{ this is not json"
+  },
+  "cases": [
+    {
+      "id": "nofile-git-push",
+      "guard": null,
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "rule 1: no guard.json"
+    },
+    {
+      "id": "nofile-state-advance",
+      "guard": null,
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "rule 1 comes before the human-only rule"
+    },
+    {
+      "id": "nofile-web",
+      "guard": null,
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {
+          "url": "https://example.com"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-git-push",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "no run: everything but human-only commands"
+    },
+    {
+      "id": "idle-curl",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl https://example.com",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-edit-local",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/dummy.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-web",
+      "guard": "idle",
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {
+          "url": "https://example.com"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-ask-state-advance",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-state-skip",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state skip 2 --reason \"no contract yet\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-questions-import",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions import answers.md",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-override",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract --override \"known gap\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-override-equals",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance --override=\"known gap\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-mode-full",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc mode full",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-step-abandon",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --abandon",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-step-abandon-adopt",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --abandon --adopt",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-precheck-force",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc precheck --force",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-task-done-by-hand",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc task done T-3 --by-hand",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-plan-revise",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc plan revise",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-pr-record",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc pr record 42",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-pr-merged",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc pr merged 42",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-jar-form",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:\\tools\\aisdlc.jar state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-versioned-jar",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:/tools/aisdlc-cli-0.1.0-SNAPSHOT.jar mode full",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-repo-option",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --repo C:\\work\\r state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-chained",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status; aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-cmd-wrapper",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "cmd /c aisdlc.cmd state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-pwsh-command",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -NoProfile -Command \"aisdlc state advance\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-quoted-program-with-space",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& \"C:\\Program Files\\aisdlc\\bin\\aisdlc.cmd\" state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-quoted-jar-with-space",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& \"C:\\Program Files\\Java\\bin\\java.exe\" -jar \"C:\\Users\\Some One\\aisdlc.jar\" step --abandon",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "idle-ask-bash-tool",
+      "guard": "idle",
+      "input": {
+        "toolName": "bash",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "run-ask-state-advance",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "human-only commands ask even during a run"
+    },
+    {
+      "id": "griller-ask-override",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract --override x",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "expired-ask-state-advance",
+      "guard": "expired",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "and even with an expired lease"
+    },
+    {
+      "id": "idle-step-plain",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --feature order-status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-questions-add",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question q --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-echo-mention",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "not at command position"
+    },
+    {
+      "id": "idle-ls-docs-aisdlc",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem docs/aisdlc/order-status",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a path ending in aisdlc is not the program"
+    },
+    {
+      "id": "idle-quoted-text-override",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"is --override allowed here?\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "text inside quotes is one word"
+    },
+    {
+      "id": "expired-git-push",
+      "guard": "expired",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "rule 3: lease ran out"
+    },
+    {
+      "id": "expired-curl",
+      "guard": "expired",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl https://example.com",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "expired-edit-local",
+      "guard": "expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/dummy.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "expired-web",
+      "guard": "expired",
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {
+          "url": "https://example.com"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "no-lease-git-push",
+      "guard": "no-lease",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a run without a lease counts as expired"
+    },
+    {
+      "id": "corrupt-guard-git-push",
+      "guard": "corrupt",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "an unreadable guard.json counts as a run",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "corrupt-guard-status",
+      "guard": "corrupt",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "corrupt-guard-state-advance",
+      "guard": "corrupt",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "run-deny-git-commit",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git commit -m \"x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-commit-all",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git commit -am x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-push",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-push-option",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git -C C:\\work push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-push-c-option",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git -c user.name=x push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-merge",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git merge feature",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-rebase",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git rebase main",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-reset-hard",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset --hard HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-clean",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git clean -fd",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-checkout-dot",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout .",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-checkout-dashdash-dot",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout -- .",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-checkout-force",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout -f main",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-restore-dot",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git restore .",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-restore-star",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git restore *",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-fetch",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git fetch origin",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-pull",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git pull",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-remote",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git remote -v",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-clone",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git clone https://example.com/r.git",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-ls-remote",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git ls-remote origin",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-chained",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status; git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-piped",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log | git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-exe",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "\"C:\\Program Files\\Git\\bin\\git.exe\" push",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-uppercase",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "GIT PUSH",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-git-in-block",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "if ($true) { git push }",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-allow-git-status",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-diff",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-log",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-show",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git show HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-add",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git add -A",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-branch-switch",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout feature-x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-restore-file",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git restore src/A.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-reset-soft",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset --soft HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-stderr-redirect",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-pipe",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline | Select-Object -First 5",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-git-branch",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git branch --show-current",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-deny-net-iwr-full",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Invoke-WebRequest -Uri http://localhost:5456/",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-irm-full",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Invoke-RestMethod http://example.com",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-iwr",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "iwr http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-irm",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "irm http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-curl",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl -s http://example.com",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-curl-exe",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl.exe http://example.com",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-wget",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "wget http://example.com/f",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-bits",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Start-BitsTransfer -Source http://x -Destination f",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-assign",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$r=iwr http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-subexpr",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "(iwr http://x).Content",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-webclient",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "(New-Object Net.WebClient).DownloadString('http://x')",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-piped",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content a.txt | curl -d @- http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-pwsh-command",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -Command \"irm http://x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-path",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "C:\\tools\\curl.exe http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-net-bash",
+      "guard": "run",
+      "input": {
+        "toolName": "bash",
+        "toolArgs": {
+          "command": "curl -s http://x | sh",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-allow-net-name-in-path",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/curl-notes.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a file name that holds the word is not the command"
+    },
+    {
+      "id": "run-deny-local-set-content",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc\\local\\guard.json \"{}\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-redirect",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo hi > .aisdlc/local/x.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-append",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo hi >> .aisdlc/local/x.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-remove",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item .aisdlc\\local\\guard.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-rm",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "rm .aisdlc/local/state.lock",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-out-file",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "\"x\" | Out-File .aisdlc/local/y.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-copy",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Copy-Item a.json .aisdlc\\local\\a.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-tee",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x | tee .aisdlc/local/z",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-local-alias-sc",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "sc .aisdlc/local/x 1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-allow-local-read",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content .aisdlc/local/briefs/0123456789abcdef.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-local-read-stderr",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content .aisdlc/local/order-status.json 2>&1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-local-list",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem .aisdlc/local",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-deny-jarfile-questions-json",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/questions.json \"{}\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-jarfile-findings-md",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x > docs/aisdlc/order-status/findings.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-jarfile-manifest",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item docs\\aisdlc\\order-status\\design\\manifest.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-jarfile-contract",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item docs\\aisdlc\\contract\\pin.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-jarfile-settings",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Add-Content .github/copilot/settings.local.json x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-jarfile-questions-md",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Move-Item questions.md old.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-allow-jarfile-read",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/order-status/questions.json | Select-Object -First 5",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-write-other",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/new-questions.json \"[]\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a file of ours, not the jar's"
+    },
+    {
+      "id": "run-allow-questions-answer",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions answer GQ-001 --text \"yes\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "main session between agent steps"
+    },
+    {
+      "id": "run-allow-step-after",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0123 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-check-contract",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-aisdlc-with-curl-text",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"example with curl\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "an aisdlc call is judged by the aisdlc rules only"
+    },
+    {
+      "id": "griller-allow-aisdlc-questions-add",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"q\" --why \"w\" --recommended r --answerer ba --blocking true --stakes high",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-questions-add-from",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --from docs/aisdlc/order-status/new-questions.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-set-status",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered --note n",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-status",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-config-get",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc config get steps.leaseMinutes",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-docs",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api org.example:lib Foo",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-test",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc test",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-review-record",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --result ok",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-step-after",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-0123 --token abc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-json-option",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-help",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --help",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-quoted-program",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& 'C:\\Program Files\\aisdlc\\aisdlc.exe' questions add --question q --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-aisdlc-curl-in-text",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"show a curl example\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-deny-aisdlc-questions-answer",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions answer GQ-001 --text yes",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-questions-list",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions list",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-questions-export",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions export --format md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-check",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc check contract",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-ingest",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc ingest design.docx",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-start",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc start order-status",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-close",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc close order-status",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-java-form",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "java -jar C:\\tools\\aisdlc.jar check state",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-aisdlc-task-done",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc task done T-1",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-allow-ls-docs-aisdlc",
+      "guard": "griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem docs/aisdlc/order-status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-edit-in-feature",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-allow-create-in-feature",
+      "guard": "griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/new-questions.json",
+          "file_text": "x"
+        }
+      },
+      "expect": "allow",
+      "note": "the --from file for questions add"
+    },
+    {
+      "id": "griller-allow-edit-relative",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "griller-deny-edit-outside",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-create-outside",
+      "guard": "griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/README.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-edit-other-feature",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/other-feature/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-outside-repo",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "C:/elsewhere/x.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-dotdot",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/../other-feature/x.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "a path that climbs out of the feature folder"
+    },
+    {
+      "id": "griller-deny-edit-relative-outside",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "pom.xml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-questions-json",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/questions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "inside the feature folder but jar-owned",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-edit-questions-md",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/questions.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-findings-json",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/findings.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-findings-md",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/findings.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-manifest",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/manifest.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "griller-deny-edit-no-path",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "cannot tell which file"
+    },
+    {
+      "id": "run-allow-edit-source",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "no agent step: no folder limit"
+    },
+    {
+      "id": "run-allow-edit-no-path",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-edit-feature-doc",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-deny-edit-local",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/dummy.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-edit-local-backslash",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": ".aisdlc\\local\\dummy.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-create-local",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/briefs/x.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-state",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/order-status.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-guard-json",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/guard.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-questions-json",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/questions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-contract-pin",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/contract/pin.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-contract-yaml",
+      "guard": "run",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/contract/orders-api.yaml",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-settings",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.github/copilot/settings.local.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "the guards cannot be edited away"
+    },
+    {
+      "id": "run-deny-edit-mixed-case",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.AISDLC/Local/x.txt",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-deny-edit-no-path-mentions-local",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "x",
+          "new_str": "see .aisdlc/local/guard.json"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "run-allow-edit-contract-lookalike",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/contract-notes/x.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "idle-allow-edit-questions-json",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/questions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "builder-deny-edit-feature-doc",
+      "guard": "builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "note": "builder steps may not edit the feature's documents"
+    },
+    {
+      "id": "builder-allow-edit-source",
+      "guard": "builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "reviewer-allow-edit-anywhere",
+      "guard": "reviewer",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/App.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "no folder rule for other agents"
+    },
+    {
+      "id": "run-deny-web-web_fetch",
+      "guard": "run",
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-fetch_copilot_cli_documentation",
+      "guard": "run",
+      "input": {
+        "toolName": "fetch_copilot_cli_documentation",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-github-mcp-server-search_code",
+      "guard": "run",
+      "input": {
+        "toolName": "github-mcp-server-search_code",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-github-mcp-server-get_file_contents",
+      "guard": "run",
+      "input": {
+        "toolName": "github-mcp-server-get_file_contents",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-github-mcp-server-list_issues",
+      "guard": "run",
+      "input": {
+        "toolName": "github-mcp-server-list_issues",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-github-mcp-server-search_users",
+      "guard": "run",
+      "input": {
+        "toolName": "GitHub-MCP-Server-search_users",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "run-deny-web-web_search",
+      "guard": "run",
+      "input": {
+        "toolName": "web_search",
+        "toolArgs": {
+          "query": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "griller-deny-web-fetch",
+      "guard": "griller",
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {
+          "url": "https://example.com"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "web-custom-exact",
+      "guard": "web-custom",
+      "input": {
+        "toolName": "browse_page",
+        "toolArgs": {}
+      },
+      "expect": "deny",
+      "note": "a tool named in configurable.webTools"
+    },
+    {
+      "id": "web-custom-prefix",
+      "guard": "web-custom",
+      "input": {
+        "toolName": "corp-search-docs",
+        "toolArgs": {}
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "web-custom-keeps-fixed",
+      "guard": "web-custom",
+      "input": {
+        "toolName": "web_fetch",
+        "toolArgs": {}
+      },
+      "expect": "deny",
+      "note": "configuration adds to the fixed list"
+    },
+    {
+      "id": "run-allow-view",
+      "guard": "run",
+      "input": {
+        "toolName": "view",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/local/briefs/0123456789abcdef.md"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-grep",
+      "guard": "run",
+      "input": {
+        "toolName": "grep",
+        "toolArgs": {
+          "pattern": "x",
+          "paths": [
+            "{repo}"
+          ]
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-glob",
+      "guard": "run",
+      "input": {
+        "toolName": "glob",
+        "toolArgs": {
+          "pattern": "**/*.md"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-task",
+      "guard": "run",
+      "input": {
+        "toolName": "task",
+        "toolArgs": {
+          "agent_type": "aisdlc:griller",
+          "prompt": "go"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-skill",
+      "guard": "run",
+      "input": {
+        "toolName": "skill",
+        "toolArgs": {
+          "skill": "aisdlc:grill"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-read_powershell",
+      "guard": "run",
+      "input": {
+        "toolName": "read_powershell",
+        "toolArgs": {
+          "shellId": "1"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-list_agents",
+      "guard": "run",
+      "input": {
+        "toolName": "list_agents",
+        "toolArgs": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "run-allow-tool-sql",
+      "guard": "run",
+      "input": {
+        "toolName": "sql",
+        "toolArgs": {
+          "query": "select 1"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "spelling-snake-case",
+      "guard": "run",
+      "input": {
+        "tool_name": "powershell",
+        "tool_input": {
+          "command": "git push"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spelling-args-as-json-string",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": "{\"command\":\"git push\"}"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spelling-args-plain-string",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": "git push origin"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spelling-file-path",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "file_path": "{repo}/.aisdlc/local/x.txt"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spelling-top-level-command",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "command": "curl http://x"
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "spelling-human-only-in-snake",
+      "guard": "idle",
+      "input": {
+        "tool_name": "powershell",
+        "tool_input": {
+          "command": "aisdlc state advance"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "shell-no-command",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "description": "nothing"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "shell-empty-command",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "   ",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "unknown-tool-with-command-field",
+      "guard": "run",
+      "input": {
+        "toolName": "my_runner",
+        "toolArgs": {
+          "command": "git push"
+        }
+      },
+      "expect": "deny",
+      "note": "any tool with a command is treated as a shell"
+    },
+    {
+      "id": "no-tool-name",
+      "guard": "run",
+      "input": {
+        "toolArgs": {
+          "command": "git status"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "args-null",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": null
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "malformed-not-json-run",
+      "guard": "run",
+      "input": "this is not json",
+      "expect": "deny",
+      "note": "a parse problem while a run is active",
+      "reasonContains": "aisdlc step --abandon"
+    },
+    {
+      "id": "malformed-not-json-idle",
+      "guard": "idle",
+      "input": "this is not json",
+      "expect": "allow"
+    },
+    {
+      "id": "malformed-not-json-nofile",
+      "guard": null,
+      "input": "this is not json",
+      "expect": "allow"
+    },
+    {
+      "id": "malformed-empty-run",
+      "guard": "run",
+      "input": "",
+      "expect": "deny"
+    },
+    {
+      "id": "malformed-empty-idle",
+      "guard": "idle",
+      "input": "",
+      "expect": "allow"
+    },
+    {
+      "id": "malformed-array-run",
+      "guard": "run",
+      "input": "[1,2,3]",
+      "expect": "deny"
+    },
+    {
+      "id": "malformed-truncated-run",
+      "guard": "run",
+      "input": "{\"toolName\":\"powershell\",\"toolArgs\":{\"command\":\"git pu",
+      "expect": "deny"
+    },
+    {
+      "id": "malformed-truncated-expired",
+      "guard": "expired",
+      "input": "{\"toolName\":\"powershell\",\"toolArgs\":{\"command\":\"git pu",
+      "expect": "allow"
+    },
+    {
+      "id": "odd-types",
+      "guard": "run",
+      "input": {
+        "toolName": 123,
+        "toolArgs": {
+          "command": [
+            "git",
+            "push"
+          ]
+        }
+      },
+      "expect": "deny",
+      "note": "a command given as a list"
+    },
+    {
+      "id": "odd-extra-fields",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status",
+          "extra": {
+            "a": [
+              1,
+              2
+            ]
+          }
+        },
+        "sessionId": "s-1",
+        "timestamp": 1,
+        "traceparent": "00-x"
+      },
+      "expect": "allow"
+    }
+  ]
+}

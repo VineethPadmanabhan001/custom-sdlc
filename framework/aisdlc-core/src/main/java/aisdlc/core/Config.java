@@ -18,7 +18,7 @@ import java.util.Set;
  * is ignored. A built-in defaults file sits below {@code platform.yaml}.
  *
  * <p>Platform-only keys ({@code contract.tests}, {@code network.*}, {@code ui.runtime.*}, {@code guards.form},
- * {@code guards.fixed.*}) are read from the platform level only; in the other two files they are dropped and each is
+ * {@code guards.fixed.*}, {@code models.*}) are read from the platform level only; in the other two files they are dropped and each is
  * reported in {@link #warnings()}.
  *
  * <p>{@code contract.tests} is always one of the strings {@code on}, {@code report}, {@code off}: a YAML boolean
@@ -27,7 +27,7 @@ import java.util.Set;
 public final class Config {
 
     private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form");
-    private static final Set<String> PLATFORM_ONLY_PARENTS = Set.of("network", "ui.runtime", "guards.fixed");
+    private static final Set<String> PLATFORM_ONLY_PARENTS = Set.of("network", "ui.runtime", "guards.fixed", "models");
     private static final String DEFAULTS_RESOURCE = "/aisdlc/core/defaults.yaml";
 
     private final Map<String, Object> merged;

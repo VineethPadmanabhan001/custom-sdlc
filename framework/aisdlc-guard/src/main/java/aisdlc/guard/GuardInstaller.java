@@ -17,12 +17,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Installs and removes the repo's guards (DD-23): a {@code preToolUse} hook and permission allow rules in
+ * Installs and removes the repo's guards (DD-23): a {@code preToolUse} hook in
  * {@code .github/copilot/settings.local.json}, which is excluded from git together with {@code .aisdlc/local/}.
  *
  * <p>The file is merged, never replaced: other entries are kept. Our hook entry carries {@code "aisdlc": true}, so
- * {@link #remove} finds it. The allow rules we added are recorded in {@code .aisdlc/local/guard-install.txt} (one rule per line, not JSON, so nothing mistakes it for a feature state), so
- * {@link #remove} takes out only those (a rule the developer had before stays).
+ * {@link #remove} finds it. No permission rules are written: on CLI 1.0.96 a repo cannot set them (laptop check 8c);
+ * {@link #ALLOW_RULES} is kept for the per-run {@code --allow-tool} flags of the CLI driver.
+ *
+ * <p>Form {@code java} (exec of {@code java -jar aisdlc.jar guard ...}) is the robust one: it needs no script file,
+ * which a blocking execution policy stops (check 7a). Form {@code powershell} runs {@code guards/guard.ps1}, for
+ * machines where scripts may run.
  */
 public final class GuardInstaller {
 
@@ -35,8 +39,9 @@ public final class GuardInstaller {
     /**
      * The permission allow rules for the agents' working set: git reads, the Maven wrapper, edits in the repo, and the
      * agents' own {@code aisdlc} commands. Human-only commands are never here. {@code step} and
-     * {@code questions answer} are left out on purpose: the developer approves them at the CLI's prompt, so a rule can
-     * never let {@code step --abandon} through.
+     * {@code questions answer} are left out on purpose, so a rule can never let {@code step --abandon} through.
+     * NOT written to the repo's settings (1.0.96 ignores permission rules there); the CLI driver passes them as
+     * {@code --allow-tool} flags, one per rule.
      */
     public static final List<String> ALLOW_RULES = List.of(
             "shell(git status)",
@@ -56,7 +61,6 @@ public final class GuardInstaller {
             "write");
 
     private static final String HOOK_EVENT = "preToolUse";
-    private static final String RECORD_REL = Paths.LOCAL_REL + "/guard-install.txt";
 
     private final Locations locations;
     private final Path jarPath;
@@ -101,19 +105,7 @@ public final class GuardInstaller {
         removeMarked(pre);
         pre.add(entry);
 
-        ObjectNode permissions = objectChild(settings, "permissions");
-        ArrayNode allow = arrayChild(permissions, "allow");
-        List<String> added = new ArrayList<>(readRecorded(root));
-        for (String rule : ALLOW_RULES) {
-            if (!contains(allow, rule)) {
-                allow.add(rule);
-                if (!added.contains(rule)) {
-                    added.add(rule);
-                }
-            }
-        }
         Json.write(paths.copilotLocalSettings(), settings);
-        TextFiles.write(root.resolve(RECORD_REL), String.join("\n", added) + (added.isEmpty() ? "" : "\n"));
         addExcludes(root);
     }
 
@@ -139,21 +131,6 @@ public final class GuardInstaller {
                     settings.remove("hooks");
                 }
             }
-            JsonNode permissions = settings.get("permissions");
-            if (permissions instanceof ObjectNode pe && pe.get("allow") instanceof ArrayNode allow) {
-                List<String> ours = Files.isRegularFile(root.resolve(RECORD_REL)) ? readRecorded(root) : ALLOW_RULES;
-                for (int i = allow.size() - 1; i >= 0; i--) {
-                    if (allow.get(i).isTextual() && ours.contains(allow.get(i).asText())) {
-                        allow.remove(i);
-                    }
-                }
-                if (allow.isEmpty()) {
-                    pe.remove("allow");
-                }
-                if (pe.isEmpty()) {
-                    settings.remove("permissions");
-                }
-            }
             try {
                 if (settings.isEmpty()) {
                     Files.deleteIfExists(file);
@@ -163,11 +140,6 @@ public final class GuardInstaller {
             } catch (IOException e) {
                 throw AisdlcException.internal("cannot update " + file + ": " + e.getMessage(), e);
             }
-        }
-        try {
-            Files.deleteIfExists(root.resolve(RECORD_REL));
-        } catch (IOException e) {
-            throw AisdlcException.internal("cannot delete " + RECORD_REL + ": " + e.getMessage(), e);
         }
         if (Files.exists(root.resolve(".git"))) {
             addExcludes(root);
@@ -259,29 +231,6 @@ public final class GuardInstaller {
                 list.remove(i);
             }
         }
-    }
-
-    private static boolean contains(ArrayNode list, String text) {
-        for (JsonNode n : list) {
-            if (n.isTextual() && n.asText().equals(text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static List<String> readRecorded(Path root) {
-        Path f = root.resolve(RECORD_REL);
-        List<String> out = new ArrayList<>();
-        if (!Files.isRegularFile(f)) {
-            return out;
-        }
-        for (String line : TextFiles.read(f).split("\n")) {
-            if (!line.isBlank()) {
-                out.add(line.trim());
-            }
-        }
-        return out;
     }
 
     private static void requireRepo(Path root) {

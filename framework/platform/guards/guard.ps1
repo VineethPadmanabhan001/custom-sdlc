@@ -16,13 +16,15 @@ $script:Root = ''
 $script:Raw = ''
 $script:Abandon = ' If this run is stuck, the developer can end it with `aisdlc step --abandon`.'
 
-$DefaultWebTools = @('web_fetch', 'fetch', 'web_search', 'web')
+$DefaultWebTools = @('web_fetch', 'fetch_copilot_cli_documentation', 'github-mcp-server-*', 'fetch', 'web_search', 'web')
 $EditTools = @('edit', 'create', 'write', 'str_replace', 'str_replace_editor', 'str_replace_based_edit_tool', 'apply_patch', 'multi_edit', 'multiedit', 'write_file', 'edit_file', 'insert', 'create_file', 'replace', 'patch')
 $NetworkWords = @('invoke-webrequest', 'invoke-restmethod', 'iwr', 'irm', 'curl', 'wget', 'start-bitstransfer')
 $GitAlwaysDenied = @('commit', 'push', 'merge', 'rebase', 'clean', 'fetch', 'pull', 'remote', 'clone', 'ls-remote')
 $Wrappers = @('call', 'cmd', 'cmd.exe', '/c', '/k', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', '-command', '-c', '-noprofile', '-nologo', '-noninteractive', 'env', 'time')
 
-$RxNoise = '["''`(){},=]'
+$RxNoise = '[`(){},]'
+$RxToken = '"([^"]*)"|''([^'']*)''|([^\s"'']+)'
+$CommandFlags = @('-command', '-c', '/c', '/k')
 $RxAisdlcExe = '^aisdlc(-[a-z0-9._-]+)?(\.(cmd|bat|exe|ps1|jar))?$'
 $RxWriteVerb = '>|(?<![\w./\-])(?:set-content|add-content|out-file|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes|appendalltext|appendallbytes)(?![\w\-])|\bsed\s+-\S*i'
 $RxLocalText = '\.aisdlc/local'
@@ -257,10 +259,35 @@ function Get-RelativePath([string]$Path, [string]$Cwd, [string]$RepoRoot) {
 
 # ---- shell commands ----
 
-function Get-Tokens([string]$Segment) {
-    $s = ($Segment -replace $RxNoise, ' ').Trim()
-    if ($s.Length -eq 0) { return @() }
-    return @($s -split '\s+')
+# Words of a segment. A quoted string is one word (quotes removed); other words are split further at the characters
+# in RxNoise. The word after -Command, -c, /c or /k that holds spaces is split into words too.
+function Get-Tokens([string]$Segment, [int]$Depth = 0) {
+    $out = @()
+    foreach ($m in [regex]::Matches($Segment, $RxToken)) {
+        if ($m.Groups[1].Success -or $m.Groups[2].Success) {
+            $q = $m.Groups[1].Value
+            if ($m.Groups[2].Success) { $q = $m.Groups[2].Value }
+            if ($q.Trim().Length -gt 0) { $out += $q.Trim() }
+        } else {
+            $w = ($m.Groups[3].Value -replace $RxNoise, ' ').Trim()
+            if ($w.Length -gt 0) {
+                foreach ($x in ($w -split '\s+')) { if ($x.Length -gt 0) { $out += $x } }
+            }
+        }
+    }
+    if ($Depth -lt 3) {
+        $expanded = @()
+        for ($i = 0; $i -lt $out.Count; $i++) {
+            $t = $out[$i]
+            if (($i -gt 0) -and ($CommandFlags -contains $out[$i - 1].ToLowerInvariant()) -and ($t -match '\s')) {
+                $expanded += @(Get-Tokens $t ($Depth + 1))
+            } else {
+                $expanded += $t
+            }
+        }
+        return $expanded
+    }
+    return $out
 }
 
 function Get-BaseName([string]$Token) {
@@ -289,6 +316,8 @@ function Get-AisdlcCall($Tokens) {
                 if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
             } elseif ($a[0] -eq '--repo') {
                 if ($a.Count -le 2) { $a = @() } else { $a = @($a[2..($a.Count - 1)]) }
+            } elseif ($a[0] -like '--repo=*') {
+                if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
             } else {
                 break
             }
@@ -306,7 +335,9 @@ function Get-Arg($A, [int]$I) {
 function Test-HumanOnly($A) {
     $c0 = Get-Arg $A 0
     $c1 = Get-Arg $A 1
-    if ($A -contains '--override') { return $true }
+    foreach ($x in $A) {
+        if (($x -eq '--override') -or ($x -like '--override=*')) { return $true }
+    }
     if (($c0 -eq 'state') -and (($c1 -eq 'advance') -or ($c1 -eq 'skip'))) { return $true }
     if (($c0 -eq 'questions') -and ($c1 -eq 'import')) { return $true }
     if ($c0 -eq 'mode') { return $true }
@@ -360,10 +391,12 @@ function Test-GenericSegment([string]$Segment) {
     $tokens = @(Get-Tokens $Segment)
     $flat = $Segment.ToLowerInvariant().Replace('\', '/')
     foreach ($t in $tokens) {
-        $b = Get-BaseName $t
-        if ($b.EndsWith('.exe')) { $b = $b.Substring(0, $b.Length - 4) }
-        if ($NetworkWords -contains $b) {
-            return (New-Deny ('network commands are not allowed during an aisdlc run (`' + $t + '`), whatever the host.'))
+        foreach ($part in ($t -split '=')) {
+            $b = Get-BaseName $part
+            if ($b.EndsWith('.exe')) { $b = $b.Substring(0, $b.Length - 4) }
+            if ($NetworkWords -contains $b) {
+                return (New-Deny ('network commands are not allowed during an aisdlc run (`' + $part + '`), whatever the host.'))
+            }
         }
     }
     if ($flat -match $RxWebClient) {
@@ -469,7 +502,13 @@ function Get-Decision($In, $State, [string]$RepoRoot) {
 
     if ($tool.Length -gt 0) {
         $web = @($DefaultWebTools) + @($State.webTools)
-        if ($web -contains $tool) { return (New-Deny ('web tools are not allowed during an aisdlc run (' + $In.tool + ').')) }
+        foreach ($w in $web) {
+            $name = ([string]$w).ToLowerInvariant()
+            $hit = $false
+            if ($name.EndsWith('*')) { $hit = $tool.StartsWith($name.Substring(0, $name.Length - 1)) }
+            else { $hit = ($name -eq $tool) }
+            if ($hit) { return (New-Deny ('web tools are not allowed during an aisdlc run (' + $In.tool + ').')) }
+        }
     }
     if ($isShell) {
         if ($State.hasStep) {
