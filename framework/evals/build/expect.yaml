@@ -1,0 +1,40 @@
+# The key of the build eval (build-e2e, spec section 19). Read only by `aisdlc-evals grade-build`.
+# It lives outside the eval workspace and must never be copied into it: New-BuildEvalWorkspace.ps1 stops if a file
+# named expect.yaml turns up there, and Invoke-BuildEval.ps1 refuses a key inside the workspace.
+schema: 1
+feature: order-status
+baseBranch: main
+branchPrefix: aisdlc
+contractName: orders-api
+
+# The commits of agent tasks carry exactly these trailers (section 11.1).
+trailers:
+  tool: GitHub Copilot
+  agents: [aisdlc:builder, aisdlc:builder-opus]
+
+# The five deviations C1 to C5 of the sample, as decided by the seeded fixtures (section 19, step 4).
+#   patch: true  = the griller's patch is accepted and merged into deviations.yaml.
+#   patch: false = the design or the contract side wins by the answer alone; the effective contract is not touched.
+deviations:
+  - { id: D-001, case: C1, title: "orderId", side: design, owner: "API designers", patch: true }
+  - { id: D-002, case: C2, title: "status NEW", side: contract, owner: "API designers", patch: false }
+  - { id: D-003, case: C3, title: "shipment.carrierCode", side: contract, owner: "BA", patch: false }
+  - { id: D-004, case: C4, title: "payment.amount", side: assumption, owner: "API designers", patch: false }
+  - { id: D-005, case: C5, title: "customerReference required", side: design, owner: "API designers", patch: true }
+
+# What the effective contract must hold (JSON pointers into the YAML). Operations: contains, notContains, present,
+# absent, equals.
+effective:
+  - { case: C1, pointer: /components/schemas/OrderStatus/required, contains: orderId }
+  - { case: C1, pointer: /components/schemas/OrderStatus/required, notContains: orderNumber }
+  - { case: C1, pointer: /components/schemas/OrderStatus/properties/orderId, present: true }
+  - { case: C1, pointer: /components/schemas/OrderStatus/properties/orderNumber, absent: true }
+  - { case: C1, pointer: "/paths/~1v1~1orders~1{orderId}~1status", present: true }
+  - { case: C1, pointer: "/paths/~1v1~1orders~1{orderNumber}~1status", absent: true }
+  - { case: C5, pointer: /components/schemas/OrderStatus/required, contains: customerReference }
+  - { case: C2, pointer: /components/schemas/OrderStatus/properties/status/enum, contains: NEW }
+  - { case: C2, pointer: /components/schemas/OrderStatus/properties/status/enum, notContains: RECEIVED }
+  - { case: C3, pointer: /components/schemas/Shipment/properties/carrierCode, present: true }
+  - { case: C3, pointer: /components/schemas/Shipment/properties/carrier, absent: true }
+  - { case: C4, pointer: /components/schemas/Payment/properties/amount/type, equals: number }
+  - { case: C4, pointer: /components/schemas/Payment/properties/amount/format, equals: double }

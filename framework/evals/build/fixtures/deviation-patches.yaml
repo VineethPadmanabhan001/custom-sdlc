@@ -1,0 +1,19 @@
+patches:
+  - deviation: D-001
+    locations:
+      - /components/schemas/OrderStatus/properties/orderNumber
+      - /components/schemas/OrderStatus/properties/orderId
+      - /components/schemas/OrderStatus/required
+      - /paths/~1v1~1orders~1{orderNumber}~1status
+      - /paths/~1v1~1orders~1{orderId}~1status
+    ops:
+      - { op: move, from: /components/schemas/OrderStatus/properties/orderNumber, path: /components/schemas/OrderStatus/properties/orderId }
+      - { op: test, path: /components/schemas/OrderStatus/required/0, value: orderNumber }
+      - { op: replace, path: /components/schemas/OrderStatus/required/0, value: orderId }
+      - { op: move, from: "/paths/~1v1~1orders~1{orderNumber}~1status", path: "/paths/~1v1~1orders~1{orderId}~1status" }
+      - { op: replace, path: "/paths/~1v1~1orders~1{orderId}~1status/get/parameters/0/name", value: orderId }
+  - deviation: D-005
+    locations:
+      - /components/schemas/OrderStatus/required
+    ops:
+      - { op: add, path: /components/schemas/OrderStatus/required/-, value: customerReference }

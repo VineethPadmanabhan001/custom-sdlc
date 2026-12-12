@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "rounds": [
+    {
+      "n": 1,
+      "at": "{{now}}",
+      "batch": false
+    }
+  ],
+  "questions": [
+    {
+      "id": "GQ-001",
+      "round": 1,
+      "question": "The design names the order identifier orderId, in the path and in the response. The contract names it orderNumber. Which name does the API use?",
+      "why": "Clients are built from the contract. A different name in the build breaks them.",
+      "recommended": "orderId",
+      "answerer": "api-designer",
+      "blocking": true,
+      "stakes": "high",
+      "refs": {
+        "chunks": [
+          "final-api-mapping",
+          "api-flow"
+        ],
+        "findings": [
+          {{FJ:C1}}
+        ]
+      },
+      "status": "answered",
+      "answer": {
+        "text": "orderId. The contract will be changed; the design is the newer document.",
+        "by": "api-designer",
+        "source": "import",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-002",
+      "round": 1,
+      "question": "Table 5.2 gives the status RECEIVED for a new order. The contract's enum has NEW and no RECEIVED. Which value does the API return?",
+      "why": "A client that handles only the contract's values fails on an unknown one.",
+      "recommended": "NEW",
+      "answerer": "api-designer",
+      "blocking": true,
+      "stakes": "high",
+      "refs": {
+        "chunks": [
+          "status-derivation",
+          "final-api-mapping"
+        ],
+        "findings": [
+          {{FJ:C2}}
+        ]
+      },
+      "status": "answered",
+      "answer": {
+        "text": "NEW. The contract is right and the design is wrong.",
+        "by": "api-designer",
+        "source": "import",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-003",
+      "round": 1,
+      "question": "The design returns shipment.carrier, the carrier's name. The contract has shipment.carrierCode. Which does the API return?",
+      "why": "Mapping codes to names needs a list that nobody owns yet.",
+      "recommended": "carrierCode",
+      "answerer": "ba",
+      "blocking": false,
+      "stakes": "medium",
+      "refs": {
+        "chunks": [
+          "final-api-mapping",
+          "carrier-gateway-shipment"
+        ],
+        "findings": [
+          {{FJ:C3}}
+        ]
+      },
+      "status": "answered",
+      "answer": {
+        "text": "carrierCode. Showing the name is the clients' job.",
+        "by": "ba",
+        "source": "import",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-004",
+      "round": 1,
+      "question": "payment.amount is money, and the contract types it as a number with format double. Should it be a decimal string or an integer of minor units?",
+      "why": "A binary floating-point number cannot hold decimal amounts exactly.",
+      "recommended": "Keep the number for now and ask the API designers to change it",
+      "answerer": "api-designer",
+      "blocking": false,
+      "stakes": "high",
+      "refs": {
+        "chunks": [
+          "payment-service-payment-summary",
+          "final-api-mapping"
+        ],
+        "findings": [
+          {{FJ:C4}}
+        ]
+      },
+      "status": "assumption",
+      "statusNote": "Built on the recommended answer while the API designers decide.",
+      "answer": {
+        "text": "Keep the number for now. Ask the API designers to change it.",
+        "by": "developer",
+        "source": "developer, in chat",
+        "at": "{{now}}",
+        "vsAssumption": null
+      }
+    },
+    {
+      "id": "GQ-005",
+      "round": 1,
+      "question": "customerReference is mandatory in the design and optional in the contract. Is it always in the response?",
+      "why": "A client may rely on the field being there.",
+      "recommended": "Yes, required in the contract",
+      "answerer": "api-designer",
+      "blocking": true,
+      "stakes": "high",
+      "refs": {
+        "chunks": [
+          "final-api-mapping",
+          "oms-order-header"
+        ],
+        "findings": [
+          {{FJ:C5}}
+        ]
+      },
+      "status": "answered",
+      "answer": {
+        "text": "Yes. The contract will make it required.",
+        "by": "api-designer",
+        "source": "import",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-006",
+      "round": 1,
+      "question": "If the Carrier Gateway is down, does the API return the order without the shipment, or an error?",
+      "why": "FR-06 says the order is returned. The response shape of the missing part is not given.",
+      "recommended": "200 with the order and no shipment object",
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "refs": {
+        "chunks": [
+          "api-flow",
+          "high-level-functional-requirements"
+        ],
+        "findings": []
+      },
+      "status": "answered",
+      "answer": {
+        "text": "200 with the order and no shipment object.",
+        "by": "developer",
+        "source": "developer, in chat",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-007",
+      "round": 1,
+      "question": "Table 5.2 has no row for OMS status S with a carrier status of EXCEPTION or RETURNED. What does the API return?",
+      "why": "The status would otherwise be undefined for a shipment in trouble.",
+      "recommended": "SHIPPED",
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "low",
+      "refs": {
+        "chunks": [
+          "status-derivation"
+        ],
+        "findings": []
+      },
+      "status": "answered",
+      "answer": {
+        "text": "SHIPPED.",
+        "by": "developer",
+        "source": "developer, in chat",
+        "at": "{{now}}",
+        "vsAssumption": "as-assumed"
+      }
+    },
+    {
+      "id": "GQ-008",
+      "round": 1,
+      "question": "Which timeouts and how many retries apply to the three back-end calls?",
+      "why": "Section 7 says they are to be agreed with the integration owners.",
+      "recommended": "2 seconds for OMS and Payment, 1 second for the carrier, no retries",
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "refs": {
+        "chunks": [
+          "non-functional-requirements"
+        ],
+        "findings": []
+      },
+      "status": "assumption",
+      "statusNote": "Built on the recommended answer.",
+      "answer": {
+        "text": "2 seconds for OMS and Payment, 1 second for the carrier, no retries.",
+        "by": "developer",
+        "source": "developer, in chat",
+        "at": "{{now}}",
+        "vsAssumption": null
+      }
+    },
+    {
+      "id": "GQ-009",
+      "round": 1,
+      "question": "Does the response carry the order lines?",
+      "why": "The open points ask, and neither the design's mapping nor the contract has them.",
+      "recommended": "No",
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "low",
+      "refs": {
+        "chunks": [
+          "open-points"
+        ],
+        "findings": []
+      },
+      "status": "deferred",
+      "statusNote": "Left out on purpose."
+    },
+    {
+      "id": "GQ-010",
+      "round": 1,
+      "question": "How is the 500 ms at the 95th percentile checked?",
+      "why": "FR-08 is a Should and a unit test cannot show it.",
+      "recommended": "At the release's performance test, not in this build",
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "low",
+      "refs": {
+        "chunks": [
+          "high-level-functional-requirements",
+          "non-functional-requirements"
+        ],
+        "findings": []
+      },
+      "status": "deferred",
+      "statusNote": "Left out on purpose."
+    }
+  ]
+}

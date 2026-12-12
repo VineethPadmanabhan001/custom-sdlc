@@ -1,0 +1,3 @@
+# The sample team kit of the build eval: one release tag, no overrides.
+branches:
+  prefix: aisdlc
