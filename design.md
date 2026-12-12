@@ -39,7 +39,7 @@ Developer VDI (persistent, managed image)
 ```
 
 - **DD-1. Work in Markdown, control in Java.** Skills, agents and instructions say *what to do*. The jar decides *where we are, what is next, whether a check passed and whether to escalate*. It also records facts itself rather than taking the agent's word for them.
-- **DD-2. One jar, two ways in.** The CLI reaches the jar through the `aisdlc` command, from skills and hooks. The UI uses the same jar as a Java library. State, checks and escalation have one implementation.
+- **DD-2. One jar, two ways in.** The CLI reaches the jar through the `aisdlc` command, from skills and hooks. The UI uses the same jar as a Java library. State, checks, escalation and the stage loops (DD-19) have one implementation.
 - **DD-3. Agents write, the main session asks.**
   - **What runs where:**
     - The agents that do the thinking (griller, planner, builder, reviewer) run as **subagents** on their own models. They write their results to files through the jar.
@@ -153,7 +153,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - Review pages and the Q&A screen write to files. They do not wait inside an agent's call (Plannotator moved away from blocking for the same reason; see `analysis/plannotator.md`).
 - **Revising after review:**
   - Review comments go to `reviews/<artefact>.md`.
-  - The `clarify` and `plan` skills start by reading the open comments on their own artefact and revising it.
+  - When the stage that produced an artefact runs again, `step` first returns an `agent` answer to revise it, and the brief carries the open comments.
   - The UI's **Send back** button re-runs that stage. In the CLI, the developer runs the stage's skill again.
 
 **DD-8. Exit checks warn by default.**
@@ -511,7 +511,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | 1 | Does the Copilot Java SDK start on the VDI?<br>• With the engine JAR fetched from the Maven mirror: does the mirror serve it, and does application control allow the files unpacked in `~/.copilot/runtime-cache` (Q-019)?<br>• With an unpacked engine folder and `COPILOT_CLI_PATH` (the `installed` option)?<br>• Does it reuse the CLI's sign-in?<br>• Does it work through the corporate proxy and custom CA (Q-018)? | The UI depends on it | `ui.runtime.source: installed`; spawned mode; settle the sign-in |
 | 2 | Do CLI 1.0.96 and the SDK's `listModels` accept `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-5.5`? (These IDs come from the 1.0.125 help.) | Every agent file names a model | Use the IDs 1.0.96 lists |
 | 3 | Does the CLI honour a plugin agent's `model`?<br>• (a) when a skill hands work to it as a subagent, and with what wording;<br>• (b) when the agent is selected with `--agent`.<br>Extend `evals/cli-model-probe/` to cover both | Model per stage and automatic escalation in the CLI (DD-3, DD-4) | `/model` fallback: the skill asks the developer to switch before the stage and back after (D-045) |
-| 4 | Does `include-custom-instructions` (exact spelling) give a subagent all three levels? Test: the subagent echoes a marker line from each level, in CLI 1.0.96 and in the SDK | Builder and reviewer follow the standards | The skill passes the instruction file paths in its hand-off, and the agent reads them |
+| 4 | Does `include-custom-instructions` (exact spelling) give a subagent all three levels? Test: the subagent echoes a marker line from each level, in CLI 1.0.96 and in the SDK | Builder and reviewer follow the standards | The jar's brief lists the instruction file paths, and the agent reads them |
 | 5 | Plugin install from a local path:<br>• Do names appear as `/aisdlc:<skill>` and `aisdlc:<agent>`?<br>• Does install copy the folder or link to it? | Distribution and how `update` works | Directory settings plus a user hook file; `update` re-registers |
 | 6 | Do `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` and the directory lists in repo `.github/copilot/settings.json` work on 1.0.96? | Loading the team level | Copy team instructions into `~/.copilot/instructions/` at setup |
 | 7 | Hooks on 1.0.96:<br>• Does the `powershell` field run under Windows PowerShell 5.1, given the image's execution policy and Constrained Language mode?<br>• Does `sessionStart` (and `subagentStart`) `additionalContext` work?<br>• Does `preToolUse` deny work, and does `ask` still prompt under "allow all"?<br>• Does `exec` + `args` exist?<br>• How long does a JVM start take? | State injection, guards, human-only commands | **Guards:** move to Java through `exec`, or have the `powershell` field call `java`<br>**Human-only commands:** deny, and the developer runs them in a terminal<br>**Without hooks:** rely on skill wording plus detection by `check state` |
