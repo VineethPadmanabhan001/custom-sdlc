@@ -973,8 +973,8 @@ The reviewer judged draft v3 "ready to approve", with five minor points left. Al
 | N-20 | An abandoned step leaves its work in the tree | `--abandon` saves and restores the tree without counting a failure; `--adopt` keeps the work and checks it. Guard refusals name `--abandon` (DD-19) |
 | N-21 | "Blocking" questions read against the never-wait rule | A blocking question can be carried as an assumption, recorded as an override and listed first in each PR (DD-11, stage 4) |
 | N-22 | In `report` mode nobody fixes a violation | The builder's brief lists the violations; it gets one uncounted attempt to fix them (DD-22) |
-| N-24 | `--adopt` missing from the command table and DD-5 (text only) | Added to section 4.5's State row and to DD-5's human-only list |
 | N-23 | Text fixes | Line break in DD-22; `--token` in the driver; "driver runs" in DD-23 and DD-24; no team hook files in section 4.4 and section 7; the UI's start command in DD-17; section 11 in order; `fix` refreshes the audit report (DD-10) |
+| N-24 | `--adopt` missing from the command table and DD-5 (text only) | Added to section 4.5's State row and to DD-5's human-only list |
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 
