@@ -42,7 +42,12 @@ The contract is the OpenAPI file pinned for the service. The findings list the d
    - Does any rule say one thing in one place and another elsewhere?
 4. Check the design against the contract, starting from the findings. Each open finding is a possible question. Look also for what the findings cannot see: a rule in prose that the contract does not carry, an error response the design describes but the contract lacks, a mandatory field the source may not supply.
 5. Look for what is missing, not only what is wrong: open points left in the document, security and consumers, limits, retries, time zones and formats, who owns each downstream system.
-6. Ask one question for each real issue. Do not merge two issues into one question. Do not split one issue into several.
+6. Then make four passes, one item at a time. A skim misses what these find.
+   - **Every field, end to end.** Take each field of each integration table and of the request, in turn. Where does it go in the final table? If nowhere, is it dropped on purpose and does the design say so? Follow its format from source to output: for any date, time or timestamp, are the zone or offset, the format and the precision stated on both sides? For any amount, the unit, currency, scale and rounding?
+   - **Every code, by meaning.** For each mapping of codes or statuses, take each input value in turn. Is it covered? Then: does its meaning really match the value it maps to, or does the mapping skip a check that another source could give? A code whose name differs from its target's meaning is worth a question.
+   - **Every failure, as the client sees it.** For each downstream call: what happens when it fails, times out or returns nothing? If the API still answers, how does the client know the answer is partial or stale? For a call that changes something, what happens when a later step fails after it succeeded, and when the same request comes twice?
+   - **Every must-have, where it happens.** For each requirement marked mandatory (Must, shall, required), find the flow step that does it. Can that step fail silently, be skipped on a branch, or run after the response so its failure goes unseen?
+7. Ask one question for each real issue. Do not merge two issues into one question. Do not split one issue into several.
 
 ## Avoiding false alarms
 
