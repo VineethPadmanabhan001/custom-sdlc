@@ -13,6 +13,7 @@ import picocli.CommandLine.Command;
 
 /** Entry point of {@code aisdlc.jar}. */
 @Command(name = "aisdlc", mixinStandardHelpOptions = true, versionProvider = Main.Version.class,
+        scope = CommandLine.ScopeType.INHERIT, // every subcommand gets --help and --version
         description = "Spec-driven development lifecycle tool.")
 public final class Main implements Runnable {
 
@@ -25,11 +26,20 @@ public final class Main implements Runnable {
      */
     static List<Object> commands() {
         return List.of(
-                new ConfigCommand()
-                // WP2: IngestCommand, ContractCommand
-                // WP3: QuestionsCommand
-                // WP4: GuardCommand
-                // WP5: StepCommand, StartCommand, StatusCommand, StateCommand, ...
+                new ConfigCommand(),
+                // stage 1: the ingest module's command, followed by marking stale items after a re-ingest
+                new aisdlc.engine.cli.IngestCommand(),
+                new aisdlc.contract.cli.ContractCommand(),
+                new aisdlc.questions.cli.QuestionsCommand(),
+                new aisdlc.guard.cli.GuardCommand(),
+                new aisdlc.engine.cli.CheckCommand(),
+                new aisdlc.engine.cli.StartCommand(),
+                new aisdlc.engine.cli.StepCommand(),
+                new aisdlc.engine.cli.StatusCommand(),
+                new aisdlc.engine.cli.StateCommand(),
+                new aisdlc.engine.cli.ModeCommand(),
+                new aisdlc.engine.cli.CloseCommand(),
+                new aisdlc.engine.cli.PluginCommand()
         );
     }
 

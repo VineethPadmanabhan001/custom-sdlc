@@ -1,0 +1,165 @@
+package aisdlc.engine;
+
+import aisdlc.contract.ContractCheck;
+import aisdlc.contract.ContractPin;
+import aisdlc.core.Clock;
+import aisdlc.core.Config;
+import aisdlc.core.FeatureState;
+import aisdlc.core.Git;
+import aisdlc.core.Json;
+import aisdlc.core.Locations;
+import aisdlc.core.TextFiles;
+import aisdlc.ingest.IngestService;
+import aisdlc.questions.NewQuestion;
+import aisdlc.questions.Question;
+import aisdlc.questions.QuestionService;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+/** A temp git repo, the real platform home, a manual clock and the engine, for the engine's tests. */
+final class TestEnv {
+
+    static final String FEATURE = "order-status";
+
+    final Path root;
+    final Path outside;
+    final Path platformHome;
+    final Path jar;
+    final Clock.Manual manual;
+    final Clock clock;
+    final Engine engine;
+    final StepEngine steps;
+    final Lifecycle lifecycle;
+    final Git git;
+
+    TestEnv(Path tmp) throws IOException {
+        this(tmp, false);
+    }
+
+    /** With {@code realClock} the engine uses the system clock (for tests that call commands which do). */
+    TestEnv(Path tmp, boolean realClock) throws IOException {
+        this.manual = realClock ? null : Clock.manual(Instant.parse("2026-12-13T10:00:00Z"));
+        this.clock = realClock ? Clock.system() : manual;
+        this.root = tmp.resolve("repo");
+        this.outside = tmp.resolve("outside");
+        Files.createDirectories(outside);
+        this.platformHome = Path.of(System.getProperty("basedir", ".")).resolve("../platform").toAbsolutePath().normalize();
+        if (!Files.isRegularFile(platformHome.resolve("platform.yaml"))) {
+            throw new IllegalStateException("platform home not found at " + platformHome);
+        }
+        this.jar = tmp.resolve("bin").resolve("aisdlc.jar");
+        Files.createDirectories(jar.getParent());
+        Files.writeString(jar, "not a real jar");
+        this.git = Git.init(root);
+        TextFiles.write(root.resolve("README.md"), "# repo\n");
+        git.add("README.md");
+        git.commit("initial");
+        this.engine = new Engine(root, Locations.of(platformHome, null), clock, jar);
+        this.steps = new StepEngine(engine);
+        this.lifecycle = new Lifecycle(engine);
+    }
+
+    Engine engineWithTeam(Path team) {
+        return new Engine(root, Locations.of(platformHome, team), clock, jar);
+    }
+
+    // ---- setup helpers ----
+
+    void start(String mode) {
+        new StartService(engine).start(FEATURE, mode);
+    }
+
+    void start() {
+        start("full");
+    }
+
+    /** Writes the repo config and commits it, so the tree stays clean. */
+    void config(String yaml) {
+        TextFiles.write(root.resolve(".aisdlc/config.yaml"), yaml);
+        git.add(".aisdlc/config.yaml");
+        git.commit("config");
+    }
+
+    Path resource(String name) throws IOException {
+        Path target = outside.resolve(name);
+        try (InputStream in = TestEnv.class.getResourceAsStream("/" + name)) {
+            Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        return target;
+    }
+
+    void ingest() throws IOException {
+        new IngestService(root, clock).ingest(resource("order-status-api-design.docx"), FEATURE);
+    }
+
+    void ingest(Path docx) {
+        new IngestService(root, clock).ingest(docx, FEATURE);
+    }
+
+    void pin() throws IOException {
+        new ContractPin(root, clock).pin(resource("orders-api.yaml"), null, FEATURE);
+    }
+
+    void checkContract() {
+        new ContractCheck(root, clock).run(FEATURE);
+    }
+
+    /** Start, ingest, pin and check the contract: ready for stage 4 (the stage is set to 4). */
+    void readyForGrill() throws IOException {
+        start();
+        ingest();
+        pin();
+        checkContract();
+        setStage(4);
+    }
+
+    void setStage(int stage) {
+        engine.store().update(FEATURE, s -> s.stage = stage);
+    }
+
+    FeatureState state() {
+        return engine.store().read(FEATURE);
+    }
+
+    void minutes(long m) {
+        manual.advance(Duration.ofMinutes(m));
+    }
+
+    QuestionService questions() {
+        return engine.questions(FEATURE);
+    }
+
+    static NewQuestion q(String text, String answerer, boolean blocking, String stakes) {
+        return new NewQuestion(text, "why " + text, "recommended " + text, answerer, blocking, stakes, null, null);
+    }
+
+    static NewQuestion q(String text, String answerer, boolean blocking, String stakes, String chunk) {
+        return new NewQuestion(text, "why " + text, "recommended " + text, answerer, blocking, stakes, List.of(chunk), null);
+    }
+
+    Question get(String id) {
+        return questions().get(id).orElseThrow();
+    }
+
+    JsonNode guardJson() {
+        return Json.readTree(root.resolve(".aisdlc/local/guard.json"));
+    }
+
+    Path featureDir() {
+        return root.resolve("docs/aisdlc").resolve(FEATURE);
+    }
+
+    Path briefFile(Answer a) {
+        return root.resolve(a.agent.brief);
+    }
+
+    String configString(String key) {
+        return Config.load(root, engine.locations()).getString(key);
+    }
+}

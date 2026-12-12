@@ -19,5 +19,6 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

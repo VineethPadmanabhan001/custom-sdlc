@@ -23,6 +23,16 @@ class LocationsTest {
     }
 
     @Test
+    void aSystemPropertyOfTheSameNameWinsOverTheEnvironment() {
+        System.setProperty("AISDLC_TEAM_DIR", tmp.resolve("team-from-property").toString());
+        try {
+            assertThat(Locations.fromEnvironment().teamDir()).isEqualTo(tmp.resolve("team-from-property").toAbsolutePath().normalize());
+        } finally {
+            System.clearProperty("AISDLC_TEAM_DIR");
+        }
+    }
+
+    @Test
     void teamKitIsOptionalAndBlankValuesCountAsUnset() {
         Locations l = Locations.from(n -> "AISDLC_TEAM_DIR".equals(n) ? "  " : null);
         assertThat(l.teamDir()).isNull();

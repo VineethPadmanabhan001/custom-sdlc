@@ -1,0 +1,89 @@
+# Stand-in for the OpenAPI file held in the API contracts repository (a separate ADO project).
+# Sample only. Read-only for the workflow, as decided in D-024.
+openapi: 3.0.3
+info:
+  title: Order Status API
+  version: 1.2.0
+servers:
+  - url: https://api.example.internal
+security:
+  - oauth2: [orders.read]
+paths:
+  /v1/orders/{orderNumber}/status:
+    get:
+      operationId: getOrderStatus
+      summary: Consolidated status of one order
+      parameters:
+        - name: orderNumber
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 12
+      responses:
+        "200":
+          description: Order found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderStatus"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Token lacks the orders.read scope
+        "404":
+          description: Order not found
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: https://login.example.internal/oauth2/token
+          scopes:
+            orders.read: Read order status
+            orders.payment.read: Read payment details
+  schemas:
+    OrderStatus:
+      type: object
+      required: [orderNumber, status, createdAt]
+      properties:
+        orderNumber:
+          type: string
+        customerReference:
+          type: string
+        status:
+          type: string
+          enum: [NEW, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+        createdAt:
+          type: string
+          format: date-time
+        shipment:
+          $ref: "#/components/schemas/Shipment"
+        payment:
+          $ref: "#/components/schemas/Payment"
+    Shipment:
+      type: object
+      properties:
+        trackingNumber:
+          type: string
+        carrierCode:
+          type: string
+        estimatedDelivery:
+          type: string
+          format: date
+        lastLocation:
+          type: string
+    Payment:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [AUTHORISED, CAPTURED, REFUNDED, FAILED]
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3

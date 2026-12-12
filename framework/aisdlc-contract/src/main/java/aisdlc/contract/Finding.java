@@ -16,6 +16,8 @@ public class Finding {
 
     public static final String OPEN = "open";
     public static final String RESOLVED = "resolved";
+    /** Set by the step engine when the design chunk the finding points to changed or was removed in a re-ingest; the contract check does not touch it. */
+    public static final String STALE = "stale";
 
     public static final String MISSING_IN_CONTRACT = "missing-in-contract";
     public static final String MISSING_IN_DESIGN = "missing-in-design";

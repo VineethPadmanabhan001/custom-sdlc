@@ -82,7 +82,7 @@ public class FindingsFile {
     }
 
     /** The human-readable form, {@code findings.md}. */
-    String toMarkdown(String operation) {
+    public String toMarkdown(String operation) {
         StringBuilder sb = new StringBuilder();
         sb.append("# Contract findings\n\n");
         sb.append("Contract: ").append(contract.name).append(" (sha256 ").append(contract.sha256, 0, Math.min(12, contract.sha256.length()))
@@ -115,7 +115,7 @@ public class FindingsFile {
         return sb.toString();
     }
 
-    void write(Path json, Path md, String operation) {
+    public void write(Path json, Path md, String operation) {
         Json.write(json, this);
         TextFiles.write(md, toMarkdown(operation));
     }

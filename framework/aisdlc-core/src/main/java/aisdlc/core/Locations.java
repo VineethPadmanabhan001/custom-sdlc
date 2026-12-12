@@ -18,8 +18,12 @@ public record Locations(Path platformHome, Path teamDir) {
     public static final String ENV_HOME = "AISDLC_HOME";
     public static final String ENV_TEAM = "AISDLC_TEAM_DIR";
 
+    /** From the environment; a system property of the same name wins (the jar can be started with -DAISDLC_HOME=..., and tests use it). */
     public static Locations fromEnvironment() {
-        return from(System::getenv);
+        return from(name -> {
+            String p = System.getProperty(name);
+            return p != null && !p.isBlank() ? p : System.getenv(name);
+        });
     }
 
     /** Resolves from an environment lookup (tests pass their own). */
