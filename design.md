@@ -65,11 +65,11 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, answer, source, status | Every finding and question is answered, accepted as an assumption, or deferred |
 | 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner |
 | 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
-| 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR (the stub records it) | PR record exists |
+| 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR opened by the developer in ADO from the jar's prepared link and text, then recorded (DD-18) | PR number recorded |
 | 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). `aisdlc task done` ticks each task in `plan.md` and commits it, after a green `precheck` on the same tree (DD-4) | Every task in the phase is done |
 | 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
-| 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it (retargeted with `aisdlc pr retarget` after a merge) | PR record exists |
-| 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed): timestamps, attempts, escalations, overrides, counts of findings and questions, and a requirement-to-test map for QA (D-039, D-041) | Every phase has a PR |
+| 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it, opened by the developer in ADO and recorded; retargeted by hand after a merge (DD-10, DD-18) | PR number recorded |
+| 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed):<br>• timestamps, attempts, escalations and overrides;<br>• counts of findings and questions;<br>• lead time split into agent work, hand PR steps, and waiting for review and merge;<br>• PR outcomes and human rework, for the "accepted output" measure;<br>• a requirement-to-test map for QA.<br>(D-039, D-041) | Every phase has a PR |
 
 **Human approval.** With gates off, humans approve only by merging PRs in ADO under the enterprise branch policy (D-035). Agents never merge (D-036).
 
@@ -102,7 +102,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **Escalation in the CLI:** the `build` skill hands the next attempt to the Opus agent. If the spike shows the CLI ignores an agent's `model`, the skill asks the developer to switch with `/model claude-opus-5.5` and to switch back afterwards (D-045). The same fallback covers each stage's starting model.
 
 **DD-5. Human-only commands.**
-- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, and the approval setting in the ADO stub.
+- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, the approval setting in the ADO stub, and, in the pilot, `pr record` and `pr merged` (DD-18).
 - **In the UI** they are buttons. The UI's permission handler refuses them when an agent tries to run them.
 - **In the CLI** the `guard-shell` hook answers `ask` for them, so the developer approves each one at the prompt.
 - **CLI fallback:** if `ask` does not prompt under "allow all" on 1.0.96 (spike), the hook denies the command, and the developer runs it in a terminal.
@@ -168,8 +168,24 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 - **Stacking:** p1 branches from the plan branch, and each later phase from the one before it (D-027). Each PR targets the branch below it.
 - **`aisdlc restack`:** rebases the chain after a fix lower down. It force-pushes with lease, and only the feature's own branches.
 - **`aisdlc restack --onto <target>`:** handles a merged PR below, squash merges included.
-- **`aisdlc pr retarget`:** points the next PR at its new base.
+- **`aisdlc pr retarget`:** points the next PR at its new base. In the pilot it prints the step for the developer (DD-18).
 - **Who runs them:** the developer, when a human review asks for changes lower in the stack. The skills do not run them automatically.
+
+**DD-18. In the pilot, developers open PRs by hand** (the user's decision, R-2). The ADO adapter stays a stub for the pilot; the real integration comes after it (section 8). The stub does everything git can do, using the developer's existing git sign-in to `dev.azure.com`, and hands the developer the rest, step by step:
+
+| Step | What the jar does | What the developer does in ADO |
+|---|---|---|
+| **Open a PR** (`aisdlc pr open`) | • Pushes the branch.<br>• Writes the PR title and description to `.aisdlc/local/pr-<branch>.md`: what the PR covers, the assumptions it relies on, disabled contract tests, and the AI-assisted note.<br>• Prints a link to ADO's "create pull request" page with the source and target branches filled in. The link is built from the repo's remote URL | 1. Open the link.<br>2. Paste the title and description.<br>3. Create the PR.<br>4. Record its number: `aisdlc pr record <number>` |
+| **Retarget** after the PR below merges | `aisdlc restack --onto <target>` rebases and force-pushes the feature's own branches with lease. It then prints which PR to retarget, and to which branch | 1. In that PR, change the target branch.<br>2. Run `aisdlc pr record <number> --retargeted` |
+| **Merge** | Nothing: agents never merge (D-036).<br>`aisdlc pr status` fetches and looks on the target branch for ADO's default merge message ("Merged PR <id>:"). That gives the merge and its time | Merge under the branch policy. If the merge is not detected, for example because of a custom message, record it: `aisdlc pr merged <number>` |
+| **Outcome**, for the "accepted output" measure | Counts the commits added after the PR opened that lack the AI trailer (human rework), and the lines they changed | At merge, record the reviewers' verdict: `aisdlc pr merged <number> --outcome as-is\|minor\|major\|abandoned` |
+
+- `pr record` and `pr merged` are human-only (DD-5).
+- In the UI, a PR panel offers the same steps: an **Open in ADO** link, copy buttons for the title and description, and fields for the PR number and the outcome. The VDI's browser can reach `dev.azure.com` (D-015).
+- **Lead time includes this hand work.**
+  - For each PR, the report splits the time into three parts: agent work, the hand steps (from the jar preparing a PR to the developer recording it, plus retargeting), and waiting for review and merge.
+  - Once the real ADO integration does the hand steps, pilot lead times will overstate what the framework costs. Past work, which the baselines come from (Q-036), had hand-made PRs too.
+- **After the pilot,** the in-house tool plugs in behind the same commands. `pr record` and `pr merged` then fill themselves in, and the recorded data keeps the same shape, so measures stay comparable.
 
 **DD-11. Build from the clarifications; never wait for the spec to be updated** (the user's rule, 2026-12-12).
 - **The clarifications record is the working spec.** When a designer, BA or API designer answers a question, the developer builds from that answer at once. Updating the Confluence design or the contract is the owner's job, done in their own time, and the workflow never waits for it.
@@ -283,7 +299,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
 | State | `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
 | Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only in the build stage with a task open; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
-| Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`. The PR commands use the **ADO adapter, a stub for now** (D-033); the in-house Picocli tool plugs in behind the same interface. **There is no merge, approve, complete or deploy command** (D-036) |
+| Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`; `pr record`, `pr merged` (human-only). The PR commands use the **ADO adapter, a stub for the pilot** (D-033): it pushes with git and prepares each ADO step for the developer (DD-18). The in-house Picocli tool plugs in behind the same interface after the pilot. **There is no merge, approve, complete or deploy command** (D-036) |
 | Hooks | `hook context`, `hook stop` |
 | Config | `config get <key>` (merged: domain over team over platform) |
 
@@ -408,6 +424,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
   - feature timeline with **Next** and override badges;
   - **live run panel**: the SDK streams the agent's messages, tool calls and current task as server-sent events, so there is never a blank screen;
   - grilling Q&A with export and import;
+  - PR panel: **Open in ADO** link, copy buttons, PR number and outcome (DD-18);
   - review pages for `clarifications.md` and `plan.md`, with block comments and **Send back**;
   - progress (phases and tasks);
   - usage: model and tokens per stage, from SDK events if the spike confirms they carry them, otherwise from the session-end metrics (D-044).
@@ -427,10 +444,10 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 |---|---|---|---|
 | **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
 | **Slice 1a: understand the design** | 2–5 | **Jar core:** state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub, restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
+| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
 | **Slice 1c: the UI** | 10–14 | **First:** timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
-| **Pilot** | after week 14 | 1–2 real features with the pilot team | Measures recorded against the baselines (D-041, Q-036) |
-| **After the pilot** | — | Real ADO integration (the user's tool), gates and the write guard, Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
+| **Pilot** | after week 14 | 1–2 real features with the pilot team, on the ADO stub: developers open, retarget and record PRs by hand from the jar's prepared steps (DD-18) | Measures recorded against the baselines (D-041, Q-036). Lead time includes the hand PR steps, reported separately |
+| **After the pilot** | — | Real ADO integration (the user's tool) replaces the hand PR steps behind the same commands; gates and the write guard; Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
 
 The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks with slices in order. It matches synthesis's "2–3 months" for Shape C. If a second developer joins, slice 1c can start after 1a, because the UI's first screens need only the jar's state and the design stages.
 
@@ -449,6 +466,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | 9 | The SDK, given the same folders:<br>• Does it load the same plugin, skill, agent and instruction folders, and behave the same on a test skill?<br>• Do its events carry the model and tokens per session?<br>• Does a cold resume need its options supplied again? | One definition (D-001); usage view; resume | Pass explicit folders; take usage from session-end metrics; supply the options again on resume |
 | 10 | Does Apache POI read the sample `.docx`, and a real Confluence export when one is available (Q-024)? | Ingest | Add the Word re-save path (`--via-word`) |
 | 11 | On 1.0.96, do repo hooks run in `-p` mode when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set? | Whether CLI evals cover hooks | CLI evals cover skills only; hooks are tested in the SDK and by hand |
+| 12 | The hand PR steps against the real ADO, in a test repo:<br>• Does git push work with the developer's existing sign-in?<br>• Does the prefilled "create pull request" link open with both branches set?<br>• Do the pilot repos keep ADO's default merge message ("Merged PR <id>:")? | DD-18 and the lead-time and accepted-output measures | The developer picks the branches in ADO's form, and records merges with `pr merged` |
 
 ## 10. Design decisions in this document
 
@@ -471,6 +489,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-15 | The hard limits rest on six layers: no command, the adapter holds the PAT, guards, no agent push, branch policy, network |
 | DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off; the Copilot engine fetched unchanged from the Maven mirror (or installed by the image), never bundled |
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
+| DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
 
 ## 11. What needs your decision
 
@@ -521,3 +540,4 @@ Comments are numbered R-1, R-2 and so on, in the order the user gave them.
 | # | Comment | Handling |
 |---|---|---|
 | R-1 | "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and `task done` changes the tree its precheck hashed." | **Accepted** (DD-4). The same flaw also hit the reviewer, which ran `precheck` as proof, and repeated prechecks on an unchanged tree. Changes:<br>• `aisdlc test`, including the `--expect-fail` red step, is never counted; only `precheck` counts, once per attempt, in the build stage with a task open.<br>• An unchanged tree returns its earlier result without counting again.<br>• The tree hash leaves out `plan.md`.<br>• `task done` checks, ticks and commits in one step.<br>• `aisdlc commit` refuses code changes without a green precheck.<br>• The reviewer proves its findings with `aisdlc test`.<br>• Jar unit tests cover each case. |
+| R-2 | "The pilot runs on the ADO stub. Section 8 puts real ADO integration after the pilot, so pilot developers would open and retarget every stacked PR by hand, and two of the four success measures depend on real PRs. Keep the stub for the pilot and accept PRs opened by hand. Then the design should give developers the manual steps and note that lead time includes hand work." | **Accepted as decided** (DD-18).<br>• The stub pushes with git and prepares each step: a prefilled ADO link, plus the title and description.<br>• Developers open, retarget and record PRs (`pr record`, `pr merged`, both human-only); the UI has a PR panel.<br>• Merges are detected from ADO's default merge message where possible.<br>• Lead time includes the hand steps, reported as a separate part.<br>• "Accepted output" uses the recorded PR outcome plus human rework commits.<br>• Spike item 12 checks the steps against real ADO. |

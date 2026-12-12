@@ -295,3 +295,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - The tree hash leaves out `plan.md`.
   - `task done` checks, ticks and commits in one step.
   - → design.md DD-4, section 13.
+- **R-2 (the user's decision):** keep the ADO stub for the pilot and accept PRs opened by hand. The design gives developers the manual steps and notes that lead time includes hand work. Accepted.
+  - The jar pushes with git and prepares each step.
+  - Developers open, retarget and record PRs (`pr record`, `pr merged`).
+  - The report splits lead time into agent work, hand PR steps, and waiting for review and merge.
+  - "Accepted output" uses the recorded outcome plus human rework commits.
+  - → design.md DD-18, spike item 12.
