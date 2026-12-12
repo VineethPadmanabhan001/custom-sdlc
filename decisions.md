@@ -73,8 +73,8 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-044 | 2026-12-12 | The UI adds, beyond the CLI: stage advance by click, review pages with comments back to the agent, a grilling Q&A screen with export, a progress view with resume, a usage view (model and AI credits), and live progress while a task runs, never a blank screen. | The user's list. | Round 8 |
 | D-046 | 2026-12-12 | Framework shape **C: skills plus a Java state tool**. Skills, agents and instructions (Markdown) do the work and are the single definition for both front ends. One Java jar (`aisdlc`, Picocli) holds deterministic control: ingest, design and contract checks, task state, failure counting and escalation, pre-PR checks, ADO (stub), commit trailer. Hooks tie the jar into CLI sessions. The Spring MVC UI uses the same jar as a library together with the Copilot Java SDK. | Code where guarantees are needed; keeps the interactive Copilot CLI; works at CLI 1.0.96; grows from skills first (synthesis.md section 4). | Phase 3 choice |
 | D-045 | 2026-12-12 | Model routing is done per custom agent: each step's agent names its model (Sonnet default; Opus for spec and plan; Haiku where a script or test checks the output), with an Opus twin used after two failed attempts. The CLI and UI share the agent files. The CLI behaviour is tested on the VDI first; if the CLI ignores the field, it prompts the developer to switch with `/model`, while the UI switches automatically. | One definition for both front ends; the SDK supports it (source-checked); the CLI documents it. | Round 9 |
-| D-047 | 2026-12-12 | Agents may read documentation from safe sites (Java, Microsoft, AWS, Redis and similar). The list of sites is owned at the platform level, and the framework enforces it itself. Every other destination stays closed, and there is no web search. Amends D-010 and D-015: "no internet traffic" becomes "no traffic beyond Copilot, ADO, the Maven mirror and the documentation allow list". | The user: "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." (review comment R-7). | Phase 4 review |
-| D-048 | 2026-12-12 | The hard limits (D-002 never merge or deploy; D-015/D-047 egress) bind the framework's own agents. A developer's own use of normal Copilot, inside or outside a workflow repo, stays under the enterprise's Copilot and branch policies, which the framework does not change. | Adoption: developers use the framework for some changes and normal Copilot for others (review comment R-9). | Phase 4 review |
+| D-047 | 2026-12-12 | Agents may read documentation from safe sites (Java, Microsoft, AWS, Redis and similar). The list of sites is owned at the platform level, and the framework enforces it itself. Every other destination stays closed, and there is no web search. Amends D-010 and D-015: "no internet traffic" becomes "no traffic beyond Copilot, ADO, the Maven mirror and the documentation allow list". | The user: "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." (review comment R-4). | Phase 4 review |
+| D-048 | 2026-12-12 | The hard limits (D-002 never merge or deploy; D-015/D-047 egress) bind the framework's own agents. A developer's own use of normal Copilot, inside or outside a workflow repo, stays under the enterprise's Copilot and branch policies, which the framework does not change. | Adoption: developers use the framework for some changes and normal Copilot for others (review comment R-8). | Phase 4 review |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -292,19 +292,19 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - This replaces the proposed `follow-contract` default (item 4). → design.md DD-11, DD-12.
 
 ### Phase 4 user review (2026-12-12)
-- **R-1:** "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and task done changes the tree its precheck hashed." Accepted.
+- **R-6:** "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and task done changes the tree its precheck hashed." Accepted.
   - `aisdlc test` (including the `--expect-fail` red step and the reviewer's proof runs) is never counted.
   - Only `precheck` counts, once per attempt, in the build stage. An unchanged tree is not counted twice.
   - The tree hash leaves out `plan.md`.
   - `task done` checks, ticks and commits in one step.
   - → design.md DD-4, section 13.
-- **R-2 (the user's decision):** keep the ADO stub for the pilot and accept PRs opened by hand. The design gives developers the manual steps and notes that lead time includes hand work. Accepted.
+- **R-1 (the user's decision):** keep the ADO stub for the pilot and accept PRs opened by hand. The design gives developers the manual steps and notes that lead time includes hand work. Accepted.
   - The jar pushes with git and prepares each step.
   - Developers open, retarget and record PRs (`pr record`, `pr merged`).
   - The report splits lead time into agent work, hand PR steps, and waiting for review and merge.
   - "Accepted output" uses the recorded outcome plus human rework commits.
   - → design.md DD-18, spike item 12.
-- **R-3 (user):** move each stage's loop into the jar, so both front ends only carry out its answer. Accepted.
+- **R-2 (user):** move each stage's loop into the jar, so both front ends only carry out its answer. Accepted.
   - `aisdlc step` returns the single next step (`agent`, `ask`, `human`, `stop` or `done`) and does the mechanical steps itself.
   - Skills become one shared driver; agent files carry the know-how; the UI's stage runner uses the same engine.
   - → design.md DD-19, spike item 13.
@@ -312,13 +312,13 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Spike items 14 and 15 test this, with fallbacks: git hooks while an agent step is open; allow rules for the agents' working set; human-only commands run in a terminal.
   - Human-only commands are run only from the main session.
   - DD-15 notes the layers that hold without hooks.
-- **R-6 (user):** the locked plan file conflicts with three rules that need to change it (revise from comments, follow-up tasks, smaller tasks), and there was no rule for which branch late changes go on. Accepted with one refinement.
+- **R-3 (user):** the locked plan file conflicts with three rules that need to change it (revise from comments, follow-up tasks, smaller tasks), and there was no rule for which branch late changes go on. Accepted with one refinement.
   - A single revise run, opened by the jar for a recorded reason, covers add, split and revise.
   - The jar checks and logs each revision.
   - Edits outside a revise run stop the loop.
   - After the plan PR opens, changes are committed at the top of the stack, and phase PRs list the plan changes.
   - → design.md DD-20.
-- **R-7 (user):** the egress limit rested only on the network, which is not ours. D-010 says the proxy allows internet traffic. Accepted: DD-15 now has its own egress layers.
+- **R-4 (user):** the egress limit rested only on the network, which is not ours. D-010 says the proxy allows internet traffic. Accepted: DD-15 now has its own egress layers.
 - **The user added a requirement:** "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." → D-047 and DD-21.
   - `docs api` reads from the Maven mirror.
   - `docs web` reads from a platform-owned allow list, logged, with no search.
@@ -331,7 +331,7 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Still open: whether the security or network team approves the catalogue once. → design.md Appendix A, D-047.
 - **The user:** "You can keep ActiveMQ and Camel." `messaging` is now Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Only Confluent stays out. → design.md Appendix A.
 - **The user:** "We are able to access these links from our VDI, so security should be OK." The catalogue needs no separate security approval. Spike item 16 still checks the jar's own route through the proxy.
-- **R-8 (user):** contract tests had three gaps: who writes them, what disabling switches off, and what tests the agreed answer. Accepted (DD-22).
+- **R-7 (user):** contract tests had three gaps: who writes them, what disabling switches off, and what tests the agreed answer. Accepted (DD-22).
   - A validator checks every response against an **effective contract**: the pinned file plus a JSON Patch per declared deviation. Nothing is disabled.
   - Skipped and missing tests are found from the test reports.
   - Added by the lead: a contract coverage check (every operation and response code exercised).
@@ -339,7 +339,7 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **The user:** "Currently we do not have contract tests. Will there be huge overheads?" Q-038 is settled, and D-026 and `context.md` are corrected: contract tests are introduced by the framework, not current practice.
   - **Overhead, as assessed by the lead:** about one extra week of framework work in slice 1b; one dependency and one base class per service, added by the first plan task; seconds per build; no pipeline change.
   - **Timeline:** re-estimated at 15 weeks to the pilot.
-- **R-9 (user):** setup changed all of a developer's Copilot use: user-wide guards, instructions and default model. The user added: "We want to encourage adoption and provide ability to either use partially this framework for certain changes and normal Copilot for other cases." Accepted (DD-23, DD-24).
+- **R-8 (user):** setup changed all of a developer's Copilot use: user-wide guards, instructions and default model. The user added: "We want to encourage adoption and provide ability to either use partially this framework for certain changes and normal Copilot for other cases." Accepted (DD-23, DD-24).
   - User-wide, setup changes only the `/aisdlc` commands, auto-update and telemetry.
   - Instructions are inlined into agent briefs.
   - Guards are installed per repo, act only during agent steps, allow everything without `guard.json`, and keep their fixed rules in the scripts.
@@ -347,3 +347,36 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Modes: `full`, `understand`, `quick`. Stages can be skipped and tasks done by hand.
   - Spike items 4, 6, 7 and 8 revised.
 - **The user confirmed the line drawn in DD-23:** "Yes, that's fine." The hard limits bind the workflow's agents; normal Copilot use stays under enterprise policy. → D-048.
+
+### Phase 4, draft v3 (2026-12-12)
+- **The review files:** the user passed on a set of review files written outside this session:
+  - `design-review.md` (R-1 to R-27);
+  - `design-review-round2.md` (N-1 to N-8);
+  - `design-review-round3.md` (N-9 to N-18);
+  - `design-review-open.md`, the single list of open findings against commit `a87bee2`.
+- **IDs:** review comments now use those files' IDs. The log entries above, design.md section 13, and `context.md` were renumbered. Mapping from the earlier order-of-arrival numbers: R-1→R-6, R-2→R-1, R-3→R-2, R-5→R-5, R-6→R-3, R-7→R-4, R-8→R-7, R-9→R-8.
+- **Draft v3 handles every open finding.** The lead checked each against the design text before changing it. The main changes:
+  - **Step engine:**
+    - an attempt that changes nothing fails (N-1);
+    - agent steps start only on a clean tree and the expected branch (N-10);
+    - tokens, leases and abandoning (N-4, N-5, N-12);
+    - infrastructure failures are not counted (N-6);
+    - review fixes are counted, which keeps D-011 (N-7);
+    - retries start clean (R-19).
+  - **Contract:**
+    - `clarifications.md` and `deviations.yaml` are locked, and patches are limited to their deviation's locations and shown to the developer (N-9);
+    - one contract folder per service, and `quick` mode handles API changes (N-11);
+    - the contract-test setup is generated into services, so they carry no framework artefact (N-15, a lead decision pending the user's approval of the design).
+  - **PRs and measures:**
+    - a fix path for phase PR comments (N-2);
+    - an audit report with each PR, and measures from the local state (N-3);
+    - the life of a stack (R-10);
+    - trailers one per line (R-14).
+  - **Limits:**
+    - DD-15 now states plainly that "never merge" rests on no command plus the base branch's policy (R-13);
+    - guards apply to the main session during driver runs (N-13);
+    - `docs web` hardening (N-14);
+    - team kit rules (N-16);
+    - the UI's launch cookie (R-23);
+    - repo-local allow rules are the plan (R-15).
+  - **Grilling and evals:** answers kept verbatim (R-17); blocking and stakes fields (R-18); a held-out sample (R-12); chunk IDs from heading text (R-11).
