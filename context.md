@@ -18,7 +18,7 @@ The grilling's agreed picture in one page. The sections below hold the detail an
    - Open a plan PR, then one stacked PR per phase, with TDD where it makes sense.
    - The slice ends at PRs. Flux is out of scope. A fictional sample design stands in until a real one is available.
 3. **Where it runs.** A persistent, image-managed Windows VDI with Java 17+ (projects use Java 25), Word and Windows PowerShell 5.1. There is no PowerShell 7, no Azure CLI and no Node. Copilot CLI is 1.0.96. Outbound traffic: Copilot, ADO Services and the internal Maven mirror only; not github.com. The user's personal laptop is not representative.
-4. **Two front ends, one definition.** The CLI and a local Spring MVC UI on the Copilot Java SDK (`com.microsoft:copilot-sdk`) share the same skill and agent folders. The engine-version gap between them is accepted, and changes are tested in both. The UI adds:
+4. **Two front ends, one definition.** The CLI and a local Spring MVC UI on the Copilot Java SDK (`com.microsoft:copilot-sdk`) share the same skill and agent folders. The UI drives the installed CLI as its engine (D-053), so both run the same version; changes are still tested in both. The UI adds:
    - Click-to-advance between stages.
    - Review pages.
    - A grilling Q&A screen with export.
@@ -96,9 +96,9 @@ These apply to every design choice that follows.
 - Copilot CLI on the user's personal PC: version 1.0.96, installed manually. [confirmed, round 2] **Not** evidence for the VDI.
 - Copilot CLI on the VDI: **version 1.0.96**. [confirmed, 2026-12-12] Install route: [open, low priority]
 - By agent 9's reading of the changelog, 1.0.96 has what interactive use needs: skills, custom agents with `model`, `preToolUse` hooks, session resume. It lacks hooks in headless `-p` mode (1.0.100) and the JSON failure record for `-p` (1.0.110). [agent 9, changelog paraphrase; not re-checked]
-- The Copilot Java SDK carries its own runtime, built from a newer CLI release (the SDK repo pins 1.0.126-2). So the CLI (1.0.96) and the UI run different engine versions. [confirmed by the lead, `refs/copilot-sdk/nodejs/package.json:8`]
-- The current SDK (`com.microsoft:copilot-sdk`) never uses the installed Copilot CLI program. It talks to its own engine, which its docs call "a standalone component, separate from the Copilot CLI" (`refs/copilot-sdk/docs/setup/backend-services.md:9`). The engine must speak the SDK's protocol version, and the SDK refuses a mismatch (`CopilotClient.java:843-929`). The engine does reuse the sign-in the CLI stored with `copilot login` (`docs/setup/bundled-cli.md:215-217`), so developers sign in once. Only the older, archived Java SDK drove the installed CLI (CLI 1.0.55 or later on PATH). [confirmed by the lead from the SDK docs and source, 2026-12-12; to confirm on the VDI in the spike]
-- **The version gap is accepted.** Instead of pinning both to one version, every skill and agent change is tested in both the CLI and the UI. [confirmed, round 6]
+- The Copilot Java SDK can carry its own runtime, built from a newer CLI release (the SDK repo pins 1.0.126-2). The UI does not use it by default (D-053), so the CLI (1.0.96) and the UI run the same engine. [confirmed by the lead, `refs/copilot-sdk/nodejs/package.json:8`; D-053 on 2026-12-13]
+- The current SDK (`com.microsoft:copilot-sdk`) uses its own engine by default, but it can start any runtime at a given path, the installed CLI included (`RuntimeConnection.forSpawnedStdio(path)`; it runs `copilot --server --no-auto-update --stdio`). It refuses an engine whose protocol version it does not accept: 2.0.12 accepts 4 only, while `com.github:copilot-sdk-java` 1.0.34 (the same SDK under its earlier name) accepts 2 to 3. The CLI's stored sign-in is reused. [confirmed by the lead from the SDK source and the published jars, 2026-12-13; corrects the 2026-12-12 entry, which said the SDK never uses the installed CLI; the protocol version of CLI 1.0.96 is checked in the spike]
+- **A version gap, if the fallback brings one back, is accepted.** Instead of pinning both to one version, every skill and agent change is tested in both the CLI and the UI. [confirmed, round 6; D-053]
 - Local MCP servers (for example a Spring AI MCP server run by the developer) are allowed. [assumed, round 2: "let's assume"]
 
 ## Network
@@ -249,7 +249,7 @@ Terms we use in this work. Fuzzy terms are flagged until the user settles them.
 - A Confluence "Export to Word" file may be HTML with a .doc extension, not OOXML .docx, which changes the ingest parser. Risk: medium (Word on the VDI can re-save it as .docx). Cheap resolution: open one export in Notepad (Q-024).
 - Without PowerShell 7, hooks that run PowerShell are untested on 5.1. Java through `exec` + `args` avoids the question. Risk: medium.
 - ADO PATs expire (organisation policy sets the maximum lifetime), so the "one-time" setup becomes a recurring renewal. Risk: medium, deferred while ADO is a stub (Q-031).
-- The CLI (1.0.96) and the SDK's bundled runtime (1.0.126) are different engine versions, so the same skill or agent could behave differently in the CLI and the UI. Risk: medium, accepted (round 6). Mitigation: test every skill and agent change in both front ends (D-038).
+- **Engine versions.** If the UI cannot drive the installed CLI and falls back to the SDK's own engine (D-053), the CLI (1.0.96) and the UI run different engine versions, so the same skill or agent could behave differently. Risk: medium, accepted for that case (round 6). Mitigation: test every skill and agent change in both front ends (D-038).
 - The CLI and the SDK may parse the same skill and agent files differently, and the CLI may ignore an agent's `model`. Risk: medium (both are supported on paper). Cheap resolution: a 15-minute test (Q-021).
 - An agent can "pass" a gate by committing its own artefact if approval is just "committed" (seen in ai-native-sdlc). Risk: medium (Q-023).
 - Copilot traffic from the VDI may need proxy settings and a custom CA certificate for both the CLI and the Java SDK (two configs to keep in step). Risk: medium.

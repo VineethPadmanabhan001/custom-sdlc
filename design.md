@@ -607,7 +607,7 @@ AI-Framework: aisdlc 0.1.0
 | Hooks | The guards, installed per repo by `aisdlc start` (DD-23) | Guard rules in the configurable part of `guard.json` only; no plugin hooks (N-16) | `.github/hooks` | All run (the CLI runs every matching hook) |
 | **Fixed in tooling, not overridable** | DD-15 below | — | — | Not configuration (D-036) |
 
-Machine settings (`ui.runtime.source`, `ui.runtime.mode`) are read from the platform level only. They describe what is installed on the VDI, not how a team works. For now, `contract.tests` is also read from the platform level only (D-049).
+Machine settings (`ui.runtime.source`, `ui.runtime.cliPath`, `ui.runtime.mode`) are read from the platform level only. They describe what is installed on the VDI, not how a team works. For now, `contract.tests` is also read from the platform level only (D-049).
 
 **DD-15. The hard limits, in layers.** Neither limit rests on a single control, nor only on controls the framework does not own.
 
@@ -667,7 +667,7 @@ Layers 1, 2, 4 and 5 hold even if hooks do not fire inside subagents.
 **DD-16. Packaging.** One Maven multi-module build in ADO Pipelines produces three artefacts with **one version number**:
 1. `aisdlc-platform-<v>.zip`: the plugin (skills and agents), the instruction files the jar inlines into briefs, the guard scripts `aisdlc start` installs, the templates (the contract-test template included, DD-22), and `platform.yaml`.
 2. `aisdlc-<v>.jar`: the tool.
-3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK library. The SDK's engine is not bundled (see "Copilot engine" below).
+3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK library. Its engine is the developer's installed Copilot CLI, and no engine is bundled (see "Copilot engine" below).
 
 They are published to the internal Maven feed, which the VDI can reach (D-015). Services get no framework artefact: their contract-test setup is generated into them (DD-22, N-15).
 
@@ -683,14 +683,34 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 - **What setup changes in the developer's other Copilot use** (DD-23): only that the `/aisdlc:*` commands exist, auto-update is off and client telemetry is off. It sets no instructions, no default model, no hooks and no URL or permission rules.
 - **Upgrades:** `aisdlc update` installs a newer version from the Maven feed under `%LOCALAPPDATA%\aisdlc\<v>\`, which the user can write to. It switches the command to the new version, registers the plugin again if `plugin install` copied the folder rather than linking it (spike), and moves the team kit to its latest release tag (N-16).
 - **Nothing is fetched from github.com.**
-- **UI telemetry:** the UI turns the SDK's telemetry off in two places. `COPILOT_TELEMETRY_DISABLED=true` is set in the UI's start command, because the in-process engine reads it before Java starts. `setTelemetryEnabled(false)` is set on every session's options, created or resumed; the client has no such switch (SDK source, checked while writing the spike kit).
-- **Copilot engine (option B, the user's choice, 2026-12-12).** The SDK needs its own engine, `com.microsoft:copilot-sdk-runtime` (win32-x64); it cannot use the installed CLI (context.md). We never repackage it. The setting `ui.runtime.source` chooses where it comes from:
-  - **`mirror` (default):** setup and `aisdlc update` fetch the engine JAR, unchanged, from the internal Maven mirror into `%LOCALAPPDATA%\aisdlc\runtime\<v>\`. They fetch exactly the version that matches the SDK inside the UI. The UI is built with Spring Boot's `PropertiesLauncher`, and its start command passes `-Dloader.path=<runtime folder>`. The engine JAR therefore joins the class path without being repackaged, and the SDK unpacks it as usual (R-16).
-  - **`installed`:** the image team unpacks the engine into a protected folder, and setup sets `COPILOT_CLI_PATH` to the `copilot.exe` in it. The variable names that file, not the folder, and `runtime.node` must sit beside it (`refs/copilot-sdk/java/sdk/src/main/java/com/microsoft/copilot/ffi/NativeRuntimeLoader.java:31-44`).
-    - Use this if application control blocks the files the SDK unpacks in the user profile (Q-019).
-    - The image team then updates the engine with each UI release.
-  - **Checks:** `doctor` checks that the engine's version matches the SDK's.
-  - **Licence:** the SDK library is MIT. The engine's native files come from the Copilot CLI package, which has a proprietary licence. Because we fetch Microsoft's artefact unchanged instead of repackaging it, the only question left is whether the engine may be used at all, and that is part of approving the Copilot SDK (Q-037).
+- **UI telemetry:** the UI turns the SDK's telemetry off in two places. `COPILOT_TELEMETRY_DISABLED=true` is set in the UI's start command, so the engine the UI starts inherits it; setup also turns the CLI's own telemetry off. `setTelemetryEnabled(false)` is set on every session's options, created or resumed; the client has no such switch (SDK source, checked while writing the spike kit).
+- **Copilot engine: the installed CLI (D-053, the user's choice, 2026-12-13; it replaces option B as the default).** The UI drives the developer's installed Copilot CLI.
+  - **How:** the SDK starts the CLI as a child process with `RuntimeConnection.forSpawnedStdio(<path to copilot.exe>)`. The SDK runs it as `copilot --server --no-auto-update --stdio` (`refs/copilot-sdk/java/sdk/src/main/java/com/microsoft/copilot/CliServerManager.java:105-113`).
+  - **What that gives:**
+    - the CLI and the UI run the same engine at the same version, with the same sign-in;
+    - no engine artefact is fetched, and nothing new runs from the user profile.
+  - **The setting `ui.runtime.source`:**
+    - **`cli` (default):** the installed CLI, found on PATH or at `ui.runtime.cliPath`.
+    - **`mirror` (last fallback, the former option B):** see below.
+  - **Which SDK.** The SDK checks the engine's protocol version and refuses a mismatch. The two Java SDKs accept ranges that do not overlap (read from the published jars on 2026-12-13):
+    - `com.microsoft:copilot-sdk` 2.0.12, the maintained line, accepts protocol 4 only.
+    - `com.github:copilot-sdk-java` 1.0.34 accepts protocols 2 to 3. It is the same SDK under its earlier name, and that line ended at 2.0.0 (2026-11-19). The user's own app uses it.
+    - Which one works depends on the protocol version CLI 1.0.96 reports. Spike item 1 records it.
+  - **The order** (the user's choice, with the protocol case added by the lead):
+    1. The UI is built against the maintained SDK.
+    2. If the mirror does not serve it, or CLI 1.0.96 speaks an older protocol, the UI is built against `com.github:copilot-sdk-java` 1.0.34. The two differ in package name (`com.microsoft.copilot` and `com.github.copilot`), so the UI keeps its SDK calls in one adapter class.
+  - **1.0.34 gets no further fixes.** That is accepted for the pilot. The way out is a CLI on the image that speaks protocol 4.
+  - **`mirror`, the last fallback:** only if neither SDK can drive the installed CLI.
+    - Setup fetches the engine `com.microsoft:copilot-sdk-runtime` (win32-x64) unchanged from the internal mirror. The UI's start command adds it with `-Dloader.path` (R-16), and it is never repackaged.
+    - The 2.0.12 engine JAR is 91 MB. It holds:
+      - `runtime.node`, `copilot-runtime.exe`, `copilot-launcher.exe` and a sign-in DLL;
+      - two search tools;
+      - a built-in computer-use plugin;
+      - four built-in skills;
+      - no licence file for the Copilot binaries.
+    - This route brings back the version gap (D-038), the engine licence question (Q-037) and application control (Q-019).
+  - **Checks:** `doctor` checks that the CLI's protocol version is one the UI's SDK accepts.
+  - **Licence:** both SDK libraries declare MIT. The `cli` route uses no engine artefact: the engine is the CLI already approved on the image.
 
 **DD-23. The framework acts only where a developer chooses it** (user review comment R-8; adoption, D-008). A developer can use the workflow for some changes and normal Copilot for others, in any repo, the same repo included.
 - **User-wide, setup changes only three things:**
@@ -714,7 +734,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 **Versioning.**
 - Semantic versions.
 - A `compatibility.yaml` records the CLI and SDK versions each release was tested with. `doctor` warns when the VDI differs.
-- The engine gap between the CLI and the SDK is accepted (D-038), so every release runs the parity tests below.
+- The CLI and the UI share one engine, the installed CLI (D-053). Every release still runs the parity tests below, because the two front ends load the same files in different ways. With the `mirror` fallback the engines differ again (D-038).
 
 **Testing (does a skill actually help?).**
 1. **Jar unit tests:**
@@ -757,7 +777,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
    - **Later suites:**
      - the plan structure on the sample;
      - building the Order Status API to green contract tests, with C1–C5 decided.
-4. **Parity (D-038):** each eval runs in the UI's engine (SDK) and in the CLI.
+4. **Parity (D-053; D-038 with the `mirror` fallback):** each eval runs through the SDK (the UI's route) and in the CLI.
    - On 1.0.96, repo hooks load in `-p` only when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set. `--trust-folder` arrives in 1.0.100.
    - So whether CLI evals cover hooks is a spike item.
 5. **Haiku trials:** the candidate steps' evals are run again on Haiku. Haiku is adopted for a step only if it matches Sonnet within an agreed tolerance (D-011).
@@ -797,11 +817,14 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
   - for a `human`, `stop` or `done` answer, it uses the timeline.
 - **Resuming:** an interrupted SDK session resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires. The step engine re-issues the open step.
 - **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the agents' own `aisdlc` commands (N-4). It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
-- **Runtime:** the engine comes from the source set in `ui.runtime.source` (DD-16).
-  - It runs in-process by default (`ui.runtime.mode: in-process`).
-  - If the spike shows crashes, or application control only allows the executable, `ui.runtime.mode: spawned` runs it as a child process (`forSpawnedStdio()`), which also isolates crashes.
-- **Sign-in:** according to the SDK docs, the engine reuses the sign-in the CLI stored with `copilot login` (`docs/setup/bundled-cli.md:215-217`), so developers sign in once for both front ends. The spike confirms this on the VDI. Q-035 has the user's laptop app as a reference.
-- **The installed CLI is not reused as the engine.** The SDK talks only to its own engine, at a matching protocol version. Only the older, archived Java SDK drove the installed CLI, and building on an archived library is rejected.
+- **Runtime:** the engine comes from `ui.runtime.source` (DD-16, D-053).
+  - By default it is the installed CLI, which the SDK starts as a child process. That also isolates crashes.
+  - With the `mirror` fallback, the engine runs in-process (`ui.runtime.mode: in-process`). If the spike shows crashes, or application control allows only the executable, it runs as a child process instead (`spawned`).
+- **Sign-in:** the CLI the UI starts uses the sign-in stored with `copilot login`, so developers sign in once for both front ends. The spike confirms this on the VDI.
+- **The installed CLI is the engine** (D-053).
+  - An earlier draft ruled this out, because only the archived Java SDK seemed able to drive it.
+  - The SDK source shows otherwise: `forSpawnedStdio(path)` starts the runtime at any given path. The SDK's own example points it at an installed `copilot` (`RuntimeConnection.java:20-23`).
+  - What remains open is the protocol version (spike item 1).
 
 ## 8. Rollout plan, thinnest slice first (in order, one slice at a time)
 
@@ -820,7 +843,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 
 | # | Check | Why it matters | If it fails |
 |---|---|---|---|
-| 1 | Does the Copilot Java SDK start on the VDI?<br>• With the engine JAR fetched from the Maven mirror: does the mirror serve it, and does application control allow the files unpacked in `~/.copilot/runtime-cache`, and JNA's helper DLL unpacked in the temp folder (Q-019)?<br>• The UI started with `PropertiesLauncher` and `loader.path` pointing at the engine JAR: does the SDK find and unpack it (R-16)?<br>• With an unpacked engine folder and `COPILOT_CLI_PATH` (the `installed` option)?<br>• Does it reuse the CLI's sign-in?<br>• Does it work through the corporate proxy and custom CA (Q-018)? | The UI depends on it | `ui.runtime.source: installed`; spawned mode; settle the sign-in |
+| 1 | **Does the UI's SDK drive the installed CLI on the VDI** (D-053)?<br>• `com.microsoft:copilot-sdk`, the latest the mirror serves, starting the installed CLI 1.0.96 with `forSpawnedStdio`: does the protocol check pass? Record the protocol version the CLI reports.<br>• If it fails, or the mirror lacks that SDK: the same with `com.github:copilot-sdk-java` 1.0.34.<br>• Does it reuse the CLI's sign-in, and work through the corporate proxy and custom CA (Q-018)?<br>• Only if neither SDK can drive the CLI: the engine JAR from the mirror, in-process or through `PropertiesLauncher` with `loader.path` (R-16). Check whether application control allows the files it unpacks in `~/.copilot/runtime-cache`, and JNA's helper DLL in the temp folder (Q-019). | The UI depends on it | **Neither SDK accepts the CLI:** the image moves to a CLI that speaks protocol 4, or `ui.runtime.source: mirror` (the engine from the mirror; D-038, Q-037 and Q-019 apply again) |
 | 2 | Do CLI 1.0.96 and the SDK's `listModels` accept `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-5.5`? (These IDs come from the 1.0.125 help.) | Every agent file names a model | Use the IDs 1.0.96 lists |
 | 3 | Does the CLI honour a plugin agent's `model`?<br>• (a) when a skill hands work to it as a subagent, and with what wording;<br>• (b) when the agent is selected with `--agent`.<br>Extend `evals/cli-model-probe/` to cover both | Model per stage and automatic escalation in the CLI (DD-3, DD-4) | `/model` fallback: the skill asks the developer to switch before the stage and back after (D-045) |
 | 4 | Does `include-custom-instructions` (exact spelling) give a subagent the repo's own instructions? Test: the subagent echoes a marker line from `.github/copilot-instructions.md`, in CLI 1.0.96 and in the SDK. (The platform and team levels arrive in the brief, DD-23.) | The builder and reviewer follow the repo's rules | The jar also inlines the repo's instruction files into the brief |
@@ -857,7 +880,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 | DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
 | DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
 | DD-15 | **Never merge:** no command, and the branch policy on the base branch. Guards and "no agent push" catch mistakes, since agents use the developer's credentials. **Egress:** no web tools for agents, documentation only through the jar, network commands refused, Maven kept on the mirror, the same rules in the UI, no MCP added. The proxy is an extra layer only |
-| DD-16 | Three artefacts (platform zip, tool jar, UI jar), one version, internal Maven feed; services get none. Image plus one-time setup plus per-user `aisdlc update`; the team kit taken at a release tag. Telemetry off. The Copilot engine is fetched unchanged from the Maven mirror, or installed by the image, and joins the UI through `loader.path`; it is never bundled |
+| DD-16 | Three artefacts (platform zip, tool jar, UI jar), one version, internal Maven feed; services get none. Image plus one-time setup plus per-user `aisdlc update`; the team kit taken at a release tag. Telemetry off. The UI's engine is the developer's installed Copilot CLI, started by the SDK (D-053). The engine artefact from the Maven mirror, joined through `loader.path`, is only the last fallback, and is never bundled |
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK. It has a launch token exchanged for an HttpOnly cookie, live streaming progress, and the jar in-process |
 | DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. PR descriptions carry the AI marker. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
 | DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`). Answers carry a one-time token for the front end that asked, and a lease. An agent step starts only on a clean tree and the right branch. Dead runs are abandoned or expire. The CLI's skills and the UI's stage runner only carry out the answers; agents carry the know-how, and the jar writes their briefs |
@@ -874,7 +897,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 3. **Acceptance scenarios: approved with the design** (D-052). They are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
 4. **Contract deviations: decided by the user's rule (2026-12-12).** The build follows the clarifications received and never waits for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption (DD-11). No separate default is needed.
 5. **AI trailers: approved with the design** (section 4.5, R-14). One value per line, with the model marked as configured.
-6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
+6. **Copilot engine: changed by the user on 2026-12-13 (D-053).** The UI drives the installed CLI through the maintained SDK. The fallback is `com.github:copilot-sdk-java` 1.0.34. The engine from the mirror (the former option B) is the last fallback, and with it the engine approval (Q-037).
 7. **Timeline:** about 15 weeks to the pilot, with slices built in order. Contract tests are new (DD-22), which adds about a week.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).
 9. **Contract tests today: settled (Q-038).** The teams have none yet. The first plan task generates the contract-test setup into the service, so services carry no framework artefact (DD-22, N-15). The platform can set contract testing to `report` or `off` (`contract.tests`, D-049); for now, teams cannot override it.
