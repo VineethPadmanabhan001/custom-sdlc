@@ -73,6 +73,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-044 | 2026-12-12 | The UI adds, beyond the CLI: stage advance by click, review pages with comments back to the agent, a grilling Q&A screen with export, a progress view with resume, a usage view (model and AI credits), and live progress while a task runs, never a blank screen. | The user's list. | Round 8 |
 | D-046 | 2026-12-12 | Framework shape **C: skills plus a Java state tool**. Skills, agents and instructions (Markdown) do the work and are the single definition for both front ends. One Java jar (`aisdlc`, Picocli) holds deterministic control: ingest, design and contract checks, task state, failure counting and escalation, pre-PR checks, ADO (stub), commit trailer. Hooks tie the jar into CLI sessions. The Spring MVC UI uses the same jar as a library together with the Copilot Java SDK. | Code where guarantees are needed; keeps the interactive Copilot CLI; works at CLI 1.0.96; grows from skills first (synthesis.md section 4). | Phase 3 choice |
 | D-045 | 2026-12-12 | Model routing is done per custom agent: each step's agent names its model (Sonnet default; Opus for spec and plan; Haiku where a script or test checks the output), with an Opus twin used after two failed attempts. The CLI and UI share the agent files. The CLI behaviour is tested on the VDI first; if the CLI ignores the field, it prompts the developer to switch with `/model`, while the UI switches automatically. | One definition for both front ends; the SDK supports it (source-checked); the CLI documents it. | Round 9 |
+| D-047 | 2026-12-12 | Agents may read documentation from safe sites (Java, Microsoft, AWS, Redis and similar). The list of sites is owned at the platform level, and the framework enforces it itself. Every other destination stays closed, and there is no web search. Amends D-010 and D-015: "no internet traffic" becomes "no traffic beyond Copilot, ADO, the Maven mirror and the documentation allow list". | The user: "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." (review comment R-7). | Phase 4 review |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -315,3 +316,8 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - Edits outside a revise run stop the loop.
   - After the plan PR opens, changes are committed at the top of the stack, and phase PRs list the plan changes.
   - → design.md DD-20.
+- **R-7 (user):** the egress limit rested only on the network, which is not ours. D-010 says the proxy allows internet traffic. Accepted: DD-15 now has its own egress layers.
+- **The user added a requirement:** "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." → D-047 and DD-21.
+  - `docs api` reads from the Maven mirror.
+  - `docs web` reads from a platform-owned allow list, logged, with no search.
+  - The starter list is for the user to confirm. Spike item 16 checks network reach.

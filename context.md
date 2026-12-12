@@ -78,7 +78,7 @@ These apply to every design choice that follows.
   3. **Instructions at three levels:** common to the whole platform, per team, and per domain used by teams.
   The framework defines **its own three instruction levels** (platform, team, domain): their format, where they live and which level wins. The organisation's real instructions are mapped into them later; until then the framework ships its own sample content. [confirmed, 2026-12-12] Designed in Phase 4.
 - **Nothing is locked at the platform level.** The platform level supplies defaults; teams and domains may change anything in the instructions. [confirmed, round 6]
-- The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are **fixed**. They are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the network controls traffic. No team setting can change them. [confirmed, round 7]
+- The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are **fixed**. They are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the framework's own controls limit traffic (design.md DD-15), because the proxy lets internet traffic through (D-010). No team setting can change them. [confirmed, round 7; egress corrected after review comment R-7]
 - **Flux is out of scope for the pilot.** The first slice ends at PRs; deployment manifests for the new API follow the team's existing process. Revisit after the pilot. [confirmed, round 8]
 
 ## Audit record
@@ -103,7 +103,7 @@ These apply to every design choice that follows.
 
 ## Network
 - Internet access exists through a corporate proxy. [confirmed, round 2]
-- The framework must generate no internet traffic from developer machines. [confirmed, round 2] Consequences: no hosted doc-lookup services (Context7's hosted API, for example), no run-time package or template downloads, no web fetches from skills, no telemetry.
+- The framework must generate no internet traffic from developer machines. [confirmed, round 2] Consequences: no hosted doc-lookup services (Context7's hosted API, for example), no run-time package or template downloads, no telemetry. **Exception (D-047):** agents may read documentation pages from a platform-owned allow list of documentation sites, only through the jar, with no web search. [user decision, review comment R-7]
 - Allowed outbound from the VDI: Copilot model endpoints (CLI and SDK), ADO Services at `dev.azure.com`, and Maven through the internal mirror. Nothing else, github.com included. [confirmed, round 2b]
 - Consequence: our skills, agents and plugins reach developers through an internal route (an ADO repo, the managed image, or the internal Maven mirror), never from GitHub. The Copilot SDK's Maven artefacts must be available through the internal mirror. [assumed, follows from round 2b]
 
