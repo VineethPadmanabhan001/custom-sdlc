@@ -1,77 +1,128 @@
 # Phase 4 design: the AI software factory (Shape C)
 
-Date: 2026-12-12. Status: **draft for the user's approval**; nothing is built before approval (Phase 5).
+Date: 2026-12-12. Status: **draft v2 for the user's approval**. It was revised after an adversarial review by a fresh-context reviewer; section 12 shows how each finding was handled. Nothing is built before approval (Phase 5).
+
 Inputs: `context.md` (signed off), `decisions.md` (D-001 to D-046), `synthesis.md` (Shape C chosen, D-046), and the verified `analysis/` files.
 
-**Version caveat.** Statements about Copilot CLI behaviour come from the CLI's own help text (version 1.0.125, read on 2026-12-12), from docs.github.com, or from the SDK source in `refs/copilot-sdk`. The VDI runs CLI **1.0.96**. Every CLI-dependent choice below is listed in the spike (section 9), which checks it on the VDI before the build relies on it.
+**Version caveat.** Statements about Copilot CLI behaviour come from three sources: the CLI's own help (version 1.0.125, read 2026-12-12), docs.github.com, and the SDK source in `refs/copilot-sdk`. The VDI runs CLI **1.0.96**. Every CLI-dependent choice below appears in the spike (section 9), which checks it on the VDI before the build relies on it, and each has a fallback.
 
-Design decisions in this document are numbered DD-1, DD-2 and so on. Once the design is approved, they move to `decisions.md`.
+**Who the controls are for.** Agents are treated as helpful but fallible, not hostile. They may misreport a result, skip a step or take a shortcut.
+- The two hard limits get prevention in several layers (DD-15): never merge or deploy (D-002, D-036), and no traffic beyond the allowed hosts (D-015).
+- Workflow state gets prevention on the normal paths and detection on the rest.
+
+Design decisions are numbered DD-1 onwards. Once the design is approved, they move to `decisions.md`.
 
 ## 1. The shape in one picture
 
 ```text
- Developer VDI (persistent, managed image)
- ┌─────────────────────────────────────────────────────────────────────────────┐
- │  Copilot CLI (interactive)                Spring MVC UI (localhost)         │
- │    /aisdlc:next, /aisdlc:grill ...          Next button, live progress,     │
- │                                             Q&A, reviews, progress, usage   │
- │        │ reads                                   │ reads (Copilot Java SDK)  │
- │        ▼                                         ▼                           │
- │  ONE DEFINITION: platform plugin "aisdlc" (skills, agents, instructions,    │
- │  hooks, templates) + team kit + repo instructions                           │
- │        │ skills call                             │ links as a library        │
- │        ▼                                         ▼                           │
- │  aisdlc.jar: ingest, check, state, questions, precheck, commit, pr (stub)    │
- │        │ reads and writes                                                    │
- │        ▼                                                                     │
- │  Service repo: docs/aisdlc/<feature>/ (design chunks, findings, questions,   │
- │  clarifications.md, plan.md, state.yaml), code, tests                        │
- └─────────────────────────────────────────────────────────────────────────────┘
-   Outbound only: Copilot endpoints, ADO Services (stubbed for now), Maven mirror
+Developer VDI (persistent, managed image)
+
+  Copilot CLI (interactive)                Spring MVC UI (localhost)
+    /aisdlc:next, /aisdlc:grill ...          Next button, live progress,
+    the main session asks the questions      Q&A, reviews, progress, usage
+          │ loads                                   │ loads (Copilot Java SDK)
+          ▼                                         ▼
+  ONE DEFINITION: platform plugin "aisdlc" (skills, agents, instructions,
+  hooks, templates) + team kit plugin + repo instructions
+          │ skills and hooks run the jar            │ links the jar as a library
+          ▼                                         ▼
+  aisdlc jar: ingest, check, state, questions, precheck, commit, pr (stub)
+          │ reads and writes
+          ▼
+  Service repo
+    docs/aisdlc/<feature>/   committed: design chunks, findings, questions,
+                             clarifications.md, plan.md, reviews, report.md
+    .aisdlc/local/           not committed: machine state, written only by the jar
+    code, tests
+
+  Outbound only: Copilot endpoints, ADO Services (stubbed for now), Maven mirror
 ```
 
-- **DD-1. Work in Markdown, control in Java.** Skills, agents and instructions say *what to do*. The jar decides *where we are, what is next, whether a check passed, and whether to escalate*. The agent never decides workflow state alone.
-- **DD-2. One jar, two ways in.** The CLI reaches the jar through skills (shell commands) and hooks. The UI uses the same jar as a Java library. State, checks and escalation are one implementation.
+- **DD-1. Work in Markdown, control in Java.** Skills, agents and instructions say *what to do*. The jar decides *where we are, what is next, whether a check passed and whether to escalate*. It also records facts itself rather than taking the agent's word for them.
+- **DD-2. One jar, two ways in.** The CLI reaches the jar through the `aisdlc` command, from skills and hooks. The UI uses the same jar as a Java library. State, checks and escalation have one implementation.
+- **DD-3. Agents write, the main session asks.**
+  - **What runs where:**
+    - The agents that do the thinking (griller, planner, builder, reviewer) run as **subagents** on their own models. They write their results to files through the jar.
+    - The **main session** talks to the developer: the CLI chat, or the UI. It asks the questions from `questions.json` one at a time and records the answers.
+  - **Why:**
+    - In the CLI a subagent cannot ask the user anything, and a skill cannot choose its own model. The CLI docs say so (`analysis/copilot-cli.md`, agents and model use).
+    - The same files drive the UI's Q&A screen, so both front ends share one mechanism.
+    - Evals can grade the files by code.
+  - **The main session's model:** setup sets the CLI's default model to Sonnet once, because the account default is unknown (context.md). The main session only relays questions and runs commands.
 
 ## 2. The first-slice workflow, stage by stage
 
-All gates are off by default (D-022). The developer moves on with the UI's **Next** button or the CLI's `/aisdlc:next`. Both call `aisdlc state advance`, which refuses only if a stage's exit check fails, or if a gate a team has switched on is not yet satisfied.
+All gates are off at the start (D-022). The developer moves the workflow on with the UI's **Next** button or the CLI's `/aisdlc:next`.
+- Both call `aisdlc state advance`, a human-only command (DD-5). In the CLI the developer approves it at the permission prompt; that approval is the CLI's equivalent of the click.
+- If a stage's exit check fails, `advance` **warns** and records an override when the developer goes on (DD-8).
 
-| # | Stage | Who does it | Model | Inputs | Outputs (in `docs/aisdlc/<feature>/`) | Exit check (deterministic, jar) | Gate (off by default) |
-|---|---|---|---|---|---|---|---|
-| 0 | **Start** | jar (`aisdlc start`) | none | Path to the design Word file; contract location | Feature folder, plan branch, `state.yaml` | Folder and branch exist | none |
-| 1 | **Ingest** | jar (`aisdlc ingest`) | none | Design `.docx` | `design/design.md`, `design/chunks/NNN-<heading>.md`, `design/images/`, `design/manifest.json` | Every heading and table accounted for; images listed and flagged for grilling | none |
-| 2 | **Pin contract** | jar (`aisdlc contract pin`) | none | OpenAPI file in the other ADO project (the ADO stub reads a local path for now) | `contract/<name>.yaml`, `contract/pin.json` (repo, path, commit) | File parses as OpenAPI | none |
-| 3 | **Design check** | jar (`aisdlc check design`) | none | Design chunks, contract | `findings.md` and `findings.json` (F-001...): cross-table and contract inconsistencies | Runs to completion; findings are input to stage 4, not a pass/fail | none |
-| 4 | **Grill** | agent `aisdlc:griller` + developer; BA or API designer through the export | Opus (D-011: spec step) | Chunks, findings, contract, platform/team/domain instructions | `questions.md` and `questions.json` (Q-001...: question, recommended answer, answer, who answered, status) | Every finding and question is answered, accepted as an assumption, or deferred | spec gate |
-| 5 | **Clarifications record** | agent `aisdlc:griller` | Opus | Answered questions, findings | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (owner to raise each), assumptions, deferred items, acceptance scenarios with IDs (S-01...) | Every finding resolved; every deviation has an owner; every requirement has at least one scenario or a waiver | spec gate |
-| 6 | **Plan** | agent `aisdlc:planner` | Opus | Clarifications, chunks, contract, standards | `plan.md`: phases (one PR each), tasks with files, scenarios covered and tests; risks; deferred/waived table | Every scenario is covered by a task or waived; phases and tasks well formed | plan gate |
-| 7 | **Plan PR** | jar (`aisdlc commit`, `aisdlc pr open --kind plan`) | none | Feature folder | Commit with the AI trailer; plan PR (stub: logged and recorded in `state.yaml`) | PR record exists | plan gate: wait for the ADO approval |
-| 8 | **Build phase N** (repeat per phase) | agent `aisdlc:builder`; Opus twin `aisdlc:builder-opus` after two failures | Sonnet, escalating to Opus | `plan.md` phase N, standards, contract | Code and tests on branch `aisdlc/<feature>/pN`, stacked on the previous phase (D-027); tasks ticked in `plan.md` by the jar | `aisdlc precheck` green (build, unit tests, contract tests) for each task | none |
-| 9 | **Review phase N** | agent `aisdlc:reviewer` (fresh context, diff only, at most 3 rounds) | Sonnet | Phase diff, plan, clarifications | Review notes in `reviews/pN.md`; fixes by the builder | No unresolved blocking finding after 3 rounds; otherwise stop and tell the developer | none |
-| 10 | **Phase PR** | jar (`aisdlc commit`, `aisdlc pr open --kind phase`) | none | Phase branch | Commit with the AI trailer; PR targeting the previous phase branch (retargeted after merges) | PR record exists | PR gate: wait for the ADO approval before the next phase |
-| 11 | **Finish** | jar (`aisdlc report`) | none | `state.yaml` | `report.md`: timestamps, attempts, escalations, findings and questions counts (feeds D-041) | All phases have a PR | none |
+| # | Stage | Who does it | Model | Outputs (in `docs/aisdlc/<feature>/` unless stated) | Exit check (jar; warns by default) |
+|---|---|---|---|---|---|
+| 0 | **Start** | jar `aisdlc start` | none | Feature folder; branch `<prefix>/<feature>/plan`; local state | Folder and branch exist |
+| 1 | **Ingest** | jar `aisdlc ingest` | none | `design/design.md`; `design/chunks/<heading-path>.md` (stable IDs, DD-12); `design/images/`; `design/manifest.json` (file hash, chunk and table-row hashes) | Every heading and table accounted for; images listed for a human description |
+| 2 | **Pin contract** | jar `aisdlc contract pin` | none | `contract/<name>.yaml`; `contract/pin.json` (repo, path, commit) | File parses as OpenAPI |
+| 3 | **Contract check** | jar `aisdlc check contract` | none | `findings.md` and `findings.json` (F-001...): differences between the design's final API mapping table and the pinned contract (names, enum values, types and formats, required fields) | Runs to completion. Findings feed stage 4; they are not a pass/fail |
+| 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, answer, source, status | Every finding and question is answered, accepted as an assumption, or deferred |
+| 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and a build decision, DD-11), assumptions, deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default) | Every finding resolved; every deviation has an owner and a build decision |
+| 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation's decision is reflected; phases and tasks well formed |
+| 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR (the stub records it) | PR record exists |
+| 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10); one commit per task through `aisdlc commit`; box ticked in `plan.md` by `aisdlc task done` | Every task in the phase is done (each needs a green `precheck`) |
+| 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
+| 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it (retargeted with `aisdlc pr retarget` after a merge) | PR record exists |
+| 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed): timestamps, attempts, escalations, overrides, counts of findings and questions, and a requirement-to-test map for QA (D-039, D-041) | Every phase has a PR |
 
-Human approval points: with gates off, a human approves only by **merging PRs in ADO** under the enterprise branch policy (D-035), and agents never merge (D-036). When a team switches a gate on, the matching `state advance` waits until the jar sees the ADO PR approval (D-020). Until the real ADO tool is plugged in, the stub returns whatever the developer sets.
+**Human approval.** With gates off, humans approve only by merging PRs in ADO under the enterprise branch policy (D-035). Agents never merge (D-036).
 
-**Failure and escalation (DD-3).**
-- The jar counts failed attempts per task in `state.yaml`. A red `precheck` counts as a failure, and so does a blocking review finding that survives a round.
-- On the second failure, `aisdlc state task-fail` answers `escalate: aisdlc:builder-opus`.
-  - In the UI, the next attempt automatically runs on the twin agent (the SDK supports a model per agent and `setModel`; checked in the source).
-  - In the CLI, the `build` skill hands the task to the twin agent. If the spike shows the CLI ignores an agent's `model`, the skill asks the developer to switch with `/model claude-opus-5.5` instead (D-045).
-- Every retry changes something: a fresh context, a stronger model, or a smaller task. Never retry unchanged (borrowed from aiworkspace `tribunal`, Superpowers, pstack).
+**Gates: designed now, built after the pilot (D-022).** The pilot builds only the hook point in the state machine; each gate reads as open. When a team switches gates on later:
+- **Spec gate:** stage 5 opens a `--kind spec` PR (clarifications, findings, questions), and stage 6 waits for its approval.
+- **Plan gate:** stage 8 waits for the plan PR's approval.
+- **Phase gate:** each phase waits for the approval of the PR below it.
 
-**Grilling with non-developers (DD-4).** The griller tags questions only a BA or API designer can answer. `aisdlc questions export --format docx|md` writes them to a short document for the developer to send. Answers are entered back with `aisdlc questions answer` (or in the UI's Q&A screen), recording who answered (D-040).
+A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020).
 
-**Review loop (DD-5).**
-- In the UI, the review pages save comments to `reviews/<artefact>.md`. The next agent run reads them.
-- No agent blocks while waiting for a human: it submits, ends its turn, and the next run picks up from the files. This fits resumable state and avoids long-running tool calls. (Plannotator's own Claude integration moved away from blocking for the same reason; see `analysis/plannotator.md`.)
+**DD-4. The jar records results; agents cannot claim success.**
+- `aisdlc precheck` runs the build, unit tests and contract tests itself, and records the result with a hash of the working tree. Agents do not report build results.
+- `aisdlc task done` refuses unless the last `precheck` on the current tree was green. Expected failures from a declared deviation do not count (DD-11).
+- A red `precheck` counts as a failed attempt on the current task.
+  - After the second failure, the jar answers `escalate: aisdlc:builder-opus`, or the team's `agents.build-escalation`.
+  - After two more failures on the Opus agent, the task stops with `needs-developer`.
+- The reviewer records its findings with `aisdlc review record`. Rounds are counted per phase.
+- Every retry changes something: a fresh context, a stronger model, or a smaller task. Never retry unchanged (aiworkspace `tribunal`, Superpowers, pstack).
+- **Escalation in the CLI:** the `build` skill hands the next attempt to the Opus agent. If the spike shows the CLI ignores an agent's `model`, the skill asks the developer to switch with `/model claude-opus-5.5` and to switch back afterwards (D-045). The same fallback covers each stage's starting model.
 
-## 3. Repository layout for a feature
+**DD-5. Human-only commands.**
+- **Which commands:** `state advance`, `questions import` (answers from non-developers), `check ... --override`, and the approval setting in the ADO stub.
+- **In the UI** they are buttons. The UI's permission handler refuses them when an agent tries to run them.
+- **In the CLI** the `guard-shell` hook answers `ask` for them, so the developer approves each one at the prompt.
+- **CLI fallback:** if `ask` does not prompt under "allow all" on 1.0.96 (spike), the hook denies the command, and the developer runs it in a terminal.
+- **Answers given in chat:** the main session records them with `aisdlc questions answer`, which always records the source as "developer, in chat". An answer from a BA or API designer arrives only through `questions import` or the UI's Q&A screen, both run by a human. So no agent can record an answer in someone else's name (D-040).
+- **Detection:** the jar keeps a hash of the state it last wrote. `aisdlc check state` reports a state file changed outside the jar, and checkboxes that do not match the recorded results.
+
+**DD-6. Grilling with non-developers.**
+- The griller tags questions only a BA or API designer can answer.
+- `aisdlc questions export --format md` writes them to a short document for the developer to send. Word output is added when a pilot user asks for it (D-040).
+- `aisdlc questions import` reads the returned file and records who answered.
+
+**DD-7. No agent blocks waiting for a human.**
+- Each agent run writes its files and ends. The next run picks up from the files.
+- Review pages and the Q&A screen write to files. They do not wait inside an agent's call (Plannotator moved away from blocking for the same reason; see `analysis/plannotator.md`).
+- **Revising after review:**
+  - Review comments go to `reviews/<artefact>.md`.
+  - The `clarify` and `plan` skills start by reading the open comments on their own artefact and revising it.
+  - The UI's **Send back** button re-runs that stage. In the CLI, the developer runs the stage's skill again.
+
+**DD-8. Exit checks warn by default.**
+- A failed exit check never blocks a click: `advance` shows what failed and records an override (who, when, which check).
+- A team can make a check blocking with `checks.<stage>.blocking: true`.
+- This keeps "UI clicks should be enough" (decisions.md, round 4 follow-up; D-022) and "nothing locked" (D-036).
+
+## 3. Repository layout and state
 
 ```text
 <service repo>/
-  .aisdlc/config.yaml                 repo (domain) configuration overrides
+  .aisdlc/config.yaml                 repo (domain) configuration, committed
+  .aisdlc/local/                      machine state, lock, guard.json; excluded through
+                                      .git/info/exclude, so the repo's .gitignore is untouched
   .github/copilot-instructions.md     repo instructions (domain level)
   .github/instructions/*.instructions.md   path-specific rules (applyTo)
   docs/aisdlc/<feature>/
@@ -80,18 +131,54 @@ Human approval points: with gates off, a human approves only by **merging PRs in
     findings.md  findings.json
     questions.md  questions.json
     clarifications.md
-    plan.md                           phases and tasks; checkboxes ticked only by the jar
-    state.yaml                        workflow state; written only by the jar
+    plan.md                           phases and tasks; boxes ticked only by the jar
     reviews/
     report.md
 ```
 
-**DD-6. `plan.md` plus `state.yaml`.** D-019 puts task state in a plan file committed with the code. To make it deterministic:
-- `plan.md` stays the human-readable plan with checkboxes.
-- `state.yaml` holds the machine state: current stage, phase and task; attempts; escalations; PR records; timestamps.
-- Only the jar writes `state.yaml` or ticks boxes. A hook denies agent edits to `state.yaml`.
-- `aisdlc check state` confirms the checkboxes match `state.yaml` (spec-gate's re-check against the files).
-- Both files are committed with each task.
+**DD-9. `plan.md` is committed; machine state stays local.**
+- **`plan.md`** holds the phases and tasks with checkboxes. It is committed with each task's code (D-019).
+  - On stacked branches, each phase branch adds ticks for its own tasks only, so the branches merge cleanly.
+  - Once the plan PR is open, only the jar changes `plan.md`. The `guard-files` hook denies agent edits.
+- **`.aisdlc/local/<feature>.json`** holds everything that changes often:
+  - stage, attempts, precheck results with tree hashes, escalations and overrides;
+  - PR records, timestamps and SDK session IDs.
+- **Writing the state file:**
+  - Both front ends use the same file, so the CLI and the UI can work on one feature.
+  - There is one writer at a time: a lock file, a write to a temp file then a rename, and a revision number checked on each write.
+  - Because nothing committed changes on every agent stop, the working tree stays clean.
+- **If the local file is lost,** `aisdlc state rebuild` restores the stage and tasks from `plan.md` and the branches. Attempt counts and timestamps are lost, and the report says so.
+- **The audit record:** `report.md`, committed at the finish, carries the timestamps, attempts and escalations. The audit record (D-042) and the pilot measures (D-041) therefore do not depend on the local file.
+
+**DD-10. Stacked branches.**
+- **Branch names:** `<prefix>/<feature>/plan`, `<prefix>/<feature>/p1`, `<prefix>/<feature>/p2` and so on.
+  - The prefix comes from configuration (default `aisdlc`), so it can fit any enterprise branch policy (D-035).
+  - The plan branch ends in `/plan` because git cannot hold both `a/b` and `a/b/c`.
+- **Stacking:** p1 branches from the plan branch, and each later phase from the one before it (D-027). Each PR targets the branch below it.
+- **`aisdlc restack`:** rebases the chain after a fix lower down. It force-pushes with lease, and only the feature's own branches.
+- **`aisdlc restack --onto <target>`:** handles a merged PR below, squash merges included.
+- **`aisdlc pr retarget`:** points the next PR at its new base.
+- **Who runs them:** the developer, when a human review asks for changes lower in the stack. The skills do not run them automatically.
+
+**DD-11. Contract deviations carry a build decision.**
+- **The two decisions:** each deviation in `clarifications.md` gets one of these.
+  - `follow-contract` is the default, because consumers rely on the contract.
+  - `follow-design` applies while a contract change, raised by the deviation's owner, is pending (D-024).
+- **Enforcement:** `aisdlc check plan` reports any deviation whose decision the plan does not reflect.
+- **Under `follow-design`:**
+  - The builder tags the affected contract tests with the deviation ID (JUnit 6 `@Tag("DEV-01")`).
+  - `precheck` reports failures in those tests as expected, and does not count them as failed attempts.
+  - `pr open` lists them in the PR description.
+- **Without this rule,** an accepted deviation (sample C1–C5) would keep the contract tests red for good. That would trigger escalation for nothing.
+
+**DD-12. Re-ingest after the design changes.**
+- **Stable chunk IDs:** each ID comes from the heading path, for example `5-3-carrier-service`, not from the chunk's position. It survives edits elsewhere in the document.
+- **Hashes:** `manifest.json` records a hash for the file, for each chunk and for each table row.
+- **On a new export,** `aisdlc ingest` compares the hashes:
+  - unchanged chunks keep their IDs;
+  - findings and questions that point to a changed or removed chunk become `stale`;
+  - the griller's next round covers only what changed.
+- **The previous version** stays in git history.
 
 ## 4. Catalogue: skills, agents, instructions, hooks and the jar
 
@@ -99,171 +186,299 @@ Human approval points: with gates off, a human approves only by **merging PRs in
 | Skill | What it does | Ideas borrowed from (licence) |
 |---|---|---|
 | `start` | Creates the feature folder, branch and state through the jar | Spec Kit feature-branch script (MIT), idea only |
-| `ingest` | Runs `aisdlc ingest`, summarises the result, lists images needing human description | awesome-copilot `convert-word-to-md` output layout (MIT); context-mode heading-path chunking (ELv2, idea only); Anthropic docx pitfall list (Apache 2.0) |
-| `check-design` | Runs `aisdlc check design` and explains the findings | New. The "re-check from files, don't trust the agent" idea from spec-gate (MIT) |
-| `grill` | One question at a time, each with a recommended answer and why. Covers all four design parts and the contract. Tags BA and API-designer questions. Stops when every blocking item is resolved | Spec Kit `clarify` (MIT); Addy `interview-me` (MIT); Kiro requirements analysis (idea only); aiworkspace stakes-based assumptions (Apache 2.0); aictrl untrusted-evidence paragraph (MIT); this session's grilling skill |
-| `clarify` | Writes `clarifications.md` from the answers | aictrl `spec-review` verdict words (MIT); ai-native-sdlc blocking/non-blocking concerns (MIT); spec-gate scenario IDs and deferred/waived table (MIT); Kiro WHEN/SHALL criteria (idea only) |
-| `plan` | Writes `plan.md`: phases as PRs, tasks with files, scenarios and tests; considers two approaches before choosing | pstack `multi-phase-plan` (MIT); Superpowers `writing-plans` (MIT); spec-gate plan fields (MIT); awesome-copilot `structured-autonomy` (MIT, adapted from commits to PRs); poteto `architect` (idea only) |
-| `build` | Per task: failing test first where it makes sense, implement, `precheck`, record the result through the jar; follows the jar's escalation | Addy `incremental-implementation` and TDD (MIT); Superpowers resume protocol (MIT, ported to the jar); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
-| `review` | Fresh-context review of the phase diff; findings must be proven; at most 3 rounds | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
-| `open-pr` | Commits with the AI trailer and opens the PR through the jar (stub) | aictrl `implement-code-change` "never merge or deploy" (MIT) |
-| `next` | Reads the state and runs the next stage's skill: the CLI equivalent of the UI's Next button | Addy `/build` resume (MIT); Superpowers resume protocol (MIT) |
-| `status` | Shows the stage, phase, tasks, attempts and open questions | — |
+| `ingest` | Runs `aisdlc ingest`, summarises the result, lists images that need a human description and the chunks that changed | awesome-copilot `convert-word-to-md` output layout (MIT); context-mode heading-path chunking (ELv2, idea only); Anthropic docx pitfall list (Apache 2.0) |
+| `check-contract` | Runs `aisdlc check contract` and explains the findings | New. The "re-check from files, don't trust the agent" idea from spec-gate (MIT) |
+| `grill` | Runs rounds. The griller agent writes the next batch of questions, each with a recommended answer and why. The main session asks them one at a time and records each answer. Repeats until the griller reports nothing blocking. Covers all four design parts and the contract, and tags BA and API-designer questions. `--batch` writes the questions and asks nothing (used by evals) | Spec Kit `clarify` (MIT); Addy `interview-me` (MIT); Kiro requirements analysis (idea only); aiworkspace stakes-based assumptions (Apache 2.0); aictrl untrusted-evidence paragraph (MIT); this session's grilling skill |
+| `clarify` | Has the griller write `clarifications.md` from the answers. Reads open review comments first | aictrl `spec-review` verdict words (MIT); ai-native-sdlc blocking/non-blocking concerns (MIT); spec-gate deferred/waived table (MIT); Kiro WHEN/SHALL criteria (idea only, used when scenarios are on) |
+| `plan` | Has the planner write `plan.md`: phases as PRs; tasks with files, requirements and tests; two approaches weighed before choosing. Reads open review comments first | pstack `multi-phase-plan` (MIT); Superpowers `writing-plans` (MIT); spec-gate plan fields (MIT); awesome-copilot `structured-autonomy` (MIT, adapted from commits to PRs); poteto `architect` (idea only) |
+| `build` | Per task, hands the work to the builder: failing test first where it makes sense, implement, `aisdlc precheck`, `aisdlc task done`, `aisdlc commit`. Follows the jar's escalation | Addy `incremental-implementation` and TDD (MIT); Superpowers resume protocol (MIT, ported to the jar); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
+| `review` | Hands the phase diff to the reviewer, which runs in a fresh context. Findings must be proven by a test or by `precheck`. At most 3 rounds | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
+| `open-pr` | Opens the PR through the jar (stub). Never merges | aictrl `implement-code-change` "never merge or deploy" (MIT) |
+| `next` | Shows what is next, then runs `aisdlc state advance`, which the developer approves, and starts the next stage's skill. The CLI equivalent of the UI's **Next** | Addy `/build` resume (MIT); Superpowers resume protocol (MIT) |
+| `status` | Shows the stage, phase, tasks, attempts, open questions and stale items | — |
 
 Skill rules (Anthropic conventions, Apache 2.0):
-- Frontmatter has `name` and `description` only (plus `disable-model-invocation` where a skill must not trigger on its own).
-- Bodies stay under about 500 lines, with `references/` loaded on demand.
-- Each skill names the exact jar command and what to do with each result.
+- Frontmatter has `name` and `description` only, plus `disable-model-invocation` where a skill must not trigger on its own.
+- Bodies stay under about 500 lines; `references/` files are loaded on demand.
+- Every skill starts with `aisdlc status`, so it never relies on context injected by hooks alone.
+- Every skill names the exact jar commands and what to do with each result.
 
 ### 4.2 Agents (platform plugin)
-| Agent | Model (`model:` field) | Used for | Tools |
-|---|---|---|---|
-| `aisdlc:griller` | `claude-opus-5.5` | Grill and clarify (stages 4–5) | read, search, edit (feature folder), shell (the `aisdlc` jar only) |
-| `aisdlc:planner` | `claude-opus-5.5` | Plan (stage 6) | read, search, edit (feature folder), shell (the jar) |
-| `aisdlc:builder` | `claude-sonnet-5.5` | Build (stage 8) | read, search, edit, shell (`mvnw`, `git` without push, the jar) |
-| `aisdlc:builder-opus` | `claude-opus-5.5` | Build after two failures | as `builder` |
-| `aisdlc:reviewer` | `claude-sonnet-5.5` | Review (stage 9) | read, search, shell (`git diff`, the jar) |
+Every agent file sets `model` and `include-custom-instructions: true`. Without that key, a CLI subagent never sees the three instruction levels (CLI 1.0.86 or later; the spike checks the exact spelling).
+- The CLI's `tools` field takes tool names only. It cannot limit which shell commands run.
+- Command limits therefore come from the hooks in the CLI and from the permission handler in the UI.
 
-- Model IDs are those the CLI lists (`copilot help config`, 1.0.125).
-- **Haiku** is not assigned at the start. Candidates are steps whose output a test checks, such as generating DTOs and mappers from the final mapping table (contract tests verify them). Haiku is adopted per step only when the evals show it matches Sonnet (D-011).
-- **DD-7. Agents are named, never overridden by name.** The CLI resolves duplicate names differently for skills (the repo wins) and for agents (personal wins). So no customisation relies on shadowing a platform name. A team that wants another model or tool set adds its own agent, and points the stage at it in configuration (`agents.build: team-x:builder`).
+| Agent | Model | Used for | Tools |
+|---|---|---|---|
+| `aisdlc:griller` | `claude-opus-5.5` | Stages 4–5: questions, clarifications | read, search, edit (the feature folder, by guard), shell |
+| `aisdlc:planner` | `claude-opus-5.5` | Stage 6 | read, search, edit (the feature folder, by guard), shell |
+| `aisdlc:builder` | `claude-sonnet-5.5` | Stage 8 | read, search, edit, shell |
+| `aisdlc:builder-opus` | `claude-opus-5.5` | Stage 8 after two failed attempts | as `builder` |
+| `aisdlc:reviewer` | `claude-sonnet-5.5` | Stage 9 | read, search, shell (to run `precheck` and single tests as proof); no edit |
+
+- **Model IDs:** these are the IDs the CLI lists in its 1.0.125 help. The spike checks that 1.0.96 and the SDK accept them.
+- **Where the model is set:** only in the agent file. There is no model key in configuration, so the CLI and the UI cannot disagree (D-001).
+- **Haiku** is not assigned at the start.
+  - Candidates are steps whose output a test checks, such as generating DTOs and mappers from the final mapping table; the contract tests verify those.
+  - Haiku is adopted for a step only when the evals show it matches Sonnet (D-011).
+- **DD-13. Agents are named, never overridden by name.**
+  - **Why:** the CLI resolves duplicate names differently for skills (the repo wins) and for agents (the personal folder wins). So no customisation relies on shadowing a platform name.
+  - **How a team customises:** it adds its own agent and points the stage at it in configuration, for example `agents.build: team-x:builder`. `agents.build-escalation` names the agent to escalate to.
 
 ### 4.3 Instructions (three levels, additive; D-034)
 | Level | File | How it loads in the CLI | How it loads in the UI (SDK) |
 |---|---|---|---|
-| Platform | `aisdlc/instructions/platform.instructions.md`: autonomy and hard limits, untrusted-input rule, AI trailer, Java 25 / Spring Boot 4 / JUnit 6 defaults, "a more specific level wins on conflict" | In the plugin, or the folder in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` set by setup | `instructions.setDirectories` |
-| Team | `<team-kit>/instructions/*.instructions.md` | Second folder in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` | Added to the same list |
-| Domain / repo | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` (`applyTo`) | Repo conventions | The repo is the working directory; `.github/instructions` is passed explicitly too |
+| Platform | `aisdlc/instructions/platform.instructions.md`. Contents:<br>• the autonomy rules and hard limits<br>• the untrusted-input rule<br>• the AI trailer<br>• Java 25, Spring Boot 4 and JUnit 6 defaults<br>• "a more specific level wins on conflict" | Folder listed in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` by setup | `instructions.setDirectories` |
+| Team | `<team-kit>/instructions/*.instructions.md` | Second folder in `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` | Same list |
+| Domain / repo | `.github/copilot-instructions.md`; `.github/instructions/*.instructions.md` (`applyTo`) | Repo conventions | The repo is the working directory; `.github/instructions` is also passed explicitly |
 
-All levels load together. Conflicts follow the platform rule "the more specific level wins" (nothing is locked, D-036). The framework ships sample team and domain files, since real ones do not exist yet.
+- All three levels load together, including in subagents (section 4.2).
+- Conflicts follow the platform rule "the more specific level wins". Nothing is locked (D-036).
+- The framework ships sample team and domain files, since real ones do not exist yet.
 
-### 4.4 Hooks (same files in the CLI and the UI)
-| Hook | Event | Written in | Does | Notes |
-|---|---|---|---|---|
-| `state-context` | `userPromptSubmitted` | Java (`aisdlc hook prompt`) | Adds `additionalContext`: the current feature, stage, phase, task and next action | The CLI help says this event can add context. The JVM starts each prompt (latency measured in the spike) |
-| `guard-files` | `preToolUse` (edit tools) | PowerShell 5.1 | Denies edits to `state.yaml`. When a team enables `gates.writeGuard`, also denies source edits outside the current phase's file list (the ai-native-sdlc write gate) | Fast path checks, no JVM. A failing hook denies; one that times out allows (CLI help) |
-| `guard-git` | `preToolUse` (shell) | PowerShell 5.1 | Denies `git push` to protected branch names, `git merge` into them, and force pushes. A second wall behind the jar having no merge or deploy command (D-036) | Enterprise branch policy remains the real control |
-| `run-log` | `agentStop`, `sessionEnd` | Java (`aisdlc hook stop`) | Records timestamps in `state.yaml` for lead time (D-041) | — |
+### 4.4 Hooks
+| Hook | Event | Written in | Does |
+|---|---|---|---|
+| `state-context` | `sessionStart`, and `subagentStart` where supported | Java (`aisdlc hook context`) | Adds `additionalContext`: the current feature, stage, phase, task and next action. Injection on every prompt (`userPromptSubmitted`) is optional, and used only if the CLI version supports it (changelog, around 1.0.114) |
+| `guard-files` | `preToolUse` (edit tools) | PowerShell 5.1 | Denies edits under `.aisdlc/local/`, and edits to `plan.md` once the plan PR is open. After the pilot, a team can switch on a write guard: it denies source edits outside the current phase's file list (the ai-native-sdlc idea) |
+| `guard-shell` | `preToolUse` (shell) | PowerShell 5.1 | **Denies:**<br>• `git commit`, `git push`, `git merge`, `git rebase`<br>• direct calls to the in-house ADO tool<br>• `Invoke-RestMethod`, `Invoke-WebRequest` and `curl` to `dev.azure.com`<br>• shell writes to `.aisdlc/local/`<br>**Answers `ask`** for the human-only jar commands (DD-5) |
+| `run-log` | `agentStop`, `sessionEnd` | Java (`aisdlc hook stop`) | Records timestamps in the local state, so the working tree stays clean |
 
-In the UI, the same rules run as **Java callbacks** from the jar library (the SDK takes hook handlers as well as hook directories), so there is no process start per tool call.
+- **How the guards decide:** they read `.aisdlc/local/guard.json`, which the jar writes from the merged configuration at each state change. PowerShell 5.1 has no YAML parser, but `ConvertFrom-Json` is built in.
+- **Speed:** the guards start no JVM and finish well inside the timeout. A hook that times out lets the call run (CLI docs).
+- **What text matching catches:** mistakes, not a determined agent. The hard limits do not rest on it alone (DD-15).
+- **In the UI:**
+  - The same rules run as Java callbacks from the jar library, using the SDK's hook handlers.
+  - The UI loads the plugin's skills, agents and instructions folders but not its hook files, so no rule runs twice.
+  - Team and repo hook files load through `hooks.setDirectories`.
 
-### 4.5 The jar, `aisdlc` (Java 17, Picocli, one fat jar)
+### 4.5 The jar, `aisdlc` (Java 17, Picocli, one fat jar; run as the `aisdlc` command)
 | Command group | Commands |
 |---|---|
-| Setup | `setup`, `doctor` (Java, CLI and SDK runtime versions; paths; plugin loaded), `update` |
+| Setup | `setup --team <name>`, `doctor` (Java, CLI and SDK runtime versions; paths; plugins loaded; settings), `update`, `lint-kit` |
 | Feature | `start`, `status`, `report` |
-| Ingest | `ingest <docx>` (Apache POI: headings, lists, tables as Markdown, images out, comments kept); `--via-word` re-saves an HTML or old `.doc` export through Word first (PowerShell, Q-024) |
-| Contract | `contract pin` (ADO stub: local path) |
-| Checks | `check design` (the four parts against each other and the contract; parses tables by their headers), `check clarifications`, `check plan`, `check state` |
-| Questions | `questions add`, `answer`, `export --format md|docx` |
-| State | `state show`, `advance`, `task-done`, `task-fail` (returns the escalation), `gate status` |
-| Build | `precheck` (Maven wrapper: compile, unit tests, contract tests; JUnit 6 and the contract-test setup come from the service's POM) |
-| Git and ADO | `commit` (adds the AI trailer, D-042), `pr open`, `pr status` (**ADO interface, stub implementation**, D-033; the in-house Picocli tool plugs in behind the same interface). **No merge or deploy command exists** (D-036) |
-| Hooks | `hook prompt`, `hook stop` |
+| Ingest | `ingest <docx>`. Uses Apache POI: headings, lists and tables become Markdown; images are saved out; comments are kept; chunk IDs are stable and re-ingest marks stale items (DD-12) |
+| Contract | `contract pin` (the ADO stub reads a local path) |
+| Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
+| Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md` |
+| State | `state show`, `advance` (human-only), `rebuild`; `task done` (refuses without a green precheck); `review record` |
+| Build | `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash. JUnit 6 and the contract-test setup come from the service's POM |
+| Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`. The PR commands use the **ADO adapter, a stub for now** (D-033); the in-house Picocli tool plugs in behind the same interface. **There is no merge, approve, complete or deploy command** (D-036) |
+| Hooks | `hook context`, `hook stop` |
 | Config | `config get <key>` (merged: domain over team over platform) |
+
+**AI trailer wording** (D-042; context.md left it to Phase 4). One line, added only by `aisdlc commit`:
+
+```text
+AI-Assisted: GitHub Copilot (claude-sonnet-5.5); aisdlc 0.1.0; agent aisdlc:builder; task P1-T3
+```
+
+- In the CLI, the model is the one the agent file names: the jar cannot see which model answered.
+- In the UI, the model is the one the SDK reports.
+- Commits a developer makes by hand carry no trailer.
 
 ## 5. Layering and extension (three levels, nothing locked)
 
 | What | Platform (image) | Team (team kit, ADO repo) | Domain / repo (service repo) | Precedence |
 |---|---|---|---|---|
-| Configuration (`*.yaml`): gates, stage-to-agent map, model tiers per stage, templates, precheck command, phase sizing | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **Domain > team > platform**, merged by the jar key by key (DD-8) |
-| Instructions | `platform.instructions.md` | `instructions/*.md` | `.github/...instructions` | All loaded; the more specific wins on conflict (stated rule) |
-| Templates (`clarifications.md`, `plan.md` and so on) | Defaults | Override by file name | Override by file name | Domain > team > platform, resolved by the jar |
-| Skills and agents | Plugin `aisdlc:*` | Team plugin or folder with **its own names** | `.github/skills`, `.github/agents` with **own names** | No shadowing (DD-7); stages point to agents through configuration |
-| Hooks | Plugin hooks | Optional team hooks | `.github/hooks` | All run (each subsystem's own rules) |
-| **Fixed in tooling, not overridable** | The jar has no merge or deploy command; `guard-git` hook; traffic limited by the network | — | — | Not configuration (D-036) |
+| Configuration (`*.yaml`). Keys:<br>• `agents.<stage>`, `agents.build-escalation`<br>• `checks.<stage>.blocking`<br>• `branches.prefix`<br>• `clarifications.scenarios`<br>• the precheck command and phase sizing<br>• gates (after the pilot) | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **DD-14:** domain over team over platform, merged by the jar key by key |
+| Instructions | `platform.instructions.md` | `instructions/*.md` | `.github/...instructions` | All loaded; the more specific level wins on conflict (a stated rule) |
+| Templates (`clarifications.md`, `plan.md` and so on) | Defaults | Override by file name | Override by file name | Domain over team over platform, resolved by the jar |
+| Skills and agents | Plugin `aisdlc:*` | Team plugin with **its own names** | `.github/skills`, `.github/agents` with **their own names** | No shadowing (DD-13); configuration points each stage to an agent |
+| Hooks | Plugin hooks | Optional team hooks | `.github/hooks` | All run (the CLI runs every matching hook) |
+| **Fixed in tooling, not overridable** | DD-15 below | — | — | Not configuration (D-036) |
+
+**DD-15. The hard limits, in layers.** "Never merge or deploy" and "egress" do not rest on any single control.
+1. The jar has no merge, approve, complete or deploy command. The ADO adapter interface has no such method, and a unit test checks the interface.
+2. Only the jar's ADO adapter holds the PAT. It reads it from Windows Credential Manager itself (D-028), never through an environment variable or a file an agent's shell could read.
+3. `guard-shell` denies the direct routes: the in-house tool, REST calls to `dev.azure.com`, and `git push` and `git merge`.
+4. Agents never push. The jar pushes only the feature's own branches.
+5. The enterprise branch policy, where there is one (D-035).
+6. The network allows only Copilot, ADO and the Maven mirror (D-015).
+
+**Proposed amendment to D-025 (needs your agreement).** D-025 says agents reach ADO through the in-house module "called from skills". The design narrows this: agents reach ADO only through the jar's ADO adapter, which wraps the in-house module. Agents never call the module directly.
 
 ## 6. Packaging, versioning, distribution and testing
 
-**Packaging (DD-9).** One Maven multi-module build in ADO Pipelines produces three artefacts with **one version number**:
+**DD-16. Packaging.** One Maven multi-module build in ADO Pipelines produces three artefacts with **one version number**:
 1. `aisdlc-platform-<v>.zip`: the plugin folder (skills, agents, instructions, hooks, templates, `platform.yaml`).
 2. `aisdlc-<v>.jar`: the tool.
-3. `aisdlc-ui-<v>.jar`: the Spring MVC app (Spring Boot executable jar), with the Copilot Java SDK and its `win32-x64` runtime.
+3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK and its `win32-x64` runtime.
 
 They are published to the internal Maven feed, which the VDI can reach (D-015).
 
 **Distribution.**
-- **Image:** the managed image installs a pinned version under `C:\ProgramData\aisdlc\<v>\` (D-014).
-- **One-time setup:** `aisdlc setup --team <name>` runs once per developer. It:
-  - registers the platform plugin with the CLI (`copilot plugin install <local path>`; fallback: `skillDirectories` plus the instructions folder plus a user hook file);
-  - fetches the team kit from ADO into `%USERPROFILE%\.aisdlc\teams\<name>`;
-  - sets `COPILOT_CUSTOM_INSTRUCTIONS_DIRS`;
-  - turns CLI auto-update off;
+- **Image:** the managed image installs a pinned version under `C:\ProgramData\aisdlc\<v>\`, which users cannot write to (D-014).
+- **One-time setup:** each developer runs `aisdlc setup --team <name>` once. It:
+  - puts the `aisdlc` command on the user's PATH: a small `aisdlc.cmd` in `%LOCALAPPDATA%\aisdlc\bin` points at the current version, so skills never name a versioned path;
+  - registers the platform plugin with `copilot plugin install <local path>` (fallback: directory settings plus a user hook file);
+  - clones the team kit from its ADO repo with git, using the developer's existing git sign-in, into `%USERPROFILE%\.aisdlc\teams\<name>`, and registers it as a second local plugin;
+  - sets `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` to the platform and team instruction folders;
+  - sets the CLI's default model to Sonnet, turns auto-update off, and turns client telemetry off where the version allows;
+  - asks for the ADO PAT and stores it in Credential Manager. This step is skipped while the ADO stub is in place (Q-031);
   - runs `doctor`.
-- **Upgrades:** `aisdlc update` pulls a newer bundle from the Maven feed between image refreshes, and re-pulls the team kit.
-- Nothing is fetched from github.com.
+- **Upgrades:** `aisdlc update` installs a newer version from the Maven feed under `%LOCALAPPDATA%\aisdlc\<v>\`, which the user can write to. It switches the command to the new version, registers the plugin again if `plugin install` copied the folder rather than linking it (spike), and pulls the team kit.
+- **Nothing is fetched from github.com.**
+- **UI telemetry:** the UI turns the SDK's telemetry off (`setTelemetryEnabled(false)` and `COPILOT_TELEMETRY_DISABLED=true`).
+- **Runtime licence:** the UI jar carries the SDK's native runtime. Those binaries come from the Copilot CLI releases under the Copilot CLI licence, not MIT.
+  - Legal confirms that internal distribution is fine (Q-037) before the pilot.
+  - The alternative is to resolve the runtime JAR from the Maven mirror at first start instead of bundling it.
 
 **Versioning.**
 - Semantic versions.
 - A `compatibility.yaml` records the CLI and SDK versions each release was tested with. `doctor` warns when the VDI differs.
-- The CLI and SDK engine gap is accepted (D-038), so every release runs the parity tests below.
+- The engine gap between the CLI and the SDK is accepted (D-038), so every release runs the parity tests below.
 
 **Testing (does a skill actually help?).**
-1. **Jar unit tests:** ingest against the sample `.docx`, `check design` against the seeded issues, state transitions and escalation, config merging.
+1. **Jar unit tests:**
+   - ingest and re-ingest against the sample `.docx`;
+   - `check contract` against C1–C5 and issues 4 and 7 of the answer key;
+   - state transitions, precheck recording, escalation, locking and rebuild;
+   - configuration merging;
+   - the ADO adapter interface has no merge method.
 2. **Kit lint (`aisdlc lint-kit`):**
    - frontmatter fields and unique names;
+   - every agent sets `model` and `include-custom-instructions`;
    - every referenced file exists;
-   - body size budget (the prose-budget ratchet from poteto);
-   - no duplicate platform names in team or domain kits.
+   - a body size budget (poteto's prose-budget ratchet);
+   - no team or domain kit reuses a platform name.
 3. **Evals**, using Anthropic `skill-creator`'s method rebuilt in Java:
-   - Each eval case runs with the skill and without it (baseline), several times, reporting mean, standard deviation and the difference.
-   - First suite: `evals/sample-design/` (16 seeded issues and 5 contract deviations). It scores the design check plus grilling on issues found and false alarms.
-   - Later suites: plan structure on the sample, and building the Order Status API to green contract tests.
-   - Graded by code where possible (answer keys, `check plan`), otherwise by a model judge (costs AI credits).
-4. **Parity (D-038):** each eval runs in the UI's engine (SDK) and in the CLI. In the CLI it runs non-interactively; hooks do not run in `-p` mode before 1.0.100, so CLI evals cover skills, not hooks, until the CLI is upgraded.
-5. **Haiku trials:** the candidate steps' evals rerun on Haiku. Haiku is adopted for a step only if it matches Sonnet within an agreed tolerance (D-011).
+   - **Batch grilling:** `grill --batch` writes every question to `questions.json` without asking anything. The questions are graded by code against `evals/sample-design/seeded-issues.md`: each issue lists the chunk IDs and key terms a matching question must hit. A model judge settles near misses.
+   - **Several rounds:** a scripted answer file per eval case answers the expected questions; any other question gets its recommended answer. The UI engine runs this through the SDK, the CLI through `-p`.
+   - **Baseline:** each case runs with and without the skill, 3 times to start. Reports give the mean, standard deviation and difference.
+   - **Interactive CLI behaviour** (one question at a time, tone) is checked against a short manual checklist each release, because `-p` cannot answer questions.
+   - **Budget:**
+     - The first baseline run measures the AI credits each suite uses.
+     - The full suite runs for each release, and a smoke subset for each change.
+     - A cap in configuration stops a run that goes over.
+   - **Later suites:**
+     - the plan structure on the sample;
+     - building the Order Status API to green contract tests, with C1–C5 decided.
+4. **Parity (D-038):** each eval runs in the UI's engine (SDK) and in the CLI.
+   - On 1.0.96, repo hooks load in `-p` only when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set. `--trust-folder` arrives in 1.0.100.
+   - So whether CLI evals cover hooks is a spike item.
+5. **Haiku trials:** the candidate steps' evals are run again on Haiku. Haiku is adopted for a step only if it matches Sonnet within an agreed tolerance (D-011).
 
 ## 7. How the CLI and the UI share one definition
 
 | Piece | Copilot CLI | Spring MVC UI (Copilot Java SDK) |
 |---|---|---|
-| Skills and agents | Platform plugin registered by setup; repo `.github/skills`, `.github/agents` | `SessionPluginOptions.setDirectories(platform)` plus `skills` / `agents` `setDirectories` (team, repo); the checkout is the working directory |
-| Instructions | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` (platform, team) plus repo files | `instructions.setDirectories(...)`, same folders |
+| Skills and agents | Platform and team plugins registered by setup; repo `.github/skills`, `.github/agents` | Plugin and team folders through `skills` and `agents` `setDirectories`, plus the repo folders; the checkout is the working directory |
+| Instructions | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` (platform, team) plus repo files; `include-custom-instructions` for subagents | `instructions.setDirectories(...)`, same folders |
 | Hooks | Plugin hooks and `.github/hooks` (trusted folder) | The same rules as Java callbacks from the jar; file hooks for team and repo additions |
-| Model per stage | The agent's `model` field; `/model` fallback (D-045) | Per-agent model and `setModel` (source-checked) |
-| State, checks, escalation | `java -jar aisdlc.jar ...` from skills | The same classes called in-process |
-| Stage advance | `/aisdlc:next` → `aisdlc state advance` | **Next** button → `state advance` |
-| Questions to the human | Asked in the chat (main agent; subagents cannot ask) | SDK user-input or elicitation callbacks drive the Q&A screen |
+| Model per stage | The agent's `model` field; `/model` fallback (D-045) | The agent's `model` field, and `setModel` (checked in the source) |
+| State, checks, escalation | The `aisdlc` command, called from skills | The same classes, called in-process |
+| Stage advance | `/aisdlc:next`, which runs `aisdlc state advance` with the developer's approval | **Next** button, which calls `advance` |
+| Questions to the human | The main session reads `questions.json` and asks in the chat | The Q&A screen reads `questions.json`; **Next round** re-runs the griller |
 
-**Spring MVC UI (DD-10).**
-- Local only, bound to `127.0.0.1`, single user, started with `java -jar aisdlc-ui.jar`, which opens the browser (D-012).
-- **Screens:** features list; feature timeline with **Next** and gate badges; **live run panel** streaming the agent's messages, tool calls and current task as server-sent events from the SDK, so there is never a blank screen; grilling Q&A with export; review pages for `clarifications.md` and `plan.md` with block comments; progress (phases and tasks); usage (model and AI credits per stage, from SDK events) (D-044).
-- **Per stage run:** one SDK session using that stage's agent. Interrupted runs resume through the SDK's session resume and `state.yaml`.
-- **Permissions:** a handler auto-approves the stage agent's allow-list (edits in the repo, `mvnw`, `git` without push, the jar) and asks in the UI for anything else.
-- **Authentication:** how the SDK signs in on the VDI (reuse the CLI's stored sign-in, or a token set up once) is a spike item (Q-035 has the user's laptop app as a reference).
+**DD-17. The Spring MVC UI.**
+- **How it runs:**
+  - Local only, bound to `127.0.0.1`, single user. `java -jar aisdlc-ui.jar` starts it and opens the browser (D-012).
+  - Each launch generates a token that the pages carry. Endpoints that change state refuse requests without it, so an agent's shell cannot drive the UI.
+- **Screens:**
+  - features list;
+  - feature timeline with **Next** and override badges;
+  - **live run panel**: the SDK streams the agent's messages, tool calls and current task as server-sent events, so there is never a blank screen;
+  - grilling Q&A with export and import;
+  - review pages for `clarifications.md` and `plan.md`, with block comments and **Send back**;
+  - progress (phases and tasks);
+  - usage: model and tokens per stage, from SDK events if the spike confirms they carry them, otherwise from the session-end metrics (D-044).
+- **Per stage run:** one SDK session with that stage's agent selected.
+  - An interrupted run resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires.
+  - The local state records where the run stopped.
+- **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the `aisdlc` command. It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
+- **Runtime:** in-process by default. If the spike shows crashes, or application control only allows the executable, the UI uses the spawned mode (`forSpawnedStdio()`), which also isolates crashes.
+- **Sign-in:** how the SDK signs in on the VDI is a spike item. Q-035 has the user's laptop app as a reference.
 
-## 8. Rollout plan, thinnest slice first
+## 8. Rollout plan, thinnest slice first (in order, one slice at a time)
 
 | Step | Weeks (estimate) | Delivers | Done when |
 |---|---|---|---|
-| **Spike** on the VDI | 1 | Go/no-go on every CLI and SDK assumption (section 9) | Each item checked, design adjusted |
-| **Slice 1a: understand the design** | 2–4 | Plugin with `start`, `ingest`, `check-design`, `grill`, `clarify`, `next`, `status`; jar `ingest`, `contract pin`, `check design`, `questions`, `state`; CLI only | On the sample design, evals find most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 5–7 | `plan`, `build`, `review`, `open-pr`; jar `check plan`, `precheck`, `commit`, `pr` stub, escalation; hooks | The Order Status API is built from the sample through stacked phase PRs (stubbed) with green contract tests |
-| **Slice 1c: the UI** (parallel from week 5) | 5–10 | Feature timeline with **Next**, live run panel, Q&A, progress; then review pages and usage | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
-| **Pilot** | after week 10 | 1–2 real features with the pilot team | Measures recorded against the baselines (D-041, Q-036) |
-| **After the pilot** | — | Real ADO integration (the user's tool), Haiku trials, token efficiency (D-016), gates per team, Flux (D-043) | — |
+| **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
+| **Slice 1a: understand the design** | 2–5 | **Jar core:** state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
+| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub, restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests or listed expected deviations, after installing through `setup` on a clean profile |
+| **Slice 1c: the UI** | 10–14 | **First:** timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
+| **Pilot** | after week 14 | 1–2 real features with the pilot team | Measures recorded against the baselines (D-041, Q-036) |
+| **After the pilot** | — | Real ADO integration (the user's tool), gates and the write guard, Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
+
+The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks with slices in order. It matches synthesis's "2–3 months" for Shape C. If a second developer joins, slice 1c can start after 1a, because the UI's first screens need only the jar's state and the design stages.
 
 ## 9. Spike: assumptions to check on the VDI before building
+
 | # | Check | Why it matters | If it fails |
 |---|---|---|---|
-| 1 | The Copilot Java SDK starts on the VDI; native runtime from `~/.copilot/runtime-cache` allowed by application control (Q-019); how it signs in | The UI depends on it | Install the runtime in the image and point `COPILOT_CLI_PATH` at it; settle authentication |
-| 2 | CLI 1.0.96 honours `model:` in a plugin agent (Q-021; probe ready in `evals/cli-model-probe/`) | Automatic escalation in the CLI | The `/model` prompt fallback (D-045) |
-| 3 | CLI 1.0.96 installs a plugin from a local path; skills appear as `/aisdlc:<name>`; agents as `aisdlc:<name>` | Distribution of the platform level | `skillDirectories` plus the instructions folder plus a user hook file |
-| 4 | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` and repo `.github/copilot/settings.json` directory lists work on 1.0.96 | Team level loading | Copy team instructions into `~/.copilot/instructions/` at setup |
-| 5 | Hooks: the `powershell` field runs under Windows PowerShell 5.1; `userPromptSubmitted` `additionalContext` works; time a JVM start per call | State injection and guards | Move guards to Java callbacks in the UI only; in the CLI rely on skill wording plus `check state` |
-| 6 | The SDK loads the same plugin, skill, agent and instruction folders, and behaves the same on a test skill | One definition (D-001) | Pass explicit directories instead of the plugin; note the gaps in parity tests |
-| 7 | Apache POI reads the sample `.docx` and, when available, a real Confluence export (Q-024) | Ingest | Word re-save path (`--via-word`) |
+| 1 | Does the Copilot Java SDK start on the VDI?<br>• Is the native runtime in `~/.copilot/runtime-cache` allowed by application control (Q-019)?<br>• How does the SDK sign in?<br>• Does it work through the corporate proxy and custom CA (Q-018)? | The UI depends on it | The image installs the runtime and `COPILOT_CLI_PATH` points to it; use spawned mode; settle the sign-in |
+| 2 | Do CLI 1.0.96 and the SDK's `listModels` accept `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-5.5`? (These IDs come from the 1.0.125 help.) | Every agent file names a model | Use the IDs 1.0.96 lists |
+| 3 | Does the CLI honour a plugin agent's `model`?<br>• (a) when a skill hands work to it as a subagent, and with what wording;<br>• (b) when the agent is selected with `--agent`.<br>Extend `evals/cli-model-probe/` to cover both | Model per stage and automatic escalation in the CLI (DD-3, DD-4) | `/model` fallback: the skill asks the developer to switch before the stage and back after (D-045) |
+| 4 | Does `include-custom-instructions` (exact spelling) give a subagent all three levels? Test: the subagent echoes a marker line from each level, in CLI 1.0.96 and in the SDK | Builder and reviewer follow the standards | The skill passes the instruction file paths in its hand-off, and the agent reads them |
+| 5 | Plugin install from a local path:<br>• Do names appear as `/aisdlc:<skill>` and `aisdlc:<agent>`?<br>• Does install copy the folder or link to it? | Distribution and how `update` works | Directory settings plus a user hook file; `update` re-registers |
+| 6 | Do `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` and the directory lists in repo `.github/copilot/settings.json` work on 1.0.96? | Loading the team level | Copy team instructions into `~/.copilot/instructions/` at setup |
+| 7 | Hooks on 1.0.96:<br>• Does the `powershell` field run under Windows PowerShell 5.1, given the image's execution policy and Constrained Language mode?<br>• Does `sessionStart` (and `subagentStart`) `additionalContext` work?<br>• Does `preToolUse` deny work, and does `ask` still prompt under "allow all"?<br>• Does `exec` + `args` exist?<br>• How long does a JVM start take? | State injection, guards, human-only commands | **Guards:** move to Java through `exec`, or have the `powershell` field call `java`<br>**Human-only commands:** deny, and the developer runs them in a terminal<br>**Without hooks:** rely on skill wording plus detection by `check state` |
+| 8 | Settings that setup writes on 1.0.96: the default model, auto-update off, telemetry off, and user-level permission deny rules | The one-time setup and the egress rule | Per-invocation flags, documented in the setup notes |
+| 9 | The SDK, given the same folders:<br>• Does it load the same plugin, skill, agent and instruction folders, and behave the same on a test skill?<br>• Do its events carry the model and tokens per session?<br>• Does a cold resume need its options supplied again? | One definition (D-001); usage view; resume | Pass explicit folders; take usage from session-end metrics; supply the options again on resume |
+| 10 | Does Apache POI read the sample `.docx`, and a real Confluence export when one is available (Q-024)? | Ingest | Add the Word re-save path (`--via-word`) |
+| 11 | On 1.0.96, do repo hooks run in `-p` mode when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set? | Whether CLI evals cover hooks | CLI evals cover skills only; hooks are tested in the SDK and by hand |
 
 ## 10. Design decisions in this document
+
 | ID | Decision |
 |---|---|
-| DD-1 | Work in Markdown, control in Java: the agent never decides workflow state alone |
-| DD-2 | One jar used two ways: shell commands for the CLI, a library for the UI |
-| DD-3 | The jar counts failures and returns the escalation; every retry changes context, model or task size |
-| DD-4 | BA and API-designer questions are tagged, exported to Markdown or Word, and answered back through the jar or the UI |
-| DD-5 | No agent blocks waiting for a human: submit, end the turn, resume from files |
-| DD-6 | `plan.md` (human view) plus `state.yaml` (machine state), both written by the jar, both committed |
-| DD-7 | No customisation by shadowing names; stages point to agents through configuration |
-| DD-8 | Configuration merges domain over team over platform, key by key; nothing locked except the fixed limits |
-| DD-9 | Three artefacts, one version, published to the internal Maven feed; image plus one-time setup plus `aisdlc update` |
-| DD-10 | The UI is a local single-user Spring MVC app on the Copilot Java SDK, with live streaming progress and the same jar in-process |
+| DD-1 | Work in Markdown, control in Java: the jar decides state and records facts itself |
+| DD-2 | One jar used two ways: the `aisdlc` command for the CLI, a library for the UI |
+| DD-3 | Agents write, the main session asks: the thinking agents run as subagents on their own models and write files; the CLI chat or the UI asks the developer |
+| DD-4 | The jar records build results and counts failures; `task done` needs a green precheck; escalation to Opus after two failures, then to the developer after two more; every retry changes context, model or task size |
+| DD-5 | Human-only commands (advance, import answers, overrides, gate approval) need a human: buttons in the UI, approval prompts in the CLI; chat answers are recorded as the developer's |
+| DD-6 | BA and API-designer questions are tagged, exported (Markdown first), and imported back with who answered |
+| DD-7 | No agent blocks waiting for a human; review comments are read by the stage that produced the artefact, and **Send back** re-runs it |
+| DD-8 | Exit checks warn by default and record overrides; teams can make a check blocking |
+| DD-9 | `plan.md` is committed; changing machine state is local and git-ignored, written by one writer at a time with a lock; `report.md` carries the audit data |
+| DD-10 | Stacked branches `<prefix>/<feature>/plan` and `/pN`; restack and retarget commands |
+| DD-11 | Each contract deviation carries a build decision (`follow-contract` by default); expected failures are listed, not counted |
+| DD-12 | Stable chunk IDs and hashes; re-ingest marks changed items stale |
+| DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
+| DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
+| DD-15 | The hard limits rest on six layers: no command, the adapter holds the PAT, guards, no agent push, branch policy, network |
+| DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off |
+| DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
+
+## 11. What needs your decision
+
+1. **Approve the design**, so that Phase 5 starts with the spike.
+2. **D-025 amendment:** agents reach ADO only through the jar's adapter, never through the in-house tool directly (DD-15).
+3. **Acceptance scenarios** are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
+4. **The default for contract deviations** is `follow-contract` (DD-11).
+5. **AI trailer wording** (section 4.5).
+6. **Q-037 (legal):** may the Copilot runtime binaries be distributed internally inside the UI jar?
+7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
+
+## 12. Adversarial review: how each finding was handled
+
+The review was done by a fresh-context reviewer, read-only, against `context.md`, `decisions.md` and `synthesis.md`, on 2026-12-12. The lead checked the evidence cited for each finding in the analysis files before accepting it.
+
+| # | Finding | Severity | Handling |
+|---|---|---|---|
+| 1 | In the CLI, Opus grilling cannot work as drafted: a skill runs on the session's model, and subagents cannot ask questions. The probe tests a different route | Blocker | Accepted, with a different fix: DD-3 (agents write, the main session asks); setup sets the main session's model; spike items 2 and 3 cover model IDs and both routes; the `/model` fallback extended to each stage's model |
+| 2 | Agents can report their own results, advance stages, answer in others' names, commit without the trailer, and call the UI | Blocker | Accepted: DD-4 (precheck records results; `task done` needs green), DD-5 (human-only commands, chat answers recorded as the developer's), `guard-shell`, the UI launch token, detection by `check state` |
+| 3 | `state.yaml` on stacked branches, a dirty tree, no restack, concurrent front ends, a branch-name clash | Major | Accepted: DD-9 (local state with lock and atomic write; only `plan.md` committed), DD-10 (`/plan` and `/pN` names, restack, retarget) |
+| 4 | No build rule for accepted contract deviations: contract tests stay red for good | Major | Accepted: DD-11 |
+| 5 | "Never merge" rests on wrappers the agent can step around | Major | Accepted: DD-15 (six layers); D-025 amendment proposed |
+| 6 | Subagents get no custom instructions without `include-custom-instructions` | Major | Accepted: set in every agent file, checked by `lint-kit`, spike item 4 |
+| 7 | Exit checks block clicks; mandatory scenarios add spec content | Major | Accepted: DD-8 (warn by default); scenarios optional, off by default (section 11, item 3) |
+| 8 | The spike misses assumptions; per-prompt state injection may not exist on 1.0.96 | Major | Accepted: spike items 1, 7, 8, 9 and 11 added or widened; `sessionStart` is now the main injection |
+| 9 | The rollout runs two slices at once and leaves out the eval harness, setup and packaging | Major | Accepted: slices in order; eval harness in 1a; setup and packaging in 1b; re-estimated at 14 weeks |
+| 10 | Evals cannot measure interactive grilling in the CLI; the hooks-in-`-p` claim was overstated; no credit budget | Major | Accepted: batch grilling graded by code, scripted answers, a manual checklist, a budget; the `-p` hooks statement corrected |
+| 11 | A re-exported design breaks chunk references | Major | Accepted: DD-12 |
+| 12 | The spec gate has no PR to approve | Major | Accepted: the spec gate opens a spec PR (section 2, gates), built after the pilot |
+| 13 | Upgrades into a read-only folder; team kit authentication; team skills never registered; telemetry; runtime licence | Major | Accepted: DD-16 (`aisdlc` command on PATH, per-user updates, team kit as a second plugin through git sign-in, telemetry off); Q-037 |
+| 14 | Over-built for the pilot: table parsing of the design, gate machinery, the Word paths | Minor | Accepted: `check design` narrowed to `check contract`; gates deferred (hook point only); `--via-word` and Word export deferred |
+| 15 | Inconsistencies: model set in two places; hook files versus callbacks; review counting; no ceiling after Opus; reviewer cannot run tests; commit timing; blocking Q&A; no revise step; no trailer wording; no QA role; ID clash | Minor | Accepted: each fixed (DD-14, section 4.4, DD-4, section 4.2, section 2, DD-7, section 4.5, stage 11, `GQ-` IDs) |
+
+The reviewer also named what must not be lost, and the design keeps all of it:
+- DD-1 and DD-2;
+- spike first, with a fallback for each item;
+- the version caveat, auto-update off, and `compatibility.yaml` with `doctor`;
+- no shadowing of names (DD-13);
+- the non-blocking review loop (DD-7);
+- an ADO adapter with no merge method behind a stub;
+- seeded-issue evals against a baseline;
+- Haiku adopted only on evidence.

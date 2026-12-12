@@ -134,6 +134,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-030 | Where do the platform, team and domain instructions live today? | User | **settled**: not needed; the framework defines its own three levels (D-034). |
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
 | Q-036 | Where do the "before" figures come from for lead time and late requirement defects: past ADO work items and PR history, or a team estimate? | User, before the pilot starts | open |
+| Q-037 | May the Copilot SDK's native runtime (binaries from the Copilot CLI releases, under the Copilot CLI licence, not MIT) be distributed internally inside the UI jar? If not, the UI resolves the runtime JAR from the Maven mirror at first start. | Legal, before the pilot | open (design.md DD-16) |
 | Q-032 | CLI 1.0.96 versus the SDK's bundled runtime 1.0.126: pin both to one version? | User | **settled**: accept the gap; test both front ends (D-038). Auto-update on the VDI is still worth turning off, so the gap does not move unnoticed. |
 | Q-033 | Why does Copilot CLI refuse every session on the personal laptop? | User | **settled**: the laptop has no Copilot licence (round 8). CLI tests cannot run there; the Q-021 runtime test moves to a licensed environment (the VDI, in the first build spike). |
 | Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
@@ -147,7 +148,10 @@ A claim that neither source nor docs can settle is not recorded as fact. It goes
 
 **Phase 3 delivered (2026-12-12):** `synthesis.md` holds the comparison matrix, the stack-equivalents table and three framework shapes. The user chose **C** (D-046).
 
-**Phase 4 in progress (2026-12-12):** `design.md` is drafted (DD-1 to DD-10). It is under an adversarial review by a fresh-context reviewer, as the kickoff asks. Then it goes to the user for approval. Phase 5 (build) starts only after approval.
+**Phase 4, draft v2 awaiting approval (2026-12-12):**
+- **Review:** a fresh-context reviewer reviewed the first draft (DD-1 to DD-10), as the kickoff asks. It returned 15 findings: 2 blockers, 11 major, 2 minor. The lead checked the evidence for each and accepted all 15; `design.md` section 12 records how each was handled.
+- **Draft v2:** now holds DD-1 to DD-17. Section 11 lists what needs the user's decision, including a proposed amendment to D-025 and Q-037.
+- **Phase 5 (build)** starts only after approval.
 
 Platform facts settled for the design (CLI built-in help, 1.0.125; SDK docs), to re-check on 1.0.96 in the spike:
 - Skills: when names clash, the project wins over personal, plugins and added directories.
@@ -245,3 +249,19 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - The user agreed to the context summary: "Please go ahead." Phase 2 is closed; Phase 3 started.
 - The user asked whether the Spring MVC application is still planned. Answer: yes. It is the second front end in every shape (D-001, D-012, D-044); "HTML mock-ups" meant sketches of its pages before they are built.
 - The user asked whether their Figma licence is needed for the solution being built. Answer: no. The workflows build APIs, so no step reads or produces design files; the UI runs on the VDI, which cannot reach figma.com (D-015); and the UI's own screens are designed as HTML mock-ups. Figma would only matter if the framework later covered front-end work, which is out of scope.
+
+### Phase 4 adversarial review (2026-12-12)
+- **The review:** a fresh-context, read-only reviewer reviewed `design.md` (first draft) against `context.md`, `decisions.md` and `synthesis.md`.
+- **Results:** 15 findings, all accepted after the lead checked the evidence in the analysis files.
+- **The two blockers:**
+  - In the CLI a skill runs on the session's model, and subagents cannot ask the user anything. The fix is DD-3: agents write, the main session asks.
+  - Agents could report their own results and run human steps. The fixes are DD-4 and DD-5: the jar records results, and some commands are human-only.
+- **Other changes:**
+  - **State and branches:** machine state is local and locked (DD-9); stacked branches get names that do not clash, plus restack commands (DD-10).
+  - **The design document:** contract deviations get a build decision (DD-11); re-ingest marks stale items (DD-12).
+  - **Checks:** exit checks warn by default (DD-8).
+  - **Hard limits:** they now rest on six layers (DD-15).
+  - **Rollout:** slices run in order, re-estimated at 14 weeks.
+  - **Spike:** widened to 11 checks.
+- **Proposed amendment to D-025, for the user:** agents reach ADO only through the jar's adapter.
+- **New question:** Q-037 (the runtime licence).
