@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after round 8. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12. **Signed off by the user on 2026-12-12** ("Please go ahead"). Phase 2 (grilling) is closed; Phase 3 (synthesis) is under way. Facts found later are added here and flagged to the user.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).

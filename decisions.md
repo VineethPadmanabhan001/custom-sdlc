@@ -142,7 +142,9 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
 
 ## Grill queue
-**Grilling complete pending sign-off.** No tracker row is open (row 9 deferred by the user). The context summary is at the top of `context.md`; Phase 3 starts only after the user explicitly agrees.
+**Grilling complete and signed off (2026-12-12).** No tracker row is open (row 9 deferred by the user). The user agreed to the context summary at the top of `context.md` ("Please go ahead"). New facts found later are added to `context.md` and flagged to the user.
+
+**Phase 3 delivered (2026-12-12):** `synthesis.md` holds the comparison matrix, the stack-equivalents table and three framework shapes (A: skills kit; B: Java engine; C: skills plus a Java state tool). The lead recommends **C**. Phase 4 waits for the user's choice of shape.
 
 **Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
 
@@ -228,3 +230,8 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 
 ### Round 9 (2026-12-12)
 - **Routing:** model per agent, test first (recommended option). → D-045, row 16 answered. All tracker rows now answered or deferred; summary presented for sign-off.
+
+### Sign-off (2026-12-12)
+- The user agreed to the context summary: "Please go ahead." Phase 2 is closed; Phase 3 started.
+- The user asked whether the Spring MVC application is still planned. Answer: yes. It is the second front end in every shape (D-001, D-012, D-044); "HTML mock-ups" meant sketches of its pages before they are built.
+- The user asked whether their Figma licence is needed for the solution being built. Answer: no. The workflows build APIs, so no step reads or produces design files; the UI runs on the VDI, which cannot reach figma.com (D-015); and the UI's own screens are designed as HTML mock-ups. Figma would only matter if the framework later covered front-end work, which is out of scope.
