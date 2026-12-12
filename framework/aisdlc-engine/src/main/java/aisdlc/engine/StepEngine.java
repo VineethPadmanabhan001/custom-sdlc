@@ -408,7 +408,8 @@ public final class StepEngine {
         a.ask.recommended = q.recommended;
         a.ask.blocking = q.blocking;
         a.ask.stakes = q.stakes;
-        a.ask.record = "aisdlc questions answer " + q.id + " --text \"<the developer's words>\"" + featureFlag(feature);
+        a.ask.record = "aisdlc questions answer " + q.id + " --text-file " + engine.featureRel(feature) + "answer-" + q.id + ".txt"
+                + featureFlag(feature);
         return issue(feature, s, a, front, null, st -> st.grill.asked.add(q.id));
     }
 

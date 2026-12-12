@@ -186,6 +186,32 @@ class QuestionsCliTest {
     }
 
     @Test
+    void answerFromAFileKeepsTheWordsExactlyAndDeletesTheFile() throws Exception {
+        add("First", "developer", "true", "high");
+        add("Second", "developer", "true", "high");
+        String words = "Use $0 totals in 50% of cases, \"pending\" when unknown & it's 'late'.\nSecond line: ünïcode ok.";
+        Path file = feature.resolve("answer-GQ-001.txt");
+        Files.writeString(file, "﻿" + words + "\r\n\r\n", java.nio.charset.StandardCharsets.UTF_8);
+        Result r = run("questions", "answer", "GQ-001", "--text-file", file.toString());
+        assertThat(r.code()).as(r.err()).isZero();
+        assertThat(questions().get(0).get("answer").get("text").asText()).isEqualTo(words);
+        assertThat(file).doesNotExist();
+
+        Path outside = repo.resolve("answer.txt");
+        Files.writeString(outside, "x");
+        Result o = run("questions", "answer", "GQ-002", "--text-file", outside.toString());
+        assertThat(o.code()).isEqualTo(2);
+        assertThat(o.err()).contains("inside the feature folder");
+        assertThat(outside).exists();
+
+        Path empty = feature.resolve("answer-GQ-002.txt");
+        Files.writeString(empty, "\r\n");
+        assertThat(run("questions", "answer", "GQ-002", "--text-file", empty.toString()).code()).isEqualTo(2);
+        assertThat(run("questions", "answer", "GQ-002", "--text-file", empty.toString(), "--text", "x").code()).isEqualTo(2);
+        assertThat(run("questions", "answer", "GQ-002", "--text-file", feature.resolve("nope.txt").toString()).code()).isEqualTo(2);
+    }
+
+    @Test
     void setStatus() {
         add("First", "developer", "true", "high");
         assertThat(run("questions", "set-status", "GQ-001", "answered").code()).isEqualTo(3);

@@ -98,8 +98,15 @@ class EndToEndTest {
     /** Answers the asked question the way the driver does: with the record command of the answer. */
     void record(Answer ask, String text) {
         String record = ask.ask.record;
-        assertThat(record).startsWith("aisdlc questions answer " + ask.ask.questionId + " --text");
-        ok("questions", "answer", ask.ask.questionId, "--text", text);
+        String prefix = "aisdlc questions answer " + ask.ask.questionId + " --text-file ";
+        assertThat(record).startsWith(prefix);
+        String file = record.substring(prefix.length()).split(" ")[0];
+        try {
+            Files.writeString(env.root.resolve(file), text + "\n", java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        ok("questions", "answer", ask.ask.questionId, "--text-file", env.root.resolve(file).toString());
     }
 
     void addQuestion(String question, String answerer, boolean blocking, String stakes, String chunk, String finding) {

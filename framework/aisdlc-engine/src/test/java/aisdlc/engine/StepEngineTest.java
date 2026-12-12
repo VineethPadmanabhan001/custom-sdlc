@@ -273,7 +273,7 @@ class StepEngineTest {
         assertThat(ask.ask.recommended).isEqualTo("recommended Which time zone?");
         assertThat(ask.ask.blocking).isTrue();
         assertThat(ask.ask.stakes).isEqualTo("high");
-        assertThat(ask.ask.record).isEqualTo("aisdlc questions answer GQ-001 --text \"<the developer's words>\"");
+        assertThat(ask.ask.record).isEqualTo("aisdlc questions answer GQ-001 --text-file docs/aisdlc/order-status/answer-GQ-001.txt");
         assertThat(env.state().grill.asked).containsExactly("GQ-001");
     }
 

@@ -267,3 +267,55 @@ Read design sections 4.1–4.3, DD-3, DD-5, DD-19, DD-23 and the agents table. S
 - **Services the engine uses:** `IngestService`, `DesignModel`, `FeatureResolver` (ingest); `ContractPin.verify()`, `ContractCheck.isUpToDate`, `readFindings` (contract); `QuestionService` (see its public methods: `nextDeveloperQuestion`, `answerRecordedSince`, `answersSinceLastRound`, `unexportedExternal`, `exitCheck`, `openRound`, `markStaleByChunk/Finding`) and `ClarificationsCheck.check` (questions); `GuardInstaller(Locations, Path jar)` with `install(repoRoot, GuardForm)` and `remove`, and `GuardState.write(repoRoot, run, webTools)` (guard). Read their sources.
 - **Guards:** `start` installs the guards in the form `guards.form` names (`java` by default: `exec` of `java -jar <aisdlc.jar> guard --event preToolUse`). The engine writes `guard.json`'s run (with `agentStep` during an agent step) and `configurable.webTools` from config. No permission rules are written (they are not honoured on 1.0.96; Q-039).
 - **CLI facts from the laptop checks (D-056):** agents are named with the plugin prefix (`aisdlc:griller`); `aisdlc step` runs with a long timeout (the driver says so); in `-p` mode, repo hooks load only with `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1`; always start the CLI with `--no-auto-update`; the Opus models are not available on the laptop's plan, so evals run on the tier models.
+## Agreements added after WP5
+
+- **Answers go through a file.** `ask.record` is `aisdlc questions answer <id> --text-file docs/aisdlc/<f>/answer-<id>.txt` (plus `--feature <f>` when several features exist). The driver writes the developer's words to that file with its file-creation tool, then runs the command; the jar reads the file (UTF-8, a byte-order mark and the final line breaks dropped) and deletes it. The file must be inside the feature folder. Reason: on a command line, PowerShell expands `$` inside double quotes and a `.cmd` shim expands `%...%`, so `--text` could change the words. `--text` stays for people typing in a terminal.
+- **`step --after`** prints the next answer; drivers never need a plain `step` after it.
+- **`human.command`** may hold placeholders in angle brackets for the developer to fill in.
+
+## Watch (WP8; D-060)
+
+`aisdlc watch` shows, live, what each agent of the repo's Copilot session is doing. It is read-only: it never writes under the Copilot folder, and it sends nothing anywhere. The reader is also the base for the UI's agent list in slice 1c, so keep it free of terminal concerns.
+
+**Module and ownership.** New module `aisdlc-watch` (package `aisdlc.watch`, commands in `aisdlc.watch.cli`), depending on `aisdlc-core` only. `aisdlc-cli` depends on it and registers `WatchCommand`. WP8 also owns the small changes listed below in `aisdlc-guard` (the hook feed and the two subagent hooks) and `aisdlc-core` (`defaults.yaml` keys, a shared `ActivityFiles` class for paths and line shapes).
+
+**Source 1: the CLI's session log** (checked on CLI 1.0.96, 2026-12-13). Each session has a folder `<copilotHome>/session-state/<sessionId>/` with:
+- `workspace.yaml`: simple `key: value` lines, among them `id:` and `cwd:` (the session's working folder).
+- `inuse.<pid>.lock` while a CLI process holds the session.
+- `events.jsonl`: one JSON object per line, written as the session runs. Every object has `type`, `data`, `id`, `timestamp` (ISO-8601, UTC) and `parentId`. Types seen: `session.start` (`data.copilotVersion`, `data.sessionId`), `user.message`, `assistant.turn_start`, `assistant.message` (`data.content`, `data.parentToolCallId` when a subagent says it), `assistant.turn_end`, `tool.execution_start` (`data.toolCallId`, `data.toolName`, `data.arguments` object, `data.parentToolCallId`), `tool.execution_complete` (`data.toolCallId`, `data.parentToolCallId`, `data.success`, plus result or error fields: read them tolerantly), `subagent.started` (`data.toolCallId` = the `task` call that started it, `data.agentName` qualified like `aisdlc:griller`, `data.agentDisplayName`, `data.agentDescription`, `data.model`), `subagent.selected`, `subagent.completed` (`data.toolCallId`, `data.agentName`, `data.model`, `data.totalToolCalls` and more), `subagent.failed`, `permission.requested`, `permission.completed`, `hook.start`, `hook.end`, `session.usage_record`, `session.error`, `abort`, `session.shutdown`, and others. Unknown types and fields are ignored, and a malformed line is skipped.
+- A subagent's tool calls and messages carry `parentToolCallId` = the `toolCallId` of its `subagent.started`. Nested subagents follow the same rule. Events with no parent belong to the main session (shown as `main`).
+- A shell command's output arrives only in its `tool.execution_complete`; the file has no partial output.
+
+**Source 2: our own hooks** (the fallback, and the pointer to source 1).
+- `GuardInstaller.install` also registers `subagentStart` and `subagentStop` hooks, marked `"aisdlc": true` like the `preToolUse` one, always as `exec` of `java -jar <aisdlc.jar> guard --event subagentStart|subagentStop` (when the jar path is unknown, they are left out). `remove` already removes every marked entry.
+- On 1.0.96 their hook input has `sessionId`, `timestamp` (epoch ms), `cwd`, `transcriptPath` (the full path of that session's `events.jsonl`), `agentName`, `agentDisplayName`, `agentDescription`, and on stop also `agentId`, `agentType`, `stopReason`, `response`. `preToolUse` input has no `transcriptPath`.
+- `aisdlc guard --event subagentStart|subagentStop` appends one line to `.aisdlc/local/activity/agents.jsonl`: `{"time","event","sessionId","agent","transcriptPath","stopReason"}` (never `response`). It prints nothing, never denies, and exits 0 even when it cannot write.
+- In the `java` form, `guard --event preToolUse`, after deciding, appends `{"time","sessionId","tool","summary","decision"}` to `.aisdlc/local/activity/tools.jsonl`, only when the repo has `guard.json`. A failure to log never changes the decision or the exit code. When a feed file passes 2 MB it is renamed to `<name>.1.jsonl` (replacing the old one) and a new one is started.
+- Only `summary` text goes into the feed (the same summary rules as below), never file contents.
+
+**Finding the session** (`SessionFinder`):
+1. `--session <id>`: that folder.
+2. The newest line of `agents.jsonl` whose `transcriptPath` exists, when that session is live.
+3. A scan of `<copilotHome>/session-state/*/workspace.yaml` for a `cwd` equal to the repo root or inside it (normalised, case-insensitive on Windows). A live session wins; among several, the newest `events.jsonl`. Read only `workspace.yaml` while scanning; open the chosen session's `events.jsonl` and nothing else.
+- Live means an `inuse.*.lock` exists in the folder and no `session.shutdown` has been read.
+- `<copilotHome>`: `--copilot-home`, else config `watch.copilotHome`, else the `COPILOT_HOME` variable if set (an assumption, not checked), else `<user.home>/.copilot`.
+- `watch.source` (`auto`, `session-log` or `hooks`; default `auto`): `auto` uses the session log when found, else the hook feed. The hook feed shows tool calls, with agents marked from `agents.jsonl` by time order. Say in the output which source is used.
+
+**Output.** One line per item, ASCII only, local time `HH:mm:ss`, then the agent label padded to a fixed width:
+- `>> griller started (claude-sonnet-5.5)`; `<< griller finished: 14 tool calls, 3m 10s`; `!! griller failed: <reason>`.
+- A tool call: `<tool>  <summary>`. Its completion is shown only when it failed (`FAILED <tool>: <first line of the error>`); with `--verbose`, every completion with its duration and the first line of its result.
+- An agent's message: `says: <first 160 characters>`. The developer's prompt in the main session: `you: <first 120 characters>`.
+- `permission.requested`: `waiting for your approval: <summary>`, then the outcome from `permission.completed` (read field names tolerantly).
+- `session.shutdown`: `-- session ended`.
+- **Summaries:** `create`, `edit`, `view` and similar: the path, relative to the session's `cwd` when inside it. `powershell` and other shells: `description` when present, else the command. `grep` and `glob`: the pattern (and path). `task`: `<agent_type>: <description>`. `skill`: its name. Other tools: the tool name and its first short text argument. Never print `file_text`, `new_str`, `old_str`, `content`, `prompt` or any other long argument. Cut every summary at 120 characters, and fold whitespace.
+
+**Command:** `aisdlc watch [--agent <name>] [--list] [--session <id>] [--once] [--last <n>] [--verbose] [--json] [--copilot-home <dir>] [--source auto|session-log|hooks]`.
+- Default: print the last `--last` items (default 20) of the repo's live session, then follow it (poll about every 500 ms; read only appended bytes; keep a partial last line until its newline arrives; start again from 0 if the file shrinks). When the session ends, wait for the next live session in the repo. Until Ctrl+C. With no live session at the start: say so, and wait.
+- `--once`: print the last items of the newest session for the repo (live or not) and exit. Exit 2 if none is found.
+- `--agent <name>`: only that agent's items (matches `agentDisplayName` or `agentName`, case-insensitive; `main` for the main session).
+- `--list`: a table of the session's agents: label, qualified name, model, state (running, done, failed), tool calls, started, time taken. Exits.
+- `--json`: one JSON object per item instead of text (fields: `time`, `agent`, `kind`, `tool`, `summary`, `ok`, `detail`).
+
+**Classes** (suggested): `SessionLog` (reads or follows a file; sleep and clock injectable for tests), `ActivityModel` (folds raw events into agents and items), `Summaries`, `TextRenderer`, `SessionFinder`, `HookFeed` (reads the two feed files), `cli.WatchCommand`.
+
+**Tests:** synthetic fixtures only, modelled on the shapes above. Never copy a real `events.jsonl` into the repo: real logs hold local paths and user names. Cover agent grouping (including nested), each summary rule (and that long arguments never appear), failure and verbose lines, permission lines, `--agent`, `--list`, `--json`, follow mode with a partial line written in two parts, a shrinking file, the session ending, finder order and the live rule, the hook feed (written by `guard`, read by `watch`), the installer adding and removing the two subagent hooks, and a guard decision that stays the same when the feed cannot be written. Add a `Main`-level smoke test of `watch --once` on a fixture.
