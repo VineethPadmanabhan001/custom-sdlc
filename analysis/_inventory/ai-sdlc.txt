@@ -1,0 +1,94 @@
+# Inventory: ai-sdlc (deepmodel-ai/ai-sdlc)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 8 files, excluding .git. Paths are relative to refs/ai-sdlc/.
+
+## Counts
+SKILL.md: 0
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 0
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 0
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 0
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+assets/  (2 files)
+    phase-arc.drawio
+    phase-arc.drawio.svg
+CONTRIBUTING.md
+IN-PRACTICE.md
+LICENSE
+MANIFESTO.md
+PRINCIPLES.md
+README.md
+
+## SKILL.md frontmatter (0)
+(none)
+
+## SKILL.md (0)
+(none)
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (0)
+(none)
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (0)
+(none)
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

@@ -1,0 +1,322 @@
+# Inventory: poteto-skills (DipsySu/poteto-skills)
+Generated 2026-12-12 19:01 by the inventory script (Step 2). 486 files, excluding .git. Paths are relative to refs/poteto-skills/.
+
+## Counts
+SKILL.md: 21
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 5
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 1
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 0
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 11
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 99
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 0
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+examples/  (34 files)
+    build_todo_app.py
+    build-todo-app.sh
+    fill_verify.py
+    fixtures/  (21 files)
+    todo-app-src/  (10 files)
+logs/  (384 files)
+    agent-runs/  (19 files)
+    build/  (11 files)
+    cli-smoke/  (2 files)
+    examples/  (147 files)
+    grok-trial/  (16 files)
+    review-fixes/  (182 files)
+    verify/  (7 files)
+proposals/  (2 files)
+    2026-11-09.md
+    2026-11-24.md
+research/  (19 files)
+    NOTES.md
+    upstream/  (18 files)
+scripts/  (7 files)
+    check_docs.py
+    prose_budget.py
+    prose-budget.json
+    run_examples.py
+    run-examples.sh
+    verify.py
+    verify.sh
+skills/  (34 files)
+    architect/  (4 files)
+    correct/  (6 files)
+    create-verification-skill/  (5 files)
+    curator/  (7 files)
+    feedback-to-architecture/  (3 files)
+    formal-verification/  (5 files)
+    maintain-verification-skill/  (2 files)
+    sharpen/  (2 files)
+.gitignore
+CHANGELOG.md
+install.sh
+MAPPING.md
+README.md
+SPEC.md
+
+## SKILL.md frontmatter (21)
+- logs/agent-runs/artifacts/verify-todo/SKILL.md
+    name: verify-todo
+    description: Launch todo from an empty data dir, drive its HTTP API and CLI the way a user does, and keep evidence under artifacts/verify/. Use for /verify-todo, before claiming a change to todo works, or to reproduce a bug in the running app.
+- logs/examples/artifacts/create-verification-skill/verify-todo/SKILL.md
+    name: verify-todo
+    description: Launch todo from an empty data dir, drive its HTTP API and CLI the way a user does, and keep evidence under artifacts/verify/. Use for /verify-todo, before claiming a change to todo works, or to reproduce a bug in the running app.
+- research/upstream/architect/SKILL.md
+    name: architect
+    description: Sketch types, signatures, and module structure before code, then stay in the loop while implementation fills in. Use for /architect, 'architect this', 'design this', or non-trivial work where jumping to code would lock in the wrong shape.
+- research/upstream/correct/SKILL.md
+    name: correct
+    description: Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct.
+- research/upstream/create-formal-verification-skill/SKILL.md
+    name: create-formal-verification-skill
+    description: Generate a project-local skill that formally verifies the code where a bug costs the most and tests reach the least, in any language, with whichever verification tool fits. Use for /create-formal-verification-skill, \"model-check this race\", \"prove this invariant\", or when concurrency, retries, state machines, parsers, or unsafe code need more than tests.
+- research/upstream/create-verification-skill/SKILL.md
+    name: create-verification-skill
+    description: Generate a project-local verification skill that drives your app the way a user does — any language, framework, or platform. Use for /create-verification-skill, \"make a control skill for this repo\", or when a project has no scripted way to prove UI/CLI/service behavior.
+- research/upstream/in-your-own-words/SKILL.md
+    name: in-your-own-words
+    description: Restate in your own words what you think the user's goals are and what problem they're trying to solve. Use for /in-your-own-words.
+- research/upstream/maintain-verification-skill/SKILL.md
+    name: maintain-verification-skill
+    description: Periodic pass that keeps a project's verification skill and feature map honest: parallel source readers per feature, one live session driving every feature, at most one PR of proven corrections. Use for /maintain-verification-skill or \"audit the verify skill\".
+- research/upstream/principle-build-the-lever/SKILL.md
+    name: principle-build-the-lever
+    description: Apply to any non-trivial work, not just bulk work: edits, migrations, analyses, checks. Build the tool that does it or proves it (codemod, script, generator, or a skill your subagents follow) instead of working by hand. The tool is the artifact a reviewer can rerun.
+- research/upstream/principle-encode-lessons-in-structure/SKILL.md
+    name: principle-encode-lessons-in-structure
+    description: Apply when you catch yourself writing the same instruction a second time, or notice a recurring correction. Encode the rule as a lint, metadata flag, runtime check, or script instead of more text.
+- research/upstream/principle-prove-it-works/SKILL.md
+    name: principle-prove-it-works
+    description: Apply after completing a task, before declaring done. Verify against the real artifact (run the feature, read the actual value, inspect the diff), not a proxy, self-report, or 'it compiles.
+- research/upstream/recall/SKILL.md
+    name: recall
+    description: Reconstruct your recent working context from your own chat history, live state, and the shared record (user reports, prior fixes, incidents), then hand back a tight current-state brief. Use for 'recall my work on X', 'catch me up', 'what have I been working on', 'where did I leave off', before starting or resuming work.
+- research/upstream/sharpen/SKILL.md
+    name: sharpen
+    description: Sharpen a task before starting: the expert approach, what the user is really after, and the right level of specification. Use for /sharpen.
+- skills/architect/SKILL.md
+    name: architect
+    description: Sketch types, signatures, and module boundaries before writing code: ground in the real code, design at least two structurally distinct candidates, screen them against design red flags, record a synthesis decision that sketch_check.py verifies, then implement against the sketch and scrap it when friction becomes a pattern. Use for /architect, \"design this\", or non-trivial work where jumping stra [...]
+- skills/correct/SKILL.md
+    name: correct
+    description: Find the mistakes agents keep repeating in a repo and make each one impossible: architecture first, then types, then a lint whose message names the fix, then a test, docs last. Mines git history and review feedback into mistake classes, proves every new check fails on a real past mistake, and keeps the AGENTS.md rule table honest. Use for /correct, when an operator corrects the same mistake twice, [...]
+- skills/create-verification-skill/SKILL.md
+    name: create-verification-skill
+    description: Generate a project-local verify-<app> skill: a control.sh harness that launches the real app from an empty data dir, drives it the way a user does (HTTP, CLI), and keeps evidence, plus a feature map with one recipe per feature. Use for /create-verification-skill, \"make a verify skill for this repo\", or when agents have no scripted way to prove a change works in the running app.
+- skills/curator/SKILL.md
+    name: curator
+    description: Keep this skill collection current: diff upstream pstack against the snapshot, research the latest practice on coding-agent reliability (pstack, the inverted pyramid, verification skills, feature maps, formal verification, agent-friendly architecture), write sourced proposals daily, and weekly apply the best ones on a local branch that is committed only after scripts/verify.sh passes. Use for /cur [...]
+- skills/feedback-to-architecture/SKILL.md
+    name: feedback-to-architecture
+    description: Turn accumulated PR review comments, chat complaints, and fix/revert history into an agent-friendly re-architecture plan: themes with evidence, the pyramid level for each, a draft target design, and patlint rules with replay evidence against the repo's own past mistakes. Use for /feedback-to-architecture, when the same review feedback keeps coming back, or before planning a refactor meant to stop  [...]
+- skills/formal-verification/SKILL.md
+    name: formal-verification
+    description: Formally check the part of a repo where a bug costs the most and tests reach the least: pick one property, check it with the tool that fits (TLA+ for orderings and concurrency, Kani for Rust, generated-input tests when no verifier exists, or the bundled stdlib bounded_check.py when nothing is installed), show it failing on a broken variant, report findings without weakening the property, and leave [...]
+- skills/maintain-verification-skill/SKILL.md
+    name: maintain-verification-skill
+    description: Keep a project's verify-<app> skill and feature map honest as the app changes: a deterministic drift check (index hygiene, H2 contract, routes and commands missing from or dead in the map), a live pass that drives every feature, and at most one PR of proven corrections. Use for /maintain-verification-skill, \"audit the verify skill\", or as a daily scheduled routine.
+- skills/sharpen/SKILL.md
+    name: sharpen
+    description: Sharpen a task before starting it: restate the goal in your own words, ask how a top expert would approach it (raw sources, method, prior art), check whether it is over- or under-specified, and commit to one outside check that the result is right. brief.py writes the brief and checks it. Use for /sharpen, /in-your-own-words, or before any task where the request and the real goal could differ.
+
+## SKILL.md (21)
+logs/agent-runs/artifacts/verify-todo/SKILL.md
+logs/examples/artifacts/create-verification-skill/verify-todo/SKILL.md
+research/upstream/architect/SKILL.md
+research/upstream/correct/SKILL.md
+research/upstream/create-formal-verification-skill/SKILL.md
+research/upstream/create-verification-skill/SKILL.md
+research/upstream/in-your-own-words/SKILL.md
+research/upstream/maintain-verification-skill/SKILL.md
+research/upstream/principle-build-the-lever/SKILL.md
+research/upstream/principle-encode-lessons-in-structure/SKILL.md
+research/upstream/principle-prove-it-works/SKILL.md
+research/upstream/recall/SKILL.md
+research/upstream/sharpen/SKILL.md
+skills/architect/SKILL.md
+skills/correct/SKILL.md
+skills/create-verification-skill/SKILL.md
+skills/curator/SKILL.md
+skills/feedback-to-architecture/SKILL.md
+skills/formal-verification/SKILL.md
+skills/maintain-verification-skill/SKILL.md
+skills/sharpen/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (5)
+logs/build/phaseA.prompt.md
+logs/build/phaseB.prompt.md
+logs/build/phaseC.prompt.md
+logs/grok-trial/run1-create-verification.prompt.md
+logs/grok-trial/run2-correct.prompt.md
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (1)
+examples/todo-app-src/AGENTS.md
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (11)
+examples/build-todo-app.sh
+examples/todo-app-src/scripts/lint.sh
+install.sh
+logs/agent-runs/artifacts/verify-todo/scripts/control.sh
+logs/examples/artifacts/create-verification-skill/verify-todo/scripts/control.sh
+logs/grok-trial/grok-run.sh
+scripts/run-examples.sh
+scripts/verify.sh
+skills/curator/scripts/curate.sh
+skills/curator/scripts/upstream_diff.sh
+skills/formal-verification/scripts/tla_available.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (99)
+examples/build_todo_app.py
+examples/fill_verify.py
+examples/fixtures/todo_model.py
+examples/fixtures/todo_props.py
+examples/todo-app-src/tests/__init__.py
+examples/todo-app-src/tests/test_todo.py
+examples/todo-app-src/todo/__init__.py
+examples/todo-app-src/todo/__main__.py
+examples/todo-app-src/todo/api.py
+examples/todo-app-src/todo/store.py
+logs/examples/artifacts/formal-verification/clock_driver.py
+logs/examples/artifacts/formal-verification/clock_fixture.py
+logs/examples/artifacts/formal-verification/confirmed_bounded_check.py
+logs/examples/artifacts/formal-verification/confirmed_gen_check.py
+logs/examples/artifacts/formal-verification/confirmed_signal_driver.py
+logs/examples/artifacts/formal-verification/counter_model.py
+logs/examples/artifacts/formal-verification/dead.py
+logs/examples/artifacts/formal-verification/empty.py
+logs/examples/artifacts/formal-verification/format_bounded_check.py
+logs/examples/artifacts/formal-verification/format_gen_check.py
+logs/examples/artifacts/formal-verification/handoff_driver.py
+logs/examples/artifacts/formal-verification/handoff_props.py
+logs/examples/artifacts/formal-verification/hang_model.py
+logs/examples/artifacts/formal-verification/lost_update.py
+logs/examples/artifacts/formal-verification/props_copy.py
+logs/examples/artifacts/formal-verification/props_filter_expected.py
+logs/examples/artifacts/formal-verification/props_filter_then_fail.py
+logs/examples/artifacts/formal-verification/props_filter.py
+logs/examples/artifacts/formal-verification/props_generation_error.py
+logs/examples/artifacts/formal-verification/props_hook_call.py
+logs/examples/artifacts/formal-verification/props_hook_exit.py
+logs/examples/artifacts/formal-verification/props_import_call.py
+logs/examples/artifacts/formal-verification/props_import_error.py
+logs/examples/artifacts/formal-verification/props_imported_copy.py
+logs/examples/artifacts/formal-verification/props_independent_seeds.py
+logs/examples/artifacts/formal-verification/props_never.py
+logs/examples/artifacts/formal-verification/props_rejected_call.py
+logs/examples/artifacts/formal-verification/props_reset_error.py
+logs/examples/artifacts/formal-verification/props_setup_error.py
+logs/examples/artifacts/formal-verification/props_shrink_error.py
+logs/examples/artifacts/formal-verification/props_shrink_interrupt.py
+logs/examples/artifacts/formal-verification/props_strip_leading.py
+logs/examples/artifacts/formal-verification/props_unsupported.py
+logs/examples/artifacts/formal-verification/repeat_done.py
+logs/examples/artifacts/formal-verification/shrink_hang.py
+logs/examples/artifacts/formal-verification/skip_done.py
+logs/examples/artifacts/formal-verification/slow_import_model.py
+logs/examples/artifacts/formal-verification/slow_trace_model.py
+logs/examples/artifacts/formal-verification/swallowed_bounded_check.py
+logs/examples/artifacts/formal-verification/swallowed_gen_check.py
+logs/examples/artifacts/formal-verification/todo_model.py
+logs/examples/artifacts/formal-verification/todo_props.py
+logs/examples/artifacts/formal-verification/unsupported_limits.py
+logs/examples/artifacts/formal-verification/unsupported_model.py
+logs/review-fixes/after/formal_import_timeout_json/slow_import_model.py
+logs/review-fixes/after/formal_import_timeout_json/todo_props.py
+logs/review-fixes/after/formal_limit_support/props_unsupported.py
+logs/review-fixes/after/formal_limit_support/todo_props.py
+logs/review-fixes/after/formal_limit_support/unsupported_limits.py
+logs/review-fixes/after/formal_limit_support/unsupported_model.py
+logs/review-fixes/after/formal_property_seeds/props_independent_seeds.py
+logs/review-fixes/after/formal_property_seeds/todo_props.py
+logs/review-fixes/after/formal_shrink_interrupt/props_shrink_interrupt.py
+logs/review-fixes/after/formal_shrink_interrupt/todo_props.py
+logs/review-fixes/after/formal_trace_timeout/slow_trace_model.py
+logs/review-fixes/after/formal_trace_timeout/todo_props.py
+logs/review-fixes/before/formal_import_timeout_json/slow_import_model.py
+logs/review-fixes/before/formal_import_timeout_json/todo_props.py
+logs/review-fixes/before/formal_limit_support/props_unsupported.py
+logs/review-fixes/before/formal_limit_support/todo_props.py
+logs/review-fixes/before/formal_limit_support/unsupported_limits.py
+logs/review-fixes/before/formal_limit_support/unsupported_model.py
+logs/review-fixes/before/formal_property_seeds/props_independent_seeds.py
+logs/review-fixes/before/formal_property_seeds/todo_props.py
+logs/review-fixes/before/formal_shrink_interrupt/props_shrink_interrupt.py
+logs/review-fixes/before/formal_shrink_interrupt/todo_props.py
+logs/review-fixes/before/formal_trace_timeout/slow_trace_model.py
+logs/review-fixes/before/formal_trace_timeout/todo_props.py
+logs/review-fixes/round6-second-performance/benchmark.py
+scripts/check_docs.py
+scripts/prose_budget.py
+scripts/run_examples.py
+scripts/verify.py
+skills/architect/scripts/sketch_check.py
+skills/correct/scripts/mine_mistakes.py
+skills/correct/scripts/patlint.py
+skills/correct/scripts/rule_table.py
+skills/create-verification-skill/scripts/check_verify_skill.py
+skills/create-verification-skill/scripts/scaffold.py
+skills/create-verification-skill/scripts/scan_repo.py
+skills/curator/scripts/check_proposals.py
+skills/curator/scripts/run_panel.py
+skills/feedback-to-architecture/scripts/collect_feedback.py
+skills/feedback-to-architecture/scripts/plan.py
+skills/formal-verification/references/example_model.py
+skills/formal-verification/scripts/bounded_check.py
+skills/formal-verification/scripts/gen_check.py
+skills/maintain-verification-skill/scripts/drift_check.py
+skills/sharpen/scripts/brief.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (0)
+(none)
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

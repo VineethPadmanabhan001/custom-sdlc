@@ -1,0 +1,336 @@
+# Inventory: superpowers (obra/superpowers)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 239 files, excluding .git. Paths are relative to refs/superpowers/.
+
+## Counts
+SKILL.md: 15
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 1
+Hook configs (hooks.json, hooks/): 6
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 8
+package.json: 2
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 54
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 1
+*.py: 6
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 19
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (1 files)
+    plugins/  (1 files)
+.antigravity-plugin/  (1 files)
+    plugin.json
+.claude-plugin/  (2 files)
+    marketplace.json
+    plugin.json
+.codex-plugin/  (1 files)
+    plugin.json
+.cursor-plugin/  (1 files)
+    plugin.json
+.devin-plugin/  (1 files)
+    plugin.json
+.github/  (6 files)
+    FUNDING.yml
+    ISSUE_TEMPLATE/  (4 files)
+    PULL_REQUEST_TEMPLATE.md
+.hermes-plugin/  (2 files)
+    __init__.py
+    plugin.yaml
+.kimi-plugin/  (1 files)
+    plugin.json
+.muse-plugin/  (2 files)
+    marketplace.json
+    plugin.json
+.opencode/  (2 files)
+    INSTALL.md
+    plugins/  (1 files)
+.pi/  (1 files)
+    extensions/  (1 files)
+assets/  (3 files)
+    antigravity-logo.png
+    app-icon.png
+    superpowers-small.svg
+docs/  (32 files)
+    plans/  (4 files)
+    porting-to-a-new-harness.md
+    README.kimi.md
+    README.opencode.md
+    releasing.md
+    superpowers/  (22 files)
+    testing.md
+    windows/  (1 files)
+hooks/  (4 files)
+    hooks-cursor.json
+    hooks.json
+    run-hook.cmd
+    session-start
+scripts/  (5 files)
+    bump-version.sh
+    lint-shell.sh
+    package-codex-plugin.sh
+    render-antigravity-logo.sh
+    sync-to-codex-plugin.sh
+skills/  (81 files)
+    brainstorming/  (8 files)
+    diagnosing-superpowers/  (20 files)
+    dispatching-parallel-agents/  (1 files)
+    executing-plans/  (3 files)
+    finishing-a-development-branch/  (1 files)
+    receiving-code-review/  (1 files)
+    requesting-code-review/  (2 files)
+    subagent-driven-development/  (16 files)
+    systematic-debugging/  (6 files)
+    test-driven-development/  (2 files)
+    using-git-worktrees/  (1 files)
+    using-superpowers/  (8 files)
+    verification-before-completion/  (1 files)
+    writing-plans/  (1 files)
+    writing-skills/  (10 files)
+tests/  (80 files)
+    antigravity/  (4 files)
+    brainstorm-server/  (12 files)
+    claude-code/  (11 files)
+    codex/  (2 files)
+    codex-plugin-sync/  (1 files)
+    devin/  (1 files)
+    diagnosing-superpowers/  (1 files)
+    explicit-skill-requests/  (14 files)
+    hermes/  (4 files)
+    hooks/  (2 files)
+    kimi/  (2 files)
+    opencode/  (13 files)
+    pi/  (1 files)
+    sdd-helper-paths/  (1 files)
+    shell-lint/  (1 files)
+    skill-layout/  (1 files)
+    skill-size/  (1 files)
+    systematic-debugging/  (6 files)
+    version-bump/  (1 files)
+    writing-skills/  (1 files)
+.gitattributes
+.gitignore
+.pre-commit-config.yaml
+.version-bump.json
+AGENTS.md
+CODE_OF_CONDUCT.md
+gemini-extension.json
+GEMINI.md
+index.js
+LICENSE
+package.json
+README.md
+RELEASE-NOTES.md
+
+## SKILL.md frontmatter (15)
+- skills/brainstorming/SKILL.md
+    name: brainstorming
+    description: You MUST use this before any creative work - creating features, building components, adding functionality, modifying behavior, or planning anything new, in software or out of it (a talk, a business, a renovation).
+- skills/diagnosing-superpowers/SKILL.md
+    name: diagnosing-superpowers
+    description: Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, "it took too long", "why is it so expensive", "what is it doing" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.
+- skills/dispatching-parallel-agents/SKILL.md
+    name: dispatching-parallel-agents
+    description: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
+- skills/executing-plans/SKILL.md
+    name: executing-plans
+    description: Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available
+- skills/finishing-a-development-branch/SKILL.md
+    name: finishing-a-development-branch
+    description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work
+- skills/receiving-code-review/SKILL.md
+    name: receiving-code-review
+    description: Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation
+- skills/requesting-code-review/SKILL.md
+    name: requesting-code-review
+    description: Use when completing tasks, implementing major features, or before merging to verify work meets requirements
+- skills/subagent-driven-development/SKILL.md
+    name: subagent-driven-development
+    description: Use when executing implementation plans with independent tasks in the current session
+- skills/systematic-debugging/SKILL.md
+    name: systematic-debugging
+    description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+- skills/test-driven-development/SKILL.md
+    name: test-driven-development
+    description: Use when implementing any feature or bugfix, before writing implementation code
+- skills/using-git-worktrees/SKILL.md
+    name: using-git-worktrees
+    description: Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback
+- skills/using-superpowers/SKILL.md
+    name: using-superpowers
+    description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
+- skills/verification-before-completion/SKILL.md
+    name: verification-before-completion
+    description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
+- skills/writing-plans/SKILL.md
+    name: writing-plans
+    description: Use when you have a spec or requirements for a multi-step task, before touching code
+- skills/writing-skills/SKILL.md
+    name: writing-skills
+    description: Use when creating new skills, editing existing skills, or verifying skills work before deployment
+
+## SKILL.md (15)
+skills/brainstorming/SKILL.md
+skills/diagnosing-superpowers/SKILL.md
+skills/dispatching-parallel-agents/SKILL.md
+skills/executing-plans/SKILL.md
+skills/finishing-a-development-branch/SKILL.md
+skills/receiving-code-review/SKILL.md
+skills/requesting-code-review/SKILL.md
+skills/subagent-driven-development/SKILL.md
+skills/systematic-debugging/SKILL.md
+skills/test-driven-development/SKILL.md
+skills/using-git-worktrees/SKILL.md
+skills/using-superpowers/SKILL.md
+skills/verification-before-completion/SKILL.md
+skills/writing-plans/SKILL.md
+skills/writing-skills/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (1)
+AGENTS.md
+
+## Hook configs (hooks.json, hooks/) (6)
+hooks/hooks-cursor.json
+hooks/hooks.json
+hooks/run-hook.cmd
+hooks/session-start
+tests/hooks/test-run-hook-cmd-windows.sh
+tests/hooks/test-session-start.sh
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (8)
+.antigravity-plugin/plugin.json
+.claude-plugin/marketplace.json
+.claude-plugin/plugin.json
+.codex-plugin/plugin.json
+.cursor-plugin/plugin.json
+.devin-plugin/plugin.json
+.kimi-plugin/plugin.json
+.muse-plugin/plugin.json
+
+## package.json (2)
+package.json
+tests/brainstorm-server/package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (54)
+scripts/bump-version.sh
+scripts/lint-shell.sh
+scripts/package-codex-plugin.sh
+scripts/render-antigravity-logo.sh
+scripts/sync-to-codex-plugin.sh
+skills/brainstorming/scripts/start-server.sh
+skills/brainstorming/scripts/stop-server.sh
+skills/systematic-debugging/find-polluter.sh
+tests/antigravity/run-tests.sh
+tests/antigravity/test-antigravity-tools.sh
+tests/antigravity/test-logo.sh
+tests/antigravity/test-plugin-manifest.sh
+tests/brainstorm-server/start-server.test.sh
+tests/brainstorm-server/stop-server.test.sh
+tests/brainstorm-server/windows-lifecycle.test.sh
+tests/claude-code/run-skill-tests.sh
+tests/claude-code/test-executing-plans-scripts.sh
+tests/claude-code/test-helpers.sh
+tests/claude-code/test-sdd-workspace.sh
+tests/claude-code/test-subagent-driven-development-integration.sh
+tests/claude-code/test-subagent-driven-development.sh
+tests/claude-code/test-worktree-finishing-mechanics.sh
+tests/claude-code/test-worktree-native-preference.sh
+tests/claude-code/test-worktree-path-policy.sh
+tests/codex-plugin-sync/test-sync-to-codex-plugin.sh
+tests/codex/test-marketplace-manifest.sh
+tests/codex/test-package-codex-plugin.sh
+tests/devin/test-devin-plugin.sh
+tests/diagnosing-superpowers/test-skill-structure.sh
+tests/explicit-skill-requests/run-all.sh
+tests/explicit-skill-requests/run-extended-multiturn-test.sh
+tests/explicit-skill-requests/run-haiku-test.sh
+tests/explicit-skill-requests/run-multiturn-test.sh
+tests/explicit-skill-requests/run-test.sh
+tests/hooks/test-run-hook-cmd-windows.sh
+tests/hooks/test-session-start.sh
+tests/kimi/run-tests.sh
+tests/kimi/test-plugin-manifest.sh
+tests/opencode/run-tests.sh
+tests/opencode/setup.sh
+tests/opencode/test-bootstrap-caching.sh
+tests/opencode/test-hook-registration.sh
+tests/opencode/test-plugin-loading.sh
+tests/opencode/test-priority.sh
+tests/opencode/test-session-bootstrap.sh
+tests/opencode/test-skill-registration.sh
+tests/opencode/test-tools.sh
+tests/sdd-helper-paths/test-sdd-helper-paths.sh
+tests/shell-lint/test-lint-shell.sh
+tests/skill-layout/test-no-dev-files-in-skills.sh
+tests/skill-size/test-skill-size.sh
+tests/systematic-debugging/test-find-polluter.sh
+tests/version-bump/test-bump-version.sh
+tests/writing-skills/test-render-graphs.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (1)
+hooks/run-hook.cmd
+
+## *.py (6)
+.hermes-plugin/__init__.py
+tests/claude-code/analyze-token-usage.py
+tests/hermes/__init__.py
+tests/hermes/conftest.py
+tests/hermes/test_bootstrap.py
+tests/hermes/test_plugin.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (19)
+.opencode/plugins/superpowers.js
+.pi/extensions/superpowers.ts
+index.js
+skills/brainstorming/scripts/helper.js
+skills/brainstorming/scripts/server.cjs
+skills/systematic-debugging/condition-based-waiting-example.ts
+skills/writing-skills/render-graphs.js
+tests/brainstorm-server/auth.test.js
+tests/brainstorm-server/branding.test.js
+tests/brainstorm-server/browser-launcher.test.js
+tests/brainstorm-server/helper.test.js
+tests/brainstorm-server/lifecycle.test.js
+tests/brainstorm-server/server.test.js
+tests/brainstorm-server/ws-protocol.test.js
+tests/opencode/test-bootstrap-caching.mjs
+tests/opencode/test-hook-registration.mjs
+tests/opencode/test-session-bootstrap.mjs
+tests/opencode/test-skill-registration.mjs
+tests/pi/test-pi-extension.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

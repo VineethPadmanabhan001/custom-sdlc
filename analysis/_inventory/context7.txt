@@ -1,0 +1,484 @@
+# Inventory: context7 (upstash/context7)
+Generated 2026-12-12 19:01 by the inventory script (Step 2). 665 files, excluding .git. Paths are relative to refs/context7/.
+
+## Counts
+SKILL.md: 10
+Agent files (*.agent.md, *.chatmode.md, agents/): 5
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 2
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 6
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 8
+package.json: 9
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 1
+*.sh / *.bash: 0
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 233
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (1 files)
+    plugins/  (1 files)
+.changeset/  (2 files)
+    config.json
+    README.md
+.claude-plugin/  (1 files)
+    marketplace.json
+.cursor-plugin/  (1 files)
+    marketplace.json
+.github/  (11 files)
+    dependabot.yml
+    ISSUE_TEMPLATE/  (3 files)
+    plugin/  (1 files)
+    workflows/  (6 files)
+docs/  (274 files)
+    adding-libraries.mdx
+    agentic-tools/  (4 files)
+    agentic-tools.mdx
+    api-guide.mdx
+    clients/  (8 files)
+    contact.mdx
+    docs.json
+    docs7/  (39 files)
+    enterprise/  (47 files)
+    enterprise.mdx
+    howto/  (15 files)
+    images/  (121 files)
+    installation.mdx
+    integrations/  (6 files)
+    library-owners.mdx
+    library-updates.mdx
+    openapi-enterprise.json
+    overview.mdx
+    plans-pricing.mdx
+    public/  (4 files)
+    resources/  (4 files)
+    sdks/  (4 files)
+    search-api.mdx
+    security/  (7 files)
+    snippets/  (1 files)
+    tips.mdx
+examples/  (16 files)
+    eve-docs-agent/  (16 files)
+i18n/  (15 files)
+    README.ar.md
+    README.de.md
+    README.es.md
+    README.fr.md
+    README.id-ID.md
+    README.it.md
+    README.ja.md
+    README.ko.md
+    README.pt-BR.md
+    README.ru.md
+    README.tr.md
+    README.uk.md
+    README.vi.md
+    README.zh-CN.md
+    README.zh-TW.md
+packages/  (283 files)
+    admin-mcp/  (47 files)
+    cli/  (71 files)
+    mcp/  (85 files)
+    opencode/  (10 files)
+    pi/  (19 files)
+    sdk/  (34 files)
+    tools-ai-sdk/  (17 files)
+plugins/  (33 files)
+    agent-plugins/  (5 files)
+    antigravity/  (5 files)
+    claude/  (3 files)
+    codex/  (4 files)
+    context7-power/  (2 files)
+    copilot/  (6 files)
+    cursor/  (8 files)
+public/  (5 files)
+    context7-icon-green.svg
+    context7-icon.svg
+    context7-logo.svg
+    cover.png
+    icon.png
+rules/  (2 files)
+    context7-cli.md
+    context7-mcp.md
+skills/  (5 files)
+    context7-cli/  (3 files)
+    context7-mcp/  (1 files)
+    find-docs/  (1 files)
+.env.example
+.gitignore
+.prettierignore
+context7.json
+eslint.config.js
+gemini-extension.json
+LICENSE
+package.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+prettier.config.mjs
+README.md
+SECURITY.md
+server.json
+tsconfig.bundler.json
+tsconfig.json
+
+## SKILL.md frontmatter (10)
+- packages/opencode/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- packages/pi/skills/context7-docs/SKILL.md
+    name: context7-docs
+    description: Fetch up-to-date documentation and code examples for any library, framework, SDK, CLI tool, or cloud service. Use whenever the user asks about a specific library — even well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot — because training data may not reflect recent API changes or version updates.
+- plugins/agent-plugins/context7/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: Fetches current, version-specific library documentation and code examples through the Context7 MCP server. Use whenever the user asks about a library, framework, SDK, API, CLI tool, or cloud service, including API syntax, configuration, setup instructions, version migration, porting code between libraries, platforms, or SQL dialects, CLI usage, and library-specific debugging. Use when generating c [...]
+- plugins/antigravity/context7/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- plugins/codex/context7/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- plugins/copilot/context7/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- plugins/cursor/context7/skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- skills/context7-cli/SKILL.md
+    name: context7-cli
+    description: Use the ctx7 CLI to fetch library documentation and configure Context7 MCP. Activate when the user mentions "ctx7" or "context7", needs current docs for any library, or needs to set up Context7 for their AI coding agent.
+- skills/context7-mcp/SKILL.md
+    name: context7-mcp
+    description: This skill should be used when the user asks about libraries, frameworks, API references, or needs code examples. Activates for setup questions, code generation involving libraries, or mentions of specific frameworks like React, Vue, Next.js, Prisma, Supabase, etc.
+- skills/find-docs/SKILL.md
+    name: find-docs
+    description: Retrieves up-to-date documentation, API references, and code examples for any developer technology. Use this skill whenever the user asks about a specific library, framework, SDK, CLI tool, or cloud service — even for well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot. Your training data may not reflect recent API changes or version updates.
+
+## SKILL.md (10)
+packages/opencode/skills/context7-mcp/SKILL.md
+packages/pi/skills/context7-docs/SKILL.md
+plugins/agent-plugins/context7/skills/context7-mcp/SKILL.md
+plugins/antigravity/context7/skills/context7-mcp/SKILL.md
+plugins/codex/context7/skills/context7-mcp/SKILL.md
+plugins/copilot/context7/skills/context7-mcp/SKILL.md
+plugins/cursor/context7/skills/context7-mcp/SKILL.md
+skills/context7-cli/SKILL.md
+skills/context7-mcp/SKILL.md
+skills/find-docs/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (5)
+docs/agentic-tools/ai-sdk/agents/context7-agent.mdx
+packages/tools-ai-sdk/src/agents/context7.ts
+packages/tools-ai-sdk/src/agents/index.ts
+plugins/copilot/context7/agents/docs-researcher.agent.md
+plugins/cursor/context7/agents/docs-researcher.md
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (2)
+examples/eve-docs-agent/AGENTS.md
+examples/eve-docs-agent/CLAUDE.md
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (6)
+plugins/agent-plugins/context7/mcp.json
+plugins/claude/context7/.mcp.json
+plugins/codex/context7/.mcp.json
+plugins/context7-power/mcp.json
+plugins/copilot/context7/.mcp.json
+plugins/cursor/context7/mcp.json
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (8)
+.claude-plugin/marketplace.json
+.cursor-plugin/marketplace.json
+plugins/agent-plugins/context7/plugin.json
+plugins/antigravity/context7/plugin.json
+plugins/claude/context7/.claude-plugin/plugin.json
+plugins/codex/context7/.codex-plugin/plugin.json
+plugins/copilot/context7/plugin.json
+plugins/cursor/context7/.cursor-plugin/plugin.json
+
+## package.json (9)
+examples/eve-docs-agent/package.json
+package.json
+packages/admin-mcp/package.json
+packages/cli/package.json
+packages/mcp/package.json
+packages/opencode/package.json
+packages/pi/package.json
+packages/sdk/package.json
+packages/tools-ai-sdk/package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (1)
+packages/mcp/Dockerfile
+
+## *.sh / *.bash (0)
+(none)
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (233)
+docs/snippets/agents.jsx
+eslint.config.js
+examples/eve-docs-agent/agent/agent.ts
+examples/eve-docs-agent/agent/channels/eve.ts
+examples/eve-docs-agent/agent/lib/context7.ts
+examples/eve-docs-agent/agent/tools/search_docs.ts
+packages/admin-mcp/api/mcp.ts
+packages/admin-mcp/api/oauth-authorization-server.ts
+packages/admin-mcp/api/oauth-protected-resource.ts
+packages/admin-mcp/api/ping.ts
+packages/admin-mcp/api/server-card.ts
+packages/admin-mcp/eslint.config.js
+packages/admin-mcp/prettier.config.mjs
+packages/admin-mcp/scripts/dev.ts
+packages/admin-mcp/src/batch.ts
+packages/admin-mcp/src/benchmark-areas.ts
+packages/admin-mcp/src/confirm.ts
+packages/admin-mcp/src/console.ts
+packages/admin-mcp/src/http.ts
+packages/admin-mcp/src/server.ts
+packages/admin-mcp/src/tools.ts
+packages/admin-mcp/src/ui/console-html.ts
+packages/admin-mcp/test/admin-mcp.test.ts
+packages/admin-mcp/ui/demo/backend.ts
+packages/admin-mcp/ui/demo/host.ts
+packages/admin-mcp/ui/demo/vite.config.ts
+packages/admin-mcp/ui/src/app.tsx
+packages/admin-mcp/ui/src/charts.tsx
+packages/admin-mcp/ui/src/components.tsx
+packages/admin-mcp/ui/src/data.ts
+packages/admin-mcp/ui/src/format.ts
+packages/admin-mcp/ui/src/host.ts
+packages/admin-mcp/ui/src/main.tsx
+packages/admin-mcp/ui/src/pages/ask.tsx
+packages/admin-mcp/ui/src/pages/docs7.tsx
+packages/admin-mcp/ui/src/pages/libraries.tsx
+packages/admin-mcp/ui/src/pages/usage.tsx
+packages/admin-mcp/ui/vite.config.ts
+packages/cli/eslint.config.js
+packages/cli/src/__tests__/agent-command-registry.test.ts
+packages/cli/src/__tests__/auth-commands.test.ts
+packages/cli/src/__tests__/auth-utils.test.ts
+packages/cli/src/__tests__/base-url.test.ts
+packages/cli/src/__tests__/code-api.test.ts
+packages/cli/src/__tests__/command-auth-wiring.test.ts
+packages/cli/src/__tests__/file-lock.test.ts
+packages/cli/src/__tests__/find-docs-skill-alignment.test.ts
+packages/cli/src/__tests__/installer.test.ts
+packages/cli/src/__tests__/library-id.test.ts
+packages/cli/src/__tests__/mcp-writer.test.ts
+packages/cli/src/__tests__/opencode-editor.test.ts
+packages/cli/src/__tests__/plugin-manifests.test.ts
+packages/cli/src/__tests__/project-symlinks.test.ts
+packages/cli/src/__tests__/proxy.test.ts
+packages/cli/src/__tests__/remove.test.ts
+packages/cli/src/__tests__/search-command.test.ts
+packages/cli/src/__tests__/setup-api-key-policy.test.ts
+packages/cli/src/__tests__/setup-auth.test.ts
+packages/cli/src/__tests__/setup-on-prem.test.ts
+packages/cli/src/__tests__/setup-opencode.test.ts
+packages/cli/src/__tests__/setup-pi.test.ts
+packages/cli/src/__tests__/setup.test.ts
+packages/cli/src/__tests__/storage-paths.test.ts
+packages/cli/src/__tests__/strip-control-chars.test.ts
+packages/cli/src/__tests__/toml-editor.test.ts
+packages/cli/src/__tests__/tracking.test.ts
+packages/cli/src/__tests__/update-check.test.ts
+packages/cli/src/__tests__/upgrade-command.test.ts
+packages/cli/src/__tests__/writable.ts
+packages/cli/src/commands/auth.ts
+packages/cli/src/commands/docs.ts
+packages/cli/src/commands/remove.ts
+packages/cli/src/commands/search.ts
+packages/cli/src/commands/setup.ts
+packages/cli/src/commands/upgrade.ts
+packages/cli/src/constants.ts
+packages/cli/src/index.ts
+packages/cli/src/setup/agents.ts
+packages/cli/src/setup/auth.ts
+packages/cli/src/setup/deployment.ts
+packages/cli/src/setup/mcp-writer.ts
+packages/cli/src/setup/opencode-editor.ts
+packages/cli/src/setup/templates.ts
+packages/cli/src/setup/toml-editor.ts
+packages/cli/src/types.ts
+packages/cli/src/utils/api.ts
+packages/cli/src/utils/auth.ts
+packages/cli/src/utils/checked-path.ts
+packages/cli/src/utils/file-lock.ts
+packages/cli/src/utils/installer.ts
+packages/cli/src/utils/library-id.ts
+packages/cli/src/utils/logger.ts
+packages/cli/src/utils/path-exists.ts
+packages/cli/src/utils/project-path.ts
+packages/cli/src/utils/prompts.ts
+packages/cli/src/utils/proxy.ts
+packages/cli/src/utils/skill-name.ts
+packages/cli/src/utils/storage-paths.ts
+packages/cli/src/utils/tracking.ts
+packages/cli/src/utils/update-check.ts
+packages/cli/tsup.config.ts
+packages/cli/vitest.config.ts
+packages/mcp/eslint.config.js
+packages/mcp/prettier.config.mjs
+packages/mcp/scripts/build-skill.mjs
+packages/mcp/src/index.ts
+packages/mcp/src/lib/api.ts
+packages/mcp/src/lib/app-sync.ts
+packages/mcp/src/lib/auth-lifecycle-telemetry.ts
+packages/mcp/src/lib/auth/auth-prompt.ts
+packages/mcp/src/lib/code-task.ts
+packages/mcp/src/lib/code-tools.ts
+packages/mcp/src/lib/constants.ts
+packages/mcp/src/lib/credential-owner.ts
+packages/mcp/src/lib/encryption.ts
+packages/mcp/src/lib/experimental-tools-snapshot.ts
+packages/mcp/src/lib/experimental-tools.ts
+packages/mcp/src/lib/instructions-experiment.ts
+packages/mcp/src/lib/json-rpc.ts
+packages/mcp/src/lib/jwt.ts
+packages/mcp/src/lib/log-throttle.ts
+packages/mcp/src/lib/mcp-body-error-handler.ts
+packages/mcp/src/lib/mcp-http-auth.ts
+packages/mcp/src/lib/mcp-operation-scope.ts
+packages/mcp/src/lib/mcp-route.ts
+packages/mcp/src/lib/mcp-subscription-telemetry.ts
+packages/mcp/src/lib/mcp-telemetry.ts
+packages/mcp/src/lib/oauth-audience.ts
+packages/mcp/src/lib/oauth-token-validation.ts
+packages/mcp/src/lib/process-shutdown.ts
+packages/mcp/src/lib/server-instructions.ts
+packages/mcp/src/lib/skill-md.ts
+packages/mcp/src/lib/skill-uri.ts
+packages/mcp/src/lib/skills.ts
+packages/mcp/src/lib/snapshot-poller.ts
+packages/mcp/src/lib/team-skills-snapshot.ts
+packages/mcp/src/lib/team-skills-usage.ts
+packages/mcp/src/lib/telemetry-config.ts
+packages/mcp/src/lib/telemetry-contracts.ts
+packages/mcp/src/lib/telemetry-provider.ts
+packages/mcp/src/lib/telemetry-runtime.ts
+packages/mcp/src/lib/telemetry.ts
+packages/mcp/src/lib/tool-args.ts
+packages/mcp/src/lib/tool-descriptions.ts
+packages/mcp/src/lib/tool-names.ts
+packages/mcp/src/lib/types.ts
+packages/mcp/src/lib/utils.ts
+packages/mcp/src/lib/vercelMarketplaceJwt.ts
+packages/mcp/test/auth-lifecycle-telemetry.test.ts
+packages/mcp/test/auth-telemetry.test.ts
+packages/mcp/test/certificate.test.ts
+packages/mcp/test/clerk-oauth-jwt.test.ts
+packages/mcp/test/code-task.test.ts
+packages/mcp/test/code-tools.test.ts
+packages/mcp/test/encryption.test.ts
+packages/mcp/test/experimental-tools-cache.test.ts
+packages/mcp/test/experimental-tools-snapshot.test.ts
+packages/mcp/test/fixtures/module-load-recorder.mjs
+packages/mcp/test/instructions-experiment.test.ts
+packages/mcp/test/integration.test.ts
+packages/mcp/test/jwt.test.ts
+packages/mcp/test/log-throttle.test.ts
+packages/mcp/test/mcp-http-auth.test.ts
+packages/mcp/test/mcp-subscription-telemetry.test.ts
+packages/mcp/test/mcp-telemetry-lifecycle.test.ts
+packages/mcp/test/oauth-audience.test.ts
+packages/mcp/test/oauth-token-validation.test.ts
+packages/mcp/test/server-instructions.test.ts
+packages/mcp/test/stdio-api-key.test.ts
+packages/mcp/test/stdio-shutdown.test.ts
+packages/mcp/test/team-skills-snapshot.test.ts
+packages/mcp/test/team-skills-usage.test.ts
+packages/mcp/test/telemetry-disabled.test.ts
+packages/mcp/test/telemetry.test.ts
+packages/mcp/test/upgrade-guide.test.ts
+packages/mcp/test/utils.test.ts
+packages/opencode/eslint.config.js
+packages/opencode/src/index.ts
+packages/opencode/tsup.config.ts
+packages/pi/__tests__/extension.test.ts
+packages/pi/eslint.config.js
+packages/pi/extensions/context7.ts
+packages/pi/lib/api.ts
+packages/pi/lib/format.ts
+packages/pi/lib/prompts.ts
+packages/pi/lib/result.ts
+packages/pi/lib/tools/query-docs.ts
+packages/pi/lib/tools/resolve-library-id.ts
+packages/pi/lib/types.ts
+packages/pi/vitest.config.ts
+packages/sdk/eslint.config.js
+packages/sdk/prettier.config.mjs
+packages/sdk/src/client.integration.test.ts
+packages/sdk/src/client.test.ts
+packages/sdk/src/client.ts
+packages/sdk/src/client.types.test.ts
+packages/sdk/src/commands/command.ts
+packages/sdk/src/commands/get-context/index.test.ts
+packages/sdk/src/commands/get-context/index.ts
+packages/sdk/src/commands/get-context/types.ts
+packages/sdk/src/commands/index.ts
+packages/sdk/src/commands/search-library/index.test.ts
+packages/sdk/src/commands/search-library/index.ts
+packages/sdk/src/commands/search-library/types.ts
+packages/sdk/src/commands/search/index.test.ts
+packages/sdk/src/commands/search/index.ts
+packages/sdk/src/commands/types.ts
+packages/sdk/src/error/index.ts
+packages/sdk/src/http/abort.ts
+packages/sdk/src/http/index.test.ts
+packages/sdk/src/http/index.ts
+packages/sdk/src/http/response.ts
+packages/sdk/src/http/retry.ts
+packages/sdk/src/http/types.ts
+packages/sdk/src/utils/format.ts
+packages/sdk/src/utils/test-utils.ts
+packages/sdk/tsup.config.ts
+packages/sdk/vitest.config.ts
+packages/sdk/vitest.integration.config.ts
+packages/tools-ai-sdk/eslint.config.js
+packages/tools-ai-sdk/src/agents/context7.ts
+packages/tools-ai-sdk/src/agents/index.ts
+packages/tools-ai-sdk/src/index.test.ts
+packages/tools-ai-sdk/src/index.ts
+packages/tools-ai-sdk/src/prompts/index.ts
+packages/tools-ai-sdk/src/prompts/system.ts
+packages/tools-ai-sdk/src/tools/index.ts
+packages/tools-ai-sdk/src/tools/query-docs.ts
+packages/tools-ai-sdk/src/tools/resolve-library-id.ts
+packages/tools-ai-sdk/src/tools/types.ts
+packages/tools-ai-sdk/tsup.config.ts
+packages/tools-ai-sdk/vitest.config.ts
+prettier.config.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

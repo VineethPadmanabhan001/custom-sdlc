@@ -1,0 +1,105 @@
+# Inventory: copilot-sdk-java (github/copilot-sdk-java)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 31 files, excluding .git. Paths are relative to refs/copilot-sdk-java/.
+
+## Counts
+SKILL.md: 1
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 1
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 0
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 1
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 0
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 2
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.githooks/  (1 files)
+    pre-commit
+.github/  (5 files)
+    prompts/  (1 files)
+    skills/  (1 files)
+    templates/  (2 files)
+    workflows/  (1 files)
+scripts/  (2 files)
+    prepare-site-versions.mjs
+    prepare-site-versions.test.mjs
+src/  (18 files)
+    site/  (18 files)
+.gitattributes
+.gitignore
+.lastmerge
+pom.xml
+README.md
+
+## SKILL.md frontmatter (1)
+- .github/skills/documentation-coverage/SKILL.md
+    name: documentation-coverage
+    description: Assess whether the documentation in src/site/markdown/ adequately covers the Java SDK functionality.
+
+## SKILL.md (1)
+.github/skills/documentation-coverage/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (1)
+.github/prompts/documentation-coverage.prompt.md
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (1)
+pom.xml
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (0)
+(none)
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (2)
+scripts/prepare-site-versions.mjs
+scripts/prepare-site-versions.test.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

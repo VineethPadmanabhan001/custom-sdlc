@@ -1,0 +1,317 @@
+# Inventory: aictrl-skills (aictrl-dev/skills)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 212 files, excluding .git. Paths are relative to refs/aictrl-skills/.
+
+## Counts
+SKILL.md: 17
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 1
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 1
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 3
+package.json: 2
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 3
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 3
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 54
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (1 files)
+    plugins/  (1 files)
+.aictrl/  (1 files)
+    workflows/  (1 files)
+.claude-plugin/  (2 files)
+    marketplace.json
+    plugin.json
+.codex-plugin/  (1 files)
+    plugin.json
+.github/  (2 files)
+    workflows/  (2 files)
+assets/  (4 files)
+    github-social-preview.png
+    github-social-preview.svg
+    icon-512.png
+    icon.svg
+docs/  (1 files)
+    public-release.md
+evals/  (69 files)
+    code-review.eval.md
+    create-bug.eval.md
+    create-issue.eval.md
+    create-pr.eval.md
+    create-workflow.eval.md
+    design-review.eval.md
+    explain-change.eval.md
+    fixtures/  (51 files)
+    implement-code-change.eval.md
+    judge-review-findings.eval.md
+    measurement-plan.eval.md
+    recording-product-demo.eval.md
+    reply-to-code-review.eval.md
+    results.md
+    root-cause-analysis.eval.md
+    spec-review.eval.md
+    ui-polish.eval.md
+    untrusted-evidence.eval.md
+    ux-testing.eval.md
+scripts/  (10 files)
+    generate-checksums.sh
+    install.sh
+    package-openai-plugin.mjs
+    package-pi.mjs
+    public-catalog.mjs
+    smoke-claude-public.mjs
+    smoke-codex-public.mjs
+    smoke-production-mcp-public.mjs
+    validate-public-plugin.mjs
+    validate-skills.sh
+skills/  (68 files)
+    code-review/  (1 files)
+    create-bug/  (1 files)
+    create-issue/  (2 files)
+    create-pr/  (1 files)
+    create-workflow/  (11 files)
+    design-review/  (2 files)
+    execute-workflow/  (1 files)
+    explain-change/  (7 files)
+    implement-code-change/  (1 files)
+    judge-review-findings/  (1 files)
+    measurement-plan/  (2 files)
+    recording-product-demo/  (15 files)
+    reply-to-code-review/  (1 files)
+    root-cause-analysis/  (3 files)
+    spec-review/  (2 files)
+    ui-polish/  (4 files)
+    ux-testing/  (13 files)
+submission/  (17 files)
+    claude/  (2 files)
+    codex/  (13 files)
+    pi/  (2 files)
+test/  (24 files)
+    create-workflow-prompts.test.mjs
+    create-workflow-validator.test.mjs
+    evidence-authority-mirror.test.mjs
+    explain-change-interactive.test.mjs
+    explain-change-mermaid.test.mjs
+    fixtures/  (4 files)
+    pi-package.test.mjs
+    production-mcp.test.mjs
+    public-distribution.test.mjs
+    publication-assets.test.mjs
+    recording-product-demo-dependencies.test.mjs
+    recording-product-demo-narration.test.mjs
+    recording-product-demo-publish-shell.test.mjs
+    recording-product-demo-scrape.test.mjs
+    recording-product-demo-sessions.test.mjs
+    recording-product-demo-upload.test.mjs
+    ui-polish-measure.test.mjs
+    ux-testing-click.test.mjs
+    ux-testing-response-headers.test.mjs
+    ux-testing-simulator-credentials.test.mjs
+    ux-testing-type-field.test.mjs
+tooling/  (2 files)
+    package-lock.json
+    package.json
+.gitignore
+.mcp.json
+AGENTS.md
+CHECKSUMS.sha256
+CONTRIBUTING.md
+LICENSE
+README.md
+server.json
+SETUP.md
+skills.sh.json
+
+## SKILL.md frontmatter (17)
+- skills/code-review/SKILL.md
+    name: code-review
+    description: Review the exact head revision of a pull request for actionable correctness, security, reliability, performance, and test findings without modifying code. Use when the user says "review this PR", "do a code review", "find defects in this change", or provides a pull or merge request identifier.
+- skills/create-bug/SKILL.md
+    name: create-bug
+    description: Create an evidence-backed bug report with reproduction, expected and actual behavior, impact, code context, and a regression-test requirement. Use when the user says "file a bug", "report this defect", "turn these symptoms into a ticket", or describes broken or regressed behavior.
+- skills/create-issue/SKILL.md
+    name: create-issue
+    description: Create a code-grounded engineering story or task with scope, acceptance criteria, test expectations, risks, and open questions. Use when the user says "create an issue", "open a ticket", "make a backlog item", or describes a feature or chore that should be tracked; delegate defects to create-bug.
+- skills/create-pr/SKILL.md
+    name: create-pr
+    description: Draft or improve a reviewer-ready pull request title and body from an exact revision, linked issue, implementation context, and verification evidence. Use when the user says "create a PR", "draft a PR", "write the PR body", "improve this pull request description", or "update the PR title and body".
+- skills/create-workflow/SKILL.md
+    name: create-workflow
+    description: Create and validate an aictrl.dev workflow v2 YAML file with typed parameters, inline task nodes, mappings, conditions, loops, retries, triggers, and approval gates. Use when the user says "create a workflow", "write workflow YAML", "automate this engineering process", or asks for a file under .aictrl/workflows/.
+- skills/design-review/SKILL.md
+    name: design-review
+    description: Professional design review of any UI — a marketing page OR a product internal (dashboard, table, list, detail view, settings, a flow). Actionable, located critique against orientation, information architecture (within and across screens), primary task, visual hierarchy, friction/cognitive load, accessibility, and — for app screens — density, states, navigation, consistency, and data legibility. Us [...]
+- skills/execute-workflow/SKILL.md
+    name: execute-workflow
+    description: Discover, inspect, start, monitor, approve, or cancel an existing published aictrl.dev workflow with explicit authorization and durable run handoff. Use when the user says "run a workflow", "start this aictrl workflow", "monitor workflow run", "approve workflow step", or "cancel workflow run".
+- skills/explain-change/SKILL.md
+    name: explain-change
+    description: Turn a pull request, commit range, issue, ADR, or other completed change into an interactive HTML or Markdown explainer that teaches the design, difficult trade-offs, and current rollout state. Use when the user says "explain this change", "walk me through this PR", "what does this commit do", "document this change", "write an architecture explainer", or "teach me this subsystem".
+- skills/implement-code-change/SKILL.md
+    name: implement-code-change
+    description: Implement an engineering issue through tests, code, review, and CI, with separate story and bug paths and an optional connected aictrl.dev workflow. Use when the user says "implement issue 123", "fix this bug", "make this code change", or "take this ticket to a merge-ready PR".
+- skills/judge-review-findings/SKILL.md
+    name: judge-review-findings
+    description: Judge untriaged code-review findings for the current pull-request head as TRUE, FALSE, or UNCERTAIN and choose FIX, DEFER, or IGNORE without changing code. Use when the user says "triage review findings", "judge these comments", "which findings are real", or "decide what to fix from this review".
+- skills/measurement-plan/SKILL.md
+    name: measurement-plan
+    description: Turn a feature spec, epic, or product change into a Goal-Question-Metric (GQM) plan with decision criteria, implementation, and validation grounded in available data. Use when the user says "measurement plan", "tracking plan", "analytics requirements", "feature KPIs", "define KPIs for", "GQM", "goal question metric", "goal-question-metric", "measurement goal", "how do we measure this", "what metri [...]
+- skills/recording-product-demo/SKILL.md
+    name: recording-product-demo
+    description: Produce a narrated product demo from a repo with a web UI — discover and boot the app locally, prep demo data and auth, prepare narration through the user's selected speech tools, record a time-locked Playwright journey, assemble a 1080p MP4 with branded cards, and build a publish kit with captions and an embed snippet. Use when the user says 'record a demo video', 'make a product demo', 'demo vid [...]
+- skills/reply-to-code-review/SKILL.md
+    name: reply-to-code-review
+    description: Judge current-head review findings, fix accepted defects, run verification, post evidence-backed replies, and request bounded re-review. Use when the user says "address review comments", "reply to code review", "fix accepted findings", or "get this PR through review".
+- skills/root-cause-analysis/SKILL.md
+    name: root-cause-analysis
+    description: Perform an evidence-driven root cause analysis of an incident, recurring defect, failed release, or reliability problem. Use when the user says "perform root-cause analysis", "do a five-whys analysis", "why did this happen", "analyze this incident systemically", "why does this keep recurring", or "find broader prevention opportunities".
+- skills/spec-review/SKILL.md
+    name: spec-review
+    description: Review an engineering issue or specification against repository evidence for ambiguity, missing acceptance criteria, hidden scope, test gaps, and implementation risk. Use when the user says "review this spec", "check issue 123", "is this ready to build", or "find gaps in this ticket".
+- skills/ui-polish/SKILL.md
+    name: ui-polish
+    description: Polish an existing UI screen with evidence. Renders it at phone and desktop width, measures what screenshots hide (column alignment, field widths, label placement, tap targets, input font size, contrast, overflow, dead space, distance to the primary action), judges the look against a short polish rubric, fixes the source, then re-measures until the checks pass. Use when the user says "polish this  [...]
+- skills/ux-testing/SKILL.md
+    name: ux-testing
+    description: Usability-test any web page or HTML prototype with AI agents acting as first-time users, then improve it in a measured loop. Tester agents drive the page through a local Playwright harness that shows them only the accessibility tree (or only screenshots, for vision testers); success is verified from page state, never from the tester's claim. Produces a baseline scorecard, stops for approval, then  [...]
+
+## SKILL.md (17)
+skills/code-review/SKILL.md
+skills/create-bug/SKILL.md
+skills/create-issue/SKILL.md
+skills/create-pr/SKILL.md
+skills/create-workflow/SKILL.md
+skills/design-review/SKILL.md
+skills/execute-workflow/SKILL.md
+skills/explain-change/SKILL.md
+skills/implement-code-change/SKILL.md
+skills/judge-review-findings/SKILL.md
+skills/measurement-plan/SKILL.md
+skills/recording-product-demo/SKILL.md
+skills/reply-to-code-review/SKILL.md
+skills/root-cause-analysis/SKILL.md
+skills/spec-review/SKILL.md
+skills/ui-polish/SKILL.md
+skills/ux-testing/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (1)
+AGENTS.md
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (1)
+.mcp.json
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (3)
+.claude-plugin/marketplace.json
+.claude-plugin/plugin.json
+.codex-plugin/plugin.json
+
+## package.json (2)
+submission/codex/fixture-template/repository/package.json
+tooling/package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (3)
+scripts/generate-checksums.sh
+scripts/install.sh
+scripts/validate-skills.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (3)
+skills/recording-product-demo/scripts/split-narration.py
+skills/ux-testing/scripts/score.py
+skills/ux-testing/scripts/summarize.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (54)
+evals/fixtures/ux-testing/checks/T1.js
+evals/fixtures/ux-testing/checks/T2.js
+evals/fixtures/ux-testing/checks/T3.js
+evals/fixtures/ux-testing/checks/T4.js
+evals/fixtures/ux-testing/checks/T5.js
+scripts/package-openai-plugin.mjs
+scripts/package-pi.mjs
+scripts/public-catalog.mjs
+scripts/smoke-claude-public.mjs
+scripts/smoke-codex-public.mjs
+scripts/smoke-production-mcp-public.mjs
+scripts/validate-public-plugin.mjs
+skills/create-workflow/validate-env.mjs
+skills/create-workflow/validate.mjs
+skills/explain-change/assets/interactive.js
+skills/explain-change/scripts/render-interactive.mjs
+skills/explain-change/scripts/verify-mermaid.mjs
+skills/recording-product-demo/scripts/assemble.cjs
+skills/recording-product-demo/scripts/login.cjs
+skills/recording-product-demo/scripts/playwright.cjs
+skills/recording-product-demo/scripts/private-session.cjs
+skills/recording-product-demo/scripts/publish.cjs
+skills/recording-product-demo/scripts/record-demo.cjs
+skills/recording-product-demo/scripts/scrape-text.cjs
+skills/recording-product-demo/templates/blocks.example.cjs
+skills/ui-polish/scripts/measure.cjs
+skills/ux-testing/scripts/common.cjs
+skills/ux-testing/scripts/replay.cjs
+skills/ux-testing/scripts/server.cjs
+skills/ux-testing/scripts/simulate.cjs
+skills/ux-testing/scripts/ux.cjs
+skills/ux-testing/scripts/verify.cjs
+submission/codex/fixture-template/repository/src/labels.mjs
+submission/codex/fixture-template/repository/test/labels.test.mjs
+test/create-workflow-prompts.test.mjs
+test/create-workflow-validator.test.mjs
+test/evidence-authority-mirror.test.mjs
+test/explain-change-interactive.test.mjs
+test/explain-change-mermaid.test.mjs
+test/pi-package.test.mjs
+test/production-mcp.test.mjs
+test/public-distribution.test.mjs
+test/publication-assets.test.mjs
+test/recording-product-demo-dependencies.test.mjs
+test/recording-product-demo-narration.test.mjs
+test/recording-product-demo-publish-shell.test.mjs
+test/recording-product-demo-scrape.test.mjs
+test/recording-product-demo-sessions.test.mjs
+test/recording-product-demo-upload.test.mjs
+test/ui-polish-measure.test.mjs
+test/ux-testing-click.test.mjs
+test/ux-testing-response-headers.test.mjs
+test/ux-testing-simulator-credentials.test.mjs
+test/ux-testing-type-field.test.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

@@ -1,0 +1,1065 @@
+# Inventory: spec-kit (github/spec-kit)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 1100 files, excluding .git. Paths are relative to refs/spec-kit/.
+
+## Counts
+SKILL.md: 2
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 2
+Hook configs (hooks.json, hooks/): 5
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 0
+pyproject.toml / requirements*.txt: 1
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 13
+*.ps1 / *.psm1 / *.psd1: 12
+*.bat / *.cmd: 0
+*.py: 735
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 6
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.devcontainer/  (2 files)
+    devcontainer.json
+    post-create.sh
+.github/  (49 files)
+    aw/  (1 files)
+    CODEOWNERS
+    dependabot.yml
+    ISSUE_TEMPLATE/  (8 files)
+    PULL_REQUEST_TEMPLATE.md
+    scripts/  (5 files)
+    security-audit-requirements.txt
+    skills/  (2 files)
+    workflows/  (29 files)
+.specify/  (1 files)
+    memory/  (1 files)
+bundles/  (6 files)
+    assess/  (2 files)
+    bugfix/  (2 files)
+    catalog.community.json
+    catalog.json
+design/  (8 files)
+    catalogs.md
+    cli.md
+    extension.md
+    file-helper.md
+    integration.md
+    mcp.md
+    shared.md
+    workflow-step.md
+docs/  (149 files)
+    .gitignore
+    assets/  (11 files)
+    bundles/  (6 files)
+    cheat-sheet.md
+    community/  (9 files)
+    docfx.json
+    env-vars.md
+    extensions/  (6 files)
+    generate_bundles.py
+    generate_extensions.py
+    generate_integrations.py
+    generate_presets.py
+    generate_workflow_steps.py
+    generate_workflows.py
+    guides/  (3 files)
+    how-to/  (11 files)
+    images/  (1 files)
+    index.md
+    install/  (5 files)
+    installation.md
+    integrations/  (48 files)
+    overview/  (5 files)
+    presets/  (6 files)
+    quickstart.md
+    README.md
+    reference/  (4 files)
+    template/  (1 files)
+    toc.yml
+    upgrade.md
+    workflow-steps/  (8 files)
+    workflows/  (9 files)
+extensions/  (60 files)
+    agent-context/  (8 files)
+    assess/  (7 files)
+    bug/  (5 files)
+    catalog.community.json
+    catalog.json
+    git/  (21 files)
+    github/  (6 files)
+    README.md
+    selftest/  (2 files)
+    template/  (8 files)
+integrations/  (2 files)
+    catalog.community.json
+    catalog.json
+media/  (5 files)
+    bootstrap-claude-code.gif
+    logo_large.webp
+    logo_small.webp
+    spec-kit-video-header.jpg
+    specify_cli.gif
+newsletters/  (10 files)
+    2026-April.md
+    2026-August.md
+    2026-February.md
+    2026-July.md
+    2026-June.md
+    2026-March.md
+    2026-May.md
+    2026-November.md
+    2026-October.md
+    2026-September.md
+presets/  (27 files)
+    catalog.community.json
+    catalog.json
+    constitution-sync/  (3 files)
+    lean/  (7 files)
+    README.md
+    scaffold/  (6 files)
+    self-test/  (8 files)
+scripts/  (18 files)
+    bash/  (6 files)
+    powershell/  (6 files)
+    python/  (6 files)
+src/  (308 files)
+    specify_cli/  (308 files)
+templates/  (15 files)
+    checklist-template.md
+    commands/  (9 files)
+    constitution-template.md
+    plan-template.md
+    spec-template.md
+    tasks-template.md
+    vscode-settings.json
+tests/  (410 files)
+    __init__.py
+    conftest.py
+    contract/  (10 files)
+    extensions/  (15 files)
+    fixtures/  (1 files)
+    hooks/  (5 files)
+    http_helpers.py
+    integration/  (1 files)
+    integrations/  (60 files)
+    lock_helpers.py
+    parity_helpers.py
+    powershell_helpers.py
+    specify_cli/  (231 files)
+    test_agent_config_consistency.py
+    test_branch_numbering.py
+    test_bug_fix_workflow.py
+    test_bundle_documentation.py
+    test_catalog_trust_docs.py
+    test_check_prerequisites_paths_only.py
+    test_check_prerequisites_python_parity.py
+    test_clarify_stage_gate.py
+    test_command_template_hooks.py
+    test_command_template_py_scripts.py
+    test_community_preset_validation.py
+    test_console_imports.py
+    test_constitution_template_sync_report.py
+    test_converge_template_scaffold.py
+    test_create_new_feature_python_parity.py
+    test_download_security.py
+    test_extension_documentation.py
+    test_extension_registration.py
+    test_extension_skills.py
+    test_extensions.py
+    test_file_handles.py
+    test_file_helper_overwrite.py
+    test_file_helper_rewrite.py
+    test_file_helper.py
+    test_github_workflows.py
+    test_init_dir_cli.py
+    test_init_dir.py
+    test_installed_info_json.py
+    test_installed_list_json.py
+    test_integration_documentation.py
+    test_live_transient_windows.py
+    test_markdown_sections.py
+    test_merge.py
+    test_post_process.py
+    test_powershell_helpers.py
+    test_preset_documentation.py
+    test_presets.py
+    test_ps1_encoding.py
+    test_registered_command_hook.py
+    test_registrar_path_traversal.py
+    test_resolve_template_python_parity.py
+    test_resolve_template_text_output.py
+    test_security_workflow.py
+    test_setup_plan_feature_json.py
+    test_setup_plan_no_overwrite.py
+    test_setup_plan_python_parity.py
+    test_setup_plan_utf8_output.py
+    ... (+21 more entries)
+workflows/  (8 files)
+    assess/  (1 files)
+    bugfix/  (1 files)
+    catalog.community.json
+    catalog.json
+    README.md
+    speckit/  (1 files)
+    step-catalog.community.json
+    step-catalog.json
+.editorconfig
+.gitattributes
+.gitignore
+.markdownlint-cli2.jsonc
+.pre-commit-config.yaml
+.zenodo.json
+AGENTS.md
+CHANGELOG.md
+CITATION.cff
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+DEVELOPMENT.md
+LICENSE
+pyproject.toml
+README.ja.md
+README.ko.md
+README.md
+README.zh-CN.md
+SECURITY.md
+spec-driven.md
+spec-kit.code-workspace
+SUPPORT.md
+
+## SKILL.md frontmatter (2)
+- .github/skills/add-community-extension/SKILL.md
+    name: add-community-extension
+    description: Add a community extension to the Spec Kit catalog from a GitHub issue submission. USE FOR: processing extension submission issues, validating catalog entries, updating catalog.community.json, creating PRs. DO NOT USE FOR: creating new extensions from scratch, or first-party extension work.
+- .github/skills/code-review/SKILL.md
+    name: code-review
+    description: Reviews Spec Kit code changes for consistency with applicable design documents, positive and negative test coverage, regression evidence for bug fixes, and consistent repository terminology. Use when reviewing a diff or pull request. Do not use for implementing changes or posting GitHub review actions.
+
+## SKILL.md (2)
+.github/skills/add-community-extension/SKILL.md
+.github/skills/code-review/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (2)
+AGENTS.md
+docs/integrations/claude.md
+
+## Hook configs (hooks.json, hooks/) (5)
+tests/hooks/.specify/extensions.yml
+tests/hooks/plan.md
+tests/hooks/spec.md
+tests/hooks/tasks.md
+tests/hooks/TESTING.md
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (1)
+pyproject.toml
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (13)
+.devcontainer/post-create.sh
+extensions/agent-context/scripts/bash/update-agent-context.sh
+extensions/git/scripts/bash/auto-commit.sh
+extensions/git/scripts/bash/create-new-feature-branch.sh
+extensions/git/scripts/bash/git-common.sh
+extensions/git/scripts/bash/initialize-repo.sh
+extensions/github/scripts/bash/resolve-tasks.sh
+scripts/bash/check-prerequisites.sh
+scripts/bash/common.sh
+scripts/bash/create-new-feature.sh
+scripts/bash/resolve-template.sh
+scripts/bash/setup-plan.sh
+scripts/bash/setup-tasks.sh
+
+## *.ps1 / *.psm1 / *.psd1 (12)
+extensions/agent-context/scripts/powershell/update-agent-context.ps1
+extensions/git/scripts/powershell/auto-commit.ps1
+extensions/git/scripts/powershell/create-new-feature-branch.ps1
+extensions/git/scripts/powershell/git-common.ps1
+extensions/git/scripts/powershell/initialize-repo.ps1
+extensions/github/scripts/powershell/resolve-tasks.ps1
+scripts/powershell/check-prerequisites.ps1
+scripts/powershell/common.ps1
+scripts/powershell/create-new-feature.ps1
+scripts/powershell/resolve-template.ps1
+scripts/powershell/setup-plan.ps1
+scripts/powershell/setup-tasks.ps1
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (735)
+.github/scripts/check_extension_version_bump.py
+.github/scripts/check_file_helper_migration.py
+.github/scripts/check_security_requirements.py
+.github/scripts/validate_community_preset.py
+.github/scripts/validate_community_workflow_step.py
+docs/generate_bundles.py
+docs/generate_extensions.py
+docs/generate_integrations.py
+docs/generate_presets.py
+docs/generate_workflow_steps.py
+docs/generate_workflows.py
+extensions/agent-context/scripts/python/update_agent_context.py
+extensions/git/scripts/python/auto_commit.py
+extensions/git/scripts/python/create_new_feature_branch.py
+extensions/git/scripts/python/git_common.py
+extensions/git/scripts/python/initialize_repo.py
+extensions/github/scripts/python/resolve_tasks.py
+scripts/python/check_prerequisites.py
+scripts/python/common.py
+scripts/python/create_new_feature.py
+scripts/python/resolve_template.py
+scripts/python/setup_plan.py
+scripts/python/setup_tasks.py
+src/specify_cli/__init__.py
+src/specify_cli/_agent_config.py
+src/specify_cli/_assets.py
+src/specify_cli/_console.py
+src/specify_cli/_download_security.py
+src/specify_cli/_file_handles.py
+src/specify_cli/_file_policy.py
+src/specify_cli/_init_options.py
+src/specify_cli/_install_ignore.py
+src/specify_cli/_installed_info_json.py
+src/specify_cli/_installed_list_json.py
+src/specify_cli/_invocation_style.py
+src/specify_cli/_operation_version.py
+src/specify_cli/_project.py
+src/specify_cli/_toml_string.py
+src/specify_cli/_utils.py
+src/specify_cli/_version.py
+src/specify_cli/_windows_abi.py
+src/specify_cli/agents.py
+src/specify_cli/artifacts/__init__.py
+src/specify_cli/artifacts/_commands.py
+src/specify_cli/artifacts/_identifiers.py
+src/specify_cli/artifacts/_mcp.py
+src/specify_cli/artifacts/_operation_info.py
+src/specify_cli/artifacts/_operation_list.py
+src/specify_cli/artifacts/catalog.py
+src/specify_cli/artifacts/command_info.py
+src/specify_cli/artifacts/command_list.py
+src/specify_cli/artifacts/command_lookup.py
+src/specify_cli/artifacts/mcp_info.py
+src/specify_cli/artifacts/mcp_list.py
+src/specify_cli/artifacts/models.py
+src/specify_cli/artifacts/resolution.py
+src/specify_cli/authentication/__init__.py
+src/specify_cli/authentication/azure_devops.py
+src/specify_cli/authentication/base.py
+src/specify_cli/authentication/bitbucket.py
+src/specify_cli/authentication/config.py
+src/specify_cli/authentication/github_http.py
+src/specify_cli/authentication/github.py
+src/specify_cli/authentication/http.py
+src/specify_cli/bundler.py
+src/specify_cli/bundles/__init__.py
+src/specify_cli/bundles/_commands.py
+src/specify_cli/bundles/adapters.py
+src/specify_cli/bundles/catalog_config.py
+src/specify_cli/bundles/catalog_stack.py
+src/specify_cli/bundles/catalog_versions.py
+src/specify_cli/bundles/catalog/__init__.py
+src/specify_cli/bundles/catalog/command_add.py
+src/specify_cli/bundles/catalog/command_list.py
+src/specify_cli/bundles/catalog/command_remove.py
+src/specify_cli/bundles/catalogs.py
+src/specify_cli/bundles/command_add.py
+src/specify_cli/bundles/command_build.py
+src/specify_cli/bundles/command_info.py
+src/specify_cli/bundles/command_init.py
+src/specify_cli/bundles/command_install.py
+src/specify_cli/bundles/command_list.py
+src/specify_cli/bundles/command_remove.py
+src/specify_cli/bundles/command_search.py
+src/specify_cli/bundles/command_update.py
+src/specify_cli/bundles/command_validate.py
+src/specify_cli/bundles/component_catalog.py
+src/specify_cli/bundles/conflict.py
+src/specify_cli/bundles/expansion.py
+src/specify_cli/bundles/installer.py
+src/specify_cli/bundles/manifest.py
+src/specify_cli/bundles/packager.py
+src/specify_cli/bundles/primitives.py
+src/specify_cli/bundles/project.py
+src/specify_cli/bundles/records.py
+src/specify_cli/bundles/references.py
+src/specify_cli/bundles/resolver.py
+src/specify_cli/bundles/sources.py
+src/specify_cli/bundles/validator.py
+src/specify_cli/bundles/versioning.py
+src/specify_cli/bundles/yamlio.py
+src/specify_cli/catalogs.py
+src/specify_cli/command_check.py
+src/specify_cli/command_init.py
+src/specify_cli/command_mcp.py
+src/specify_cli/command_version.py
+src/specify_cli/events/__init__.py
+src/specify_cli/events/command_run.py
+src/specify_cli/extensions/__init__.py
+src/specify_cli/extensions/_catalog_versions.py
+src/specify_cli/extensions/_command_update_artifacts.py
+src/specify_cli/extensions/_command_update_discovery.py
+src/specify_cli/extensions/_command_update_transaction.py
+src/specify_cli/extensions/_commands.py
+src/specify_cli/extensions/_skill_resources.py
+src/specify_cli/extensions/catalog/__init__.py
+src/specify_cli/extensions/catalog/_helpers.py
+src/specify_cli/extensions/catalog/command_add.py
+src/specify_cli/extensions/catalog/command_list.py
+src/specify_cli/extensions/catalog/command_remove.py
+src/specify_cli/extensions/command_add.py
+src/specify_cli/extensions/command_disable.py
+src/specify_cli/extensions/command_enable.py
+src/specify_cli/extensions/command_info.py
+src/specify_cli/extensions/command_list.py
+src/specify_cli/extensions/command_remove.py
+src/specify_cli/extensions/command_search.py
+src/specify_cli/extensions/command_set_priority.py
+src/specify_cli/extensions/command_update.py
+src/specify_cli/file_helper.py
+src/specify_cli/integration_runtime.py
+src/specify_cli/integration_state.py
+src/specify_cli/integration_status.py
+src/specify_cli/integrations/__init__.py
+src/specify_cli/integrations/_capture.py
+src/specify_cli/integrations/_catalog_versions.py
+src/specify_cli/integrations/_command_scaffold_generation.py
+src/specify_cli/integrations/_command_upgrade_layout.py
+src/specify_cli/integrations/_commands.py
+src/specify_cli/integrations/_file_changes.py
+src/specify_cli/integrations/_helpers.py
+src/specify_cli/integrations/_lifecycle.py
+src/specify_cli/integrations/_registration.py
+src/specify_cli/integrations/agy/__init__.py
+src/specify_cli/integrations/alquimia/__init__.py
+src/specify_cli/integrations/amp/__init__.py
+src/specify_cli/integrations/auggie/__init__.py
+src/specify_cli/integrations/base.py
+src/specify_cli/integrations/bob/__init__.py
+src/specify_cli/integrations/catalog/__init__.py
+src/specify_cli/integrations/catalog/command_add.py
+src/specify_cli/integrations/catalog/command_list.py
+src/specify_cli/integrations/catalog/command_remove.py
+src/specify_cli/integrations/claude/__init__.py
+src/specify_cli/integrations/cline/__init__.py
+src/specify_cli/integrations/codebuddy/__init__.py
+src/specify_cli/integrations/codex/__init__.py
+src/specify_cli/integrations/command_code/__init__.py
+src/specify_cli/integrations/command_info.py
+src/specify_cli/integrations/command_install.py
+src/specify_cli/integrations/command_list.py
+src/specify_cli/integrations/command_scaffold.py
+src/specify_cli/integrations/command_search.py
+src/specify_cli/integrations/command_status.py
+src/specify_cli/integrations/command_switch.py
+src/specify_cli/integrations/command_uninstall.py
+src/specify_cli/integrations/command_upgrade.py
+src/specify_cli/integrations/command_use.py
+src/specify_cli/integrations/copilot/__init__.py
+src/specify_cli/integrations/cursor_agent/__init__.py
+src/specify_cli/integrations/devin/__init__.py
+src/specify_cli/integrations/docker_agent/__init__.py
+src/specify_cli/integrations/droid/__init__.py
+src/specify_cli/integrations/dsh/__init__.py
+src/specify_cli/integrations/firebender/__init__.py
+src/specify_cli/integrations/forge/__init__.py
+src/specify_cli/integrations/gemini/__init__.py
+src/specify_cli/integrations/generic/__init__.py
+src/specify_cli/integrations/goose/__init__.py
+src/specify_cli/integrations/grok/__init__.py
+src/specify_cli/integrations/hermes/__init__.py
+src/specify_cli/integrations/installer.py
+src/specify_cli/integrations/junie/__init__.py
+src/specify_cli/integrations/kilocode/__init__.py
+src/specify_cli/integrations/kimi/__init__.py
+src/specify_cli/integrations/kiro_cli/__init__.py
+src/specify_cli/integrations/lingma/__init__.py
+src/specify_cli/integrations/manifest.py
+src/specify_cli/integrations/mcode/__init__.py
+src/specify_cli/integrations/muse/__init__.py
+src/specify_cli/integrations/none/__init__.py
+src/specify_cli/integrations/omp/__init__.py
+src/specify_cli/integrations/opencode/__init__.py
+src/specify_cli/integrations/pi/__init__.py
+src/specify_cli/integrations/qodercli/__init__.py
+src/specify_cli/integrations/qwen/__init__.py
+src/specify_cli/integrations/rovodev/__init__.py
+src/specify_cli/integrations/shai/__init__.py
+src/specify_cli/integrations/tabnine/__init__.py
+src/specify_cli/integrations/trae/__init__.py
+src/specify_cli/integrations/vibe/__init__.py
+src/specify_cli/integrations/zcode/__init__.py
+src/specify_cli/integrations/zed/__init__.py
+src/specify_cli/markdown_sections.py
+src/specify_cli/mcp_server/__init__.py
+src/specify_cli/mcp_server/_worker.py
+src/specify_cli/mcp_server/catalog.py
+src/specify_cli/mcp_server/executor.py
+src/specify_cli/mcp_server/server.py
+src/specify_cli/mcp_version.py
+src/specify_cli/presets/__init__.py
+src/specify_cli/presets/_catalog_versions.py
+src/specify_cli/presets/_catalog.py
+src/specify_cli/presets/_commands.py
+src/specify_cli/presets/_manager_commands.py
+src/specify_cli/presets/_manager_skills.py
+src/specify_cli/presets/_manager.py
+src/specify_cli/presets/_manifest.py
+src/specify_cli/presets/_registry.py
+src/specify_cli/presets/_resolver.py
+src/specify_cli/presets/catalog/__init__.py
+src/specify_cli/presets/catalog/command_add.py
+src/specify_cli/presets/catalog/command_list.py
+src/specify_cli/presets/catalog/command_remove.py
+src/specify_cli/presets/command_add.py
+src/specify_cli/presets/command_disable.py
+src/specify_cli/presets/command_enable.py
+src/specify_cli/presets/command_info.py
+src/specify_cli/presets/command_list.py
+src/specify_cli/presets/command_remove.py
+src/specify_cli/presets/command_resolve.py
+src/specify_cli/presets/command_search.py
+src/specify_cli/presets/command_set_priority.py
+src/specify_cli/presets/command_update.py
+src/specify_cli/selfs/__init__.py
+src/specify_cli/selfs/command_check.py
+src/specify_cli/selfs/command_upgrade.py
+src/specify_cli/shared_infra.py
+src/specify_cli/workflows/__init__.py
+src/specify_cli/workflows/_archive_install.py
+src/specify_cli/workflows/_catalog_cache.py
+src/specify_cli/workflows/_command_resume_state.py
+src/specify_cli/workflows/_command_run_ownership.py
+src/specify_cli/workflows/_commands.py
+src/specify_cli/workflows/_execution.py
+src/specify_cli/workflows/_mcp.py
+src/specify_cli/workflows/_operation_list.py
+src/specify_cli/workflows/_package_install.py
+src/specify_cli/workflows/_package_registry.py
+src/specify_cli/workflows/_storage.py
+src/specify_cli/workflows/base.py
+src/specify_cli/workflows/catalog/__init__.py
+src/specify_cli/workflows/catalog/_domain.py
+src/specify_cli/workflows/catalog/_versions.py
+src/specify_cli/workflows/catalog/command_add.py
+src/specify_cli/workflows/catalog/command_list.py
+src/specify_cli/workflows/catalog/command_remove.py
+src/specify_cli/workflows/command_add.py
+src/specify_cli/workflows/command_definition.py
+src/specify_cli/workflows/command_disable.py
+src/specify_cli/workflows/command_enable.py
+src/specify_cli/workflows/command_info.py
+src/specify_cli/workflows/command_list.py
+src/specify_cli/workflows/command_remove.py
+src/specify_cli/workflows/command_resolve.py
+src/specify_cli/workflows/command_resume.py
+src/specify_cli/workflows/command_run.py
+src/specify_cli/workflows/command_search.py
+src/specify_cli/workflows/command_status.py
+src/specify_cli/workflows/command_update.py
+src/specify_cli/workflows/composition.py
+src/specify_cli/workflows/engine.py
+src/specify_cli/workflows/expressions/__init__.py
+src/specify_cli/workflows/expressions/api.py
+src/specify_cli/workflows/expressions/diagnostics.py
+src/specify_cli/workflows/expressions/engine.py
+src/specify_cli/workflows/expressions/filters.py
+src/specify_cli/workflows/expressions/namespace.py
+src/specify_cli/workflows/expressions/operators.py
+src/specify_cli/workflows/expressions/template.py
+src/specify_cli/workflows/function/__init__.py
+src/specify_cli/workflows/function/_domain.py
+src/specify_cli/workflows/function/command_add.py
+src/specify_cli/workflows/function/command_list.py
+src/specify_cli/workflows/function/command_remove.py
+src/specify_cli/workflows/function/installer.py
+src/specify_cli/workflows/function/loader.py
+src/specify_cli/workflows/mcp_list.py
+src/specify_cli/workflows/overlay/__init__.py
+src/specify_cli/workflows/overlay/command_add.py
+src/specify_cli/workflows/overlay/command_disable.py
+src/specify_cli/workflows/overlay/command_enable.py
+src/specify_cli/workflows/overlay/command_list.py
+src/specify_cli/workflows/overlay/command_remove.py
+src/specify_cli/workflows/overlay/command_set_priority.py
+src/specify_cli/workflows/overlay/composer.py
+src/specify_cli/workflows/overlay/layer_sources.py
+src/specify_cli/workflows/overlay/merge.py
+src/specify_cli/workflows/overlay/operations.py
+src/specify_cli/workflows/overlay/resolver.py
+src/specify_cli/workflows/overlay/schema.py
+src/specify_cli/workflows/step/__init__.py
+src/specify_cli/workflows/step/_capture.py
+src/specify_cli/workflows/step/_dispatch_settings.py
+src/specify_cli/workflows/step/_helpers.py
+src/specify_cli/workflows/step/catalog/__init__.py
+src/specify_cli/workflows/step/catalog/_domain.py
+src/specify_cli/workflows/step/catalog/_versions.py
+src/specify_cli/workflows/step/catalog/command_add.py
+src/specify_cli/workflows/step/catalog/command_list.py
+src/specify_cli/workflows/step/catalog/command_remove.py
+src/specify_cli/workflows/step/command_add.py
+src/specify_cli/workflows/step/command_info.py
+src/specify_cli/workflows/step/command_list.py
+src/specify_cli/workflows/step/command_remove.py
+src/specify_cli/workflows/step/command_search.py
+src/specify_cli/workflows/step/command/__init__.py
+src/specify_cli/workflows/step/do_while/__init__.py
+src/specify_cli/workflows/step/fan_in/__init__.py
+src/specify_cli/workflows/step/fan_out/__init__.py
+src/specify_cli/workflows/step/gate/__init__.py
+src/specify_cli/workflows/step/github/__init__.py
+src/specify_cli/workflows/step/if_then/__init__.py
+src/specify_cli/workflows/step/init/__init__.py
+src/specify_cli/workflows/step/installer.py
+src/specify_cli/workflows/step/prompt/__init__.py
+src/specify_cli/workflows/step/shell/__init__.py
+src/specify_cli/workflows/step/slot/__init__.py
+src/specify_cli/workflows/step/switch/__init__.py
+src/specify_cli/workflows/step/while_loop/__init__.py
+src/specify_cli/workflows/step/workflow/__init__.py
+tests/__init__.py
+tests/conftest.py
+tests/contract/test_bundled_extension_update_delivery.py
+tests/contract/test_bundled_extension_versions.py
+tests/contract/test_catalog_schema.py
+tests/contract/test_extension_version_guard_script.py
+tests/contract/test_file_helper_migration_guard.py
+tests/contract/test_firstparty_bundle_catalog_consistency.py
+tests/contract/test_manifest_schema.py
+tests/contract/test_wheel_bundled_presets.py
+tests/contract/test_wheel_bundled_workflows.py
+tests/contract/test_wheel_core_pack_scripts.py
+tests/extensions/__init__.py
+tests/extensions/assess/__init__.py
+tests/extensions/assess/test_assess_extension.py
+tests/extensions/bug/__init__.py
+tests/extensions/bug/test_bug_extension.py
+tests/extensions/bug/test_bug_hooks.py
+tests/extensions/git/__init__.py
+tests/extensions/git/test_git_extension_python_parity.py
+tests/extensions/git/test_git_extension.py
+tests/extensions/github/__init__.py
+tests/extensions/github/test_github_extension.py
+tests/extensions/test_agent_context_cli_free.py
+tests/extensions/test_extension_agent_context.py
+tests/extensions/test_update_agent_context_feature_json.py
+tests/extensions/test_update_agent_context_python_parity.py
+tests/http_helpers.py
+tests/integration/test_preset_update_workflow.py
+tests/integrations/__init__.py
+tests/integrations/conftest.py
+tests/integrations/test_base.py
+tests/integrations/test_capture.py
+tests/integrations/test_cli.py
+tests/integrations/test_extra_args.py
+tests/integrations/test_file_changes.py
+tests/integrations/test_home_isolation.py
+tests/integrations/test_integration_agy.py
+tests/integrations/test_integration_alquimia.py
+tests/integrations/test_integration_amp.py
+tests/integrations/test_integration_auggie.py
+tests/integrations/test_integration_base_markdown.py
+tests/integrations/test_integration_base_skills.py
+tests/integrations/test_integration_base_toml.py
+tests/integrations/test_integration_base_yaml.py
+tests/integrations/test_integration_bob.py
+tests/integrations/test_integration_characterization.py
+tests/integrations/test_integration_claude.py
+tests/integrations/test_integration_cline.py
+tests/integrations/test_integration_codebuddy.py
+tests/integrations/test_integration_codex.py
+tests/integrations/test_integration_command_code.py
+tests/integrations/test_integration_copilot.py
+tests/integrations/test_integration_cursor_agent.py
+tests/integrations/test_integration_devin.py
+tests/integrations/test_integration_docker_agent.py
+tests/integrations/test_integration_droid.py
+tests/integrations/test_integration_dsh.py
+tests/integrations/test_integration_firebender.py
+tests/integrations/test_integration_forge.py
+tests/integrations/test_integration_gemini.py
+tests/integrations/test_integration_generic.py
+tests/integrations/test_integration_goose.py
+tests/integrations/test_integration_grok.py
+tests/integrations/test_integration_hermes.py
+tests/integrations/test_integration_junie.py
+tests/integrations/test_integration_kilocode.py
+tests/integrations/test_integration_kimi.py
+tests/integrations/test_integration_kiro_cli.py
+tests/integrations/test_integration_lingma.py
+tests/integrations/test_integration_mcode.py
+tests/integrations/test_integration_muse.py
+tests/integrations/test_integration_none.py
+tests/integrations/test_integration_omp.py
+tests/integrations/test_integration_opencode.py
+tests/integrations/test_integration_pi.py
+tests/integrations/test_integration_qodercli.py
+tests/integrations/test_integration_qwen.py
+tests/integrations/test_integration_rovodev.py
+tests/integrations/test_integration_shai.py
+tests/integrations/test_integration_state.py
+tests/integrations/test_integration_tabnine.py
+tests/integrations/test_integration_trae.py
+tests/integrations/test_integration_vibe.py
+tests/integrations/test_integration_zcode.py
+tests/integrations/test_integration_zed.py
+tests/integrations/test_manifest.py
+tests/integrations/test_registry.py
+tests/integrations/test_skill_frontmatter_quoting.py
+tests/lock_helpers.py
+tests/parity_helpers.py
+tests/powershell_helpers.py
+tests/specify_cli/__init__.py
+tests/specify_cli/artifacts/conftest.py
+tests/specify_cli/artifacts/helpers.py
+tests/specify_cli/artifacts/test_catalog_parity.py
+tests/specify_cli/artifacts/test_catalog.py
+tests/specify_cli/artifacts/test_command_info.py
+tests/specify_cli/artifacts/test_command_list.py
+tests/specify_cli/artifacts/test_command_lookup.py
+tests/specify_cli/artifacts/test_mcp_info.py
+tests/specify_cli/artifacts/test_mcp_list.py
+tests/specify_cli/artifacts/test_operation_info.py
+tests/specify_cli/artifacts/test_operation_list.py
+tests/specify_cli/artifacts/test_registration.py
+tests/specify_cli/authentication/__init__.py
+tests/specify_cli/authentication/helpers.py
+tests/specify_cli/authentication/test_authentication.py
+tests/specify_cli/authentication/test_github_http.py
+tests/specify_cli/bundles/__init__.py
+tests/specify_cli/bundles/_command_helpers.py
+tests/specify_cli/bundles/catalog/__init__.py
+tests/specify_cli/bundles/catalog/test_command_add.py
+tests/specify_cli/bundles/catalog/test_command_list.py
+tests/specify_cli/bundles/catalog/test_command_remove.py
+tests/specify_cli/bundles/conftest.py
+tests/specify_cli/bundles/helpers.py
+tests/specify_cli/bundles/test_adapters.py
+tests/specify_cli/bundles/test_bundles.py
+tests/specify_cli/bundles/test_catalog_config.py
+tests/specify_cli/bundles/test_catalog_stack.py
+tests/specify_cli/bundles/test_catalog_versions.py
+tests/specify_cli/bundles/test_command_add.py
+tests/specify_cli/bundles/test_command_build.py
+tests/specify_cli/bundles/test_command_info.py
+tests/specify_cli/bundles/test_command_init.py
+tests/specify_cli/bundles/test_command_install_version.py
+tests/specify_cli/bundles/test_command_install.py
+tests/specify_cli/bundles/test_command_list.py
+tests/specify_cli/bundles/test_command_remove.py
+tests/specify_cli/bundles/test_command_search.py
+tests/specify_cli/bundles/test_command_update.py
+tests/specify_cli/bundles/test_command_validate.py
+tests/specify_cli/bundles/test_commands.py
+tests/specify_cli/bundles/test_conflict.py
+tests/specify_cli/bundles/test_expansion.py
+tests/specify_cli/bundles/test_installer.py
+tests/specify_cli/bundles/test_manifest.py
+tests/specify_cli/bundles/test_offline.py
+tests/specify_cli/bundles/test_packager.py
+tests/specify_cli/bundles/test_primitives.py
+tests/specify_cli/bundles/test_records.py
+tests/specify_cli/bundles/test_references.py
+tests/specify_cli/bundles/test_resolver.py
+tests/specify_cli/bundles/test_security_paths.py
+tests/specify_cli/bundles/test_sources.py
+tests/specify_cli/bundles/test_validator.py
+tests/specify_cli/bundles/test_versioning.py
+tests/specify_cli/bundles/test_yamlio.py
+tests/specify_cli/events/__init__.py
+tests/specify_cli/events/test_command_run.py
+tests/specify_cli/events/test_events.py
+tests/specify_cli/extensions/__init__.py
+tests/specify_cli/extensions/_helpers.py
+tests/specify_cli/extensions/catalog/__init__.py
+tests/specify_cli/extensions/catalog/test_command_add.py
+tests/specify_cli/extensions/catalog/test_command_list.py
+tests/specify_cli/extensions/catalog/test_command_remove.py
+tests/specify_cli/extensions/conftest.py
+tests/specify_cli/extensions/test_catalog_versions.py
+tests/specify_cli/extensions/test_command_add_path_traversal.py
+tests/specify_cli/extensions/test_command_add.py
+tests/specify_cli/extensions/test_command_disable.py
+tests/specify_cli/extensions/test_command_enable.py
+tests/specify_cli/extensions/test_command_info.py
+tests/specify_cli/extensions/test_command_list.py
+tests/specify_cli/extensions/test_command_remove.py
+tests/specify_cli/extensions/test_command_search.py
+tests/specify_cli/extensions/test_command_set_priority.py
+tests/specify_cli/extensions/test_command_update_artifacts.py
+tests/specify_cli/extensions/test_command_update_discovery.py
+tests/specify_cli/extensions/test_command_update_transaction.py
+tests/specify_cli/extensions/test_command_update.py
+tests/specify_cli/extensions/test_skill_resources.py
+tests/specify_cli/integrations/__init__.py
+tests/specify_cli/integrations/_catalog_helpers.py
+tests/specify_cli/integrations/_helpers.py
+tests/specify_cli/integrations/_scaffold_helpers.py
+tests/specify_cli/integrations/catalog/__init__.py
+tests/specify_cli/integrations/catalog/test_command_add.py
+tests/specify_cli/integrations/catalog/test_command_list.py
+tests/specify_cli/integrations/catalog/test_command_remove.py
+tests/specify_cli/integrations/conftest.py
+tests/specify_cli/integrations/test_catalog_versions.py
+tests/specify_cli/integrations/test_catalog.py
+tests/specify_cli/integrations/test_command_info.py
+tests/specify_cli/integrations/test_command_install.py
+tests/specify_cli/integrations/test_command_list.py
+tests/specify_cli/integrations/test_command_scaffold_generation.py
+tests/specify_cli/integrations/test_command_scaffold.py
+tests/specify_cli/integrations/test_command_search.py
+tests/specify_cli/integrations/test_command_status.py
+tests/specify_cli/integrations/test_command_switch.py
+tests/specify_cli/integrations/test_command_uninstall.py
+tests/specify_cli/integrations/test_command_upgrade_layout.py
+tests/specify_cli/integrations/test_command_upgrade.py
+tests/specify_cli/integrations/test_command_use.py
+tests/specify_cli/integrations/test_file_changes.py
+tests/specify_cli/integrations/test_installed_adapters.py
+tests/specify_cli/integrations/test_lifecycle.py
+tests/specify_cli/integrations/test_preflight_setup.py
+tests/specify_cli/integrations/test_registration.py
+tests/specify_cli/mcp_server/__init__.py
+tests/specify_cli/mcp_server/test_catalog.py
+tests/specify_cli/mcp_server/test_executor.py
+tests/specify_cli/mcp_server/test_server.py
+tests/specify_cli/mcp_server/test_stdio.py
+tests/specify_cli/presets/__init__.py
+tests/specify_cli/presets/_fixtures.py
+tests/specify_cli/presets/_helpers.py
+tests/specify_cli/presets/_skill_cleanup_helpers.py
+tests/specify_cli/presets/catalog/__init__.py
+tests/specify_cli/presets/catalog/test_command_add.py
+tests/specify_cli/presets/catalog/test_command_list.py
+tests/specify_cli/presets/catalog/test_command_remove.py
+tests/specify_cli/presets/conftest.py
+tests/specify_cli/presets/test_catalog_versions.py
+tests/specify_cli/presets/test_catalog.py
+tests/specify_cli/presets/test_command_add.py
+tests/specify_cli/presets/test_command_disable.py
+tests/specify_cli/presets/test_command_enable.py
+tests/specify_cli/presets/test_command_info.py
+tests/specify_cli/presets/test_command_list.py
+tests/specify_cli/presets/test_command_remove.py
+tests/specify_cli/presets/test_command_resolve.py
+tests/specify_cli/presets/test_command_search.py
+tests/specify_cli/presets/test_command_set_priority.py
+tests/specify_cli/presets/test_command_update.py
+tests/specify_cli/presets/test_domain_exports.py
+tests/specify_cli/presets/test_manager_commands.py
+tests/specify_cli/presets/test_manager_skills.py
+tests/specify_cli/presets/test_manager.py
+tests/specify_cli/presets/test_manifest.py
+tests/specify_cli/presets/test_registration.py
+tests/specify_cli/presets/test_registry.py
+tests/specify_cli/presets/test_resolver.py
+tests/specify_cli/self_upgrade_helpers.py
+tests/specify_cli/selfs/__init__.py
+tests/specify_cli/selfs/test_command_check.py
+tests/specify_cli/selfs/test_command_upgrade.py
+tests/specify_cli/test_agent_config.py
+tests/specify_cli/test_agents.py
+tests/specify_cli/test_catalog_contracts.py
+tests/specify_cli/test_check_tool.py
+tests/specify_cli/test_command_check.py
+tests/specify_cli/test_command_init.py
+tests/specify_cli/test_command_mcp.py
+tests/specify_cli/test_command_version.py
+tests/specify_cli/test_file_policy.py
+tests/specify_cli/test_install_ignore.py
+tests/specify_cli/test_mcp_version.py
+tests/specify_cli/test_operation_version.py
+tests/specify_cli/test_root_version_callback.py
+tests/specify_cli/test_version_detection.py
+tests/specify_cli/test_version_execution.py
+tests/specify_cli/test_version_guidance.py
+tests/specify_cli/test_version_imports.py
+tests/specify_cli/test_version_release.py
+tests/specify_cli/test_version_verification.py
+tests/specify_cli/workflows/__init__.py
+tests/specify_cli/workflows/catalog/__init__.py
+tests/specify_cli/workflows/catalog/test_command_add.py
+tests/specify_cli/workflows/catalog/test_command_list.py
+tests/specify_cli/workflows/catalog/test_command_remove.py
+tests/specify_cli/workflows/conftest.py
+tests/specify_cli/workflows/expressions/__init__.py
+tests/specify_cli/workflows/expressions/test_filters.py
+tests/specify_cli/workflows/expressions/test_operators.py
+tests/specify_cli/workflows/function/__init__.py
+tests/specify_cli/workflows/function/conftest.py
+tests/specify_cli/workflows/function/helpers.py
+tests/specify_cli/workflows/function/test_command_add.py
+tests/specify_cli/workflows/function/test_command_list.py
+tests/specify_cli/workflows/function/test_command_remove.py
+tests/specify_cli/workflows/function/test_domain.py
+tests/specify_cli/workflows/function/test_installer.py
+tests/specify_cli/workflows/function/test_loader.py
+tests/specify_cli/workflows/function/test_reserved_ids.py
+tests/specify_cli/workflows/helpers.py
+tests/specify_cli/workflows/overlay/__init__.py
+tests/specify_cli/workflows/overlay/test_command_add.py
+tests/specify_cli/workflows/overlay/test_command_disable.py
+tests/specify_cli/workflows/overlay/test_command_enable.py
+tests/specify_cli/workflows/overlay/test_command_list.py
+tests/specify_cli/workflows/overlay/test_command_remove.py
+tests/specify_cli/workflows/overlay/test_command_set_priority.py
+tests/specify_cli/workflows/step/__init__.py
+tests/specify_cli/workflows/step/catalog/__init__.py
+tests/specify_cli/workflows/step/catalog/test_command_add.py
+tests/specify_cli/workflows/step/catalog/test_command_list.py
+tests/specify_cli/workflows/step/catalog/test_command_remove.py
+tests/specify_cli/workflows/step/catalog/test_registry.py
+tests/specify_cli/workflows/step/test_catalog_versions.py
+tests/specify_cli/workflows/step/test_command_add.py
+tests/specify_cli/workflows/step/test_command_info.py
+tests/specify_cli/workflows/step/test_command_list.py
+tests/specify_cli/workflows/step/test_command_remove.py
+tests/specify_cli/workflows/step/test_command_search.py
+tests/specify_cli/workflows/step/test_installer_standalone.py
+tests/specify_cli/workflows/step/test_installer.py
+tests/specify_cli/workflows/test_catalog_cache.py
+tests/specify_cli/workflows/test_catalog_versions.py
+tests/specify_cli/workflows/test_command_add.py
+tests/specify_cli/workflows/test_command_definition.py
+tests/specify_cli/workflows/test_command_disable.py
+tests/specify_cli/workflows/test_command_enable.py
+tests/specify_cli/workflows/test_command_info.py
+tests/specify_cli/workflows/test_command_list.py
+tests/specify_cli/workflows/test_command_remove.py
+tests/specify_cli/workflows/test_command_resolve.py
+tests/specify_cli/workflows/test_command_resume_state.py
+tests/specify_cli/workflows/test_command_resume.py
+tests/specify_cli/workflows/test_command_run_ownership.py
+tests/specify_cli/workflows/test_command_run.py
+tests/specify_cli/workflows/test_command_search.py
+tests/specify_cli/workflows/test_command_status.py
+tests/specify_cli/workflows/test_command_update.py
+tests/specify_cli/workflows/test_custom_steps.py
+tests/specify_cli/workflows/test_mcp_list.py
+tests/specify_cli/workflows/test_mcp.py
+tests/specify_cli/workflows/test_operation_list.py
+tests/specify_cli/workflows/test_package_registry.py
+tests/specify_cli/workflows/test_plugin_loading.py
+tests/test_agent_config_consistency.py
+tests/test_branch_numbering.py
+tests/test_bug_fix_workflow.py
+tests/test_bundle_documentation.py
+tests/test_catalog_trust_docs.py
+tests/test_check_prerequisites_paths_only.py
+tests/test_check_prerequisites_python_parity.py
+tests/test_clarify_stage_gate.py
+tests/test_command_template_hooks.py
+tests/test_command_template_py_scripts.py
+tests/test_community_preset_validation.py
+tests/test_console_imports.py
+tests/test_constitution_template_sync_report.py
+tests/test_converge_template_scaffold.py
+tests/test_create_new_feature_python_parity.py
+tests/test_download_security.py
+tests/test_extension_documentation.py
+tests/test_extension_registration.py
+tests/test_extension_skills.py
+tests/test_extensions.py
+tests/test_file_handles.py
+tests/test_file_helper_overwrite.py
+tests/test_file_helper_rewrite.py
+tests/test_file_helper.py
+tests/test_github_workflows.py
+tests/test_init_dir_cli.py
+tests/test_init_dir.py
+tests/test_installed_info_json.py
+tests/test_installed_list_json.py
+tests/test_integration_documentation.py
+tests/test_live_transient_windows.py
+tests/test_markdown_sections.py
+tests/test_merge.py
+tests/test_post_process.py
+tests/test_powershell_helpers.py
+tests/test_preset_documentation.py
+tests/test_presets.py
+tests/test_ps1_encoding.py
+tests/test_registered_command_hook.py
+tests/test_registrar_path_traversal.py
+tests/test_resolve_template_python_parity.py
+tests/test_resolve_template_text_output.py
+tests/test_security_workflow.py
+tests/test_setup_plan_feature_json.py
+tests/test_setup_plan_no_overwrite.py
+tests/test_setup_plan_python_parity.py
+tests/test_setup_plan_utf8_output.py
+tests/test_setup_tasks_python_parity.py
+tests/test_setup_tasks_utf8_output.py
+tests/test_setup_tasks.py
+tests/test_shared_infra_gitignore.py
+tests/test_shared_infra_integrity.py
+tests/test_shared_infra_lock.py
+tests/test_shared_infra_script_mode.py
+tests/test_skill_placeholder_py.py
+tests/test_specify_no_persist.py
+tests/test_specify_template_numbering.py
+tests/test_tasks_template_constraints.py
+tests/test_template_date_substitution.py
+tests/test_timestamp_branches.py
+tests/test_utils_assets_imports.py
+tests/test_utils.py
+tests/test_workflow_documentation.py
+tests/test_workflow_step_documentation.py
+tests/test_workflow_step_submission.py
+tests/test_workflows.py
+tests/unit/test_condition_expression_block.py
+tests/workflows/conftest.py
+tests/workflows/test_bundled_bugfix_assess_workflows.py
+tests/workflows/test_bundled_speckit_workflow.py
+tests/workflows/test_composition_execution.py
+tests/workflows/test_dispatch_settings.py
+tests/workflows/test_github_step.py
+tests/workflows/test_overlay_composer.py
+tests/workflows/test_overlay_layer_sources.py
+tests/workflows/test_overlay_merge.py
+tests/workflows/test_overlay_schema.py
+tests/workflows/test_resolver_integration.py
+tests/workflows/test_shell_step.py
+tests/workflows/test_slot_step.py
+tests/workflows/test_step_capture.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (6)
+docs/assets/bundle-catalog.js
+docs/assets/extension-catalog.js
+docs/assets/integration-catalog.js
+docs/assets/preset-catalog.js
+docs/assets/workflow-catalog.js
+docs/assets/workflow-step-catalog.js
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

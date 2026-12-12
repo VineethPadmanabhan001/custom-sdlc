@@ -1,0 +1,646 @@
+# Inventory: context-mode (mksglu/context-mode)
+Generated 2026-12-12 19:01 by the inventory script (Step 2). 881 files, excluding .git. Paths are relative to refs/context-mode/.
+
+## Counts
+SKILL.md: 13
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 22
+MCP configs (.mcp.json, mcp.json): 2
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 7
+package.json: 2
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 0
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 1
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 331
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (1 files)
+    plugins/  (1 files)
+.claude/  (2 files)
+    settings.json
+    skills/  (1 files)
+.claude-plugin/  (2 files)
+    marketplace.json
+    plugin.json
+.codex-plugin/  (3 files)
+    hooks.json
+    mcp.json
+    plugin.json
+.github/  (15 files)
+    AGENT_ISSUE.md
+    FUNDING.yml
+    ISSUE_TEMPLATE/  (4 files)
+    scripts/  (3 files)
+    workflows/  (6 files)
+bench/  (177 files)
+    a-sandbox/  (3 files)
+    b-retrieval/  (2 files)
+    c-batch/  (2 files)
+    cache/  (3 files)
+    d-externalize/  (2 files)
+    e-continuity/  (2 files)
+    evidence/  (60 files)
+    f-hook-redirect/  (2 files)
+    fixtures/  (44 files)
+    g-overhead/  (2 files)
+    gateway-ab/  (4 files)
+    hook-gs6.mjs
+    hook-index.mjs
+    hook-large-post.mjs
+    live/  (16 files)
+    m2/  (7 files)
+    offline-aggregate.json
+    README.md
+    replay.mjs
+    results/  (11 files)
+    RESULTS.md
+    routing-results.md
+    run.mjs
+    saving-score-last.json
+    saving-score.lock
+    saving-score.mjs
+    search/  (3 files)
+    suite/  (2 files)
+build/  (15 files)
+    build.mjs
+    check-install-docs.mjs
+    check-prompt-static.mjs
+    check-readme.mjs
+    check-removed.mjs
+    check-secrets.mjs
+    hash.mjs
+    main-tree.mjs
+    manifests.ts
+    npm-downloads.mjs
+    prompt-lint.mjs
+    readme-agents.mjs
+    readme-links.mjs
+    readme-stats.mjs
+    readme.mjs
+docs/  (126 files)
+    algorithms.md
+    architecture/  (59 files)
+    assets/  (50 files)
+    how-it-works.md
+    install/  (12 files)
+    performance.md
+    tools.md
+    UPSTREAM-CREDITS.md
+e2e/  (251 files)
+    cases/  (14 files)
+    checks/  (15 files)
+    fixtures/  (12 files)
+    golden/  (115 files)
+    harness/  (10 files)
+    live/  (85 files)
+hooks/  (2 files)
+    hooks.json
+    qwen.json
+plugins/  (38 files)
+    claude-code/  (38 files)
+scripts/  (20 files)
+    ci-gs4-lint.mjs
+    ci-install.mjs
+    gate.mjs
+    record-fixtures.mjs
+    release/  (15 files)
+    v1-upgrade-stop.mjs
+skills/  (3 files)
+    ctx-doctor/  (1 files)
+    ctx-stats/  (1 files)
+    ctx-upgrade/  (1 files)
+src/  (141 files)
+    adapters/  (11 files)
+    cli/  (2 files)
+    core/  (94 files)
+    entries/  (7 files)
+    prompt/  (13 files)
+    setup/  (14 files)
+tests/  (75 files)
+    _lib/  (5 files)
+    0002-store.test.mjs
+    0007-identity.test.mjs
+    0007-mcp-server.test.mjs
+    0008-enforcement.test.mjs
+    0009-compaction-memory.test.mjs
+    0010-doctor-upgrade.test.mjs
+    0011-v1-transition.test.mjs
+    0012-live-harness.test.mjs
+    0012-m2-bench.test.mjs
+    0013-release-main.test.mjs
+    0013-release-plan.test.mjs
+    0014-repo-hygiene.test.mjs
+    0016-subagent.test.mjs
+    0017-v1-retention.test.mjs
+    0018-build.test.mjs
+    0018-contracts.test.mjs
+    0019-cli.test.mjs
+    0019-host-config.test.mjs
+    0019-setup-engine.test.mjs
+    0020-adapters.test.mjs
+    0020-fire-hook-config.test.mjs
+    0020-fire-omp.test.mjs
+    0020-fire-plugin-ext.test.mjs
+    0020-gates-pi-copilot-claude.test.mjs
+    0020-gates-vscode-gemini-kiro.test.mjs
+    0020-gates-zcode.test.mjs
+    0020-hooks-all.test.mjs
+    0020-plugins.test.mjs
+    0021-cache-safety.test.mjs
+    0023-install-docs.test.mjs
+    e2e/  (1 files)
+    fixtures/  (33 files)
+    ops/  (1 files)
+    prd10-hook-fuzz.test.mjs
+    prd10-hooks-runtime.test.mjs
+    prd12-stats-purge.test.mjs
+    prd8-index-search.test.mjs
+    prd9-sandbox.test.mjs
+.gitattributes
+.gitignore
+CONTRIBUTING.md
+gemini-extension.json
+LICENSE
+package.json
+qwen-extension.json
+README.md
+stats.json
+tsconfig.json
+
+## SKILL.md frontmatter (13)
+- .claude/skills/release/SKILL.md
+    name: release
+    description: Release context-mode v2 from the v2 branch. Runs the checks and the live test, shows the next version and notes, then starts the release workflow and watches it.
+- plugins/claude-code/codex/skills/ctx-doctor/SKILL.md
+    name: ctx-doctor
+    description: Check that context-mode is installed and working, as a table.
+- plugins/claude-code/codex/skills/ctx-stats/SKILL.md
+    name: ctx-stats
+    description: Show how much context context-mode saved, as a detailed report.
+- plugins/claude-code/codex/skills/ctx-upgrade/SKILL.md
+    name: ctx-upgrade
+    description: Update context-mode to the latest release.
+- plugins/claude-code/pi/skills/ctx-doctor/SKILL.md
+    name: ctx-doctor
+    description: Check that context-mode is installed and working, as a table.
+- plugins/claude-code/pi/skills/ctx-stats/SKILL.md
+    name: ctx-stats
+    description: Show how much context context-mode saved, as a detailed report.
+- plugins/claude-code/pi/skills/ctx-upgrade/SKILL.md
+    name: ctx-upgrade
+    description: Update context-mode to the latest release.
+- plugins/claude-code/skills/ctx-doctor/SKILL.md
+    name: ctx-doctor
+    description: Check that context-mode is installed and working, as a table.
+- plugins/claude-code/skills/ctx-stats/SKILL.md
+    name: ctx-stats
+    description: Show how much context context-mode saved, as a detailed report.
+- plugins/claude-code/skills/ctx-upgrade/SKILL.md
+    name: ctx-upgrade
+    description: Update context-mode to the latest release.
+- skills/ctx-doctor/SKILL.md
+    name: ctx-doctor
+    description: Check that context-mode is installed and working, as a table.
+- skills/ctx-stats/SKILL.md
+    name: ctx-stats
+    description: Show how much context context-mode saved, as a detailed report.
+- skills/ctx-upgrade/SKILL.md
+    name: ctx-upgrade
+    description: Update context-mode to the latest release.
+
+## SKILL.md (13)
+.claude/skills/release/SKILL.md
+plugins/claude-code/codex/skills/ctx-doctor/SKILL.md
+plugins/claude-code/codex/skills/ctx-stats/SKILL.md
+plugins/claude-code/codex/skills/ctx-upgrade/SKILL.md
+plugins/claude-code/pi/skills/ctx-doctor/SKILL.md
+plugins/claude-code/pi/skills/ctx-stats/SKILL.md
+plugins/claude-code/pi/skills/ctx-upgrade/SKILL.md
+plugins/claude-code/skills/ctx-doctor/SKILL.md
+plugins/claude-code/skills/ctx-stats/SKILL.md
+plugins/claude-code/skills/ctx-upgrade/SKILL.md
+skills/ctx-doctor/SKILL.md
+skills/ctx-stats/SKILL.md
+skills/ctx-upgrade/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (22)
+.codex-plugin/hooks.json
+hooks/hooks.json
+hooks/qwen.json
+plugins/claude-code/.codex-plugin/hooks.json
+plugins/claude-code/.zcode-plugin/hooks.json
+plugins/claude-code/hooks/claude-code.json
+plugins/claude-code/hooks/codex.json
+plugins/claude-code/hooks/copilot-cli.json
+plugins/claude-code/hooks/kiro.json
+plugins/claude-code/hooks/qwen.json
+plugins/claude-code/hooks/vscode.json
+plugins/claude-code/hooks/zcode.json
+src/core/hooks/decision.ts
+src/core/hooks/detached.ts
+src/core/hooks/dispatch.ts
+src/core/hooks/fallback.ts
+src/core/hooks/handle-query.ts
+src/core/hooks/io.ts
+src/core/hooks/spool.ts
+src/core/hooks/throttle.ts
+src/prompt/hooks/read-deny-range.md
+src/prompt/hooks/read-deny.md
+
+## MCP configs (.mcp.json, mcp.json) (2)
+.codex-plugin/mcp.json
+plugins/claude-code/.codex-plugin/mcp.json
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (7)
+.claude-plugin/marketplace.json
+.claude-plugin/plugin.json
+.codex-plugin/plugin.json
+plugins/claude-code/.claude-plugin/plugin.json
+plugins/claude-code/.codex-plugin/plugin.json
+plugins/claude-code/.zcode-plugin/plugin.json
+plugins/claude-code/copilot/plugin.json
+
+## package.json (2)
+package.json
+plugins/claude-code/package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (0)
+(none)
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (1)
+tests/_lib/pty-run.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (331)
+.github/scripts/fixed-on-main.mjs
+.github/scripts/issue-intake-act.mjs
+.github/scripts/issue-intake.mjs
+bench/a-sandbox/index.mjs
+bench/a-sandbox/usecases.mjs
+bench/b-retrieval/index.mjs
+bench/c-batch/index.mjs
+bench/cache/mine.mjs
+bench/d-externalize/index.mjs
+bench/e-continuity/index.mjs
+bench/evidence/code-mode/batch-live.mjs
+bench/evidence/ctx-batch-2026-11-03/batch-call.mjs
+bench/evidence/gateway/analyze.mjs
+bench/evidence/terminal-calls-2026-11-03/calls-live.mjs
+bench/evidence/try-it/analyze.mjs
+bench/evidence/try-it/measure-bytes.mjs
+bench/f-hook-redirect/index.mjs
+bench/fixtures/data/source-big.ts
+bench/fixtures/data/vite-config.ts
+bench/fixtures/run.mjs
+bench/g-overhead/index.mjs
+bench/hook-gs6.mjs
+bench/hook-index.mjs
+bench/hook-large-post.mjs
+bench/live/ab-quick.mjs
+bench/live/fixtures.mjs
+bench/live/run.mjs
+bench/live/score-tasks.mjs
+bench/live/tasks.mjs
+bench/m2/eval.mjs
+bench/m2/heldout/tasks.mjs
+bench/m2/main/tasks.mjs
+bench/m2/score.mjs
+bench/replay.mjs
+bench/run.mjs
+bench/saving-score.mjs
+bench/search/crosscheck.mjs
+bench/search/heldout.mjs
+bench/suite/lib.mjs
+bench/suite/pages.mjs
+build/build.mjs
+build/check-install-docs.mjs
+build/check-prompt-static.mjs
+build/check-readme.mjs
+build/check-removed.mjs
+build/check-secrets.mjs
+build/hash.mjs
+build/main-tree.mjs
+build/manifests.ts
+build/npm-downloads.mjs
+build/prompt-lint.mjs
+build/readme-agents.mjs
+build/readme-links.mjs
+build/readme-stats.mjs
+build/readme.mjs
+docs/assets/readme/src/npm-data.js
+docs/assets/readme/src/render-guard.mjs
+docs/assets/readme/src/render.mjs
+docs/assets/readme/src/star-data.js
+e2e/cases/GP-SEARCH-heldout.e2e.mjs
+e2e/cases/GP-SETUP-npm-install.e2e.mjs
+e2e/cases/GP1-install.e2e.mjs
+e2e/cases/GP10-stats.e2e.mjs
+e2e/cases/GP11-doctor-upgrade.e2e.mjs
+e2e/cases/GP2-prompt-surface.e2e.mjs
+e2e/cases/GP3-hooks.e2e.mjs
+e2e/cases/GP4-execute.e2e.mjs
+e2e/cases/GP5-index-search.e2e.mjs
+e2e/cases/GP6-journal-resume.e2e.mjs
+e2e/cases/GP7-scope.e2e.mjs
+e2e/cases/GP8-concurrency.e2e.mjs
+e2e/cases/GP9-lifecycle.e2e.mjs
+e2e/cases/run.mjs
+e2e/checks/case-b-index.mjs
+e2e/checks/checkpoint-latency.mjs
+e2e/checks/ci-config.mjs
+e2e/checks/gate-layers.mjs
+e2e/checks/hook-budget.mjs
+e2e/checks/hook-phase-profile.mjs
+e2e/checks/opencode2-native-install.mjs
+e2e/checks/release-plan-bump.mjs
+e2e/checks/release-staging-smoke.mjs
+e2e/checks/repo-github-files.mjs
+e2e/checks/setup-hook-overhead.mjs
+e2e/checks/v1-migration.mjs
+e2e/checks/windows-grandchild-kill.mjs
+e2e/checks/windows-hosts.mjs
+e2e/checks/windows-kill-timing.mjs
+e2e/harness/db-dump.mjs
+e2e/harness/golden.mjs
+e2e/harness/hook-runner.mjs
+e2e/harness/live/claude-code.mjs
+e2e/harness/live/codex.mjs
+e2e/harness/mcp-client.mjs
+e2e/harness/normalize.mjs
+e2e/harness/normalize.test.mjs
+e2e/harness/run-filter.test.mjs
+e2e/harness/vscode-user-dir.mjs
+e2e/live/cache/analyze.mjs
+e2e/live/cache/analyze.test.mjs
+e2e/live/cache/codex.mjs
+e2e/live/cache/run.mjs
+e2e/live/cases/v1-migration-setup.mjs
+e2e/live/compact-hard/gen.mjs
+e2e/live/compact-hard/heldout/sessions.mjs
+e2e/live/compact-hard/run.mjs
+e2e/live/compact-hard/score.mjs
+e2e/live/compact-hard/score.test.mjs
+e2e/live/compact-hard/sessions.mjs
+e2e/live/compact/arms.mjs
+e2e/live/compact/fixtures.mjs
+e2e/live/compact/rescore.mjs
+e2e/live/compact/run.mjs
+e2e/live/compact/score.mjs
+e2e/live/compact/session.mjs
+e2e/live/lib/proc-group.mjs
+e2e/live/memory-retrieval/build-queries.mjs
+e2e/live/memory-retrieval/ci-smoke.mjs
+e2e/live/memory-retrieval/lib/db.mjs
+e2e/live/memory-retrieval/lib/rank.mjs
+e2e/live/memory-retrieval/run.mjs
+e2e/live/memory-retrieval/variants/R0.mjs
+e2e/live/memory-retrieval/variants/R1.mjs
+e2e/live/memory-retrieval/variants/R2.mjs
+e2e/live/memory-retrieval/variants/R3.mjs
+e2e/live/memory-retrieval/variants/R4.mjs
+e2e/live/memory-retrieval/variants/R5.mjs
+e2e/live/memory-retrieval/variants/R6.mjs
+e2e/live/memory-retrieval/variants/R7.mjs
+e2e/live/npm-package/claude-code.mjs
+e2e/live/routing/run.mjs
+e2e/live/routing/score.mjs
+e2e/live/routing/score.test.mjs
+e2e/live/routing/tasks.mjs
+e2e/live/run.mjs
+plugins/claude-code/cli.mjs
+plugins/claude-code/hook.mjs
+plugins/claude-code/omp/index.js
+plugins/claude-code/opencode/plugin.js
+plugins/claude-code/pi/index.js
+plugins/claude-code/run.mjs
+plugins/claude-code/search.mjs
+plugins/claude-code/server.mjs
+scripts/ci-gs4-lint.mjs
+scripts/ci-install.mjs
+scripts/gate.mjs
+scripts/record-fixtures.mjs
+scripts/release/branch-protection.mjs
+scripts/release/check-branch-protection.mjs
+scripts/release/check-npm-tarball.mjs
+scripts/release/ci-verified.mjs
+scripts/release/commit-main.mjs
+scripts/release/dev-version.mjs
+scripts/release/npm-names.mjs
+scripts/release/plan.mjs
+scripts/release/publish.mjs
+scripts/release/reach.mjs
+scripts/release/release-tags.mjs
+scripts/release/rollback.mjs
+scripts/release/smoke.mjs
+scripts/v1-upgrade-stop.mjs
+src/adapters/claude-code.ts
+src/adapters/codex.ts
+src/adapters/copilot-cli.ts
+src/adapters/gemini.ts
+src/adapters/kiro.ts
+src/adapters/opencode.ts
+src/adapters/pi.ts
+src/adapters/qwen.ts
+src/adapters/table.ts
+src/adapters/vscode.ts
+src/adapters/zcode.ts
+src/cli/args.ts
+src/cli/commands.ts
+src/core/compaction/candidates.ts
+src/core/compaction/recall.ts
+src/core/compaction/render.ts
+src/core/compaction/score.ts
+src/core/contracts/agents.ts
+src/core/contracts/client-map.ts
+src/core/contracts/constants.ts
+src/core/contracts/errors.ts
+src/core/contracts/types.ts
+src/core/hooks/decision.ts
+src/core/hooks/detached.ts
+src/core/hooks/dispatch.ts
+src/core/hooks/fallback.ts
+src/core/hooks/handle-query.ts
+src/core/hooks/io.ts
+src/core/hooks/spool.ts
+src/core/hooks/throttle.ts
+src/core/index/auto-memory.ts
+src/core/index/chunk.ts
+src/core/index/html-text.ts
+src/core/index/select.ts
+src/core/index/shape.ts
+src/core/index/text.ts
+src/core/index/units.ts
+src/core/index/walk.ts
+src/core/journal/append.ts
+src/core/journal/own-call.ts
+src/core/journal/read.ts
+src/core/lifecycle/exit.ts
+src/core/ops/atomic-file.ts
+src/core/ops/bundle-dir.ts
+src/core/ops/db-heal.ts
+src/core/ops/detect-v1.ts
+src/core/ops/doctor-config.ts
+src/core/ops/doctor-db.ts
+src/core/ops/doctor-env.ts
+src/core/ops/doctor-hook.ts
+src/core/ops/doctor-issue.ts
+src/core/ops/hook-shape.ts
+src/core/ops/host-config.ts
+src/core/ops/host-text.ts
+src/core/ops/host-write.ts
+src/core/ops/omp-import.ts
+src/core/ops/plugin-root.ts
+src/core/ops/plugin-swap.ts
+src/core/ops/report.ts
+src/core/ops/uninstall.ts
+src/core/ops/unsupported-host.ts
+src/core/ops/v1-remove.ts
+src/core/ops/verify-sums.ts
+src/core/policy/decide.ts
+src/core/policy/lexer.ts
+src/core/policy/own-file.ts
+src/core/policy/parse.ts
+src/core/policy/powershell.ts
+src/core/policy/read-deny.ts
+src/core/policy/read-media.ts
+src/core/policy/subagent.ts
+src/core/policy/unwrap.ts
+src/core/policy/user-deny.ts
+src/core/project/config-dir.ts
+src/core/project/contain.ts
+src/core/project/resolve.ts
+src/core/project/sha256.ts
+src/core/sandbox/cap.ts
+src/core/sandbox/env.ts
+src/core/sandbox/fetch.ts
+src/core/sandbox/host-node.ts
+src/core/sandbox/kill.ts
+src/core/sandbox/path-entries.ts
+src/core/sandbox/runtimes.ts
+src/core/sandbox/spawn.ts
+src/core/sandbox/win-build.ts
+src/core/store/cleanup.ts
+src/core/store/db.ts
+src/core/store/fts.ts
+src/core/store/lost-bet.ts
+src/core/store/open-read.ts
+src/core/store/ordered-read.ts
+src/core/store/owners.ts
+src/core/store/schema.ts
+src/core/store/snippet.ts
+src/core/store/words.ts
+src/core/tools/batch.ts
+src/core/tools/doctor.ts
+src/core/tools/execute.ts
+src/core/tools/index.ts
+src/core/tools/purge.ts
+src/core/tools/registry.ts
+src/core/tools/resume.ts
+src/core/tools/run-wrapper.ts
+src/core/tools/search.ts
+src/core/tools/stats.ts
+src/core/tools/upgrade.ts
+src/entries/cli.ts
+src/entries/hook.ts
+src/entries/is-entry.ts
+src/entries/opencode.ts
+src/entries/pi.ts
+src/entries/run.ts
+src/entries/server.ts
+src/prompt/_generated.d.ts
+src/setup/codex-trust.ts
+src/setup/copilot-hooks.ts
+src/setup/engine.ts
+src/setup/gemini-gate.ts
+src/setup/hook-sample.ts
+src/setup/hook-shapes.ts
+src/setup/index.ts
+src/setup/pi-gate.ts
+src/setup/print.ts
+src/setup/qwen-gate.ts
+src/setup/registry.ts
+src/setup/spawn-bin.ts
+src/setup/vscode-gate.ts
+src/setup/zcode-gate.ts
+tests/_lib/codex-fake.mjs
+tests/_lib/concurrency.mjs
+tests/_lib/fs.mjs
+tests/_lib/hook-fuzz-regressions.mjs
+tests/0002-store.test.mjs
+tests/0007-identity.test.mjs
+tests/0007-mcp-server.test.mjs
+tests/0008-enforcement.test.mjs
+tests/0009-compaction-memory.test.mjs
+tests/0010-doctor-upgrade.test.mjs
+tests/0011-v1-transition.test.mjs
+tests/0012-live-harness.test.mjs
+tests/0012-m2-bench.test.mjs
+tests/0013-release-main.test.mjs
+tests/0013-release-plan.test.mjs
+tests/0014-repo-hygiene.test.mjs
+tests/0016-subagent.test.mjs
+tests/0017-v1-retention.test.mjs
+tests/0018-build.test.mjs
+tests/0018-contracts.test.mjs
+tests/0019-cli.test.mjs
+tests/0019-host-config.test.mjs
+tests/0019-setup-engine.test.mjs
+tests/0020-adapters.test.mjs
+tests/0020-fire-hook-config.test.mjs
+tests/0020-fire-omp.test.mjs
+tests/0020-fire-plugin-ext.test.mjs
+tests/0020-gates-pi-copilot-claude.test.mjs
+tests/0020-gates-vscode-gemini-kiro.test.mjs
+tests/0020-gates-zcode.test.mjs
+tests/0020-hooks-all.test.mjs
+tests/0020-plugins.test.mjs
+tests/0021-cache-safety.test.mjs
+tests/0023-install-docs.test.mjs
+tests/e2e/_parity-net-shim.mjs
+tests/ops/toml-fixtures.mjs
+tests/prd10-hook-fuzz.test.mjs
+tests/prd10-hooks-runtime.test.mjs
+tests/prd12-stats-purge.test.mjs
+tests/prd8-index-search.test.mjs
+tests/prd9-sandbox.test.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

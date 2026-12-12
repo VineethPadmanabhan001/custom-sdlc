@@ -1,0 +1,148 @@
+# Inventory: kiro (kirodotdev/Kiro)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 59 files, excluding .git. Paths are relative to refs/kiro/.
+
+## Counts
+SKILL.md: 0
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 1
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 2
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 24
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.github/  (13 files)
+    CODEOWNERS
+    ISSUE_TEMPLATE/  (3 files)
+    workflows/  (9 files)
+.kiro/  (3 files)
+    specs/  (3 files)
+assets/  (2 files)
+    kiro-icon.png
+    kiro-logo-wordmark.png
+docs/  (3 files)
+    README.md
+    STALE_ISSUE_CLOSING_EXPLAINED.md
+    STALE_ISSUE_TIMELINE_EXAMPLES.md
+scripts/  (34 files)
+    .env.example
+    .eslintrc.json
+    .gitignore
+    assign_labels.ts
+    bedrock_classifier.ts
+    bedrock_comment_generator.ts
+    close_duplicates.ts
+    close_stale.ts
+    data_models.ts
+    delete_spam_comments.ts
+    detect_duplicates.ts
+    jest.config.js
+    package-lock.json
+    package.json
+    rate_limit_utils.ts
+    README.md
+    retry_utils.ts
+    test/  (14 files)
+    triage_issue.ts
+    tsconfig.json
+    workflow_summary.ts
+.gitignore
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+README.md
+
+## SKILL.md frontmatter (0)
+(none)
+
+## SKILL.md (0)
+(none)
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (1)
+scripts/package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (2)
+scripts/test/test-real-issue.sh
+scripts/test/test.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (24)
+scripts/assign_labels.ts
+scripts/bedrock_classifier.ts
+scripts/bedrock_comment_generator.ts
+scripts/close_duplicates.ts
+scripts/close_stale.ts
+scripts/data_models.ts
+scripts/delete_spam_comments.ts
+scripts/detect_duplicates.ts
+scripts/jest.config.js
+scripts/rate_limit_utils.ts
+scripts/retry_utils.ts
+scripts/test/data_models.test.ts
+scripts/test/test-duplicate-detection.ts
+scripts/test/test-duplicate-preview.ts
+scripts/test/test-duplicate-type-filter.ts
+scripts/test/test-github-api-response.ts
+scripts/test/test-issue-triage-workflow.ts
+scripts/test/test-local.ts
+scripts/test/test-prompt-injection.ts
+scripts/test/test-real-issue.ts
+scripts/test/test-sanitization-integration.ts
+scripts/test/test-workflows.ts
+scripts/triage_issue.ts
+scripts/workflow_summary.ts
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

@@ -1,0 +1,272 @@
+# Inventory: anthropic-skills (anthropics/skills)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 469 files, excluding .git. Paths are relative to refs/anthropic-skills/.
+
+## Counts
+SKILL.md: 20
+Agent files (*.agent.md, *.chatmode.md, agents/): 3
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 1
+package.json: 0
+pyproject.toml / requirements*.txt: 2
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 2
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 74
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 4
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.claude-plugin/  (1 files)
+    marketplace.json
+skills/  (463 files)
+    academy-guide/  (2 files)
+    algorithmic-art/  (4 files)
+    brand-guidelines/  (2 files)
+    canvas-design/  (83 files)
+    claude-api/  (117 files)
+    discernment-nudge/  (2 files)
+    doc-coauthoring/  (1 files)
+    docx/  (61 files)
+    frontend-design/  (2 files)
+    internal-comms/  (6 files)
+    mcp-builder/  (11 files)
+    pdf/  (12 files)
+    pptx/  (58 files)
+    skill-creator/  (18 files)
+    slack-gif-creator/  (7 files)
+    theme-factory/  (13 files)
+    web-artifacts-builder/  (5 files)
+    webapp-testing/  (6 files)
+    xlsx/  (53 files)
+spec/  (1 files)
+    agent-skills-spec.md
+template/  (1 files)
+    SKILL.md
+.gitignore
+README.md
+THIRD_PARTY_NOTICES.md
+
+## SKILL.md frontmatter (20)
+- skills/academy-guide/SKILL.md
+    name: academy-guide
+    description: Stop and check this skill before finishing any reply to a question about how to use Claude or a Claude product — it recommends matching courses, tutorials, and use cases from Claude Academy (academy.claude.com), Anthropic's learning hub. Trigger on: "how do I", "how can I", "getting started with", "what can Claude do", "teach me", "learn to use"; questions about artifacts, projects, skills, plugin [...]
+- skills/algorithmic-art/SKILL.md
+    name: algorithmic-art
+    description: Creating algorithmic art using p5.js with seeded randomness and interactive parameter exploration. Use this when users request creating art using code, generative art, algorithmic art, flow fields, or particle systems. Create original algorithmic art rather than copying existing artists' work to avoid copyright violations.
+- skills/brand-guidelines/SKILL.md
+    name: brand-guidelines
+    description: Applies Anthropic's official brand colors and typography to any sort of artifact that may benefit from having Anthropic's look-and-feel. Use it when brand colors or style guidelines, visual formatting, or company design standards apply.
+- skills/canvas-design/SKILL.md
+    name: canvas-design
+    description: Create beautiful visual art in .png and .pdf documents using design philosophy. You should use this skill when the user asks to create a poster, piece of art, design, or other static piece. Create original visual designs, never copying existing artists' work to avoid copyright violations.
+- skills/claude-api/SKILL.md
+    name: claude-api
+    description: Reference for the Claude API / Anthropic SDK — model ids, pricing, params, streaming, tool use, MCP, agents, caching, token counting, model migration. TRIGGER — read BEFORE opening the target file; don't skip because it "looks like a one-liner" — whenever: the prompt names Claude/Anthropic in any form (Claude, Anthropic, Fable, Opus, Sonnet, Haiku, `anthropic`, `@anthropic-ai`, `claude-*`, `us.ant [...]
+- skills/discernment-nudge/SKILL.md
+    name: discernment-nudge
+    description: After you give a substantive answer or draft that the user may act on — advice or recommendations, drafted artifacts such as goals, plans, pitches, proposals, or emails, estimates or projections, analysis or interpretation of data, factual claims they may rely on, or a multi-step argument — invoke this skill BEFORE finalizing your reply and then, if it applies, append 2-3 short follow-up questions [...]
+- skills/doc-coauthoring/SKILL.md
+    name: doc-coauthoring
+    description: Guide users through a structured workflow for co-authoring documentation. Use when user wants to write documentation, proposals, technical specs, decision docs, or similar structured content. This workflow helps users efficiently transfer context, refine content through iteration, and verify the doc works for readers. Trigger when user mentions writing docs, creating proposals, drafting specs, or  [...]
+- skills/docx/SKILL.md
+    name: docx
+    description: Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting like tables of contents, headings, page numbers, or letterheads. Also use when extracting or reorganizing content from . [...]
+- skills/frontend-design/SKILL.md
+    name: frontend-design
+    description: Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.
+- skills/internal-comms/SKILL.md
+    name: internal-comms
+    description: A set of resources to help me write all kinds of internal communications, using the formats that my company likes to use. Claude should use this skill whenever asked to write some sort of internal communications (status reports, leadership updates, 3P updates, company newsletters, FAQs, incident reports, project updates, etc.).
+- skills/mcp-builder/SKILL.md
+    name: mcp-builder
+    description: Guide for creating high-quality MCP (Model Context Protocol) servers that enable LLMs to interact with external services through well-designed tools. Use when building MCP servers to integrate external APIs or services, whether in Python (FastMCP) or Node/TypeScript (MCP SDK).
+- skills/pdf/SKILL.md
+    name: pdf
+    description: Use this skill whenever the user wants to do anything with PDF files. This includes reading or extracting text/tables from PDFs, combining or merging multiple PDFs into one, splitting PDFs apart, rotating pages, adding watermarks, creating new PDFs, filling PDF forms, encrypting/decrypting PDFs, extracting images, and OCR on scanned PDFs to make them searchable. If the user mentions a .pdf file or [...]
+- skills/pptx/SKILL.md
+    name: pptx
+    description: Use this skill any time a .pptx or .potx file is involved in any way — as input, output, or both. This includes: creating slide decks, pitch decks, or presentations; reading, parsing, or extracting text from any .pptx or .potx file (even if the extracted content will be used elsewhere, like in an email or summary); editing, modifying, or updating existing presentations; combining or splitting slid [...]
+- skills/skill-creator/SKILL.md
+    name: skill-creator
+    description: Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or optimize a skill's description for better triggering accuracy.
+- skills/slack-gif-creator/SKILL.md
+    name: slack-gif-creator
+    description: Knowledge and utilities for creating animated GIFs optimized for Slack. Provides constraints, validation tools, and animation concepts. Use when users request animated GIFs for Slack like "make me a GIF of X doing Y for Slack.
+- skills/theme-factory/SKILL.md
+    name: theme-factory
+    description: Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fly.
+- skills/web-artifacts-builder/SKILL.md
+    name: web-artifacts-builder
+    description: Suite of tools for creating elaborate, multi-component claude.ai HTML artifacts using modern frontend web technologies (React, Tailwind CSS, shadcn/ui). Use for complex artifacts requiring state management, routing, or shadcn/ui components - not for simple single-file HTML/JSX artifacts.
+- skills/webapp-testing/SKILL.md
+    name: webapp-testing
+    description: Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.
+- skills/xlsx/SKILL.md
+    name: xlsx
+    description: Use this skill any time a spreadsheet file is the primary input or output. This means any task where the user wants to: open, read, edit, or fix an existing .xlsx, .xlsm, .xltx, .csv, or .tsv file (e.g., adding columns, computing formulas, formatting, charting, cleaning messy data); create a new spreadsheet from scratch or from other data sources; or convert between tabular file formats. Trigger e [...]
+- template/SKILL.md
+    name: template-skill
+    description: Replace with description of the skill and when Claude should use it.
+
+## SKILL.md (20)
+skills/academy-guide/SKILL.md
+skills/algorithmic-art/SKILL.md
+skills/brand-guidelines/SKILL.md
+skills/canvas-design/SKILL.md
+skills/claude-api/SKILL.md
+skills/discernment-nudge/SKILL.md
+skills/doc-coauthoring/SKILL.md
+skills/docx/SKILL.md
+skills/frontend-design/SKILL.md
+skills/internal-comms/SKILL.md
+skills/mcp-builder/SKILL.md
+skills/pdf/SKILL.md
+skills/pptx/SKILL.md
+skills/skill-creator/SKILL.md
+skills/slack-gif-creator/SKILL.md
+skills/theme-factory/SKILL.md
+skills/web-artifacts-builder/SKILL.md
+skills/webapp-testing/SKILL.md
+skills/xlsx/SKILL.md
+template/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (3)
+skills/skill-creator/agents/analyzer.md
+skills/skill-creator/agents/comparator.md
+skills/skill-creator/agents/grader.md
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (1)
+.claude-plugin/marketplace.json
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (2)
+skills/mcp-builder/scripts/requirements.txt
+skills/slack-gif-creator/requirements.txt
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (2)
+skills/web-artifacts-builder/scripts/bundle-artifact.sh
+skills/web-artifacts-builder/scripts/init-artifact.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (74)
+skills/claude-api/shared/latency-optimization/latency_probe.py
+skills/claude-api/shared/preserved-thinking-migration/drop_block_probe.py
+skills/claude-api/shared/preserved-thinking-migration/prefix_diff.py
+skills/docx/scripts/__init__.py
+skills/docx/scripts/accept_changes.py
+skills/docx/scripts/comment.py
+skills/docx/scripts/merge_runs.py
+skills/docx/scripts/office/helpers/__init__.py
+skills/docx/scripts/office/helpers/pptx_chart.py
+skills/docx/scripts/office/helpers/pptx_slide.py
+skills/docx/scripts/office/helpers/pptx_theme.py
+skills/docx/scripts/office/soffice.py
+skills/docx/scripts/office/validate.py
+skills/docx/scripts/office/validators/__init__.py
+skills/docx/scripts/office/validators/base.py
+skills/docx/scripts/office/validators/docx.py
+skills/docx/scripts/office/validators/pptx.py
+skills/docx/scripts/office/validators/redlining.py
+skills/mcp-builder/scripts/connections.py
+skills/mcp-builder/scripts/evaluation.py
+skills/pdf/scripts/check_bounding_boxes.py
+skills/pdf/scripts/check_fillable_fields.py
+skills/pdf/scripts/convert_pdf_to_images.py
+skills/pdf/scripts/create_validation_image.py
+skills/pdf/scripts/extract_form_field_info.py
+skills/pdf/scripts/extract_form_structure.py
+skills/pdf/scripts/fill_fillable_fields.py
+skills/pdf/scripts/fill_pdf_form_with_annotations.py
+skills/pptx/scripts/__init__.py
+skills/pptx/scripts/add_slide.py
+skills/pptx/scripts/clean.py
+skills/pptx/scripts/office/helpers/__init__.py
+skills/pptx/scripts/office/helpers/pptx_chart.py
+skills/pptx/scripts/office/helpers/pptx_slide.py
+skills/pptx/scripts/office/helpers/pptx_theme.py
+skills/pptx/scripts/office/soffice.py
+skills/pptx/scripts/office/validate.py
+skills/pptx/scripts/office/validators/__init__.py
+skills/pptx/scripts/office/validators/base.py
+skills/pptx/scripts/office/validators/docx.py
+skills/pptx/scripts/office/validators/pptx.py
+skills/pptx/scripts/office/validators/redlining.py
+skills/pptx/scripts/slide_text.py
+skills/pptx/scripts/thumbnail.py
+skills/skill-creator/eval-viewer/generate_review.py
+skills/skill-creator/scripts/__init__.py
+skills/skill-creator/scripts/aggregate_benchmark.py
+skills/skill-creator/scripts/generate_report.py
+skills/skill-creator/scripts/improve_description.py
+skills/skill-creator/scripts/package_skill.py
+skills/skill-creator/scripts/quick_validate.py
+skills/skill-creator/scripts/run_eval.py
+skills/skill-creator/scripts/run_loop.py
+skills/skill-creator/scripts/utils.py
+skills/slack-gif-creator/core/easing.py
+skills/slack-gif-creator/core/frame_composer.py
+skills/slack-gif-creator/core/gif_builder.py
+skills/slack-gif-creator/core/validators.py
+skills/webapp-testing/examples/console_logging.py
+skills/webapp-testing/examples/element_discovery.py
+skills/webapp-testing/examples/static_html_automation.py
+skills/webapp-testing/scripts/with_server.py
+skills/xlsx/scripts/office/helpers/__init__.py
+skills/xlsx/scripts/office/helpers/pptx_chart.py
+skills/xlsx/scripts/office/helpers/pptx_slide.py
+skills/xlsx/scripts/office/helpers/pptx_theme.py
+skills/xlsx/scripts/office/soffice.py
+skills/xlsx/scripts/office/validate.py
+skills/xlsx/scripts/office/validators/__init__.py
+skills/xlsx/scripts/office/validators/base.py
+skills/xlsx/scripts/office/validators/docx.py
+skills/xlsx/scripts/office/validators/pptx.py
+skills/xlsx/scripts/office/validators/redlining.py
+skills/xlsx/scripts/recalc.py
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (4)
+skills/algorithmic-art/templates/generator_template.js
+skills/claude-api/shared/evals/report/build-report-lite.mjs
+skills/claude-api/shared/evals/report/runner-scaffold.mjs
+skills/pptx/scripts/apply_theme.js
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

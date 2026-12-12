@@ -1,0 +1,4 @@
+# Shallow clones of reference repos: untrusted, large, and reproducible with scripts/clone-refs.ps1.
+# refs/MANIFEST.md records the exact commits.
+refs/*
+!refs/MANIFEST.md

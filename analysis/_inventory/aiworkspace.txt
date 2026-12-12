@@ -1,0 +1,214 @@
+# Inventory: aiworkspace (a-tokyo/aiworkspace)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 94 files, excluding .git. Paths are relative to refs/aiworkspace/.
+
+## Counts
+SKILL.md: 4
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 4
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 4
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 0
+package.json: 1
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 1
+*.ps1 / *.psm1 / *.psd1: 2
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 38
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (20 files)
+    README.md
+    skills/  (19 files)
+.claude/  (3 files)
+    skills/  (3 files)
+.github/  (1 files)
+    workflows/  (1 files)
+bin/  (1 files)
+    aiworkspace.mjs
+root-config/  (18 files)
+    .agents/  (2 files)
+    .claude/  (2 files)
+    .codex/  (2 files)
+    .cursor/  (3 files)
+    .env.example
+    .mcp.json
+    .vscode/  (3 files)
+    AGENTS.md
+    CLAUDE.md
+    README.md
+    skills-lock.json
+scripts/  (18 files)
+    install-hooks.mjs
+    install-shell-profile.mjs
+    lib.mjs
+    mcp-bearer-env-keys.mjs
+    mcp-check-secrets.mjs
+    mcp-load-env.mjs
+    persist-user-env.ps1
+    postinstall.mjs
+    README.md
+    skills/  (4 files)
+    sync.mjs
+    upgrade-mcp.mjs
+    upgrade.mjs
+    workspace-env.ps1
+    workspace-env.sh
+test/  (22 files)
+    add-skill.test.mjs
+    create-skill.test.mjs
+    helpers.mjs
+    hooks.test.mjs
+    init.test.mjs
+    install-shell-profile.test.mjs
+    integration-mcp.test.mjs
+    lib.test.mjs
+    lifecycle.test.mjs
+    mcp-bearer-env-keys.test.mjs
+    mcp-check-secrets.test.mjs
+    mcp-env-marker.test.mjs
+    mcp-load-env.test.mjs
+    mirror-merge.test.mjs
+    mirror-settings.test.mjs
+    postinstall.test.mjs
+    remove-skill.test.mjs
+    setup.test.mjs
+    sync.test.mjs
+    upgrade-mcp.test.mjs
+    upgrade.test.mjs
+    workspace-env.test.mjs
+.gitignore
+AGENTS.md
+CLAUDE.md
+eslint.config.mjs
+LICENSE
+package-lock.json
+package.json
+README.es-ES.md
+README.md
+setup.md
+skills-lock.json
+
+## SKILL.md frontmatter (4)
+- .agents/skills/autoresearch/SKILL.md
+    name: autoresearch
+    description: Autonomous iterative experimentation loop for any programming task. Guides the user through defining goals, measurable metrics, and scope constraints, then runs an autonomous loop of code changes, testing, measuring, and keeping/discarding results. Inspired by Karpathy''s autoresearch. USE FOR: autonomous improvement, iterative optimization, experiment loop, auto research, performance tuning, auto [...]
+- .agents/skills/production-grade/SKILL.md
+    name: production-grade
+    description: Principle-engineering posture for production-grade code: reads the repo first, plans before code, matches conventions, pulls latest docs over training recall, and ships the simplest correct change that holds the bar — proper algorithms and data structures, idempotent writes, schema+queries+indexes as one artefact, typed errors, tests in the same diff. Substrate-agnostic; defers to peer skills on t [...]
+- .agents/skills/tribunal/SKILL.md
+    name: tribunal
+    description: Runs a doer -> verifier-panel -> consensus loop to verify a deliverable before it ships. An orchestrator freezes acceptance criteria before implementation, dispatches a doer, then convenes a context-walled panel of independent verifiers - including an adversary with an explicit must-oppose mandate - for evidence-anchored review adjudicated to a SHIP / SHIP_WITH_CAVEATS / ITERATE / BLOCK / ESCALATE [...]
+- root-config/.agents/skills/scaffold-skill/SKILL.md
+    name: scaffold-skill
+    description: Scaffold new AI agent skills with proper symlinking across all IDE tools (Cursor, Claude Code, Codex, etc.). Use when creating a new skill, adding a local skill, or when the user wants to write a custom skill -- either workspace-wide or for a specific project.
+
+## SKILL.md (4)
+.agents/skills/autoresearch/SKILL.md
+.agents/skills/production-grade/SKILL.md
+.agents/skills/tribunal/SKILL.md
+root-config/.agents/skills/scaffold-skill/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (4)
+AGENTS.md
+CLAUDE.md
+root-config/AGENTS.md
+root-config/CLAUDE.md
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (4)
+root-config/.agents/mcp.json
+root-config/.cursor/mcp.json
+root-config/.mcp.json
+root-config/.vscode/mcp.json
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (0)
+(none)
+
+## package.json (1)
+package.json
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (1)
+scripts/workspace-env.sh
+
+## *.ps1 / *.psm1 / *.psd1 (2)
+scripts/persist-user-env.ps1
+scripts/workspace-env.ps1
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (38)
+bin/aiworkspace.mjs
+eslint.config.mjs
+scripts/install-hooks.mjs
+scripts/install-shell-profile.mjs
+scripts/lib.mjs
+scripts/mcp-bearer-env-keys.mjs
+scripts/mcp-check-secrets.mjs
+scripts/mcp-load-env.mjs
+scripts/postinstall.mjs
+scripts/skills/add-skill.mjs
+scripts/skills/create-skill.mjs
+scripts/skills/remove-skill.mjs
+scripts/skills/setup-skills.mjs
+scripts/sync.mjs
+scripts/upgrade-mcp.mjs
+scripts/upgrade.mjs
+test/add-skill.test.mjs
+test/create-skill.test.mjs
+test/helpers.mjs
+test/hooks.test.mjs
+test/init.test.mjs
+test/install-shell-profile.test.mjs
+test/integration-mcp.test.mjs
+test/lib.test.mjs
+test/lifecycle.test.mjs
+test/mcp-bearer-env-keys.test.mjs
+test/mcp-check-secrets.test.mjs
+test/mcp-env-marker.test.mjs
+test/mcp-load-env.test.mjs
+test/mirror-merge.test.mjs
+test/mirror-settings.test.mjs
+test/postinstall.test.mjs
+test/remove-skill.test.mjs
+test/setup.test.mjs
+test/sync.test.mjs
+test/upgrade-mcp.test.mjs
+test/upgrade.test.mjs
+test/workspace-env.test.mjs
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)

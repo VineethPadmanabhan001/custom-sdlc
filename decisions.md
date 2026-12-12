@@ -1,0 +1,166 @@
+# Decisions, open questions and grilling tracker
+
+Last updated: 2026-12-12, after round 5. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+
+## Tracker
+The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
+
+| # | Topic | Status | Where it stands |
+|---|---|---|---|
+| 1 | Users and numbers | answered | One pilot team of 5–15 people (round 1). |
+| 2 | Team topology | open | Later round. |
+| 3 | Current path from story to production, and where it hurts | open | Later round. |
+| 4 | Architecture standards, API contracts, testing expectations | answered | Existing Swagger contract, read-only and pinned (rounds 3–4); Java 25, Spring Boot 4, JUnit 6, contract tests vs OpenAPI (round 4); standards layered as parent POM → sample repo → platform, team and domain instructions (round 5). Detail to collect: where each instruction level lives (Q-030). |
+| 5 | Quality and security gates | open | JaCoCo coverage gate and SonarQube in the pipeline (round 4). Still open: thresholds; security scanning (SAST, dependency scan, secrets). |
+| 6 | Approvals, audit and compliance | open | All workflow gates disabled at first; the developer advances stages by UI click; enabled gates pass only by ADO PR approval (rounds 3–4). Still open: audit and compliance needs. |
+| 7 | How far agents may act without a human | answered | Draft; create branches, commits, PRs. Never merge or deploy (round 1). |
+| 8 | ADO work items, PR policies, pipeline templates | open | Task state in a repo file (round 3). Plan PR, then one PR per phase; agents reach ADO through the in-house Java module (round 4). Phase branches stack; the module uses a PAT (round 5). Still open: branch policies, pipeline templates (round 6). |
+| 9 | Flux repo layout and environment promotion | open | Later round. |
+| 10 | Copilot licensing, allowed models, MCP policy | open | Answered: local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month, fine for the pilot (round 2b). Still open: who sets model policy and whether Haiku is enabled; the VDI's CLI install route and version (Q-016). |
+| 11 | Network and proxy limits | answered | Corporate proxy exists. Only Copilot endpoints, ADO Services and the internal Maven mirror may be reached from the VDI; github.com may not (rounds 2 and 2b). Proxy and CA settings for the CLI and SDK: Q-018. |
+| 12 | What teams may customise; what is mandatory | open | Gates are configurable and all off at first (rounds 3–4). Standards already exist at platform, team and domain levels, which the framework's layering should mirror (round 5). Still open: what is mandatory and cannot be overridden. |
+| 13 | What the UI must do that the CLI does not | open | Partly: the UI is where the developer clicks to advance stages (round 4). Rest in a later round. |
+| 14 | How we will measure success | open | Later round. |
+| 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec, not a new spec (round 3). |
+| 16 | Model routing | open | Starting rule agreed (round 2, D-011). Stays open until Q-005 confirms the CLI and SDK can set the model per step. |
+
+## Decisions
+| ID | Date | Decision | Why | Source |
+|---|---|---|---|---|
+| D-001 | 2026-12-12 | Two front ends, Copilot CLI on dev machines and the Spring MVC UI on the Copilot SDK, run from one definition of each workflow. | Developers and the UI must not drift apart. | Round 1 |
+| D-002 | 2026-12-12 | Agents draft and may create branches, commits and PRs. Humans approve spec, plan and PR. Agents never merge or deploy. | Keeps humans accountable at the points that matter. | Round 1 |
+| D-003 | 2026-12-12 | Pilot with one team of 5–15 people. | Small enough to iterate quickly. | Round 1 |
+| D-004 | 2026-12-12 | First slice: greenfield API from a Word design doc, through ingest, grilling, spec, phased plan, resumable task list and TDD. | Exercises the whole chain on a low-risk target. | Round 1 |
+| D-005 | 2026-12-12 | Ingestion of .docx is done in Java or PowerShell (Apache POI, for example). No Python, no pandoc. | Stack limit on dev machines. | Round 1, kickoff |
+| D-006 | 2026-12-12 | Reference repos are shallow clones in `refs/`, treated as untrusted and never executed. Cloning, licence capture and inventory are done by scripts, not models. | Exact, free, and nothing from the repos runs. The kickoff's Haiku inventory was replaced by a script. | Plan (approved) |
+| D-007 | 2026-12-12 | Where a reference project has no licence, we reuse ideas only, never text or code. | Kickoff rule. | Kickoff |
+| D-008 | 2026-12-12 | Low setup is a design principle: intelligent defaults and a one-time setup; developers should not have to configure much. | Adoption fails otherwise. | Round 2 |
+| D-009 | 2026-12-12 | Local MCP servers may be used (for example a Spring AI MCP server), but no workflow may depend on MCP. Every workflow must run with MCP blocked. | MCP may be blocked later; work must go on. | Round 2 |
+| D-010 | 2026-12-12 | The framework generates no internet traffic from developer machines, even though a proxy allows it. | Security stance. Exceptions to settle in round 2b. | Round 2 |
+| D-011 | 2026-12-12 | Starting model routing rule: Sonnet by default; Opus for spec and plan, and after two failed attempts (a red build or a failed review); Haiku only on steps a script or test can check; the workflow switches, not the developer. Evals in Phase 4 measure each step per tier. | Matches today's practice, makes it automatic, and adopts Haiku only on evidence. Depends on Q-005. | Round 2 |
+| D-012 | 2026-12-12 | The UI runs locally on each developer's VDI, under that developer's own Copilot login. No shared server and no multi-user sign-in. | User's plan; removes multi-user auth. | Rounds 2, 2b |
+| D-013 | 2026-12-12 | The target environment is the developer VDI. Nothing about it is inferred from the user's personal PC. | The PC may not match the VDI. | Round 2 |
+| D-014 | 2026-12-12 | Design for a persistent VDI built from a managed image. The one-time setup ships in the image or as one approved installer. | VDI is persistent and image-managed. | Round 2b |
+| D-015 | 2026-12-12 | Allowed outbound traffic from the VDI: Copilot model endpoints, ADO Services (`dev.azure.com`), Maven via the internal mirror. Nothing else; github.com is not allowed. Our skills, agents and plugins are distributed through an internal route. | Security stance (D-010) with its exceptions settled. | Round 2b |
+| D-016 | 2026-12-12 | Token and context efficiency is not a pilot constraint, but the design must leave room for it after the pilot. | Enterprise plan with a $250 per developer monthly limit. | Round 2b |
+| D-017 | 2026-12-12 | The workflow does not write a spec. The existing spec (Confluence design doc + Swagger/OpenAPI in another ADO project) is the input; clarifications, corrections and deviations go in a Markdown clarifications record in the repo. | The spec is written before development. | Round 3 |
+| D-018 | 2026-12-12 | Gates are configurable. The spec gate (tech-lead approval) is off at first, so developers can start the workflow without it. | Adoption first; "need flexibility". Amends D-002. | Round 3 |
+| D-019 | 2026-12-12 | Task state is a plan file in the repo with phase and task checkboxes, committed in the feature branch together with each task's code. The CLI and the UI read the same file. | Resumable from either front end; history in git. | Round 3 |
+| D-020 | 2026-12-12 | A gate is passed only by an ADO PR approval, never by a commit. | An agent must not be able to approve its own artefact (the weakness found in ai-native-sdlc). | Round 3 |
+| D-021 | 2026-12-12 | Scripts target Windows PowerShell 5.1, or the logic lives in Java (Java 17+ is on the image). Nothing requires PowerShell 7 or the Azure CLI. | PowerShell 7 and `az` are not on the VDI image (assumed from round 3). | Round 3 |
+| D-022 | 2026-12-12 | **All gates are disabled at first.** The developer moves the workflow from one stage to the next with a click in the UI (the CLI gets an equivalent explicit step). Gates can be enabled later per team; an enabled gate passes only by an ADO PR approval (D-020). Agents still never merge or deploy (D-002). | Adoption first. Supersedes D-018, which turned off only the spec gate. | Round 4 (user follow-up) |
+| D-023 | 2026-12-12 | PR shape: a plan PR (plan file + clarifications record) first, then one PR per implementation phase. | Small reviewable PRs; ready for the plan gate when a team enables it. | Round 4 |
+| D-024 | 2026-12-12 | The Swagger/OpenAPI repo in the other ADO project is read-only for the workflow, read at a pinned commit. Deviations go in the clarifications record; a human raises contract changes. | Agents do not write to a second project. | Round 4 |
+| D-025 | 2026-12-12 | Agents reach ADO (create PRs, read work items, fetch the Swagger repo) through the in-house Java module (Azure SDK + Picocli CLI), called from skills. | It already covers ADO; no `az` on the image; Copilot CLI has no ADO PR tooling. | Round 4 |
+| D-026 | 2026-12-12 | Engineering baseline for generated code and the TDD step: Java 25, Spring Boot 4, JUnit 6 (Mockito assumed), contract tests against the OpenAPI; the pipeline enforces JaCoCo coverage and SonarQube. No Testcontainers. | The team's current practice. | Round 4 |
+| D-027 | 2026-12-12 | Phase branches stack: each phase branches from the previous phase's branch; its PR shows only that phase's diff and is retargeted once the PR before it merges. | Gates are off, so the developer must not wait for merges (D-022). | Round 5 |
+| D-028 | 2026-12-12 | The in-house Java module authenticates to ADO with a PAT. The one-time setup asks for it once and stores it securely (Windows Credential Manager assumed). | The module's existing auth. | Round 5 |
+| D-029 | 2026-12-12 | Standards are applied in layers: internal parent POM → sample repo (where provided) → instructions at three levels (platform, team, domain). The framework's instruction layering mirrors these three levels. | How standards already work in the organisation. | Round 5 |
+| D-030 | 2026-12-12 | This design workspace is a local git repo; `refs/` is ignored; a commit follows every grilling round. Nothing is pushed. | History for `context.md` and `decisions.md`. | Round 5 |
+
+## Rejected options
+| Option | Why rejected | When |
+|---|---|---|
+| The older `gh copilot` suggest/explain extension as the runtime | The team runs the full Copilot CLI. | Round 1 |
+| Python or pandoc for .docx conversion | Not on dev machines. | Round 1 |
+| Agents merging PRs or deploying | Humans keep those steps. | Round 1 |
+| A Haiku agent for the repo inventory | A script is exact and costs nothing. | Plan |
+| Hosted doc lookup from dev machines (Context7's hosted API, web fetches in skills) | No internet traffic from developer machines (D-010). | Round 2 |
+| MCP as a required part of any workflow | MCP may be blocked (D-009). | Round 2 |
+| Developer switches to Opus by hand | The workflow switches (D-011). | Round 2 |
+| A shared UI server | The UI runs on the developer's machine (D-012). | Round 2 |
+| Installing skills or plugins from github.com (marketplaces, `copilot plugin install owner/repo`) | github.com is not reachable from the VDI (D-015). | Round 2b |
+| Designing for a non-persistent VDI | The VDI is persistent (D-014). | Round 2b |
+| The workflow authoring a new spec (Spec Kit's `/specify` flow as-is) | The spec exists before development (D-017). Spec Kit's clarify and analyse ideas still apply to the clarifications record. | Round 3 |
+| ADO work items or a UI database as the store of task state | Task state is a repo file (D-019). | Round 3 |
+| "Committed" counts as "approved" | Approval is an ADO PR approval only (D-020). | Round 3 |
+| Reusing Spec Kit's PowerShell scripts as they are | They require PowerShell 7, which the VDI lacks (D-021). | Round 3 |
+| Any gate enabled by default in the pilot | All gates start disabled; stages advance by UI click (D-022). | Round 4 |
+| One PR with a commit per phase | Plan PR, then one PR per phase (D-023). | Round 4 |
+| Agents opening PRs against the Swagger repo | Read-only, human raises changes (D-024). | Round 4 |
+| Testcontainers in the generated tests | Not the team's standard (D-026). | Round 4 |
+
+## Open questions
+Questions that the analysis, the docs or the user must settle. Each names who or what settles it.
+
+| ID | Question | Settled by | Status |
+|---|---|---|---|
+| Q-001 | Does the Copilot SDK (Java) need the Copilot CLI binary? | Agent 8 + lead check | **settled**: no separate CLI install. The runtime ships in the `com.microsoft:copilot-sdk-runtime` classifier JAR (`win32-x64`), which also carries a bundled `copilot.exe` started as an embedded host during the Rust migration. Both are extracted under `~/.copilot/runtime-cache/`. Residual risk: Q-019. |
+| Q-002 | Can Copilot CLI be installed on Windows without Node? | Agent 9 + lead re-fetch | **settled**: yes, WinGet or the standalone executable. Node 22+ only for the npm route. (On the VDI the image delivers it, D-014.) |
+| Q-003 | Can the CLI and the SDK load the same skill and agent folders? | Agents 8, 9 + lead check | **settled, feasible**: the CLI reads `.github/skills` and `.github/agents`; the SDK takes explicit skill, agent, hook, instruction and plugin directories per session, or discovers them with `enableConfigDiscovery: true` (default false). Residual: confirm both parse the same files identically (Q-021 test). |
+| Q-004 | Does the CLI version on the VDI support the skills, agents and hooks we will use? | User (Q-016) + agent 9 | open: needs the VDI version. Current release 1.0.125. |
+| Q-005 | Can a workflow set the model per step, in the CLI and in the SDK? | Agents 8, 9 + lead check | **SDK settled**: per session, per custom agent, and mid-session (`setModel`, from the next message); not per message. **CLI partly**: `--model` per invocation and `model` in the custom-agent schema, but the docs do not say explicitly that the CLI honours the agent's `model`. Settled by test Q-021. |
+| Q-006 | Do Spec Kit's PowerShell scripts run without Bash, Python or `uv`? | Agent 4 + lead check | **settled**: yes, no bash or uv. Python only for preset template composition and a YAML-parse fallback. Requires PowerShell 7 (Q-020). |
+| Q-007 | Licence of every item given an "adopt" or "adapt" verdict | Agents + lead check | **settled for the current list**: awesome-copilot adopt/adapt folders root MIT; Anthropic docx Apache 2.0; superpowers, addyosmani, ai-native-sdlc, aictrl MIT; Copilot SDK MIT. Re-check when Phase 4 picks items. |
+| Q-008 | Every "works with Copilot CLI" claim a verdict relies on | Agents + lead check | **partly**: Spec Kit (docs plus a manual 1.0.70 test) and Addy (skills yes, commands no) checked against the repos' own docs. The rest are repo claims, to test in the first build. |
+| Q-009 | Where does the Java SDK live and ship from? | Agent 8 + lead check | **settled**: `github/copilot-sdk-java` is archived. The Java SDK is `java/` in `microsoft/copilot-sdk`, published as `com.microsoft:copilot-sdk` (2.0.12 on Maven Central per agent 8), Java 17+. |
+| Q-010 | What does context-mode's Elastic-2.0 allow? | Agent 6 + lead check | **settled**: ELv2 (`LICENSE:1`), with a hosted-service restriction (`LICENSE:18`). We borrow ideas only, so no obligation. |
+| Q-011 | Repos with no licence. | Agents 3, 4, 8 + lead check | **settled**: Kiro "All Rights Reserved"; poteto-skills' own content unlicensed (its upstream pstack snapshots are MIT); copilot-sdk-java unlicensed and archived. Ideas only. |
+| Q-012 | Put this workspace under git, ignore `refs/`, and commit after every grilling round? | User | **settled**: yes, local only (D-030). |
+| Q-013 | Is the VDI persistent or non-persistent? | User | **settled**: persistent (D-014) |
+| Q-014 | How does software reach the VDI? | User | **settled**: managed image (D-014) |
+| Q-015 | Which traffic is allowed out of the VDI? | User | **settled**: Copilot, ADO Services, Maven mirror only (D-015) |
+| Q-016 | Copilot CLI install route and version on the VDI (1.0.96 on the personal PC is not evidence; current release is 1.0.125 per agent 9). | User | open |
+| Q-017 | Copilot plan and allowance. | User | **settled**: Enterprise, $250 per developer per month (D-016). Who sets model policy, and is Haiku enabled: still open. |
+| Q-018 | Can Copilot CLI and the Java SDK both use the corporate proxy and a custom CA certificate, and with one config? | Agents 8, 9 + lead check | open |
+| Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`? If not, the image installs them and `COPILOT_CLI_PATH` points the SDK there. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | open |
+| Q-020 | Which PowerShell is on the VDI image? | User | **settled (assumed)**: 5.1 only; PowerShell 7 not selected in round 3 (D-021). Confirm when convenient. |
+| Q-021 | Does Copilot CLI honour `model:` in a `.agent.md`, and do the CLI and the SDK load the same `.github/skills` and `.github/agents` identically? | Experiment: one agent file with `model:`, run from both, check which model answered (about 15 minutes) | open |
+| Q-022 | How do agents create ADO PRs and read work items? | User | **settled**: the in-house Java module (D-025). |
+| Q-023 | What counts as approval at a gate? | User | **settled**: an ADO PR approval only (D-020). |
+| Q-025 | How does the workflow read the Swagger spec, and who changes it? | User | **settled**: read-only at a pinned commit; humans raise changes (D-024). |
+| Q-026 | Plan gate and PR shape. | User | **settled**: all gates off at first, UI click advances (D-022); plan PR then one PR per phase (D-023). |
+| Q-027 | How does the in-house Java module authenticate to ADO? | User | **settled**: PAT (D-028). |
+| Q-028 | Do phase branches stack or wait for merges? | User | **settled**: stack (D-027). |
+| Q-029 | JaCoCo threshold and SonarQube quality-gate settings, so the workflow can run the same checks locally before opening a PR. | User, later | open |
+| Q-030 | Where do the platform, team and domain instructions live today (Confluence, ADO wiki, repo files), in what format, and can the parent POM and a sample repo be read through ADO? | User, round 6 | open |
+| Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | open |
+| Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | open |
+
+A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
+
+## Grill queue
+**Round 6 (next):** where the three instruction levels live (Q-030); ADO branch policies and pipeline templates; security scanning; what is mandatory versus customisable (row 12).
+
+**Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
+
+## Round log
+### Round 1 (before 2026-12-12)
+- Runtime: CLI plus UI from one definition. Autonomy: draft, branch, commit, PR; never merge or deploy. Users: one pilot team of 5–15. First slice: greenfield API, steps 1–7.
+- Added 2026-12-12: the team runs the full Copilot CLI ("gh copilot"); Sonnet for most build work, Opus after a failure and for complex scenarios; Haiku's place unknown.
+
+### Round 2 (2026-12-12)
+Asked while the nine analysis agents ran.
+- **CLI install:** "Manually installed 1.0.96", on the user's personal PC. The user added: the PC may not match the final developer VDI; make no assumptions from it. → D-013, Q-016.
+- **MCP:** "Plan is to have the UI run in developer app, so maybe developers can spin up an MCP server locally in Spring AI. Assume local MCP servers are allowed, but design so it is not a dependency. If it gets blocked we still want to go ahead. We don't want developers to do too many settings or adoption will not happen: intelligent defaults and one-time setups." → D-008, D-009, D-012.
+- **Models:** accepted the recommended rule. → D-011.
+- **Network:** "Internet via corporate proxy, but don't want any traffic generated to the internet from the developer machine." → D-010, Q-015.
+
+### Round 2b (2026-12-12)
+Clarifications of round 2. Asked while the analysis agents finished.
+- **VDI:** persistent, managed image. → D-014.
+- **Allowed outbound:** Copilot model endpoints, ADO Services (`dev.azure.com`), Maven via internal mirror. github.com for plugins was not selected. → D-015.
+- **UI location:** "Yes, local only." → D-012.
+- **Copilot plan:** "Enterprise, but each developer has a $250 limit per month. Not an issue for the initial pilot, but once proved we have to think about efficient token and context management techniques." → D-016.
+
+### Step 4 verification (2026-12-12)
+All 20 analysis files passed the mechanical check (headings present, every cited path on disk; the two context files cite repo-relative paths, checked by hand). The lead checked the claims the design depends on; results are in each file's "Lead verification" section and in Q-001 to Q-011 above. New questions from the checks: Q-019, Q-021, Q-024.
+
+### Round 3 (2026-12-12)
+- **Design doc:** tables, diagrams or images, endpoint or payload details. "There is a swagger spec repo in another ADO project." The export-format check (Q-024) was not answered. → D-017, Q-025.
+- **VDI image:** Java 17 or later, Microsoft Word. "We have a Java module to call Azure via Java using the Azure SDK, and a command client made with Picocli." PowerShell 7 and `az` not selected. → D-021, Q-022.
+- **Spec:** "Spec is already created before development. We clarify the requirements, and any corrections or deviations from what's available can remain in an md file as clarifications/corrections. Need flexibility. Initially, for adoption, I want to let developers init the workflow without the TL gate for spec." → D-017, D-018.
+- **Task state:** repo file + ADO PR approvals (recommended option). → D-019, D-020.
+
+### Round 4 (2026-12-12)
+- **Plan and PRs:** plan PR, then one PR per phase (recommended option). → D-023.
+- **Swagger repo:** read-only, pinned; human raises changes (recommended option). → D-024.
+- **Java module:** "Covers ADO; reuse it." Authentication not given. → D-025, Q-027.
+- **Testing:** SonarQube or static analysis, JaCoCo coverage gate, contract tests against the OpenAPI; "JUnit 6, Java 25, Spring 4". Testcontainers not selected. → D-026.
+- **Follow-up from the user:** "Everything is fine, but initially all gates should be disabled, and UI clicks should be enough to move from one stage to another." → D-022 (supersedes D-018), Q-028.
+
+### Round 5 (2026-12-12)
+- **Phase branches:** stack them (recommended option). → D-027.
+- **ADO auth:** personal access token. → D-028, Q-031.
+- **Conventions:** "Parent POM, then any provided sample repo, and then we have some common instructions for all platform, a few for teams, and a few for individual domains used by teams, so 3 levels of standards." → D-029, Q-030.
+- **Git history:** yes, local git (recommended option). → D-030.

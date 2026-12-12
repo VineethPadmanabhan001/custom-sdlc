@@ -1,0 +1,133 @@
+# Inventory: obsidian-skills (obsidianmd/obsidian-skills)
+Generated 2026-12-12 19:02 by the inventory script (Step 2). 29 files, excluding .git. Paths are relative to refs/obsidian-skills/.
+
+## Counts
+SKILL.md: 7
+Agent files (*.agent.md, *.chatmode.md, agents/): 0
+*.prompt.md: 0
+*.instructions.md: 0
+AGENTS.md / CLAUDE.md / copilot-instructions.md: 0
+Hook configs (hooks.json, hooks/): 0
+MCP configs (.mcp.json, mcp.json): 0
+Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/): 6
+package.json: 0
+pyproject.toml / requirements*.txt: 0
+pom.xml / build.gradle(.kts): 0
+*.java: 0
+Dockerfile*: 0
+*.sh / *.bash: 2
+*.ps1 / *.psm1 / *.psd1: 0
+*.bat / *.cmd: 0
+*.py: 0
+*.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx: 0
+Binaries (*.exe, *.dll, *.jar, *.wasm): 0
+
+## Directory tree (two levels, with file counts)
+.agents/  (1 files)
+    plugins/  (1 files)
+.claude-plugin/  (1 files)
+    marketplace.json
+.cursor-plugin/  (1 files)
+    marketplace.json
+.github/  (1 files)
+    workflows/  (1 files)
+plugins/  (20 files)
+    obsidian/  (20 files)
+scripts/  (2 files)
+    bump.sh
+    package-gemini.sh
+.gitignore
+LICENSE
+README.md
+
+## SKILL.md frontmatter (7)
+- plugins/obsidian/skills/defuddle/SKILL.md
+    name: defuddle
+    description: Extract clean Markdown from HTML pages with Defuddle CLI.
+- plugins/obsidian/skills/json-canvas/SKILL.md
+    name: json-canvas
+    description: Create and edit JSON Canvas files (.canvas) with nodes, edges, groups, and connections. Use when working with .canvas files, creating visual canvases, mind maps, flowcharts, or when the user mentions Canvas files in Obsidian.
+- plugins/obsidian/skills/knap/SKILL.md
+    name: knap
+    description: Render Markdown from templates and structured data using Knap CLI. Use when the user asks to apply a Knap template, turn JSON or CSV data into notes, batch-generate Markdown files, or format Defuddle output into a note.
+- plugins/obsidian/skills/obsidian-bases/SKILL.md
+    name: obsidian-bases
+    description: Create and edit Obsidian Bases (.base files) with views, filters, formulas, and summaries. Use when working with .base files, creating database-like views of notes, or when the user mentions Bases, table views, card views, kanban boards, filters, or formulas in Obsidian.
+- plugins/obsidian/skills/obsidian-cli/SKILL.md
+    name: obsidian-cli
+    description: Interact with Obsidian vaults using the Obsidian CLI to read, create, search, and manage notes, tasks, properties, and more. Also supports plugin and theme development with commands to reload plugins, run JavaScript, capture errors, take screenshots, and inspect the DOM. Use when the user asks to interact with their Obsidian vault, manage notes, search vault content, perform vault operations from  [...]
+- plugins/obsidian/skills/obsidian-headless/SKILL.md
+    name: obsidian-headless
+    description: Sync and publish Obsidian vaults from the command line with Obsidian Headless (`ob`), without the desktop app. Use when the user wants to set up or run Obsidian Sync or Obsidian Publish on a server, in CI, or from a terminal, or change a vault's Sync or Publish settings.
+- plugins/obsidian/skills/obsidian-markdown/SKILL.md
+    name: obsidian-markdown
+    description: Create and edit Obsidian Flavored Markdown with wikilinks, embeds, callouts, properties, and other Obsidian-specific syntax. Use when working with .md files in Obsidian, or when the user mentions wikilinks, callouts, frontmatter, tags, embeds, or Obsidian notes.
+
+## SKILL.md (7)
+plugins/obsidian/skills/defuddle/SKILL.md
+plugins/obsidian/skills/json-canvas/SKILL.md
+plugins/obsidian/skills/knap/SKILL.md
+plugins/obsidian/skills/obsidian-bases/SKILL.md
+plugins/obsidian/skills/obsidian-cli/SKILL.md
+plugins/obsidian/skills/obsidian-headless/SKILL.md
+plugins/obsidian/skills/obsidian-markdown/SKILL.md
+
+## Agent files (*.agent.md, *.chatmode.md, agents/) (0)
+(none)
+
+## *.prompt.md (0)
+(none)
+
+## *.instructions.md (0)
+(none)
+
+## AGENTS.md / CLAUDE.md / copilot-instructions.md (0)
+(none)
+
+## Hook configs (hooks.json, hooks/) (0)
+(none)
+
+## MCP configs (.mcp.json, mcp.json) (0)
+(none)
+
+## Plugin manifests (plugin.json, .claude-plugin/, .cursor-plugin/) (6)
+.claude-plugin/marketplace.json
+.cursor-plugin/marketplace.json
+plugins/obsidian/.antigravity-plugin/plugin.json
+plugins/obsidian/.claude-plugin/plugin.json
+plugins/obsidian/.cursor-plugin/plugin.json
+plugins/obsidian/plugin.json
+
+## package.json (0)
+(none)
+
+## pyproject.toml / requirements*.txt (0)
+(none)
+
+## pom.xml / build.gradle(.kts) (0)
+(none)
+
+## *.java (0)
+(none)
+
+## Dockerfile* (0)
+(none)
+
+## *.sh / *.bash (2)
+scripts/bump.sh
+scripts/package-gemini.sh
+
+## *.ps1 / *.psm1 / *.psd1 (0)
+(none)
+
+## *.bat / *.cmd (0)
+(none)
+
+## *.py (0)
+(none)
+
+## *.js / *.mjs / *.cjs / *.jsx / *.ts / *.mts / *.cts / *.tsx (0)
+(none)
+
+## Binaries (*.exe, *.dll, *.jar, *.wasm) (0)
+(none)
