@@ -4,7 +4,7 @@ This harness measures how many of the seeded issues in the sample Order Status A
 
 | File | What it is |
 |---|---|
-| `answer-key.yaml` | The key the grader reads: 16 issues with match rules, 5 contract deviations with the finding kinds expected. |
+| `answer-key.yaml` | The key the grader reads: 16 issues with match rules, 5 contract deviations with the finding kinds expected and match rules for questions about them. |
 | `seeded-issues.md` | The human-readable source of the key (a copy of `evals/sample-design/seeded-issues.md`). |
 | `New-EvalWorkspace.ps1` | Makes a fresh git repo with only the sample `.docx` and contract, taken to stage 4 through the jar. |
 | `Invoke-GrillEval.ps1` | Runs the CLI in that workspace, then runs the grader. |
@@ -37,7 +37,7 @@ The scripts use Windows PowerShell 5.1 syntax. The laptop's 5.1 blocks script fi
 1. Renders the plugin with `aisdlc plugin render --to <Out>\plugin`, so each agent's `model` line comes from the tier in `platform.yaml`.
 2. Makes the plugin available with `--plugin-dir <Out>\plugin`. Copilot CLI 1.0.96 has this option ("Load a plugin from a local directory"), so nothing is installed and nothing needs uninstalling. (If a later CLI loses the option, fall back to `copilot plugin install` before the run and `copilot plugin uninstall` after it.)
 3. Writes `<Out>\bin\aisdlc.cmd` (`java -jar aisdlc.jar %*`) and puts it first on `PATH` for the run only, so the skills' `aisdlc` command resolves.
-4. Sets `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1` (repo hooks load in `-p` mode only with it) and runs in the workspace:
+4. Sets `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=true` (repo hooks load in `-p` mode only with it; the value `1` did not load them on 1.0.96) and runs in the workspace:
 
    ```text
    copilot --no-auto-update -p "/aisdlc:grill --batch" --output-format json --plugin-dir=<Out>\plugin
@@ -71,7 +71,8 @@ It reads `docs/aisdlc/<feature>/questions.json` and `findings.json` and writes `
 ### What the numbers mean
 
 - **Recall**: seeded issues raised, out of 16. This is the main number.
-- **Questions matching no issue**: listed with their text for a human to judge. They are possible false alarms, or real findings the key does not hold. The grader never counts them as false.
+- **Questions about contract deviations**: a question is about deviation Cn when its text matches the deviation's own `match` rules (same format as an issue's), or when its `refs.findings` lists a finding that the deviation check (below) attributes to Cn. These are on target: they are listed in their own section (question, deviations, answerer, blocking, stakes, text) and the summary says how many there are (`questionsAboutDeviations` in `report.json`). A question can be about a deviation and match an issue too; recall over the 16 issues is not affected.
+- **Questions matching neither an issue nor a deviation**: listed with their text for a human to judge. They are possible false alarms, or real findings the key does not hold. The grader never counts them as false (`unmatchedQuestions`, `questionsMatchingNeither`).
 - **Counts** by answerer, blocking and stakes: for all questions, to show whether the griller sends questions to the right people and does not mark everything as blocking.
 - **Deviations covered**: the contract check already finds the five deviations C1 to C5. The grader checks that `findings.json` still holds a finding of the expected kind for each; a drop means the contract check changed, not the griller.
 - **Cost**: premium requests, tokens and model, read from the CLI's JSON output (`--output-format json`) and its `--usage-output-file`. The field names on 1.0.96 are not documented, so the reader looks for known names anywhere in the output (`premiumRequests`, `modelMetrics`, `inputTokens`, `outputTokens`, and so on). A figure it cannot find is shown as `n/a`, and `eventTypes` in `report.json` lists what the output held, so the reader can be adjusted after the first run.

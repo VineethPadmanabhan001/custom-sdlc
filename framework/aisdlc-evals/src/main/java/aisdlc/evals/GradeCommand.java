@@ -73,7 +73,9 @@ public final class GradeCommand implements Callable<Integer> {
         PrintWriter w = spec.commandLine().getOut();
         w.print("Recall " + result.raisedCount() + " of " + result.issues().size() + " ("
                 + Math.round(result.recall() * 1000.0) / 10.0 + "%); questions " + result.questions().size()
-                + ", matching no issue " + result.unmatched().size() + "; deviations covered "
+                + ", matching no issue " + result.withoutIssue().size() + " (about deviations "
+                + result.aboutDeviations().stream().filter(q -> q.issueIds().isEmpty()).count() + ", neither "
+                + result.unmatched().size() + "); deviations covered "
                 + result.deviationsCovered() + " of " + result.deviations().size() + "\n");
         w.print("Report: " + out.resolve("report.md") + "\n");
         w.flush();

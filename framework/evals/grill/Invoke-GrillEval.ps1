@@ -6,8 +6,8 @@ Runs the batch-grilling eval in an eval workspace with the Copilot CLI, then gra
 1. Renders the platform plugin with the jar (aisdlc plugin render), so the griller carries the model of its tier.
 2. Makes the rendered plugin available to the CLI for this run only, with --plugin-dir (no install, no uninstall).
 3. Writes a small aisdlc.cmd shim into <Out>\bin and puts it first on PATH for the run, so the skills' "aisdlc" command works.
-4. Sets GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1 and runs, inside the workspace:
-   copilot --no-auto-update -p "Run the aisdlc:grill skill with the argument --batch." --output-format json --plugin-dir <Out>\plugin ...
+4. Sets GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=true (the value the laptop checks proved; 1 did not load the hooks) and runs, inside the workspace:
+   copilot --no-auto-update -p "Run the grill skill (from the aisdlc plugin) with the argument --batch." --output-format json --plugin-dir <Out>\plugin ...
    with --allow-tool for the aisdlc command and for file writes, and nothing broader.
    In -p mode the CLI does not treat a typed "/aisdlc:grill" as a skill (laptop checks, CLI 1.0.96). So, in this run's
    rendered copy only, the grill skill's "disable-model-invocation" is set to false, and the prompt asks the model to
@@ -156,7 +156,7 @@ try {
     Set-Content -LiteralPath (Join-Path $binDir 'aisdlc.cmd') -Value $shim -Encoding Ascii
 
     # 4. Run the CLI in the workspace.
-    $cliArgs = @('--no-auto-update', '-p', (Format-Arg 'Run the aisdlc:grill skill with the argument --batch.'),
+    $cliArgs = @('--no-auto-update', '-p', (Format-Arg 'Run the grill skill (from the aisdlc plugin) with the argument --batch.'),
         '--output-format', 'json',
         ('--plugin-dir=' + (Format-Arg $pluginDir)), ('--add-dir=' + (Format-Arg $pluginDir)),
         '--no-ask-user', '--disable-builtin-mcps',
@@ -176,7 +176,7 @@ try {
     $previousPath = $env:PATH
     $previousHooks = $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS
     $env:PATH = $binDir + ';' + $env:PATH
-    $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS = '1'
+    $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS = 'true'
     $cliExit = $null
     try {
         Write-Step ('copilot ' + ($cliArgs -join ' '))

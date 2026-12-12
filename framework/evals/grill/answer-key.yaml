@@ -10,6 +10,10 @@
 #   - "cs:<term>" is a plain term that is case-sensitive (used for enum values such as RETURNED).
 #   - "chunks" lists the design chunks where the issue lives. A question that names one of them in refs.chunks is
 #     reported as chunk-confirmed; the chunk is not needed for a match.
+# A question is also tied to a contract deviation (C1 to C5, see the end of this file) when its text matches the deviation's
+# own optional "match" list (same format and meaning as above), or when its refs.findings holds a finding that the
+# deviation check below attributes to that deviation. Such a question is on target: it is not listed as matching no issue.
+# A deviation rule must not match the questions about the 16 issues; where a question is about both, it counts for both.
 # Tune the rules only against the written questions of a baseline run, never against the design alone.
 schema: 1
 sample: sample-order-status
@@ -200,24 +204,40 @@ deviations:
     expect:
       - { kind: missing-in-contract, contains: orderId }
       - { kind: missing-in-design, contains: orderNumber }
+    match:
+      - ['orderId', 'orderNumber']
+      - ['contract', 'openapi', 'swagger', 'differ', 'disagree', 'rename', 'same field', 'same name', 'which name',
+         'called']
 
   - id: C2
     title: Status RECEIVED in the design, enum value NEW in the contract
     expect:
       - { kind: enum, contains: RECEIVED }
+    match:
+      - ['cs:RECEIVED', 'cs:NEW']
+      - ['contract', 'openapi', 'swagger', 'enum', 'differ', 'disagree', 'called']
 
   - id: C3
     title: shipment.carrier (the carrier's name) in the design, shipment.carrierCode in the contract
     expect:
       - { kind: missing-in-contract, contains: shipment.carrier }
       - { kind: missing-in-design, contains: carrierCode }
+    match:
+      - ['carrierCode']
+      - ['contract', 'openapi', 'swagger', 'differ', 'disagree', 'raw code', 'same field']
 
   - id: C4
     title: payment.amount is a number in the design and number/double in the contract (money as binary floating point)
     expect:
       - { kind: format, contains: payment.amount }
+    match:
+      - ['double', 'floating', 'float', 'binary', 'ieee', 'number/double']
+      - ['amount', 'money', 'monetary', 'payment', 'price', 'currency']
 
   - id: C5
     title: customerReference is mandatory in the design and not required in the contract
     expect:
       - { kind: required, contains: customerReference }
+    match:
+      - ['customerReference', 'customer reference', 'custRef']
+      - ['contract', 'openapi', 'swagger', 'not required', 'required list', 'does not require', 'doesn''t require']

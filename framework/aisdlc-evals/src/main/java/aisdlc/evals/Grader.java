@@ -13,8 +13,10 @@ import java.util.TreeMap;
 
 /**
  * Scores a run of batch grilling against the answer key. A question can match several issues; an issue is raised when
- * any question matches it. Questions that match no issue are listed for a human to judge and are never counted as
- * false alarms.
+ * any question matches it. A question can also be about a known contract deviation (C1 to C5): its text matches the
+ * deviation's rules, or it references a finding that the deviation check attributes to the deviation. Such a question is
+ * on target, not unmatched. Questions that match neither an issue nor a deviation are listed for a human to judge and are
+ * never counted as false alarms.
  */
 public final class Grader {
 
@@ -24,7 +26,14 @@ public final class Grader {
         }
     }
 
-    public record QuestionResult(Question question, List<Integer> issueIds) {
+    /**
+     * @param issueIds     the seeded issues the question matches
+     * @param deviationIds the contract deviations (C1 to C5) the question is about, in key order
+     */
+    public record QuestionResult(Question question, List<Integer> issueIds, List<String> deviationIds) {
+        public boolean aboutDeviation() {
+            return !deviationIds.isEmpty();
+        }
     }
 
     public record DeviationResult(AnswerKey.Deviation deviation, boolean covered, List<String> foundIds,
@@ -43,8 +52,19 @@ public final class Grader {
             return issues.isEmpty() ? 0.0 : Math.round(1000.0 * raisedCount() / issues.size()) / 1000.0;
         }
 
+        /** Questions that match no issue and are not about a deviation either. */
         public List<QuestionResult> unmatched() {
+            return questions.stream().filter(q -> q.issueIds().isEmpty() && q.deviationIds().isEmpty()).toList();
+        }
+
+        /** Questions that match no issue, whether or not they are about a deviation. */
+        public List<QuestionResult> withoutIssue() {
             return questions.stream().filter(q -> q.issueIds().isEmpty()).toList();
+        }
+
+        /** Questions about at least one contract deviation (some of them also match an issue). */
+        public List<QuestionResult> aboutDeviations() {
+            return questions.stream().filter(QuestionResult::aboutDeviation).toList();
         }
 
         public int deviationsCovered() {
@@ -93,6 +113,24 @@ public final class Grader {
     }
 
     /**
+     * Which deviations the question is about: those whose match rules hit its text, and those that the deviation check
+     * attributes to a finding the question references (refs.findings).
+     *
+     * @param devResults the outcome of {@link #checkDeviation} for each deviation of the key
+     */
+    public static List<String> deviationsFor(List<DeviationResult> devResults, Question q) {
+        String text = matchText(q);
+        List<String> refs = q.refs == null || q.refs.findings == null ? List.of() : q.refs.findings;
+        List<String> ids = new ArrayList<>();
+        for (DeviationResult d : devResults) {
+            if (d.deviation().matches(text) || d.foundIds().stream().anyMatch(refs::contains)) {
+                ids.add(d.deviation().id());
+            }
+        }
+        return ids;
+    }
+
+    /**
      * @param questions null when there is no questions.json (counted as an empty run)
      * @param findings  null when there is no findings.json
      * @param cost      null when no CLI output was given
@@ -109,10 +147,14 @@ public final class Grader {
         List<Question> qs = questions == null ? List.of() : questions.questions;
         Map<Integer, List<String>> byIssue = new LinkedHashMap<>();
         Map<Integer, List<String>> confirmed = new LinkedHashMap<>();
+        List<DeviationResult> devResults = new ArrayList<>();
+        for (AnswerKey.Deviation d : key.deviations()) {
+            devResults.add(checkDeviation(d, findings));
+        }
         List<QuestionResult> results = new ArrayList<>();
         for (Question q : qs) {
             List<Integer> ids = issuesFor(key, q);
-            results.add(new QuestionResult(q, ids));
+            results.add(new QuestionResult(q, ids, deviationsFor(devResults, q)));
             for (int id : ids) {
                 byIssue.computeIfAbsent(id, k -> new ArrayList<>()).add(q.id);
                 AnswerKey.Issue issue = key.issues().stream().filter(i -> i.id() == id).findFirst().orElseThrow();
@@ -125,10 +167,6 @@ public final class Grader {
         for (AnswerKey.Issue issue : key.issues()) {
             issueResults.add(new IssueResult(issue, byIssue.getOrDefault(issue.id(), List.of()),
                     confirmed.getOrDefault(issue.id(), List.of())));
-        }
-        List<DeviationResult> devResults = new ArrayList<>();
-        for (AnswerKey.Deviation d : key.deviations()) {
-            devResults.add(checkDeviation(d, findings));
         }
         return new Result(feature, generatedAt, keyFile, allNotes, issueResults, results, devResults, findings != null, cost);
     }

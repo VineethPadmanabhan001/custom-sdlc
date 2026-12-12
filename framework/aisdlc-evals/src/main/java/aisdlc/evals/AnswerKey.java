@@ -15,7 +15,7 @@ import java.util.regex.PatternSyntaxException;
 /** The answer key: seeded issues with their match rules, and the deviations from the contract. */
 public final class AnswerKey {
 
-    /** One group of terms: a question must hit at least one term of every group of an issue. */
+    /** One group of terms: a question must hit at least one term of every group of an issue or deviation. */
     public record Group(List<String> terms, List<Pattern> patterns) {
         boolean hits(String text) {
             for (Pattern p : patterns) {
@@ -27,15 +27,23 @@ public final class AnswerKey {
         }
     }
 
+    /** True when the text hits at least one term of every group (false for no groups at all). */
+    static boolean matchesAll(List<Group> groups, String normalizedText) {
+        if (groups.isEmpty()) {
+            return false;
+        }
+        for (Group g : groups) {
+            if (!g.hits(normalizedText)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public record Issue(int id, String title, String category, List<String> chunks, List<Group> groups) {
         /** True when the text hits at least one term of every group. */
         public boolean matches(String normalizedText) {
-            for (Group g : groups) {
-                if (!g.hits(normalizedText)) {
-                    return false;
-                }
-            }
-            return true;
+            return matchesAll(groups, normalizedText);
         }
     }
 
@@ -43,7 +51,15 @@ public final class AnswerKey {
     public record Expect(String kind, String contains) {
     }
 
-    public record Deviation(String id, String title, List<Expect> expect) {
+    /**
+     * A deviation between design and contract. {@code groups} are the optional match rules (same format and meaning as
+     * an issue's); with none, a question can only be tied to the deviation through the findings it references.
+     */
+    public record Deviation(String id, String title, List<Expect> expect, List<Group> groups) {
+        /** True when the text hits at least one term of every group; always false when the deviation has no rules. */
+        public boolean matches(String normalizedText) {
+            return matchesAll(groups, normalizedText);
+        }
     }
 
     private final String sample;
@@ -83,20 +99,7 @@ public final class AnswerKey {
             if (id < 1 || !seen.add(id)) {
                 throw AisdlcException.usage(where + ": issue id missing or repeated: " + n.path("id"));
             }
-            List<Group> groups = new ArrayList<>();
-            for (JsonNode g : array(n, "match", where + " issue " + id)) {
-                List<String> terms = new ArrayList<>();
-                List<Pattern> patterns = new ArrayList<>();
-                for (JsonNode t : g) {
-                    String term = t.asText();
-                    terms.add(term);
-                    patterns.add(compile(term, where + " issue " + id));
-                }
-                if (terms.isEmpty()) {
-                    throw AisdlcException.usage(where + ": issue " + id + " has an empty term group");
-                }
-                groups.add(new Group(terms, patterns));
-            }
+            List<Group> groups = groups(array(n, "match", where + " issue " + id), where + " issue " + id);
             if (groups.isEmpty()) {
                 throw AisdlcException.usage(where + ": issue " + id + " has no match rules");
             }
@@ -113,9 +116,30 @@ public final class AnswerKey {
             if (expect.isEmpty()) {
                 throw AisdlcException.usage(where + ": deviation " + n.path("id").asText() + " expects nothing");
             }
-            deviations.add(new Deviation(text(n, "id"), text(n, "title"), expect));
+            String devWhere = where + " deviation " + n.path("id").asText();
+            List<Group> devGroups = n.has("match") ? groups(array(n, "match", devWhere), devWhere) : List.of();
+            deviations.add(new Deviation(text(n, "id"), text(n, "title"), expect, devGroups));
         }
         return new AnswerKey(root.path("sample").asText(""), issues, deviations);
+    }
+
+    /** Reads a "match" list: a list of term groups. */
+    private static List<Group> groups(JsonNode match, String where) {
+        List<Group> groups = new ArrayList<>();
+        for (JsonNode g : match) {
+            List<String> terms = new ArrayList<>();
+            List<Pattern> patterns = new ArrayList<>();
+            for (JsonNode t : g) {
+                String term = t.asText();
+                terms.add(term);
+                patterns.add(compile(term, where));
+            }
+            if (terms.isEmpty()) {
+                throw AisdlcException.usage(where + " has an empty term group");
+            }
+            groups.add(new Group(terms, patterns));
+        }
+        return groups;
     }
 
     private static JsonNode array(JsonNode parent, String name, String where) {

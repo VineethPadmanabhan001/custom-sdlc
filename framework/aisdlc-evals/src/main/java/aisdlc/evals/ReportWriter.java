@@ -25,8 +25,10 @@ public final class ReportWriter {
         s.put("issuesRaised", r.raisedCount());
         s.put("recall", r.recall());
         s.put("questions", r.questions().size());
-        s.put("questionsMatchingAnIssue", r.questions().size() - r.unmatched().size());
-        s.put("questionsMatchingNoIssue", r.unmatched().size());
+        s.put("questionsMatchingAnIssue", r.questions().size() - r.withoutIssue().size());
+        s.put("questionsMatchingNoIssue", r.withoutIssue().size());
+        s.put("questionsAboutDeviations", r.aboutDeviations().size());
+        s.put("questionsMatchingNeither", r.unmatched().size());
         s.put("deviations", r.deviations().size());
         s.put("deviationsCovered", r.deviationsCovered());
         m.put("summary", s);
@@ -52,6 +54,7 @@ public final class ReportWriter {
         }
         m.put("questions", qs);
         m.put("unmatchedQuestions", r.unmatched().stream().map(q -> q.question().id).toList());
+        m.put("deviationQuestions", r.aboutDeviations().stream().map(q -> q.question().id).toList());
 
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("byAnswerer", r.byAnswerer());
@@ -88,6 +91,7 @@ public final class ReportWriter {
         e.put("why", x.why);
         if (withIssues) {
             e.put("issues", q.issueIds());
+            e.put("deviations", q.deviationIds());
         }
         return e;
     }
@@ -103,8 +107,9 @@ public final class ReportWriter {
         sb.append("- Recall: **").append(r.raisedCount()).append(" of ").append(total).append("** seeded issues raised (")
                 .append(percent(r.recall())).append(")\n");
         sb.append("- Questions written: ").append(r.questions().size()).append(", of which ")
-                .append(r.questions().size() - r.unmatched().size()).append(" match a seeded issue and ")
-                .append(r.unmatched().size()).append(" match none (for a human to judge, not counted as false alarms)\n");
+                .append(r.questions().size() - r.withoutIssue().size()).append(" match a seeded issue, and of which ")
+                .append(r.aboutDeviations().size()).append(" ask about contract deviations (some do both); ")
+                .append(r.unmatched().size()).append(" match neither (for a human to judge, not counted as false alarms)\n");
         sb.append("- Contract deviations still covered by findings.json: ").append(r.deviationsCovered()).append(" of ")
                 .append(r.deviations().size()).append("\n");
         sb.append("- Cost: ").append(costLine(r.cost())).append("\n");
@@ -134,7 +139,24 @@ public final class ReportWriter {
             }
         }
 
-        sb.append("\n## Questions that match no seeded issue\n\n");
+        sb.append("\n## Questions about contract deviations\n\n");
+        sb.append("These ask about a known difference between the design and the contract (C1 to C5): the text matches the "
+                + "deviation's rules, or the question refers to a finding that the deviation check attributes to it. "
+                + "They are on target and are not counted as false alarms.\n\n");
+        List<Grader.QuestionResult> deviationQs = r.aboutDeviations();
+        if (deviationQs.isEmpty()) {
+            sb.append("None.\n");
+        } else {
+            for (Grader.QuestionResult q : deviationQs) {
+                Question x = q.question();
+                sb.append("- **").append(x.id).append("** (").append(String.join(", ", q.deviationIds())).append("; ")
+                        .append(x.answerer).append(", ").append(x.blocking ? "blocking" : "non-blocking")
+                        .append(", stakes ").append(x.stakes).append(")\n");
+                sb.append("  - Question: ").append(oneLine(x.question)).append("\n");
+            }
+        }
+
+        sb.append("\n## Questions that match no seeded issue and no deviation\n\n");
         sb.append("These may be false alarms or real findings the key does not hold. A human judges each one.\n\n");
         List<Grader.QuestionResult> unmatched = r.unmatched();
         if (unmatched.isEmpty()) {

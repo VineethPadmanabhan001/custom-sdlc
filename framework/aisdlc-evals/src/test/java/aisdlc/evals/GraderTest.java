@@ -36,13 +36,16 @@ class GraderTest {
         Samples.write(dir, Samples.FEATURE, Samples.goodRun(), Samples.sampleFindings());
         Run r = grade(dir, dir.resolve("out"));
         assertThat(r.exit()).as(r.err()).isZero();
-        assertThat(r.out()).contains("Recall 16 of 16 (100.0%)").contains("matching no issue 0").contains("deviations covered 5 of 5");
+        assertThat(r.out()).contains("Recall 16 of 16 (100.0%)").contains("matching no issue 0 (about deviations 0, neither 0)").contains("deviations covered 5 of 5");
 
         JsonNode j = Json.readTree(dir.resolve("out/report.json"));
         assertThat(j.get("summary").get("recall").asDouble()).isEqualTo(1.0);
         assertThat(j.get("summary").get("issuesRaised").asInt()).isEqualTo(16);
         assertThat(j.get("missed")).isEmpty();
         assertThat(j.get("unmatchedQuestions")).isEmpty();
+        assertThat(j.get("deviationQuestions")).isEmpty();
+        assertThat(j.get("summary").get("questionsAboutDeviations").asInt()).isZero();
+        assertThat(j.get("questions").get(0).get("deviations")).isEmpty();
         JsonNode issue5 = j.get("issues").get(4);
         assertThat(issue5.get("id").asInt()).isEqualTo(5);
         assertThat(issue5.get("raised").asBoolean()).isTrue();
@@ -84,6 +87,59 @@ class GraderTest {
         assertThat(md).contains("- 1. Flow step 4 tests OMS status D");
     }
 
+    /** The three questions of a real run that matched no issue, plus one about nothing, one about issue 4 and one that cites a finding. */
+    private static QuestionsFile deviationRun() {
+        List<aisdlc.questions.Question> qs = new java.util.ArrayList<>();
+        qs.add(Samples.question("GQ-001", "The contract names the path parameter {orderNumber}; the design says {orderId}. Which name do we build?",
+                "The design and the contract disagree on the URL template.", "api-designer", true, "high", "api-flow"));
+        qs.add(Samples.question("GQ-002", "Is the response field orderId (design) the same field as orderNumber (contract, required)?",
+                "Consumers built from the contract miss the required orderNumber field.", "api-designer", false, "medium"));
+        qs.add(Samples.question("GQ-003", "Is the status for OMS 'N' called RECEIVED (design) or NEW (contract)?",
+                "The status enum is checked by consumers.", "ba", true, "high"));
+        qs.add(Samples.question("GQ-004", Samples.UNRELATED[0][0], Samples.UNRELATED[0][1], "developer", false, "low"));
+        qs.add(Samples.question("GQ-005", Samples.REASONABLE.get(4)[0][0], Samples.REASONABLE.get(4)[0][1], "ba", false, "medium"));
+        aisdlc.questions.Question byFinding = Samples.question("GQ-006", "What should the response carry here?", "Unclear.", "developer", false, "low");
+        byFinding.refs = new aisdlc.questions.Refs(List.of(), List.of("F-007"));
+        qs.add(byFinding);
+        return Samples.file(qs);
+    }
+
+    @Test
+    void questionsAboutDeviationsAreOnTargetAndNotUnmatched(@TempDir Path dir) {
+        Samples.write(dir, Samples.FEATURE, deviationRun(), Samples.sampleFindings());
+        Run r = grade(dir, dir.resolve("out"));
+        assertThat(r.exit()).as(r.err()).isZero();
+        assertThat(r.out()).contains("questions 6, matching no issue 5 (about deviations 4, neither 1)");
+
+        JsonNode j = Json.readTree(dir.resolve("out/report.json"));
+        // recall is over the 16 issues only: GQ-005 is the sole question that matches one
+        assertThat(j.get("summary").get("issuesRaised").asInt()).isEqualTo(1);
+        assertThat(j.get("summary").get("questionsMatchingAnIssue").asInt()).isEqualTo(1);
+        assertThat(j.get("summary").get("questionsMatchingNoIssue").asInt()).isEqualTo(5);
+        assertThat(j.get("summary").get("questionsAboutDeviations").asInt()).isEqualTo(4);
+        assertThat(j.get("summary").get("questionsMatchingNeither").asInt()).isEqualTo(1);
+        assertThat(j.get("unmatchedQuestions")).extracting(JsonNode::asText).containsExactly("GQ-004");
+        assertThat(j.get("deviationQuestions")).extracting(JsonNode::asText).containsExactly("GQ-001", "GQ-002", "GQ-003", "GQ-006");
+        JsonNode qs = j.get("questions");
+        assertThat(qs.get(0).get("deviations")).extracting(JsonNode::asText).containsExactly("C1");
+        assertThat(qs.get(0).get("issues")).isEmpty();
+        assertThat(qs.get(2).get("deviations")).extracting(JsonNode::asText).containsExactly("C2");
+        assertThat(qs.get(3).get("deviations")).isEmpty();
+        // GQ-005 is about seeded issue 4 and about no deviation (no rule hits, no finding is cited)
+        assertThat(qs.get(4).get("issues")).extracting(JsonNode::asInt).containsExactly(4);
+        assertThat(qs.get(4).get("deviations")).isEmpty();
+        assertThat(qs.get(5).get("deviations")).extracting(JsonNode::asText).containsExactly("C4");
+
+        String md = TextFiles.read(dir.resolve("out/report.md"));
+        assertThat(md).contains("of which 1 match a seeded issue, and of which 4 ask about contract deviations (some do both); 1 match neither");
+        String section = md.substring(md.indexOf("## Questions about contract deviations"), md.indexOf("## Questions that match no seeded issue and no deviation"));
+        assertThat(section).contains("- **GQ-001** (C1; api-designer, blocking, stakes high)")
+                .contains("  - Question: The contract names the path parameter {orderNumber}")
+                .contains("- **GQ-003** (C2; ba, blocking, stakes high)").contains("**GQ-006** (C4; developer").doesNotContain("GQ-004");
+        String none = md.substring(md.indexOf("## Questions that match no seeded issue and no deviation"), md.indexOf("## Questions that matched"));
+        assertThat(none).contains("**GQ-004**").doesNotContain("GQ-001").doesNotContain("GQ-003");
+    }
+
     @Test
     void anEmptyRunScoresZeroWithoutFailing(@TempDir Path dir) {
         Samples.write(dir, Samples.FEATURE, Samples.file(List.of()), Samples.sampleFindings());
@@ -95,7 +151,8 @@ class GraderTest {
         assertThat(j.get("missed")).hasSize(16);
         assertThat(j.get("counts").get("byAnswerer")).isEmpty();
         assertThat(j.get("summary").get("deviationsCovered").asInt()).isEqualTo(5);
-        assertThat(TextFiles.read(dir.resolve("out/report.md"))).contains("Recall: **0 of 16**").contains("0 match a seeded issue and 0 match none");
+        assertThat(TextFiles.read(dir.resolve("out/report.md"))).contains("Recall: **0 of 16**").contains("of which 0 match a seeded issue, and of which 0 ask about contract deviations (some do both); 0 match neither")
+                .contains("## Questions about contract deviations\n\nThese ask about").contains("## Questions that match no seeded issue and no deviation");
     }
 
     @Test
@@ -201,7 +258,8 @@ class GraderTest {
         assertThat(json[0]).isEqualTo((byte) '{');
         assertThat(new String(json, java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("\r").endsWith("}\n");
         assertThat(Json.readTree(dir.resolve("out/report.json")).fieldNames()).toIterable().containsExactly("schema", "feature",
-                "generatedAt", "answerKey", "summary", "issues", "missed", "questions", "unmatchedQuestions", "counts", "deviations",
+                "generatedAt", "answerKey", "summary", "issues", "missed", "questions", "unmatchedQuestions", "deviationQuestions",
+                "counts", "deviations",
                 "cost", "notes");
         assertThat(Files.readAllBytes(dir.resolve("out/report.md"))[0]).isNotEqualTo((byte) 0xEF);
     }
