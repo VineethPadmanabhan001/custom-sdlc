@@ -72,6 +72,11 @@ Developer VDI (persistent, managed image)
     - Each answer carries an ID and a one-time token. The token goes only to the front end that asked. It never goes into the brief, and the brief's file name is random.
     - The front end runs `aisdlc step --after <id> --token <t>` once it has carried the step out. Without the token the report is refused, so an agent cannot report its own step as done.
     - Asking `step` again while an answer is open shows the open step, without its token. A front end that lost the token runs `aisdlc step --abandon` (human-only) and asks again.
+    - **What abandoning does to the agent's work** (N-20):
+      - By default, `--abandon` saves the tree under the attempts ref and restores it, as a retry does (DD-4). This is not counted as a failed attempt.
+      - `--abandon --adopt` keeps the tree and runs the usual checks on it, as if the step had been reported.
+
+      Either way, the next `step` starts on a clean tree.
   - **One front end per step** (N-5).
     - An `agent` answer is leased to the front end that asked: the CLI or the UI, and its process.
     - If the other front end asks meanwhile, it is told the step is running elsewhere, and since when.
@@ -79,7 +84,7 @@ Developer VDI (persistent, managed image)
   - **Driver runs** (N-12, N-13).
     - A driver run starts with the first `step` and ends at a `human`, `stop` or `done` answer. The guards act during a driver run (section 4.4).
     - `aisdlc step --abandon` closes an open run at once, and `aisdlc status` shows an open run and its age.
-    - A closed or expired run limits nothing, so a run that died never blocks normal Copilot in the repo.
+    - A closed or expired run limits nothing, so a run that died never blocks normal Copilot in the repo. While a run is still open, every guard refusal names `aisdlc step --abandon` (N-20).
     - `aisdlc close <feature>` ends a dropped feature without a report. It removes the repo's guards if no feature is left.
   - **Before every `agent` answer** (N-10), `step` checks two things:
     - the working tree is clean, apart from the feature folder and the jar's local files;
@@ -112,7 +117,7 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 1 | **Ingest** | jar `aisdlc ingest` | none | `design/design.md`; `design/chunks/<heading-slug>.md` (stable IDs, DD-12); `design/images/`; `design/manifest.json` (file hash, chunk and table-row hashes) | Every heading and table accounted for; images listed for a human description |
 | 2 | **Pin contract** | jar `aisdlc contract pin` | none | The service's contract folder, `docs/aisdlc/contract/` (N-11): `<name>.yaml` and `pin.json` (repo, path, commit). Later, unless contract tests are `off`: `deviations.yaml` and the generated `<name>.effective.yaml` (DD-22) | File parses as OpenAPI |
 | 3 | **Contract check** | jar `aisdlc check contract` | none | `findings.md` and `findings.json` (F-001...): differences between the design's final API mapping table and the pinned contract (names, enum values, types and formats, required fields) | Runs to completion. Findings feed stage 4; they are not a pass/fail |
-| 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, whether it blocks, its stakes (high, medium or low), the answer in the answerer's own words, source, status (R-17, R-18) | No blocking question is open. Non-blocking ones may stay open as assumptions |
+| 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, whether it blocks, its stakes (high, medium or low), the answer in the answerer's own words, source, status (R-17, R-18) | No blocking question is open; any carried as an assumption is recorded as an override (DD-11). Non-blocking ones may stay open as assumptions |
 | 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner; when contract tests are on, every deviation patch applies cleanly to the pinned contract (DD-22) |
 | 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
 | 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder, with the AI trailers and the audit report `reports/plan.md` (N-3); plan branch pushed by the jar; PR opened by the developer in ADO from the jar's prepared link and text, then recorded (DD-18) | PR number recorded |
@@ -154,7 +159,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - It then ticks the task in `plan.md` and commits the code together with `plan.md`, adding the AI trailer.
   - Because nothing can change between the check and the commit, every agent commit of code is a tree that passed `precheck`.
   - Contract tests validate against the effective contract, so a declared deviation never makes them fail (DD-22).
-- **Other code commits**, such as review fixes, go through `aisdlc commit`, which the step loop runs after a green `precheck`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`.
+- **Other code commits**, such as review fixes, go through `aisdlc commit`, which the step loop runs after a green `precheck`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`, and nor does the jar's own commit of a contract change made in the middle of a build (DD-20, N-19).
 - **Escalation:**
   - After the second failed attempt, the next `step` answer hands the task to `aisdlc:builder-opus`, or to the team's `agents.build-escalation`.
   - After two more failures on the Opus agent, `step` answers `stop`: the task needs the developer.
@@ -218,7 +223,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - Its commit carries no AI trailer, so the audit record stays true (D-042).
   - If an agent made attempts on the task first, the task is recorded as "agent-started, finished by the developer", and its commit carries `AI-Assisted: partial` (N-17, R-14).
 - **From `understand` to `full`:** `aisdlc mode full` (human-only) continues a feature started in `understand` mode, without starting again (N-17).
-- **Normal Copilot alongside:** between agent steps, the developer can use plain Copilot in the same repo (DD-23). The jar notices changes to its own files at the next step (DD-20). `step` refuses to start an agent on a dirty tree or the wrong branch (DD-19, N-10).
+- **Normal Copilot alongside:** between driver runs, the developer can use plain Copilot in the same repo (DD-23). The jar notices changes to its own files at the next step (DD-20). `step` refuses to start an agent on a dirty tree or the wrong branch (DD-19, N-10).
 - **Measures:** the measures record the mode, the skipped stages and the hand tasks, so the pilot measures compare like with like.
 
 ## 3. Repository layout and state
@@ -274,6 +279,10 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - After the clarifications stage, they change only in a griller run that the jar opens for a recorded reason: an answer, an accepted assumption, or a mismatch the builder raised.
   - A builder that finds the code and the contract disagree raises it with `aisdlc questions add`, and it reaches the developer as an `ask`.
   - The builder never edits either file.
+- **A contract change in the middle of a build** (N-19). A late answer can add a deviation while code built on the old contract exists. Three rules would then meet: the clean-tree check, the green-precheck rule, and code that is red against the new effective contract. So:
+  - at the end of the griller run that changed them, the jar itself commits `deviations.yaml` and the regenerated effective contract, without a `precheck`;
+  - it records the branch as "red until task X", where task X is the follow-up task the revise run adds (DD-20);
+  - that follow-up task is the next step, and its attempts count as usual. The branch is green again when it is done.
 - **Three reasons open a revise run**, and each is recorded:
 
   | Reason | Who triggers it | Recorded |
@@ -324,6 +333,8 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   4. The loop runs `precheck`, and commits through `aisdlc commit` when it is green.
   5. `step` then answers `human`: run `aisdlc restack`, so the phases above pick up the fix.
 
+  6. The jar refreshes the phase's audit report, `reports/<branch>.md`, in the same commit, because the fix adds attempts after the report was first committed (N-23).
+
   These fixes count as rework after the PR opened (N-3).
 
 **DD-18. In the pilot, developers open PRs by hand** (the user's decision, R-1). The ADO adapter stays a stub for the pilot; the real integration comes after it (section 8). The stub does everything git can do, using the developer's existing git sign-in to `dev.azure.com`, and hands the developer the rest, step by step:
@@ -345,6 +356,8 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 **DD-11. Build from the clarifications; never wait for the spec to be updated** (the user's rule, 2026-12-12).
 - **The clarifications record is the working spec.** When a designer, BA or API designer answers a question, the developer builds from that answer at once. Updating the Confluence design or the contract is the owner's job, done in their own time, and the workflow never waits for it.
 - **Unanswered questions don't block either.** The developer accepts the griller's recommended answer as an assumption and moves on. Each PR lists the assumptions its code relies on.
+  - This includes questions the griller marks blocking: the developer may carry one as an assumption too (N-21).
+  - It is recorded as an override (DD-8), and listed first in each PR, with its stakes.
 - **When an answer arrives late** and differs from the assumption. The person recording it marks it "as assumed" or "different"; when unsure, the griller checks it in a short run (N-17). Then:
   - the jar lists the plan tasks and PRs built on it (each task names the clarifications and assumptions it relies on);
   - the jar opens a revise run, in which the planner adds a follow-up task to the current or next phase (DD-20).
@@ -369,7 +382,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   | Value | What happens |
   |---|---|
   | `on` (the default) | Everything described below |
-  | `report` | The contract tests run, but a violation is recorded instead of failing the build. The generated base class writes it to a report, so neither `precheck` nor the pipeline goes red. `precheck` lists the violations, and the PR shows them. This suits a team that has never had contract tests (Q-038) |
+  | `report` | The contract tests run, but a violation is recorded instead of failing the build. The generated base class writes it to a report, so neither `precheck` nor the pipeline goes red. `precheck` lists the violations, and the PR shows them. The builder's brief lists the violations in its task's operations, and it gets one attempt to fix them, never counted as a failure (N-22). This suits a team that has never had contract tests (Q-038) |
   | `off` | No contract-test setup is generated, no patches are written, and there is no effective contract. Deviations stay in `clarifications.md` and the PR description (DD-11). Pinning the contract and checking the design against it (stages 2–3) still run, because grilling needs them |
 
   - **Where it is set:** in `platform.yaml` only. For now, teams and repos cannot override it (the user, 2026-12-12); this is revisited after the pilot. The jar ignores the key in `team.yaml` and `.aisdlc/config.yaml`, and `doctor` warns if it finds it there.
@@ -379,7 +392,8 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
     - the only automated check of the code against the spec (DD-11);
     - the strongest evidence for the "fewer late requirement defects" measure.
 
-    Each PR description, and the measures, state the mode used.- **A validator does the judging, not assertions the agent writes.**
+    Each PR description, and the measures, state the mode used.
+- **A validator does the judging, not assertions the agent writes.**
   - Contract tests call the API with test scenarios. A validator library checks every request and response against the contract file.
   - The agent writes the scenarios, but it cannot bend the judgement.
   - The validator is Atlassian's `swagger-request-validator` (Apache 2.0; the licence is checked again when it is added). It reads both Swagger 2.0 and OpenAPI 3.0 files. OpenAPI 3.1 is checked if a spec uses it.
@@ -443,7 +457,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 **All stage skills share one short driver** (`references/drive.md`):
 1. Run `aisdlc step`.
 2. Carry out its answer.
-3. Report back with `step --after <id>`.
+3. Report back with `step --after <id> --token <t>`.
 4. Repeat until the answer is `human`, `stop` or `done` (DD-19).
 
 Skills never decide the order of steps themselves. The know-how for each piece of work lives in the agents (section 4.2).
@@ -546,7 +560,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 - **In the UI:**
   - The same rules run as Java callbacks from the jar library, using the SDK's hook handlers.
   - The UI loads the plugin's skills and agents folders. The guards run as Java callbacks, and the instructions arrive in the brief.
-  - Team and repo hook files load through `hooks.setDirectories`.
+  - The repo's own hook files load through `hooks.setDirectories`. Team kits have none (N-16).
 
 ### 4.5 The jar, `aisdlc` (Java 17, Picocli, one fat jar; run as the `aisdlc` command)
 | Command group | Commands |
@@ -660,7 +674,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 **Distribution.**
 - **Image:** the managed image installs a pinned version under `C:\ProgramData\aisdlc\<v>\`, which users cannot write to (D-014).
 - **One-time setup:** each developer runs `aisdlc setup --team <name>` once. It:
-  - puts the `aisdlc` command on the user's PATH: a small `aisdlc.cmd` in `%LOCALAPPDATA%\aisdlc\bin` points at the current version, so skills never name a versioned path;
+  - puts the `aisdlc` command on the user's PATH: a small `aisdlc.cmd` in `%LOCALAPPDATA%\aisdlc\bin` points at the current version, and `aisdlc-ui.cmd` beside it starts the UI. So skills never name a versioned path;
   - registers the platform plugin with `copilot plugin install <local path>`. The plugin holds skills and agents only, and they run only when invoked (fallback: directory settings);
   - clones the team kit from its ADO repo with git, using the developer's existing git sign-in, into `%USERPROFILE%\.aisdlc\teams\<name>`, and registers it as a second local plugin. It takes the kit's latest release tag, not its branch tip, and `lint-kit` must pass first: no plugin hooks, no model-invoked skills, and agents limited to aisdlc briefs (N-16). The audit reports record the kit's commit, and a branch policy on the kit repo is recommended;
   - turns CLI auto-update off, because updates would come from github.com, which the VDI cannot reach (D-015), and the workflow is tested against a pinned version. It also turns client telemetry off where the version allows;
@@ -687,9 +701,9 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
   - Skills set `disable-model-invocation: true`, so typing `/aisdlc:...` is the only way in.
   - Agent descriptions say the agent works only from an aisdlc brief (spike item 6). The same holds for a team kit's skills and agents (N-16).
 - **Instructions reach only aisdlc agents,** inlined into their briefs. A normal session sees only the repo's own instructions, as it does today. The `--standards` option in section 4.3 is for developers who want the Java standards in their normal work too.
-- **Guards exist only in repos with a feature, and act only during agent steps.**
+- **Guards exist only in repos with a feature, and act only during driver runs** (section 4.4).
   - `aisdlc start` installs them in the repo's local settings, which are not committed. They are removed when the repo has no open feature left, whether the feature finished or was closed (`aisdlc close`, N-12).
-  - Between steps, normal Copilot works as usual; only the human-only `aisdlc` commands still ask for approval (section 4.4).
+  - Between driver runs, normal Copilot works as usual; only the human-only `aisdlc` commands still ask for approval (section 4.4).
   - **Permission rules** (R-15).
     - `aisdlc start` writes allow rules for the agents' working set into the same local settings: the Maven wrapper, `aisdlc test`, git reads, and edits in the repo.
     - Human-only commands are never on the list.
@@ -754,7 +768,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 |---|---|---|
 | Skills and agents | Platform and team plugins registered by setup; repo `.github/skills`, `.github/agents` | Plugin and team folders through `skills` and `agents` `setDirectories`, plus the repo folders; the checkout is the working directory |
 | Instructions | Platform and team levels inlined into each brief by the jar; repo files loaded by the CLI (`include-custom-instructions` for subagents) | The same briefs; repo files from the working directory |
-| Hooks | The guards, installed per repo by `aisdlc start` in uncommitted local settings, plus the repo's own `.github/hooks` | The same rules as Java callbacks from the jar; file hooks for team and repo additions |
+| Hooks | The guards, installed per repo by `aisdlc start` in uncommitted local settings, plus the repo's own `.github/hooks` | The same rules as Java callbacks from the jar; the repo's own hook files |
 | Model per stage | The agent's `model` field; `/model` fallback (D-045) | The agent's `model` field, and `setModel` (checked in the source) |
 | Order of steps inside a stage | The skill's driver runs `aisdlc step` and carries out each answer | The stage runner calls the same step engine in-process (DD-19) |
 | State, checks, escalation | The `aisdlc` command, called from skills | The same classes, called in-process |
@@ -763,7 +777,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 
 **DD-17. The Spring MVC UI.**
 - **How it runs:**
-  - Local only, bound to `127.0.0.1`, single user. `java -jar aisdlc-ui.jar` starts it and opens the browser (D-012).
+  - Local only, bound to `127.0.0.1`, single user. The `aisdlc-ui` command, put on the PATH by setup, starts it with `java -Dloader.path=<runtime folder> -jar aisdlc-ui.jar` (DD-16) and opens the browser (D-012).
   - Each launch generates a one-time token, put only in the URL the launcher opens in the browser (R-23).
   - The first request exchanges it for an HttpOnly, SameSite=Strict cookie. Endpoints that change state need that cookie.
   - So a page fetched by an agent's shell holds nothing it could reuse.
@@ -851,7 +865,7 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 | DD-21 | Agents read documentation only through the jar: `docs api` from the Maven mirror, and `docs web` from a platform-owned allow list. `docs web` makes GET requests only, takes no query strings, re-checks redirects, logs every fetch, and has no search |
 | DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off`, set by the platform only, for now (D-049) |
 | DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
-| DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between steps in the same repo |
+| DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between driver runs in the same repo |
 
 ## 11. What needs your decision
 
@@ -863,8 +877,8 @@ The first estimate was 10 weeks with slices in parallel. With the slices in orde
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 15 weeks to the pilot, with slices built in order. Contract tests are new (DD-22), which adds about a week.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).
-10. **The open review list** (`design-review-open.md`, 2026-12-12): every finding in it is handled in this version (section 13).
 9. **Contract tests today: settled (Q-038).** The teams have none yet. The first plan task generates the contract-test setup into the service, so services carry no framework artefact (DD-22, N-15). The platform can set contract testing to `report` or `off` (`contract.tests`, D-049); for now, teams cannot override it.
+10. **The open review list** (`design-review-open.md`, 2026-12-12): every finding in it is handled in this version (section 13).
 
 ## 12. Adversarial review: how each finding was handled
 
@@ -948,6 +962,18 @@ IDs are those of `design-review-open.md`: R-n from the first review, N-n from th
 | R-26 | Review findings "must be proven by a test" | A file-and-line reference against a named requirement also counts (DD-4) |
 | R-15 | CLI permissions | Repo-local allow rules are the plan, not a fallback (DD-23, spike item 15) |
 | N-18 | Text left behind by edits | Header, picture, DD-16, spike items 5 and 14, the leftover engine sentence, DD-19's table, the section order: all fixed |
+
+### Findings from the review of draft v3 (2026-12-12)
+
+The reviewer judged draft v3 "ready to approve", with five minor points left. All are handled.
+
+| ID | Finding | Handling |
+|---|---|---|
+| N-19 | A contract change in the middle of a build has no commit rule | The jar commits the contract change itself, without a `precheck`. It records "red until task X", and the follow-up task runs next (DD-20, DD-4) |
+| N-20 | An abandoned step leaves its work in the tree | `--abandon` saves and restores the tree without counting a failure; `--adopt` keeps the work and checks it. Guard refusals name `--abandon` (DD-19) |
+| N-21 | "Blocking" questions read against the never-wait rule | A blocking question can be carried as an assumption, recorded as an override and listed first in each PR (DD-11, stage 4) |
+| N-22 | In `report` mode nobody fixes a violation | The builder's brief lists the violations; it gets one uncounted attempt to fix them (DD-22) |
+| N-23 | Text fixes | Line break in DD-22; `--token` in the driver; "driver runs" in DD-23 and DD-24; no team hook files in section 4.4 and section 7; the UI's start command in DD-17; section 11 in order; `fix` refreshes the audit report (DD-10) |
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 

@@ -383,3 +383,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - **Grilling and evals:** answers kept verbatim (R-17); blocking and stakes fields (R-18); a held-out sample (R-12); chunk IDs from heading text (R-11).
 - **The user asked to make contract testing configurable,** so the platform can disable it. → D-049 and DD-22: `contract.tests` is `on`, `report` or `off`. `report` was added by the lead, for teams new to contract tests.
 - **Asked whether teams may override the platform's `contract.tests`, the user said:** "For now no." It is platform-only until after the pilot. → D-049, DD-22, section 5.
+- **Review of draft v3** (`design-review-open.md`, against `a901327`): "Ready to approve", with five minor points. All five are handled:
+  - N-19: the jar commits a mid-build contract change itself, recorded as "red until task X";
+  - N-20: `--abandon` restores the tree, and `--adopt` keeps the work;
+  - N-21: a blocking question can be carried as an assumption, recorded as an override;
+  - N-22: in `report` mode the builder gets one uncounted fix attempt;
+  - N-23: seven text fixes.
