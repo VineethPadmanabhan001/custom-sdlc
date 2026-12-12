@@ -788,6 +788,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 4. **Parity (D-053; D-038 with the `mirror` fallback):** each eval runs through the SDK (the UI's route) and in the CLI.
    - On 1.0.96, repo hooks load in `-p` only when `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS` is set. `--trust-folder` arrives in 1.0.100.
    - So whether CLI evals cover hooks is a spike item.
+   - In `-p` a typed `/aisdlc:grill` is not run as a skill (laptop, 1.0.96). A CLI eval therefore allows model invocation of the stage's skill in the run's own rendered copy of the plugin, and asks the model to run it. The skill body, `drive.md`, the agents, the jar and the guards are the ones developers use. A narrow `--allow-tool` list works in `-p`: a call outside it is refused, not prompted.
 5. **Haiku trials:** the candidate steps' evals are run again on Haiku. Haiku is adopted for a step only if it matches Sonnet within an agreed tolerance (D-011).
 
 ## 7. How the CLI and the UI share one definition

@@ -7,8 +7,11 @@ Runs the batch-grilling eval in an eval workspace with the Copilot CLI, then gra
 2. Makes the rendered plugin available to the CLI for this run only, with --plugin-dir (no install, no uninstall).
 3. Writes a small aisdlc.cmd shim into <Out>\bin and puts it first on PATH for the run, so the skills' "aisdlc" command works.
 4. Sets GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1 and runs, inside the workspace:
-   copilot --no-auto-update -p "/aisdlc:grill --batch" --output-format json --plugin-dir <Out>\plugin ...
+   copilot --no-auto-update -p "Run the aisdlc:grill skill with the argument --batch." --output-format json --plugin-dir <Out>\plugin ...
    with --allow-tool for the aisdlc command and for file writes, and nothing broader.
+   In -p mode the CLI does not treat a typed "/aisdlc:grill" as a skill (laptop checks, CLI 1.0.96). So, in this run's
+   rendered copy only, the grill skill's "disable-model-invocation" is set to false, and the prompt asks the model to
+   run it. The skill's body, drive.md, the griller agent, the jar and the guards are the ones a developer uses.
 5. Saves the JSONL, the CLI's usage file, stderr, the questions and findings, and runs the grader.
 Everything is written under -Out, which must be outside the workspace (so the agent cannot read the key or the reports).
 
@@ -137,14 +140,26 @@ try {
     }
     foreach ($line in @($renderOut)) { Write-Host ('    ' + $line) }
 
+    # 2b. -p mode does not expand a typed slash command, so this run's copy of the grill skill may be run by the model.
+    $grillSkill = Join-Path $pluginDir 'skills\grill\SKILL.md'
+    $skillText = [System.IO.File]::ReadAllText($grillSkill)
+    if ($skillText -notmatch '(?m)^disable-model-invocation: true\r?$') {
+        throw ('Expected "disable-model-invocation: true" in ' + $grillSkill)
+    }
+    $skillText = [regex]::Replace($skillText, '(?m)^disable-model-invocation: true(\r?)$', 'disable-model-invocation: false$1')
+    [System.IO.File]::WriteAllText($grillSkill, $skillText, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host '    grill skill: model invocation allowed in this run''s copy only'
+
     # 3. The shim that makes "aisdlc" a command for the skills and agents.
     New-Item -ItemType Directory -Force -Path $binDir | Out-Null
     $shim = '@echo off' + "`r`n" + '"' + $javaCmd + '" -jar "' + $jarFull + '" %*' + "`r`n"
     Set-Content -LiteralPath (Join-Path $binDir 'aisdlc.cmd') -Value $shim -Encoding Ascii
 
     # 4. Run the CLI in the workspace.
-    $cliArgs = @('--no-auto-update', '-p', (Format-Arg '/aisdlc:grill --batch'), '--output-format', 'json',
-        ('--plugin-dir=' + (Format-Arg $pluginDir)), '--no-ask-user', '--disable-builtin-mcps',
+    $cliArgs = @('--no-auto-update', '-p', (Format-Arg 'Run the aisdlc:grill skill with the argument --batch.'),
+        '--output-format', 'json',
+        ('--plugin-dir=' + (Format-Arg $pluginDir)), ('--add-dir=' + (Format-Arg $pluginDir)),
+        '--no-ask-user', '--disable-builtin-mcps',
         ('--log-dir=' + (Format-Arg $logDir)), ('--usage-output-file=' + (Format-Arg $usageFile)))
     if ($AllowAllTools) {
         $cliArgs += '--allow-all-tools'
