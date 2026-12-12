@@ -1,0 +1,10 @@
+# What this release was tested with (WP23, spec 6.10). `doctor` compares what it finds with these values and warns on a
+# difference; `doctor --probe` checks the protocol the installed Copilot CLI speaks against the SDK ranges.
+# `release` is the version of the three artefacts, without -SNAPSHOT.
+release: 0.1.0
+copilotCli: ["1.0.96"]
+sdk: { legacy: "com.github:copilot-sdk-java:1.0.34", current: "com.microsoft:copilot-sdk:2.0.12" }
+protocols: { legacy: [2, 3], current: [4] }
+java: { tool: 17, service: 25 }
+springBoot: "4.0.7"
+validator: "2.44.9"

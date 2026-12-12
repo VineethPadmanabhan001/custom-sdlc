@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The two jars of the three artefacts (spec 15.5, DD-16), copied under their release names:
+  aisdlc-<v>.jar (the shaded tool jar built by aisdlc-cli) and aisdlc-ui-<v>.jar. Nothing is unpacked.
+-->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>jars</id>
+  <formats>
+    <format>dir</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <outputFileNameMapping>aisdlc-${project.version}.jar</outputFileNameMapping>
+      <useProjectArtifact>false</useProjectArtifact>
+      <useTransitiveDependencies>false</useTransitiveDependencies>
+      <unpack>false</unpack>
+      <includes>
+        <include>aisdlc:aisdlc-cli</include>
+      </includes>
+    </dependencySet>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <outputFileNameMapping>aisdlc-ui-${project.version}.jar</outputFileNameMapping>
+      <useProjectArtifact>false</useProjectArtifact>
+      <useTransitiveDependencies>false</useTransitiveDependencies>
+      <unpack>false</unpack>
+      <includes>
+        <include>aisdlc:aisdlc-ui</include>
+      </includes>
+    </dependencySet>
+  </dependencySets>
+</assembly>

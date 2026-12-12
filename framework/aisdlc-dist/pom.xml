@@ -14,7 +14,80 @@
   <name>aisdlc-dist</name>
   <description>The three artefacts: platform zip, tool jar, UI jar (WP23); packaging only</description>
   <dependencies>
-      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-cli</artifactId></dependency>
+      <!-- The tool jar is already shaded: its own dependencies are not needed here. -->
+      <dependency>
+        <groupId>aisdlc</groupId>
+        <artifactId>aisdlc-cli</artifactId>
+        <exclusions>
+          <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+        </exclusions>
+      </dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ui</artifactId></dependency>
+      <dependency><groupId>com.fasterxml.jackson.dataformat</groupId><artifactId>jackson-dataformat-yaml</artifactId><scope>test</scope></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><scope>test</scope></dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Tests of the built artefacts run in verify (after package); the others run in test. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <aisdlc.version>${project.version}</aisdlc.version>
+            <aisdlc.distDir>${project.build.directory}/dist</aisdlc.distDir>
+            <aisdlc.platformDir>${project.basedir}/../platform</aisdlc.platformDir>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <id>default-test</id>
+            <configuration>
+              <excludes><exclude>**/*ArtefactsTest.java</exclude></excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>artefacts</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <includes><include>**/*ArtefactsTest.java</include></includes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- mvn package: target/dist/ holds aisdlc-platform-<v>.zip, aisdlc-<v>.jar and aisdlc-ui-<v>.jar (spec 15.5). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <configuration>
+          <attach>false</attach>
+          <appendAssemblyId>false</appendAssemblyId>
+        </configuration>
+        <executions>
+          <execution>
+            <id>jars</id>
+            <phase>package</phase>
+            <goals><goal>single</goal></goals>
+            <configuration>
+              <descriptors><descriptor>src/assembly/jars.xml</descriptor></descriptors>
+              <outputDirectory>${project.build.directory}</outputDirectory>
+              <finalName>dist</finalName>
+            </configuration>
+          </execution>
+          <execution>
+            <id>platform-zip</id>
+            <phase>package</phase>
+            <goals><goal>single</goal></goals>
+            <configuration>
+              <descriptors><descriptor>src/assembly/platform-zip.xml</descriptor></descriptors>
+              <outputDirectory>${project.build.directory}/dist</outputDirectory>
+              <finalName>aisdlc-platform-${project.version}</finalName>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

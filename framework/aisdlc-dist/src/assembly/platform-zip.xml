@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  aisdlc-platform-<v>.zip (spec 15.5, DD-16): the platform folder as the installed platform home. Unpacked at
+  <user home>\<v>\, it sits beside bin\aisdlc.jar. No folder level above platform.yaml.
+-->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <id>platform</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>false</includeBaseDirectory>
+  <fileSets>
+    <fileSet>
+      <directory>${project.basedir}/../platform</directory>
+      <outputDirectory>/</outputDirectory>
+      <includes>
+        <include>platform.yaml</include>
+        <include>compatibility.yaml</include>
+        <include>instructions/**</include>
+        <include>templates/**</include>
+        <include>guards/**</include>
+        <include>plugin/**</include>
+        <include>probes/**</include>
+      </includes>
+      <excludes>
+        <exclude>**/target/**</exclude>
+        <exclude>**/.git/**</exclude>
+      </excludes>
+    </fileSet>
+  </fileSets>
+</assembly>
