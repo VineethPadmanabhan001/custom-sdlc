@@ -17,4 +17,4 @@ copilot -p 'Reply as instructed.' --agent model-probe-bad --add-dir . --output-f
 
 Read the last line of each file (`"type":"result"`) and any model metrics in it, and check `~/.copilot/logs/` for the model the session used.
 
-History: first attempted 2026-12-12 on CLI 1.0.125. Runs A and B both failed before any model call with 403 "not authorized to use this Copilot feature" (Q-033). Run C was not attempted.
+History: first attempted 2026-12-12 on the user's personal laptop (not the company VDI), CLI 1.0.125, personal Copilot account. Runs A and B both failed before any model call with 403 "not authorized to use this Copilot feature" (Q-033). Run C was not attempted.

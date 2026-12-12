@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after the CLI model test. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after the CLI model test and the laptop clarification. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -119,9 +119,9 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-030 | Where do the platform, team and domain instructions live today (Confluence, ADO wiki, repo files), in what format, and can the parent POM and a sample repo be read through ADO? | User, round 6 | open |
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
 | Q-032 | The CLI on the VDI is 1.0.96; the Java SDK bundles a runtime built from CLI 1.0.126-2. Can the image pin the CLI to the same version the SDK bundles, turn auto-update off, and move both together? Otherwise the same skill can behave differently in the CLI and the UI. Evidence that pinning is needed: auto-update moved the user's PC from 1.0.96 to 1.0.125 unnoticed. | User / image owners | open (recommended: yes) |
-| Q-033 | Copilot CLI on the user's PC is refused on every session: 403 "not authorized to use this Copilot feature" while listing models. Is the CLI signed in with the account that holds the Copilot seat, and is Copilot CLI enabled for that account's organisation? | User | open |
-| Q-034 | The signed-in account's organisation policy disables third-party MCP servers and the built-in GitHub MCP server. Is it the same account and policy on the VDI? | User | open |
-| Q-035 | The user's working Spring MVC + Copilot Java SDK app: which SDK version (`com.microsoft:copilot-sdk` 2.x or the archived `com.github.copilot` API), does it use the bundled runtime or the installed CLI, and how does it authenticate? Bears on Q-019 and Q-032. | User | open |
+| Q-033 | Copilot CLI on the user's **personal laptop** refuses every session (403 "not authorized to use this Copilot feature"). Personal-account issue; it matters only if CLI tests are to run on the laptop. Otherwise the Q-021 runtime test waits for a working environment. | User (optional) | open, laptop only |
+| Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
+| Q-035 | The user's Spring MVC + Copilot Java SDK app on the personal laptop: which SDK version (`com.microsoft:copilot-sdk` 2.x or the archived `com.github.copilot` API), does it use the bundled runtime or an installed CLI, and how does it authenticate? Useful input for the UI's design; not evidence about the VDI (Q-019 stays). | User (optional) | open |
 | Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | **deferred**: no real export available; slice 1 uses the sample .docx (D-031). Word on the VDI is the fallback converter. |
 
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
@@ -185,3 +185,6 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - Run A (agent pinned to Haiku) and run B (no agent, control) both failed before any model call: 403 "not authorized to use this Copilot feature" when listing models, 0 premium requests used. The user's own sessions earlier that day show the same 403. Run C was not attempted. → Q-033.
 - Learned anyway: the CLI's own help documents `model` in agent files; model IDs (`claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`); the default model is `gpt-5.6-luna`, not Sonnet; JSON output carries model metrics; the organisation's policy disables third-party MCP and the GitHub MCP server. → context.md, Q-034.
 - Correction: a CLI log warning first read as "the CLI silently falls back to the default model" means something else. When the model catalog cannot be fetched, the CLI uses default capabilities and wire protocol for the requested model. Not evidence of model substitution.
+
+### Clarification (2026-12-12)
+- The user: "My laptop is my personal one. It's not the company VDI." The laptop's account, policies (MCP blocked, the 403) and default model describe the personal setup only. Q-034 is withdrawn as not applicable; Q-033 and Q-035 are reworded as laptop-only. Only product-level facts from the test carry over: the CLI's help text, its model IDs, its JSON metrics, and auto-update being on by default. context.md was corrected to match (D-013, principle 4).
