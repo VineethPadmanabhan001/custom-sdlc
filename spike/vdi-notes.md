@@ -45,7 +45,11 @@ Start `copilot` in an empty folder, then:
 | C3 | `/tools` (if it exists) | The exact names of any web or fetch tools, and whether a web search tool exists | 16c | |
 | C4 | `/mcp` | The MCP servers listed, and which are disabled by policy | 16c | |
 
-Then type `/exit`.
+Then type `/exit`, and:
+
+| # | Type this | Write down | Check | Answer |
+|---|---|---|---|---|
+| C5 | `Get-ChildItem "$env:USERPROFILE\.copilot\session-state" \| Sort-Object LastWriteTime -Descending \| Select-Object -First 1 \| Get-ChildItem -Filter events.jsonl` and `Get-ChildItem env: \| Where-Object Name -match 'COPILOT\|XDG' \| Select-Object Name` | Is there an `events.jsonl` in the newest session folder (yes or no)? The names only of any `COPILOT` or `XDG` variables | 18 | |
 
 ## D. PowerShell and scripts
 

@@ -160,6 +160,7 @@ Product-level facts (true of the CLI wherever it runs):
 - **`model` in agent files is documented by the CLI itself:** "model picks the model the agent runs on, or a list of models to try in order." [confirmed, `copilot help agents`, 1.0.125] A runtime test is still needed (Q-021).
 - **Model IDs the CLI knows** include `claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`. [confirmed, `copilot help config`, 1.0.125] Which are enabled for the company: [open, row 10]
 - **JSON output reports model and agent metrics** (`modelMetrics`, `agentMetrics`), so tests can check which model ran and usage can be measured (D-016). [confirmed, `copilot help billing`]
+- **Each session keeps a live event log** at `~\.copilot\session-state\<id>\events.jsonl`, written as the session runs. A subagent shows as `subagent.started` (agent name, model), and its tool calls carry `parentToolCallId`, so one agent's steps can be picked out. A shell command's output is logged only when the command ends. It is the CLI's internal file, not a documented interface (D-060). [confirmed, laptop, CLI 1.0.96, 2026-12-13]
 - **A session's default model is set by the account, not by us.** On the personal account it was `gpt-5.6-luna`. The company default is unknown, so workflows always name their model explicitly (D-011). [confirmed for the personal account only, CLI log]
 
 Personal laptop only (says nothing about the company):
