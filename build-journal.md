@@ -92,3 +92,22 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Slice 1c spec** drafted by an Opus agent (WP27–WP40, open points O-53 to O-95), accepted (D-066, commit `0f3970f`). It read the real SDK 1.0.34 API with `javap` and found that the design named 2.x calls: 1.0.34 uses `RuntimeConnection.forStdio` and `setEnableSessionTelemetry(false)`, and its `setEnvironment` replaces the whole child environment. The `mirror` fallback needs the 2.x adapter, so both adapters are built. The design was corrected.
 - **WP9 foundation** committed (`481303a`): ten new module skeletons, state schema 2, tree hashing, trailers, process runner. Full build 756 tests.
 - **Wave 1 started**, nine builders in parallel, each owning separate files and building only its own module offline: WP10 plan library, WP11 precheck and build logs, WP12 effective contract and contract-test setup, WP13 branches and PRs, WP15 docs commands, WP16 guards, WP17 engine foundation (Opus, critical path), WP22 agents and skills, WP23 lint-kit and packaging.
+
+### Slice 1b wave 1 results (each committed separately; tests per module)
+| WP | What | Tests | Commit |
+|---|---|---|---|
+| WP22 | Agents planner, builder, builder-opus, reviewer; skills plan, build, review, open-pr, fix; eight briefs; instructions; NOTICE.md | placeholder self-check | `1de7c38` |
+| WP10 | `plan.md` model and writer, `check plan` (15 codes), revise checks | 56 | `bd712ef` |
+| WP15 | `docs api`, `docs web`: allow-list checked at every redirect hop, stricter than the spec on URLs | 126 | `b20187e` |
+| WP23 | `lint-kit` (14 codes), the three artefacts, UI placeholder | 79 | `3385089` |
+| WP13 | Branches, push (feature branches only), ADO stub, PR commands, restack | 48 | `0936aaf` |
+| WP12 | JSON Patch, deviations, effective contract, contract-test setup; the generated setup compiled and ran on JDK 25 + Boot 4.0.7 | 127 + IT | `0d39511` |
+| WP11 | `precheck`, `test`, build logs in `watch`; a real Maven-wrapper run (green, reuse, compile and test failures) | 127 + IT | `0225277` |
+| WP16 | Guard rules for 1b: 455 new vectors (672 total) pass in Java and in PowerShell (the lead ran the full PowerShell suite: 32 minutes) | 672 vectors | `5ffaf56` |
+| WP24 | `setup`, `doctor`, `update`; real `copilot plugin install` checked in a sandbox `COPILOT_HOME` | 105 | `1e819f4` |
+| WP14 | Audit reports, PR descriptions, measures | 71 | `5324e04` |
+
+- Every builder's notes for packages after it are recorded as agreements A-1 to A-18 in section 22 of the 1b spec.
+- Two new VDI notes: C6 (the PowerShell route of `docs web`, only if the network team agrees) and C7 (Constrained Language mode, which may block `setup`'s two user-variable writes).
+- Lead's calls worth a look (for review): setup writes only `Path` (appends `<user home>\bin`) and `COPILOT_AUTO_UPDATE=false`; a POM that adds Maven repositories makes `precheck` red without starting Maven; the reviewer may not edit any file; a shell write to a locked document is denied, as well as an edit.
+- Running: WP17 (engine foundation, Opus), WP25 (`doctor --probe`). Next: WP18, WP19, WP20 after WP17; then WP21 (wiring and the end-to-end test); then WP26 (the 1b eval).
