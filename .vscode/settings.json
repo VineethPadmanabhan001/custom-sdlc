@@ -1,0 +1,13 @@
+{
+  // refs/ holds untrusted reference clones: never import or build them (kickoff rule, D-006).
+  // spike/ is built from the command line only, on purpose. The first four entries are the extension's defaults.
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**",
+    "**/refs/**",
+    "**/spike/**"
+  ],
+  "java.configuration.updateBuildConfiguration": "disabled"
+}

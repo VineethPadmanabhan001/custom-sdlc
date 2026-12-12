@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.atlassian.oai.validator.mockmvc.OpenApiValidationFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -17,8 +16,8 @@ class OrderContractMockMvcTest {
 
     private static final String SPEC = Spec.load();
 
-    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new OrderController())
-            .addFilters(new OpenApiValidationFilter(SPEC)).build();
+    // The mockmvc module validates through the openApi() matcher below; it has no filter class.
+    private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new OrderController()).build();
 
     @Test
     void responseThatMatchesTheContractPasses() throws Exception {

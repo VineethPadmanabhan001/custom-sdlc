@@ -452,4 +452,16 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `COPILOT_CLI_PATH` names the `copilot.exe` file, with `runtime.node` beside it;
   - telemetry is off through the environment variable plus each session's options;
   - JNA unpacks a helper DLL to the temp folder, which application control may also block (Q-019).
-- **Found while reviewing:** VS Code's Java extension had imported the Maven projects in `refs/copilot-sdk` and `refs/copilot-sdk-java` (2026-12-12, about 19:08). That downloaded about 480 files from Maven Central into `~/.m2` and compiled the SDK into `refs/copilot-sdk/java/sdk/target/`. No session transcript shows a build command run there, and the Java extension's workspace lists those projects as imported. The imports go against the rule that nothing in `refs/` is built. Reported to the user.
+- **Found while reviewing:** VS Code's Java extension had imported the Maven projects in `refs/copilot-sdk` and `refs/copilot-sdk-java` (2026-12-12, about 19:08). That downloaded about 480 files from Maven Central into `~/.m2` and compiled the SDK into `refs/copilot-sdk/java/sdk/target/`. No session transcript shows a build command run there, and the Java extension's workspace lists those projects as imported. The imports go against the rule that nothing in `refs/` is built. Reported to the user.- **Compiled on the laptop** (2026-12-13; the user approved the downloads from Maven Central). Maven's local repository here is `D:\Install\.m2`.
+  - **Check 10:** the Word probe builds, and reads the sample `.docx`: 7 tables, 1 image, 0 comments.
+  - **Check 17:** the validator probe passes on JDK 25.0.3 with Spring Boot 4.0.7 and validator 2.44.9. Both test modes pass: the MockMvc matcher, and the core library on its own. The bad response is caught, and the missing `createdAt` is named. One fix was needed: the MockMvc module has no filter class. Java 25 warns that a library calls a deprecated `sun.misc.Unsafe` method. The laptop shows that the libraries work; on the VDI, the check confirms the mirror serves these versions.
+  - **The SDK probe** builds against `com.microsoft:copilot-sdk` 2.0.12. Its jar starts through `PropertiesLauncher` (Spring Boot 4.0.7) and does not contain the engine.
+- **The engine artifact** (`com.microsoft:copilot-sdk-runtime:2.0.12:win32-x64`, 91 MB) contains:
+  - `runtime.node`, `copilot-runtime.exe`, `copilot-launcher.exe` and `MicrosoftAuthClientCore.dll`;
+  - `rg.exe` and `tgrep.exe`;
+  - a built-in computer-use plugin (`CopilotComputerUse.exe`, `computer-use-mcp.exe`);
+  - four built-in skills: `customize-cloud-agent`, `discover-resources`, `github-pr-media`, `pr-stack`;
+  - no `copilot.exe`, and no licence file for the Copilot binaries.
+- **The user's laptop app** uses `com.github:copilot-sdk-java:1.0.34` (it is in `D:\Install\.m2`, downloaded 2026-11-15). That artifact's POM declares MIT, and it is the same SDK under its earlier name. Maven Central shows the `com.github` line ended at 2.0.0 (2026-11-19). It continues as `com.microsoft:copilot-sdk` (2.0.0 to 2.0.12, 2026-12-11).
+- **The user:** "We want to use copilot-sdk-java." Asked what it means before any design change.
+- **Editor:** `.vscode/settings.json` now stops the Java extension importing `refs/` and `spike/`. The two build folders in `refs/copilot-sdk` are deleted.
