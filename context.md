@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after round 7. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12, after round 8. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
@@ -34,7 +34,10 @@ These apply to every design choice that follows.
   The framework defines **its own three instruction levels** (platform, team, domain): their format, where they live and which level wins. The organisation's real instructions are mapped into them later; until then the framework ships its own sample content. [confirmed, 2026-12-12] Designed in Phase 4.
 - **Nothing is locked at the platform level.** The platform level supplies defaults; teams and domains may change anything in the instructions. [confirmed, round 6]
 - The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are **fixed**. They are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the network controls traffic. No team setting can change them. [confirmed, round 7]
-- Flux repo layout and environment promotion. [open]
+- **Flux is out of scope for the pilot.** The first slice ends at PRs; deployment manifests for the new API follow the team's existing process. Revisit after the pilot. [confirmed, round 8]
+
+## Audit record
+- The record of AI-assisted work is the git history (commits and PRs), the clarifications record and the plan file. **Every AI-assisted commit carries a trailer line** marking it. No separate run log in the pilot. [confirmed, round 8] Trailer wording: [assumed, for example `AI-assisted: GitHub Copilot (<model>)`; settled in Phase 4]
 
 ## Developer machines and stack limits
 - The target is a **developer VDI** (Windows). [confirmed, round 2]
@@ -76,10 +79,19 @@ These apply to every design choice that follows.
   - The workflow switches models, not the developer by hand.
   - Phase 4's skill evals measure each step on each tier; Haiku is adopted only on evidence.
 - Whether the CLI and the SDK can set the model per step, which the rule needs. [open, agents 8 and 9 + Step 4 check]
-- All three tiers (Haiku, Sonnet, Opus) are allowed by policy. [assumed, round 2b]
+- **All three tiers are enabled for the company:** Haiku is enabled [confirmed, round 8], and Sonnet and Opus are in use [confirmed, round 1].
 
 ## Runtime
 - Two front ends: Copilot CLI and the Spring MVC UI through the Copilot SDK, both on the developer's machine. Both are driven from **one definition of each workflow**. [confirmed, rounds 1–2]
+
+## What the UI does beyond the CLI
+[confirmed, round 8]
+- **Stage advance:** the developer clicks to move between stages (D-022).
+- **Review pages:** the clarifications record and the plan, readable in the UI, with comments that go back to the agent.
+- **Grilling Q&A screen:** the questions with their status (open, answered, sent to the BA), and an export of the open ones for non-developers (D-040).
+- **Progress view:** stages, phases and tasks from the plan file, with resume after an interruption.
+- **Usage view:** model and AI credits per stage and run.
+- **Live progress while a task runs:** "don't keep the developer staring at a blank screen." The UI shows what the agent is doing as it happens (streamed messages, tool calls, current task). The SDK supports streaming (agent 8; `java/AGENTS.md` asks consumers to handle delta events).
 
 ## Tooling facts the design rests on
 Each was checked by the lead against source or official docs (Step 4). Details and citations are in the "Lead verification" section of each `analysis/*.md`.
@@ -104,7 +116,7 @@ Product-level facts (true of the CLI wherever it runs):
 
 Personal laptop only (says nothing about the company):
 - The personal account's organisation policy disables third-party MCP servers and the built-in GitHub MCP server.
-- The personal account is currently refused by Copilot CLI (403 "not authorized to use this Copilot feature"). This only matters if tests are to run on the laptop (Q-033).
+- The laptop has **no Copilot licence**, which is why Copilot CLI refuses it (403 "not authorized to use this Copilot feature"). CLI tests cannot run on the laptop. [confirmed, round 8]
 - The user has a Spring MVC app running on the Copilot Java SDK on the laptop. Its approach (SDK version, runtime mode, authentication) is useful input for the UI design (Q-035), but it is not evidence that the SDK runs on the VDI (Q-019).
 
 ## Users

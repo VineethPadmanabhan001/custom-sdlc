@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after round 7. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after round 8. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -12,14 +12,14 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | 3 | Current path from story to production, and where it hurts | answered | All four pain points: requirement gaps found late, boilerplate, writing tests, review and rework cycles (round 7). |
 | 4 | Architecture standards, API contracts, testing expectations | answered | Existing Swagger contract, read-only and pinned (rounds 3–4); Java 25, Spring Boot 4, JUnit 6, contract tests vs OpenAPI (round 4); standards layered as parent POM → sample repo → platform, team and domain instructions (round 5). Detail to collect: where each instruction level lives (Q-030). |
 | 5 | Quality and security gates | answered | JaCoCo, SonarQube and security scans are in the enterprise pipeline, which the framework does not change; the framework runs build, unit and contract tests locally before each PR (rounds 4, 6). |
-| 6 | Approvals, audit and compliance | open | All workflow gates disabled at first; the developer advances stages by UI click; enabled gates pass only by ADO PR approval (rounds 3–4). Still open: audit and compliance needs. |
+| 6 | Approvals, audit and compliance | answered | Gates disabled at first; UI click advances; enabled gates pass only by ADO PR approval (rounds 3–4). Audit record = git history, clarifications record and plan, with an AI trailer on AI-assisted commits (round 8, D-042). |
 | 7 | How far agents may act without a human | answered | Draft; create branches, commits, PRs. Never merge or deploy (round 1). |
 | 8 | ADO work items, PR policies, pipeline templates | answered | Task state in a repo file (round 3). Plan PR, then one PR per phase; ADO through the in-house Java module, stubbed for now (round 4, follow-ups). Phase branches stack (round 5). Branch policies and pipelines are the enterprise's (D-035, D-037). |
-| 9 | Flux repo layout and environment promotion | open | Later round. |
-| 10 | Copilot licensing, allowed models, MCP policy | open | Answered: local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month (round 2b); VDI CLI is 1.0.96 (follow-ups). Still open: who sets model policy and whether Haiku is enabled; pinning the CLI to the SDK's runtime version (Q-032). |
+| 9 | Flux repo layout and environment promotion | deferred | Out of scope for the pilot, by the user's choice; the slice ends at PRs (round 8, D-043). Revisit after the pilot. |
+| 10 | Copilot licensing, allowed models, MCP policy | answered | Local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month (round 2b); VDI CLI 1.0.96, gap to the SDK runtime accepted (follow-ups, round 6); Haiku, Sonnet and Opus all enabled (rounds 1, 8). |
 | 11 | Network and proxy limits | answered | Corporate proxy exists. Only Copilot endpoints, ADO Services and the internal Maven mirror may be reached from the VDI; github.com may not (rounds 2 and 2b). Proxy and CA settings for the CLI and SDK: Q-018. |
 | 12 | What teams may customise; what is mandatory | answered | The framework defines its own platform, team and domain levels (D-034); nothing in them is locked. The hard limits (never merge or deploy; egress) are fixed and enforced by tooling (D-036, confirmed round 7). |
-| 13 | What the UI must do that the CLI does not | open | Partly: the UI is where the developer clicks to advance stages (round 4). Rest in a later round. |
+| 13 | What the UI must do that the CLI does not | answered | Stage advance by click (round 4); review pages, grilling Q&A screen with export, progress view, usage view, and live progress while a task runs (round 8, D-044). |
 | 14 | How we will measure success | answered | Lead time; fewer late requirement defects; accepted output; adoption and satisfaction (round 7). Baselines: Q-036. |
 | 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec (round 3). Input until a real doc exists: the sample design in `docs/sample-design/` (follow-ups, D-031). |
 | 16 | Model routing | open | Starting rule agreed (round 2, D-011). Stays open until Q-005 confirms the CLI and SDK can set the model per step. |
@@ -68,6 +68,9 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-039 | 2026-12-12 | The workflow serves five roles: developers (run it), tech lead (reviews), BA or product owner (answers grilling questions), QA (tests), API designers (contract and mappings). | Pilot team make-up. | Round 6 |
 | D-040 | 2026-12-12 | Non-developers take part through the developer: open grilling questions are exported as a short document (Markdown, or Word on request), and the answers go into the clarifications record. No setup for non-developers in the pilot. | Keeps setup to developers only (D-008). | Round 7 |
 | D-041 | 2026-12-12 | The pilot is judged on four measures: lead time, fewer late requirement defects, accepted output, and adoption and satisfaction. | All four pain points matter (round 7). | Round 7 |
+| D-042 | 2026-12-12 | The audit record is the git history, the clarifications record and the plan file. Every AI-assisted commit carries a trailer line marking it. No separate run log in the pilot. | Traceable without extra tooling. | Round 8 |
+| D-043 | 2026-12-12 | Flux and deployment are out of scope for the pilot; the first slice ends at PRs. | Agents never deploy; keep the slice thin. | Round 8 |
+| D-044 | 2026-12-12 | The UI adds, beyond the CLI: stage advance by click, review pages with comments back to the agent, a grilling Q&A screen with export, a progress view with resume, a usage view (model and AI credits), and live progress while a task runs, never a blank screen. | The user's list. | Round 8 |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -130,7 +133,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
 | Q-036 | Where do the "before" figures come from for lead time and late requirement defects: past ADO work items and PR history, or a team estimate? | User, before the pilot starts | open |
 | Q-032 | CLI 1.0.96 versus the SDK's bundled runtime 1.0.126: pin both to one version? | User | **settled**: accept the gap; test both front ends (D-038). Auto-update on the VDI is still worth turning off, so the gap does not move unnoticed. |
-| Q-033 | Copilot CLI on the user's **personal laptop** refuses every session (403 "not authorized to use this Copilot feature"). Personal-account issue; it matters only if CLI tests are to run on the laptop. Otherwise the Q-021 runtime test waits for a working environment. | User (optional) | open, laptop only |
+| Q-033 | Why does Copilot CLI refuse every session on the personal laptop? | User | **settled**: the laptop has no Copilot licence (round 8). CLI tests cannot run there; the Q-021 runtime test moves to a licensed environment (the VDI, in the first build spike). |
 | Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
 | Q-035 | The user's Spring MVC + Copilot Java SDK app on the personal laptop: which SDK version (`com.microsoft:copilot-sdk` 2.x or the archived `com.github.copilot` API), does it use the bundled runtime or an installed CLI, and how does it authenticate? Useful input for the UI's design; not evidence about the VDI (Q-019 stays). | User (optional) | open |
 | Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | **deferred**: no real export available; slice 1 uses the sample .docx (D-031). Word on the VDI is the fallback converter. |
@@ -138,9 +141,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
 
 ## Grill queue
-**Round 8 (next):** audit and compliance (6); Flux and deployment (9); model policy and Haiku (10); what the UI does beyond the CLI (13).
-
-**Then:** model routing (16): settle a fallback in case the Q-021 runtime test fails; then the full context summary for sign-off.
+**Round 9 (next):** model routing (16): how routing works if the Q-021 runtime test shows the CLI ignores an agent's `model`. Then the full context summary for sign-off.
 
 **Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
 
@@ -217,3 +218,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **Non-developers:** through the developer (recommended option). → D-040.
 - **Pain points:** all four (requirement gaps found late, boilerplate, tests, review and rework). → row 3.
 - **Success measures:** all four (lead time, fewer late requirement defects, accepted output, adoption and satisfaction). → D-041, Q-036.
+
+### Round 8 (2026-12-12)
+- **Audit:** git record + AI trailer (recommended option). → D-042.
+- **Flux:** out of scope for the pilot (recommended option). → D-043, row 9 deferred.
+- **Model policy:** "Haiku is enabled. My current laptop does not have a Copilot licence; that's why you are not seeing Haiku." → row 10, Q-033 settled.
+- **UI features:** review pages, grilling Q&A screen, progress view, usage view, and "when a task is happening, don't keep the developer staring at a blank screen; there should be progress visible on the screen." → D-044.
