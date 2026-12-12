@@ -320,8 +320,10 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 - **Upgrades:** `aisdlc update` installs a newer version from the Maven feed under `%LOCALAPPDATA%\aisdlc\<v>\`, which the user can write to. It switches the command to the new version, registers the plugin again if `plugin install` copied the folder rather than linking it (spike), and pulls the team kit.
 - **Nothing is fetched from github.com.**
 - **UI telemetry:** the UI turns the SDK's telemetry off (`setTelemetryEnabled(false)` and `COPILOT_TELEMETRY_DISABLED=true`).
-- **Runtime licence:** the UI jar carries the SDK's native runtime. Those binaries come from the Copilot CLI releases under the Copilot CLI licence, not MIT.
-  - Legal confirms that internal distribution is fine (Q-037) before the pilot.
+- **Runtime licence:** the UI jar carries `com.microsoft:copilot-sdk-runtime`.
+  - The SDK library is MIT, and the runtime JAR's POM also declares MIT.
+  - Its native files, however, are extracted from the Copilot CLI release package, whose own licence file (the proprietary Copilot CLI licence) the packaging leaves out.
+  - Whoever approves libraries confirms that internal use is fine (Q-037) before the pilot. The lead's reading is low risk.
   - The alternative is to resolve the runtime JAR from the Maven mirror at first start instead of bundling it.
 
 **Versioning.**
@@ -448,7 +450,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 3. **Acceptance scenarios** are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
 4. **The default for contract deviations** is `follow-contract` (DD-11).
 5. **AI trailer wording** (section 4.5).
-6. **Q-037 (legal):** may the Copilot runtime binaries be distributed internally inside the UI jar?
+6. **Q-037 (a library-approval check, not blocking):** the SDK is MIT, but the native files in its runtime JAR come from the Copilot CLI package, which has a proprietary licence. Whoever approves libraries confirms that internal use is fine before the pilot.
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
 
 ## 12. Adversarial review: how each finding was handled
