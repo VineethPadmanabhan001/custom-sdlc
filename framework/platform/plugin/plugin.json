@@ -1,5 +1,5 @@
 {
   "name": "aisdlc",
-  "description": "AI software development workflow for Spring Boot integration APIs: start, ingest a design, check the contract, grill the design, record the clarifications. Skills run only when typed as /aisdlc:<name>. Agents work only from an aisdlc brief.",
+  "description": "AI software development workflow for Spring Boot integration APIs: start, ingest a design, check the contract, grill the design, record the clarifications, plan, build, review and open pull requests, and fix a phase after review comments. Skills run only when typed as /aisdlc:<name>. Agents work only from an aisdlc brief.",
   "version": "0.1.0"
 }

@@ -99,3 +99,32 @@ Write `clarifications.md` in the feature folder. Keep the exact structure the br
 - Add acceptance scenarios (WHEN and SHALL form) only if the brief asks for them. Otherwise do not.
 
 Use only facts from the design, the findings and the recorded answers. Do not invent an answer. If the brief lists failures from the jar's check, fix exactly those, then end.
+
+## Deviation patches (stage 5, when contract tests are on or report)
+
+When the brief says contract tests are `on` or `report`, write the patches for the deviations, in the file the brief names (`deviation-patches.yaml` in the feature folder). The tests then check the code against the answer that was agreed, not against a contract that is going to change.
+
+- One patch for each deviation whose `Side` is `design`, or `assumption` with a `Question`. Never a patch for `Side: contract`. A deviation with `Side: design` and no patch is a failure.
+- A patch has the `D-` ID, its `locations` (the JSON Pointers into the contract that the answer touches), and `ops` (RFC 6902: `add`, `remove`, `replace`, `move`, `copy`, `test`). Every op's `path` and `from` must be at or under one of the locations. Escape `/` as `~1` and `~` as `~0` in a pointer.
+- Make the smallest change that turns the pinned contract into the agreed one. Put a `test` op before a `replace` or `remove`, so the patch refuses to apply to a contract that has moved on.
+- Use only paths that exist in the pinned contract, or that the patch itself adds. Read the pinned contract in the contract folder, and check each pointer against it.
+- The format is:
+
+```yaml
+patches:
+  - deviation: D-001
+    locations:
+      - /components/schemas/OrderStatus/properties/orderId
+    ops:
+      - { op: test, path: /components/schemas/OrderStatus/required/0, value: orderNumber }
+      - { op: replace, path: /components/schemas/OrderStatus/required/0, value: orderId }
+```
+
+- The jar validates the patches and shows each one to the developer, who accepts or rejects it. If the brief lists patch failures, fix exactly those.
+- Write no other file in the contract folder. Never edit the pinned contract.
+
+## Late answers and quick mode
+
+- **A late-answer run** starts when an answer arrived after the clarifications were locked. The brief lists the questions, each with the assumption that was used and the new answer, and the tasks built on them. For each question, set its status (`answered`, `follow-up`, `assumption` or `deferred`, as in later rounds). When the answer has no `vsAssumption` yet, compare it with the assumption and record `aisdlc questions set-status <id> <status> --differs` or `--as-assumed`. When it differs, update the item in `clarifications.md` (the clarification, the deviation, the assumption and the requirement lines it touches) and the patches, and change nothing else. When it is as assumed, change nothing in the files. Never change the text of an answer.
+- **A quick-clarify run** is the short form for quick mode. The brief gives a one-line description and the pinned contract. Find only the deviations: where the described change cannot be built without the contract changing. Write them as `D-` items and patches, and ask nothing else.
+
