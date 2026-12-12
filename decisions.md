@@ -322,3 +322,8 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `docs web` reads from a platform-owned allow list, logged, with no search.
   - The starter list is for the user to confirm. Spike item 16 checks network reach.
 - **The user asked what an enterprise integration team building Spring Boot APIs would need.** The lead proposed a documentation catalogue in groups (design.md Appendix A): `core` on for everyone, plus optional groups (`azure`, `aws`, `messaging`, `data`) that teams switch on. Teams choose groups but cannot add sites. Awaiting the user's confirmation.
+- **The user confirmed the catalogue:** "Let's keep both, also Kafka and RabbitMQ and IBM MQ."
+  - The `azure` and `aws` groups are both kept.
+  - `messaging` is Kafka (`kafka.apache.org`), RabbitMQ (`www.rabbitmq.com`) and IBM MQ (`www.ibm.com/docs/`). Confluent, ActiveMQ and Camel are removed; they can be added later as a platform change.
+  - `core` and `data` stand as proposed.
+  - Still open: whether the security or network team approves the catalogue once. → design.md Appendix A, D-047.

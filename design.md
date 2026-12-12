@@ -441,7 +441,7 @@ Layers 1, 2, 4 and 5 hold even if hooks do not fire inside subagents.
   - The list is `network.docsHosts` in `platform.yaml`. It is set at the platform level only, because egress is a fixed limit (D-036).
   - Only GET requests are made. The HTML is turned into text and capped in size.
   - Every fetch is logged in the local state and counted in the report. Anything not on the list is refused.
-- **The list is a catalogue in groups** (Appendix A, proposed for the user to confirm).
+- **The list is a catalogue in groups** (Appendix A, confirmed by the user on 2026-12-12).
   - Each entry is a host, optionally with a path prefix, for example `www.ibm.com/docs/`.
   - The `core` group is on for everyone. A team switches on the other groups it needs in `team.yaml` (`network.docsGroups`).
   - Teams choose groups but cannot add sites. A new site is a platform change, so egress stays a fixed limit (D-036).
@@ -635,12 +635,12 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 5. **AI trailer wording** (section 4.5).
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
-8. **The documentation catalogue** (DD-21, Appendix A): confirm the groups and which are core. Does the security or network team approve it once, as a whole?
+8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ and IBM MQ. Still open: does the security or network team approve the catalogue once, as a whole?
 
 
-## Appendix A. Documentation catalogue for agents (proposed, DD-21)
+## Appendix A. Documentation catalogue for agents (DD-21)
 
-The catalogue is for an integration team that builds Spring Boot APIs. The entries are official documentation sites only. `core` is on for everyone; a team switches on the other groups it needs.
+The catalogue is for an integration team that builds Spring Boot APIs. The entries are official documentation sites only. The user confirmed it on 2026-12-12: both cloud groups are kept, and the messaging group covers Kafka, RabbitMQ and IBM MQ. The `core` and `data` groups stand as proposed. `core` is on for everyone; a team switches on the other groups it needs.
 
 | Group | Sites (host or host/path) | What it covers |
 |---|---|---|
@@ -657,7 +657,7 @@ The catalogue is for an integration team that builds Spring Boot APIs. The entri
 | `core` | `maven.apache.org`, `www.jacoco.org`, `docs.sonarsource.com`, `rules.sonarsource.com` | Build, coverage, and the Sonar rules the pipeline enforces (D-026) |
 | `azure` | `learn.microsoft.com` | Azure services and the Azure SDK for Java, Service Bus, Entra ID, SQL Server |
 | `aws` | `docs.aws.amazon.com` | AWS services and the AWS SDK for Java (SQS, SNS, and others) |
-| `messaging` | `kafka.apache.org`, `docs.confluent.io`, `www.rabbitmq.com`, `activemq.apache.org`, `www.ibm.com/docs/` (IBM MQ), `camel.apache.org` | Kafka, Confluent, RabbitMQ, ActiveMQ, IBM MQ, Apache Camel |
+| `messaging` | `kafka.apache.org`, `www.rabbitmq.com`, `www.ibm.com/docs/` (IBM MQ) | Kafka, RabbitMQ, IBM MQ. Spring's own Kafka and AMQP documentation is in `core` |
 | `data` | `redis.io`, `www.postgresql.org/docs/`, `dev.mysql.com/doc/`, `www.mongodb.com/docs/`, `documentation.red-gate.com/flyway/`, `docs.liquibase.com` | Redis, PostgreSQL, MySQL, MongoDB, Flyway, Liquibase |
 
 **Left out on purpose:**
@@ -669,6 +669,7 @@ The catalogue is for an integration team that builds Spring Boot APIs. The entri
 | `javadoc.io` | Duplicates `docs api` | `docs api` from the Maven mirror |
 | Search engines | A search sends the agent's words outside (DD-21) | Known documentation pages only |
 | Testcontainers documentation | Testcontainers is not used (D-026) | — |
+| Confluent, ActiveMQ, Apache Camel | Not in the team's messaging set (the user, 2026-12-12) | Added as a platform change if a team needs them |
 
 ## 12. Adversarial review: how each finding was handled
 
