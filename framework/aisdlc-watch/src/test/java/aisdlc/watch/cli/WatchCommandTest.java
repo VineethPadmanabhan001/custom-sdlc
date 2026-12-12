@@ -315,4 +315,82 @@ class WatchCommandTest {
         assertThat(objs.get(1).get("summary").asText()).isEqualTo("a.md");
         assertThat(objs.get(2).get("ok").asBoolean()).isFalse();
     }
+
+    // ---- build lines (D-060) ----
+
+    private static final String BUILD_LOG = "[INFO] Downloading from central: https://mirror.invalid/a.pom\n"
+            + "[INFO] --- compiler:3.14.0:compile (default-compile) @ svc ---\n"
+            + "[WARNING] something harmless\n"
+            + "[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0\n";
+
+    private Path buildPointer(String id, String kind) throws Exception {
+        Path logs = repo.resolve(".aisdlc/local/logs");
+        Files.createDirectories(logs.resolve("order-status"));
+        Path log = logs.resolve("order-status/" + id + ".log");
+        if (!Files.exists(log)) {
+            Files.writeString(log, "");
+        }
+        Files.writeString(logs.resolve("current.json"), Json.compact(map("id", id, "kind", kind, "feature", "order-status",
+                "file", ".aisdlc/local/logs/order-status/" + id + ".log", "startedAt", Events.ts(0), "pid", 4242)));
+        return log;
+    }
+
+    @Test
+    void followPrintsBuildLinesFromAGrowingLogAndTheirEnd() throws Exception {
+        session("s1", new Events().start(0, "s1").user(1, "first"), true, 1);
+        script.add(() -> append(buildPointer("PC-0001", "precheck"), BUILD_LOG));
+        script.add(() -> append(repo.resolve(".aisdlc/local/logs/order-status/PC-0001.log"), "[ERROR] par"));
+        script.add(() -> append(repo.resolve(".aisdlc/local/logs/order-status/PC-0001.log"), "tial line\n[INFO] BUILD FAILURE\n"));
+        script.add(() -> Files.delete(repo.resolve(".aisdlc/local/logs/current.json")));
+        assertThat(run()).as(err).isZero();
+        assertThat(lines()).containsExactly(
+                "-- source: session log; session s1 (live) in " + repo,
+                "10:00:01  main           you: first",
+                "10:10:00  build          precheck PC-0001 started (order-status)",
+                "10:10:00  build          [INFO] --- compiler:3.14.0:compile (default-compile) @ svc ---",
+                "10:10:00  build          [ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0",
+                "10:10:00  build          [ERROR] partial line",
+                "10:10:00  build          [INFO] BUILD FAILURE",
+                "10:10:00  build          precheck PC-0001 finished");
+    }
+
+    @Test
+    void verboseShowsEveryBuildLine() throws Exception {
+        session("s1", new Events().start(0, "s1"), true, 1);
+        script.add(() -> append(buildPointer("T-0001", "test"), BUILD_LOG));
+        assertThat(run("--verbose", "--last", "50")).isZero();
+        assertThat(lines()).contains(
+                "10:10:00  build          test T-0001 started (order-status)",
+                "10:10:00  build          [INFO] Downloading from central: https://mirror.invalid/a.pom",
+                "10:10:00  build          [WARNING] something harmless");
+    }
+
+    @Test
+    void onceShowsTheLastLinesOfTheBuildThatIsRunning() throws Exception {
+        session("s1", new Events().start(0, "s1").user(1, "first"), false, 1);
+        append(buildPointer("PC-0002", "precheck"), BUILD_LOG);
+        assertThat(run("--once")).as(err).isZero();
+        assertThat(lines()).endsWith(
+                "10:10:00  build          [INFO] --- compiler:3.14.0:compile (default-compile) @ svc ---",
+                "10:10:00  build          [ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0");
+        assertThat(run("--once", "--last", "1")).isZero();
+        assertThat(lines().stream().filter(l -> l.contains("  build  ")).toList()).hasSize(1);
+        assertThat(run("--once", "--agent", "build")).isZero();
+        assertThat(lines().subList(1, lines().size())).allMatch(l -> l.contains("  build  "));
+        assertThat(run("--once", "--agent", "main")).isZero();
+        assertThat(out).doesNotContain("  build  ");
+        assertThat(run("--once", "--json")).isZero();
+        JsonNode last = Json.parse(lines().get(lines().size() - 1));
+        assertThat(last.get("agent").asText()).isEqualTo("build");
+        assertThat(last.get("kind").asText()).isEqualTo("build.line");
+        assertThat(last.get("summary").asText()).startsWith("[ERROR] Tests run: 3");
+    }
+
+    @Test
+    void buildLinesAlsoFollowWhileNoSessionIsLive() throws Exception {
+        script.add(() -> append(buildPointer("PC-0003", "precheck"), "[INFO] BUILD SUCCESS\n"));
+        assertThat(run()).isZero();
+        assertThat(lines()).contains("-- no live Copilot session for " + repo + " yet; waiting (Ctrl+C to stop)",
+                "10:10:00  build          [INFO] BUILD SUCCESS");
+    }
 }

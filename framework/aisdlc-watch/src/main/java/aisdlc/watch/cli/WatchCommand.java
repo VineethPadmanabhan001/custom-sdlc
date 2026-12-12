@@ -7,6 +7,7 @@ import aisdlc.core.Git;
 import aisdlc.core.Json;
 import aisdlc.watch.ActivityModel;
 import aisdlc.watch.Agent;
+import aisdlc.watch.BuildLogFeed;
 import aisdlc.watch.HookFeed;
 import aisdlc.watch.Item;
 import aisdlc.watch.SessionFinder;
@@ -111,6 +112,8 @@ public class WatchCommand implements Callable<Integer> {
     private final ZoneId zone;
     private TextRenderer renderer;
     private ObjectWriter jsonWriter;
+    /** The lines of the build that precheck or test runs, from logs/current.json (D-060). */
+    private BuildLogFeed builds;
 
     public WatchCommand() {
         this(System::getenv, Sleeper.system(), Clock.system(), ZoneId.systemDefault());
@@ -139,6 +142,7 @@ public class WatchCommand implements Callable<Integer> {
                 SessionFinder.copilotHome(copilotHome, cfg.getString("watch.copilotHome"), env), root);
         renderer = new TextRenderer(zone, verbose);
         jsonWriter = Json.mapper().writer().with(JsonWriteFeature.ESCAPE_NON_ASCII.mappedFeature());
+        builds = new BuildLogFeed(root, verbose, last, clock);
         try {
             if (list || once) {
                 return list ? listOnce(root, finder, src) : printOnce(root, finder, src);
@@ -159,12 +163,14 @@ public class WatchCommand implements Callable<Integer> {
             List<Item> items = model.acceptAll(SessionLog.readAll(s.get().events()));
             sourceLine(s.get());
             printLast(items);
+            printAll(builds.snapshot(last));
             return 0;
         }
         HookFeed feed = fallbackFeed(root, finder, src);
         List<Item> items = feed.poll();
         status("source: hook feed (" + feed.dir() + ")");
         printLast(items);
+        printAll(builds.snapshot(last));
         return 0;
     }
 
@@ -255,8 +261,14 @@ public class WatchCommand implements Callable<Integer> {
             } else {
                 printAll(items);
             }
-            sleeper.sleep(pollMillis);
+            pause(pollMillis);
         }
+    }
+
+    /** Prints the build lines that arrived, then waits (D-060: a precheck or test shows its lines as they come). */
+    private void pause(long millis) throws InterruptedException {
+        printAll(builds.poll());
+        sleeper.sleep(millis);
     }
 
     /** The session being followed. */
@@ -292,7 +304,7 @@ public class WatchCommand implements Callable<Integer> {
                                 : "no live Copilot session for " + root + " yet; waiting (Ctrl+C to stop)");
                         saidWaiting = true;
                     }
-                    sleeper.sleep(pollMillis * pollsPerScan);
+                    pause(pollMillis * pollsPerScan);
                     continue;
                 }
                 saidWaiting = false;
@@ -331,10 +343,10 @@ public class WatchCommand implements Callable<Integer> {
                 cur = null;
                 status("waiting for the next live session in " + root + " (Ctrl+C to stop)");
                 saidWaiting = true;
-                sleeper.sleep(pollMillis * pollsPerScan);
+                pause(pollMillis * pollsPerScan);
                 continue;
             }
-            sleeper.sleep(pollMillis);
+            pause(pollMillis);
         }
     }
 

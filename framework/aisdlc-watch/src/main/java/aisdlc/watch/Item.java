@@ -32,7 +32,9 @@ public record Item(Instant time, Agent agent, Kind kind, String tool, String sum
         PERMISSION_DONE("permission.completed"),
         SESSION_ERROR("session.error"),
         SESSION_ABORTED("session.aborted"),
-        SESSION_ENDED("session.ended");
+        SESSION_ENDED("session.ended"),
+        /** A line of a precheck or test build (D-060); {@code summary} is the line. */
+        BUILD("build.line");
 
         private final String word;
 

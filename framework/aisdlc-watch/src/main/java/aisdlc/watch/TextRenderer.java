@@ -62,6 +62,7 @@ public final class TextRenderer {
             case SESSION_ERROR -> "!! error: " + item.detail();
             case SESSION_ABORTED -> "-- aborted" + (blank(item.detail()) ? "" : ": " + item.detail());
             case SESSION_ENDED -> "-- session ended";
+            case BUILD -> item.summary();
         };
     }
 
