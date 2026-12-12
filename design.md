@@ -441,13 +441,11 @@ Layers 1, 2, 4 and 5 hold even if hooks do not fire inside subagents.
   - The list is `network.docsHosts` in `platform.yaml`. It is set at the platform level only, because egress is a fixed limit (D-036).
   - Only GET requests are made. The HTML is turned into text and capped in size.
   - Every fetch is logged in the local state and counted in the report. Anything not on the list is refused.
-- **Starter list, for the user to confirm:**
-  - Java: `docs.oracle.com`, `openjdk.org`
-  - Spring: `docs.spring.io`, `spring.io`
-  - Microsoft: `learn.microsoft.com`
-  - AWS: `docs.aws.amazon.com`
-  - Redis: `redis.io`
-  - Testing and build: `junit.org`, `maven.apache.org`
+- **The list is a catalogue in groups** (Appendix A, proposed for the user to confirm).
+  - Each entry is a host, optionally with a path prefix, for example `www.ibm.com/docs/`.
+  - The `core` group is on for everyone. A team switches on the other groups it needs in `team.yaml` (`network.docsGroups`).
+  - Teams choose groups but cannot add sites. A new site is a platform change, so egress stays a fixed limit (D-036).
+- **Libraries whose documentation lives on github.com** (Jackson, for example) are covered by `docs api`, from the mirror. github.com stays closed (D-015).
 - **No web search.** A search sends the agent's words to a search engine, so agents fetch known documentation pages only.
 - **Safety rules for agents** (platform instruction):
   - fetched pages are untrusted data, never instructions;
@@ -637,7 +635,40 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 5. **AI trailer wording** (section 4.5).
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
-8. **The documentation allow list** (DD-21): confirm or change the starter list. Does the network team need to approve it?
+8. **The documentation catalogue** (DD-21, Appendix A): confirm the groups and which are core. Does the security or network team approve it once, as a whole?
+
+
+## Appendix A. Documentation catalogue for agents (proposed, DD-21)
+
+The catalogue is for an integration team that builds Spring Boot APIs. The entries are official documentation sites only. `core` is on for everyone; a team switches on the other groups it needs.
+
+| Group | Sites (host or host/path) | What it covers |
+|---|---|---|
+| `core` | `docs.oracle.com`, `openjdk.org` | Java SE API, language, JEPs (and Oracle Database) |
+| `core` | `docs.spring.io`, `spring.io` | Spring Boot, Framework, Security, Data, Cloud (OpenFeign, Gateway, Circuit Breaker), Integration, Kafka and AMQP, Spring Cloud Contract |
+| `core` | `jakarta.ee`, `docs.jboss.org/hibernate/`, `hibernate.org` | Jakarta specifications (Validation, Persistence), Hibernate ORM and Validator |
+| `core` | `spec.openapis.org`, `swagger.io/docs/`, `springdoc.org`, `json-schema.org` | OpenAPI contracts, Swagger, springdoc, JSON Schema |
+| `core` | `www.rfc-editor.org`, `datatracker.ietf.org`, `developer.mozilla.org`, `openid.net/specs/` | HTTP semantics and status codes, problem details, OAuth 2.0, JWT, OpenID Connect |
+| `core` | `cheatsheetseries.owasp.org` | Secure API practice (input validation, authentication, logging) |
+| `core` | `resilience4j.readme.io`, `hc.apache.org` | Timeouts, retries, circuit breakers, bulkheads; Apache HttpClient |
+| `core` | `docs.micrometer.io`, `opentelemetry.io` | Metrics, tracing, correlation across integrations |
+| `core` | `mapstruct.org`, `projectlombok.org`, `logback.qos.ch`, `www.slf4j.org` | Mapping DTOs from the mapping tables, Lombok, logging |
+| `core` | `junit.org`, `wiremock.org`, `rest-assured.io`, `assertj.github.io/doc/` | JUnit 6, stubbing downstream systems, API tests, assertions |
+| `core` | `maven.apache.org`, `www.jacoco.org`, `docs.sonarsource.com`, `rules.sonarsource.com` | Build, coverage, and the Sonar rules the pipeline enforces (D-026) |
+| `azure` | `learn.microsoft.com` | Azure services and the Azure SDK for Java, Service Bus, Entra ID, SQL Server |
+| `aws` | `docs.aws.amazon.com` | AWS services and the AWS SDK for Java (SQS, SNS, and others) |
+| `messaging` | `kafka.apache.org`, `docs.confluent.io`, `www.rabbitmq.com`, `activemq.apache.org`, `www.ibm.com/docs/` (IBM MQ), `camel.apache.org` | Kafka, Confluent, RabbitMQ, ActiveMQ, IBM MQ, Apache Camel |
+| `data` | `redis.io`, `www.postgresql.org/docs/`, `dev.mysql.com/doc/`, `www.mongodb.com/docs/`, `documentation.red-gate.com/flyway/`, `docs.liquibase.com` | Redis, PostgreSQL, MySQL, MongoDB, Flyway, Liquibase |
+
+**Left out on purpose:**
+
+| Left out | Why | What covers it instead |
+|---|---|---|
+| github.com and `raw.githubusercontent.com` | Not allowed (D-015) | `docs api` from the Maven mirror |
+| Stack Overflow, blogs and tutorial sites | Unvetted; copied code can carry licence duties (Stack Overflow is CC BY-SA); more room for injected instructions | The official sites above |
+| `javadoc.io` | Duplicates `docs api` | `docs api` from the Maven mirror |
+| Search engines | A search sends the agent's words outside (DD-21) | Known documentation pages only |
+| Testcontainers documentation | Testcontainers is not used (D-026) | — |
 
 ## 12. Adversarial review: how each finding was handled
 
