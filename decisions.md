@@ -430,3 +430,10 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **DD-1 to DD-24** are copied to the new "Design decisions" section above, with their IDs unchanged.
 - **Still open, not blocking the spike:** Q-018, Q-019 and Q-021 (settled by the spike), Q-024, Q-029, Q-031, Q-035, Q-036, and Q-037 (library approval for the SDK and engine, before the pilot).
 - **Next:** Phase 5 begins with the spike (section 9's 17 checks) on a licensed VDI.
+
+### Spike kit (2026-12-12)
+- **The kit:** `spike/` holds a runbook (`README.md`), a results sheet filled in by hand (`results.md`) and one folder per group of checks. It is plain text and has not been run.
+- **The user:** "Let's not spook the security team." No request in the spike goes to a site outside the allowed destinations.
+  - Check 16a (does the proxy block other sites?) becomes a question for the network team. The design does not depend on the answer: the proxy is an extra layer only (DD-15).
+  - The user suggested `localhost:5456`. A local request bypasses the proxy, so it cannot answer 16a. It is used instead in check 14 (new 14c): a subagent's network command to `http://localhost:5456/`, which the guard should refuse, and which never leaves the VDI if the guard fails.
+  - `design.md` section 9, items 14 and 16, updated.
