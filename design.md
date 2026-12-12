@@ -565,7 +565,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
   - `aisdlc start` installs them in the repo's local settings, which are not committed. `aisdlc report` removes them when the repo has no open feature left.
   - Between steps, normal Copilot works as usual; only the human-only `aisdlc` commands still ask for approval (section 4.4).
   - Any permission rules the agents need (spike item 15) also go into the repo's local settings, never user-wide.
-- **The hard limits bind the workflow's agents.** A developer's own use of normal Copilot stays under the enterprise's Copilot policies and branch policies, which the framework does not change.
+- **The hard limits bind the workflow's agents.** A developer's own use of normal Copilot stays under the enterprise's Copilot policies and branch policies, which the framework does not change. (Confirmed by the user, 2026-12-12; recorded as D-048.)
 **Versioning.**
 - Semantic versions.
 - A `compatibility.yaml` records the CLI and SDK versions each release was tested with. `doctor` warns when the VDI differs.
