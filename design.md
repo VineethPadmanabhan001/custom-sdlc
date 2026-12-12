@@ -82,7 +82,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 
 **DD-4. The jar records results; agents cannot claim success.**
 - `aisdlc precheck` runs the build, unit tests and contract tests itself, and records the result with a hash of the working tree. Agents do not report build results.
-- `aisdlc task done` refuses unless the last `precheck` on the current tree was green. Expected failures from a declared deviation do not count (DD-11).
+- `aisdlc task done` refuses unless the last `precheck` on the current tree was green. Contract tests disabled for a declared deviation are skipped, not failed (DD-11).
 - A red `precheck` counts as a failed attempt on the current task.
   - After the second failure, the jar answers `escalate: aisdlc:builder-opus`, or the team's `agents.build-escalation`.
   - After two more failures on the Opus agent, the task stops with `needs-developer`.
@@ -166,9 +166,10 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - `follow-design` applies while a contract change, raised by the deviation's owner, is pending (D-024).
 - **Enforcement:** `aisdlc check plan` reports any deviation whose decision the plan does not reflect.
 - **Under `follow-design`:**
-  - The builder tags the affected contract tests with the deviation ID (JUnit 6 `@Tag("DEV-01")`).
-  - `precheck` reports failures in those tests as expected, and does not count them as failed attempts.
-  - `pr open` lists them in the PR description.
+  - The builder disables the affected contract tests, giving the deviation ID as the reason (JUnit 6 `@Disabled("DEV-01: pending contract change")`). They are then skipped everywhere, the enterprise pipeline included, so the PR is not red.
+  - `precheck` refuses any disabled test that does not name a declared deviation, so nothing is switched off silently.
+  - `pr open` lists the disabled tests in the PR description.
+  - When a newer contract is pinned, `aisdlc contract pin` lists the disabled tests to switch back on.
 - **Without this rule,** an accepted deviation (sample C1–C5) would keep the contract tests red for good. That would trigger escalation for nothing.
 
 **DD-12. Re-ingest after the design changes.**
@@ -288,6 +289,8 @@ AI-Assisted: GitHub Copilot (claude-sonnet-5.5); aisdlc 0.1.0; agent aisdlc:buil
 | Hooks | Plugin hooks | Optional team hooks | `.github/hooks` | All run (the CLI runs every matching hook) |
 | **Fixed in tooling, not overridable** | DD-15 below | — | — | Not configuration (D-036) |
 
+Machine settings (`ui.runtime.source`, `ui.runtime.mode`) are read from the platform level only. They describe what is installed on the VDI, not how a team works.
+
 **DD-15. The hard limits, in layers.** "Never merge or deploy" and "egress" do not rest on any single control.
 1. The jar has no merge, approve, complete or deploy command. The ADO adapter interface has no such method, and a unit test checks the interface.
 2. Only the jar's ADO adapter holds the PAT. It reads it from Windows Credential Manager itself (D-028), never through an environment variable or a file an agent's shell could read.
@@ -303,7 +306,7 @@ AI-Assisted: GitHub Copilot (claude-sonnet-5.5); aisdlc 0.1.0; agent aisdlc:buil
 **DD-16. Packaging.** One Maven multi-module build in ADO Pipelines produces three artefacts with **one version number**:
 1. `aisdlc-platform-<v>.zip`: the plugin folder (skills, agents, instructions, hooks, templates, `platform.yaml`).
 2. `aisdlc-<v>.jar`: the tool.
-3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK and its `win32-x64` runtime.
+3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK library. The SDK's engine is not bundled (see "Copilot engine" below).
 
 They are published to the internal Maven feed, which the VDI can reach (D-015).
 
@@ -320,10 +323,13 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 - **Upgrades:** `aisdlc update` installs a newer version from the Maven feed under `%LOCALAPPDATA%\aisdlc\<v>\`, which the user can write to. It switches the command to the new version, registers the plugin again if `plugin install` copied the folder rather than linking it (spike), and pulls the team kit.
 - **Nothing is fetched from github.com.**
 - **UI telemetry:** the UI turns the SDK's telemetry off (`setTelemetryEnabled(false)` and `COPILOT_TELEMETRY_DISABLED=true`).
-- **Runtime licence:** the UI jar carries `com.microsoft:copilot-sdk-runtime`.
-  - The SDK library is MIT, and the runtime JAR's POM also declares MIT.
-  - Its native files, however, are extracted from the Copilot CLI release package, whose own licence file (the proprietary Copilot CLI licence) the packaging leaves out.
-  - Whoever approves libraries confirms that internal use is fine (Q-037) before the pilot. The lead's reading is low risk.
+- **Copilot engine (option B, the user's choice, 2026-12-12).** The SDK needs its own engine, `com.microsoft:copilot-sdk-runtime` (win32-x64); it cannot use the installed CLI (context.md). We never repackage it. The setting `ui.runtime.source` chooses where it comes from:
+  - **`mirror` (default):** setup and `aisdlc update` fetch the engine JAR, unchanged, from the internal Maven mirror into `%LOCALAPPDATA%\aisdlc\runtime\<v>\`. They fetch exactly the version that matches the SDK inside the UI. The UI adds the JAR to its classpath at start, and the SDK unpacks it as usual.
+  - **`installed`:** the image team unpacks the engine into a protected folder, and setup sets `COPILOT_CLI_PATH` to it.
+    - Use this if application control blocks the files the SDK unpacks in the user profile (Q-019).
+    - The image team then updates the engine with each UI release.
+  - **Checks:** `doctor` checks that the engine's version matches the SDK's.
+  - **Licence:** the SDK library is MIT. The engine's native files come from the Copilot CLI package, which has a proprietary licence. Because we fetch Microsoft's artefact unchanged instead of repackaging it, the only question left is whether the engine may be used at all, and that is part of approving the Copilot SDK (Q-037).
   - The alternative is to resolve the runtime JAR from the Maven mirror at first start instead of bundling it.
 
 **Versioning.**
@@ -389,7 +395,9 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
   - An interrupted run resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires.
   - The local state records where the run stopped.
 - **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the `aisdlc` command. It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
-- **Runtime:** in-process by default. If the spike shows crashes, or application control only allows the executable, the UI uses the spawned mode (`forSpawnedStdio()`), which also isolates crashes.
+- **Runtime:** the engine comes from the source set in `ui.runtime.source` (DD-16).
+  - It runs in-process by default (`ui.runtime.mode: in-process`).
+  - If the spike shows crashes, or application control only allows the executable, `ui.runtime.mode: spawned` runs it as a child process (`forSpawnedStdio()`), which also isolates crashes.
 - **Sign-in:** according to the SDK docs, the engine reuses the sign-in the CLI stored with `copilot login` (`docs/setup/bundled-cli.md:215-217`), so developers sign in once for both front ends. The spike confirms this on the VDI. Q-035 has the user's laptop app as a reference.
 - **The installed CLI is not reused as the engine.** The SDK talks only to its own engine, at a matching protocol version. Only the older, archived Java SDK drove the installed CLI, and building on an archived library is rejected.
 
@@ -399,7 +407,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 |---|---|---|---|
 | **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
 | **Slice 1a: understand the design** | 2–5 | **Jar core:** state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub, restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests or listed expected deviations, after installing through `setup` on a clean profile |
+| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** precheck recording, escalation, review record, commit and trailer, PR stub, restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
 | **Slice 1c: the UI** | 10–14 | **First:** timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
 | **Pilot** | after week 14 | 1–2 real features with the pilot team | Measures recorded against the baselines (D-041, Q-036) |
 | **After the pilot** | — | Real ADO integration (the user's tool), gates and the write guard, Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
@@ -410,7 +418,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 
 | # | Check | Why it matters | If it fails |
 |---|---|---|---|
-| 1 | Does the Copilot Java SDK start on the VDI?<br>• Is the native runtime in `~/.copilot/runtime-cache` allowed by application control (Q-019)?<br>• How does the SDK sign in?<br>• Does it work through the corporate proxy and custom CA (Q-018)? | The UI depends on it | The image installs the runtime and `COPILOT_CLI_PATH` points to it; use spawned mode; settle the sign-in |
+| 1 | Does the Copilot Java SDK start on the VDI?<br>• With the engine JAR fetched from the Maven mirror: does the mirror serve it, and does application control allow the files unpacked in `~/.copilot/runtime-cache` (Q-019)?<br>• With an unpacked engine folder and `COPILOT_CLI_PATH` (the `installed` option)?<br>• Does it reuse the CLI's sign-in?<br>• Does it work through the corporate proxy and custom CA (Q-018)? | The UI depends on it | `ui.runtime.source: installed`; spawned mode; settle the sign-in |
 | 2 | Do CLI 1.0.96 and the SDK's `listModels` accept `claude-opus-5.5`, `claude-sonnet-5.5` and `claude-haiku-5.5`? (These IDs come from the 1.0.125 help.) | Every agent file names a model | Use the IDs 1.0.96 lists |
 | 3 | Does the CLI honour a plugin agent's `model`?<br>• (a) when a skill hands work to it as a subagent, and with what wording;<br>• (b) when the agent is selected with `--agent`.<br>Extend `evals/cli-model-probe/` to cover both | Model per stage and automatic escalation in the CLI (DD-3, DD-4) | `/model` fallback: the skill asks the developer to switch before the stage and back after (D-045) |
 | 4 | Does `include-custom-instructions` (exact spelling) give a subagent all three levels? Test: the subagent echoes a marker line from each level, in CLI 1.0.96 and in the SDK | Builder and reviewer follow the standards | The skill passes the instruction file paths in its hand-off, and the agent reads them |
@@ -436,12 +444,12 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-8 | Exit checks warn by default and record overrides; teams can make a check blocking |
 | DD-9 | `plan.md` is committed; changing machine state is local and git-ignored, written by one writer at a time with a lock; `report.md` carries the audit data |
 | DD-10 | Stacked branches `<prefix>/<feature>/plan` and `/pN`; restack and retarget commands |
-| DD-11 | Each contract deviation carries a build decision (`follow-contract` by default); expected failures are listed, not counted |
+| DD-11 | Each contract deviation carries a build decision (`follow-contract` by default). Under `follow-design`, the affected contract tests are disabled with the deviation ID (skipped in the pipeline too) and listed in the PR; any other disabled test is refused |
 | DD-12 | Stable chunk IDs and hashes; re-ingest marks changed items stale |
 | DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
 | DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
 | DD-15 | The hard limits rest on six layers: no command, the adapter holds the PAT, guards, no agent push, branch policy, network |
-| DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off |
+| DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off; the Copilot engine fetched unchanged from the Maven mirror (or installed by the image), never bundled |
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
 
 ## 11. What needs your decision
@@ -451,7 +459,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 3. **Acceptance scenarios** are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
 4. **The default for contract deviations** is `follow-contract` (DD-11).
 5. **AI trailer wording** (section 4.5).
-6. **Q-037 (a library-approval check, not blocking):** the SDK is MIT, but the native files in its runtime JAR come from the Copilot CLI package, which has a proprietary licence. Whoever approves libraries confirms that internal use is fine before the pilot.
+6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
 
 ## 12. Adversarial review: how each finding was handled

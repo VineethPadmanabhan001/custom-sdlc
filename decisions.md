@@ -134,7 +134,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-030 | Where do the platform, team and domain instructions live today? | User | **settled**: not needed; the framework defines its own three levels (D-034). |
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
 | Q-036 | Where do the "before" figures come from for lead time and late requirement defects: past ADO work items and PR history, or a team estimate? | User, before the pilot starts | open |
-| Q-037 | Is `com.microsoft:copilot-sdk-runtime` fine to use and distribute internally under MIT? **Facts:**<br>• The SDK library is MIT (`refs/copilot-sdk/LICENSE`; `java/pom.xml:17-22`). The runtime JAR's POM inherits that MIT declaration from the parent POM (`java/copilot-native/pom.xml:8-13`).<br>• The runtime JAR's native files (`runtime.node`, `copilot-runtime.exe`) are extracted from the Copilot CLI release package (`java/copilot-native/pom.xml:38-41`; `scripts/fetch-native.mjs:60`). That package carries its own `LICENSE.md`, the proprietary GitHub Copilot CLI License. The packaging leaves this file out (`fetch-native.mjs:35`).<br>So the metadata says MIT, but the binaries come from a product under a proprietary licence. **Lead's reading:** low risk, since Microsoft publishes it on Maven Central for use with the SDK, and it works only with a Copilot seat. | Whoever approves libraries (licence scanner on the mirror, or legal), before the pilot | open, not blocking (design.md DD-16) |
+| Q-037 | May the Copilot SDK and its engine (`com.microsoft:copilot-sdk-runtime`) be used? **Engine delivery is settled:** the user chose option B (2026-12-12). The engine is fetched unchanged from the internal Maven mirror and never repackaged into our jar, or the image installs it (design.md DD-16). **Licence facts:**<br>• The SDK library is MIT, and the engine JAR's POM declares MIT.<br>• The engine's native files come from the Copilot CLI package (proprietary licence); its `LICENSE.md` is left out by the packaging (`java/copilot-native/scripts/fetch-native.mjs:35`).<br>**Lead's reading:** low risk. | Whoever approves libraries, as part of approving the SDK, before the pilot | **narrowed**; not blocking |
 | Q-032 | CLI 1.0.96 versus the SDK's bundled runtime 1.0.126: pin both to one version? | User | **settled**: accept the gap; test both front ends (D-038). Auto-update on the VDI is still worth turning off, so the gap does not move unnoticed. |
 | Q-033 | Why does Copilot CLI refuse every session on the personal laptop? | User | **settled**: the laptop has no Copilot licence (round 8). CLI tests cannot run there; the Q-021 runtime test moves to a licensed environment (the VDI, in the first build spike). |
 | Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
@@ -265,3 +265,19 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - **Spike:** widened to 11 checks.
 - **Proposed amendment to D-025, for the user:** agents reach ADO only through the jar's adapter.
 - **New question:** Q-037 (the runtime licence).
+
+### Phase 4 discussion (2026-12-12)
+- **Items 5 and 6 explained:** the user asked what the AI trailer (item 5) and the engine licence (item 6) mean.
+- **Licence:** the user asked whether the Copilot SDK for Java is MIT.
+  - The library is MIT, and so is the engine JAR's POM.
+  - The engine's files, however, come from the proprietary Copilot CLI package.
+- **A risk-based choice:** the user asked how hard it would be to support either delivery of the engine, depending on a risk assessment. The answer: easy, because the SDK already supports it.
+  - **A:** bundled.
+  - **B:** fetched from the mirror.
+  - **C:** installed by the image.
+- **The installed CLI:** the user asked whether their separately installed CLI removes the need for the engine. It does not:
+  - the SDK talks only to its own engine, at a matching protocol version;
+  - only the archived Java SDK drove the installed CLI;
+  - the engine does reuse the CLI's sign-in.
+- **The user: "Let's go with B."** The engine is fetched unchanged from the Maven mirror (`ui.runtime.source: mirror`), with C (`installed`) kept as the alternative. → design.md DD-16, Q-037 narrowed.
+- **DD-11 corrected by the lead:** under `follow-design`, affected contract tests are disabled with the deviation ID, not tagged. Tags would leave the enterprise pipeline red.
