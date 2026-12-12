@@ -735,6 +735,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
     - The rules also apply to normal Copilot in that repo, which then prompts less for those commands.
     - Nothing is written user-wide.
     - **Laptop checks (D-056):** CLI 1.0.96 does not honour permission rules in a repo's local settings; they are not among the settings a repo can override. So these rules do nothing on 1.0.96, and how the agents' normal calls avoid prompts is open (Q-039).
+    - **Settled (D-059):** no permission rules are written anywhere. The developer approves each request: in the CLI at its own permission prompt, in the UI on screen (DD-17). Check 15 confirms on the laptop how a subagent's prompt reaches the developer in the CLI; if it does not, its fallback in section 9 applies.
 - **The hard limits bind the workflow's agents.** A developer's own use of normal Copilot stays under the enterprise's Copilot policies and branch policies, which the framework does not change. (Confirmed by the user, 2026-12-12; recorded as D-048.)
 
 **Versioning.**
@@ -822,7 +823,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
   - for an `ask` answer, it uses the Q&A screen;
   - for a `human`, `stop` or `done` answer, it uses the timeline.
 - **Resuming:** an interrupted SDK session resumes through the SDK's session resume. On a cold resume, the session options (folders, hooks, permission handler) are supplied again, as the SDK requires. The step engine re-issues the open step.
-- **Permissions:** a handler auto-approves the stage agent's allow-list: edits in the repo, the Maven wrapper, `git` reads, and the agents' own `aisdlc` commands (N-4). It denies human-only commands and the hard-limit routes, and asks in the UI for anything else.
+- **Permissions** (D-059): the handler denies human-only commands and the hard-limit routes. Every other tool request from an agent is shown to the developer in the UI to approve: allow once, or allow that command for the rest of the run, so a Maven build does not ask again at every attempt. Nothing is approved automatically.
 - **Runtime:** the engine comes from `ui.runtime.source` (DD-16, D-053).
   - By default it is the installed CLI, which the SDK starts as a child process. That also isolates crashes.
   - With the `mirror` fallback, the engine runs in-process (`ui.runtime.mode: in-process`). If the spike shows crashes, or application control allows only the executable, it runs as a child process instead (`spawned`).
