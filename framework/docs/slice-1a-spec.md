@@ -249,3 +249,13 @@ Read design sections 4.1–4.3, DD-3, DD-5, DD-19, DD-23 and the agents table. S
 ## Evals (WP6; design section 6)
 
 `framework/evals/grill/`: the answer key (from `../../evals/sample-design/seeded-issues.md`, kept out of the agent's workspace), `New-EvalWorkspace.ps1` (a temp repo with the sample design `.docx` and contract only, `aisdlc start`, ingest, pin, check contract, all through the jar), `Invoke-GrillEval.ps1` (runs the CLI in prompt mode: `copilot -p "/aisdlc:grill --batch" --no-auto-update` with a `-CliPath` parameter, inside the eval workspace only), and `aisdlc-evals`: a grader that reads `questions.json` and `findings.json` and scores them against the answer key (each seeded issue has match rules: chunk IDs and key terms), reporting recall, matched issues, unmatched questions (possible false alarms, for a human to judge) and cost from the CLI's JSON output when present. Thresholds are set after the first baseline run.
+
+## Agreements added after WP7 (binding for WP3, WP4, WP5)
+
+- **`clarifications.md` items:** `### C-001` for clarifications and for corrections to the design (one numbering across both sections); `### D-001` deviations; `### A-001` assumptions; `### X-001` deferred. Item keys, as `- Key: value` lines: `Findings`, `Questions`, `Chunks`, `Owner`, `Side`, `Question`, `Stakes` (lists comma-separated). `## Requirements` is a bullet list: `- FR-01: text. Changed by: C-003` (the `Changed by` part is optional).
+- **`step --after <id> --token <t>`** records the report, then prints the next answer, exactly as a plain `step` would. Drivers loop on its output.
+- **`--batch`:** the first `step --batch` in stage 4 sets `grill.batch` in the state; later calls inherit it.
+- **Clarify:** on the first clarify `agent` answer, the engine copies `templates/clarifications.md` into the feature folder if `clarifications.md` is missing, and the brief says to edit that file.
+- **Export:** `questions export` writes the header of `templates/questions-export.md`, then one block per question in the layout of its example block (the example itself is dropped).
+- **YAML:** `contract.tests` values are quoted strings (`"on"`). `Config` also reads a boolean there as `on` (true) or `off` (false), because YAML 1.1 parsers turn a bare `on` into true.
+- **Guards:** a griller may create and edit plain files inside its feature folder (for example the `--from` JSON for `questions add`), except the jar-owned files.
