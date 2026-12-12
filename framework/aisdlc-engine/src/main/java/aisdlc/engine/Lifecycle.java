@@ -11,9 +11,26 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Moving a feature through its life: {@code state advance|skip}, {@code mode full} and {@code close} (DD-5, DD-8, DD-24). */
+/**
+ * Moving a feature through its life: {@code state advance|skip}, {@code mode full} and {@code close} (DD-5, DD-8,
+ * DD-24; spec section 8.11).
+ *
+ * <ul>
+ *   <li>Stages 8, 9 and 10 run once per phase: from 10, {@code advance} goes to the next phase's stage 8
+ *       ({@code phase} + 1), or to stage 11 after the last phase. From 11 the feature is complete: stage 12, and
+ *       {@code completedAt} is set (O-21). Mode understand is complete after stage 5, as in slice 1a.</li>
+ *   <li>{@code state skip} of stage 8, 9 or 10 applies to the current phase only (O-46). The phase is recorded in the
+ *       skip's reason, as a {@code P<n>: } prefix, and in the history entry's {@code phase}.</li>
+ *   <li>The gates of D-022 are a hook point here ({@link #gateOpen}); every gate reads open.</li>
+ *   <li>A stage whose handler is still a stub of a later package can be neither left nor skipped.</li>
+ * </ul>
+ */
 public final class Lifecycle {
+
+    private static final Pattern PHASE_PREFIX = Pattern.compile("^P(\\d+): ");
 
     /** The outcome of {@code state advance} or {@code state skip}. {@code status}: advanced, failed or blocked. */
     public record Moved(String feature, String status, int from, int to, List<String> failures, boolean overridden,
@@ -40,10 +57,16 @@ public final class Lifecycle {
     }
 
     private final Engine engine;
+    private final StepRegistry registry;
     private final Guards guards;
 
     public Lifecycle(Engine engine) {
+        this(engine, StepRegistry.standard(engine));
+    }
+
+    public Lifecycle(Engine engine, StepRegistry registry) {
         this.engine = engine;
+        this.registry = registry;
         this.guards = new Guards(engine);
     }
 
@@ -55,7 +78,7 @@ public final class Lifecycle {
         FeatureState s = engine.store().read(feature);
         refuseWhenNotMovable(feature, s);
         int from = s.stage;
-        List<String> failures = new ExitChecks(engine).run(feature, s, from);
+        List<String> failures = new ExitChecks(registry).run(feature, s, from);
         boolean overridden = false;
         if (!failures.isEmpty()) {
             String key = Stages.checkKey(from);
@@ -73,6 +96,7 @@ public final class Lifecycle {
         }
         boolean ov = overridden;
         List<String> fl = failures;
+        int phase = s.phase;
         FeatureState done = engine.store().update(feature, st -> {
             if (ov) {
                 st.overrides.add(new FeatureState.Override(from, ExitChecks.name(from) + ": " + String.join("; ", fl),
@@ -80,6 +104,9 @@ public final class Lifecycle {
             }
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("from", from);
+            if (Stages.isPhaseStage(from)) {
+                d.put("phase", "P" + Math.max(1, phase));
+            }
             d.put("overridden", ov);
             st.record(engine.clock(), "state.advance", d);
             moveOn(st);
@@ -87,28 +114,38 @@ public final class Lifecycle {
         return finish(feature, from, done, failures, overridden);
     }
 
-    /** Skips a stage with a recorded reason. A stage ahead of the current one is passed when it is reached. */
+    /**
+     * Skips a stage with a recorded reason. A stage ahead of the current one is passed when it is reached; stages 8 to
+     * 10 are skipped for the current phase only (O-46).
+     */
     public Moved skip(String feature, int stage, String reason) {
         if (reason == null || reason.isBlank()) {
             throw AisdlcException.usage("state skip needs --reason <why>");
         }
         FeatureState s = engine.store().read(feature);
         refuseWhenNotMovable(feature, s);
-        if (stage < 0) {
-            throw AisdlcException.usage("stage must be 0 or more");
+        if (stage < 0 || stage > Stages.LAST) {
+            throw AisdlcException.usage("stage must be 0 to " + Stages.LAST + ", not " + stage);
         }
-        if (stage > Stages.LAST_BUILT) {
-            throw AisdlcException.refused("stage " + stage + " is built in slice 1b");
+        if (registry.isStub(stage)) {
+            throw AisdlcException.refused("stage " + stage + " (" + Stages.name(stage) + ") is built in slice 1b, in a later "
+                    + "package; it cannot be skipped yet");
         }
         if (stage < s.stage) {
             throw AisdlcException.usage("stage " + stage + " is behind the current stage " + s.stage);
         }
         int from = s.stage;
+        int phase = Math.max(1, s.phase);
+        boolean perPhase = Stages.isPhaseStage(stage) && !FeatureState.MODE_UNDERSTAND.equals(s.mode);
+        String recorded = perPhase ? "P" + phase + ": " + reason : reason;
         FeatureState done = engine.store().update(feature, st -> {
-            st.skipped.add(new FeatureState.Skip(stage, reason, engine.clock().iso()));
+            st.skipped.add(new FeatureState.Skip(stage, recorded, engine.clock().iso()));
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("stage", stage);
             d.put("reason", reason);
+            if (perPhase) {
+                d.put("phase", "P" + phase);
+            }
             st.record(engine.clock(), "state.skip", d);
             if (stage == st.stage) {
                 moveOn(st);
@@ -119,11 +156,16 @@ public final class Lifecycle {
 
     private void refuseWhenNotMovable(String feature, FeatureState s) {
         if (Engine.isComplete(s)) {
-            throw AisdlcException.refused("feature " + feature + " is complete (mode understand). "
-                    + "To go on to the plan, a human runs: aisdlc mode full");
+            if (FeatureState.MODE_UNDERSTAND.equals(s.mode)) {
+                throw AisdlcException.refused("feature " + feature + " is complete (mode understand). "
+                        + "To go on to the plan, a human runs: aisdlc mode full");
+            }
+            throw AisdlcException.refused("feature " + feature + " is complete" + (s.completedAt == null ? ""
+                    : " (since " + s.completedAt + ")") + "; its PRs are followed with aisdlc pr status");
         }
-        if (s.stage > Stages.LAST_BUILT) {
-            throw AisdlcException.refused("stage " + s.stage + " is built in slice 1b");
+        if (registry.isStub(s.stage)) {
+            throw AisdlcException.refused("stage " + s.stage + " (" + Stages.name(s.stage) + ") is built in slice 1b, in a "
+                    + "later package");
         }
         if (s.openStep != null && !engine.clock().isExpired(s.openStep.leaseUntil)) {
             throw AisdlcException.refused("a step is open (" + s.openStep.kind + " " + s.openStep.id
@@ -131,30 +173,90 @@ public final class Lifecycle {
         }
     }
 
-    /** Moves to the next stage that is not skipped, and ends the driver run. Stage 6 or more in mode understand: complete. */
+    /**
+     * Moves to the next stage that is not skipped, and ends the driver run. Mode understand: stage 6 is complete.
+     * Modes full and quick: stages 8 to 10 repeat per phase, and leaving 11 completes the feature (stage 12).
+     */
     private void moveOn(FeatureState st) {
-        int next = st.stage + 1;
-        while (next <= Stages.LAST_BUILT && isSkipped(st, next)) {
+        int before = st.stage;
+        forward(st);
+        while (st.stage <= Stages.LAST && !(understand(st) && st.stage > Stages.LAST_UNDERSTAND) && isSkipped(st, st.stage)) {
             Map<String, Object> d = new LinkedHashMap<>();
-            d.put("stage", next);
+            d.put("stage", st.stage);
+            if (Stages.isPhaseStage(st.stage)) {
+                d.put("phase", "P" + st.phase);
+            }
             st.record(engine.clock(), "stage.skipped", d);
-            next++;
+            forward(st);
         }
-        st.stage = next;
+        if (understand(st) && st.stage > Stages.LAST_UNDERSTAND) {
+            st.stage = Stages.LAST_UNDERSTAND + 1;
+        }
         st.openStep = null;
         st.run = null;
-        if (st.stage > Stages.LAST_BUILT && FeatureState.MODE_UNDERSTAND.equals(st.mode)) {
+        if (Engine.isComplete(st) && before != st.stage) {
+            if (!understand(st)) {
+                st.completedAt = engine.clock().iso();
+            }
             st.record(engine.clock(), "feature.complete", new LinkedHashMap<>());
         }
     }
 
-    private static boolean isSkipped(FeatureState st, int stage) {
+    /** One stage forward, with the phase rules. */
+    private static void forward(FeatureState st) {
+        if (understand(st)) {
+            st.stage++;
+            return;
+        }
+        if (st.stage == Stages.PHASE_LAST) {
+            if (st.phase < phaseCount(st)) {
+                st.phase++;
+                st.stage = Stages.PHASE_FIRST;
+            } else {
+                st.stage = Stages.LAST;
+            }
+        } else if (st.stage >= Stages.LAST) {
+            st.stage = Stages.COMPLETE;
+        } else {
+            st.stage++;
+        }
+        if (st.stage == Stages.PHASE_FIRST && st.phase < 1) {
+            st.phase = 1;
+        }
+    }
+
+    /** The number of phases: those of the plan in the state; at least 1. */
+    static int phaseCount(FeatureState st) {
+        return Math.max(1, st.phases.size());
+    }
+
+    private static boolean understand(FeatureState st) {
+        return FeatureState.MODE_UNDERSTAND.equals(st.mode);
+    }
+
+    /**
+     * True when the stage is skipped; stages 8 to 10 only for the current phase (a skip recorded with another phase's
+     * {@code P<n>: } prefix does not apply, one without a prefix applies to every phase).
+     */
+    static boolean isSkipped(FeatureState st, int stage) {
         for (FeatureState.Skip k : st.skipped) {
-            if (k.stage == stage) {
+            if (k.stage != stage) {
+                continue;
+            }
+            if (!Stages.isPhaseStage(stage) || understand(st)) {
+                return true;
+            }
+            Matcher m = PHASE_PREFIX.matcher(k.reason == null ? "" : k.reason);
+            if (!m.find() || Integer.parseInt(m.group(1)) == Math.max(1, st.phase)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The gates of D-022: built after the pilot. Every gate reads open. */
+    static boolean gateOpen(FeatureState s, int from, int to) {
+        return true;
     }
 
     private Moved finish(String feature, int from, FeatureState done, List<String> failures, boolean overridden) {
@@ -169,6 +271,10 @@ public final class Lifecycle {
     }
 
     private String handStep(String feature, FeatureState s) {
+        if (!understand(s)) {
+            return "The feature is complete. Its state is kept: `aisdlc pr status` follows the PRs, `aisdlc pr merged` "
+                    + "records a merge, and `aisdlc report --measures` builds the measures (`--export <file>` keeps them).";
+        }
         String f = engine.featureRel(feature);
         return "The feature is complete (mode understand). An optional spec PR is opened by hand: push the branch "
                 + s.branches.get("plan") + " (git push -u origin " + s.branches.get("plan") + ") and open a pull request "
@@ -184,6 +290,10 @@ public final class Lifecycle {
         if (FeatureState.MODE_FULL.equals(s.mode)) {
             return "Feature " + feature + " is in mode full already.";
         }
+        if (FeatureState.MODE_QUICK.equals(s.mode)) {
+            throw AisdlcException.refused("feature " + feature + " is in mode quick; mode full continues a feature started in "
+                    + "mode understand");
+        }
         boolean wasComplete = Engine.isComplete(s);
         engine.store().update(feature, st -> {
             st.mode = FeatureState.MODE_FULL;
@@ -194,8 +304,7 @@ public final class Lifecycle {
         if (wasComplete) {
             guards.install();
         }
-        return "Feature " + feature + " is now in mode full (stage " + s.stage + "). "
-                + (s.stage > Stages.LAST_BUILT ? "The plan and later stages are built in slice 1b." : "");
+        return "Feature " + feature + " is now in mode full (stage " + s.stage + ").";
     }
 
     // ---- close ----

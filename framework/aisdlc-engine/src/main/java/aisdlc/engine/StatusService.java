@@ -39,8 +39,21 @@ public final class StatusService {
         m.put("stage", s.stage);
         m.put("stageName", Stages.name(s.stage));
         m.put("complete", complete);
-        lines.add("Feature " + feature + ": mode " + s.mode + ", " + (complete ? "complete (all of stages 0 to 5 are done)"
-                : "stage " + s.stage + " (" + Stages.name(s.stage) + ")"));
+        m.put("phase", s.phase == 0 ? null : "P" + s.phase);
+        m.put("completedAt", s.completedAt);
+        boolean understand = FeatureState.MODE_UNDERSTAND.equals(s.mode);
+        lines.add("Feature " + feature + ": mode " + s.mode + ", " + (complete
+                ? (understand ? "complete (all of stages 0 to 5 are done)" : "complete (stage 12"
+                        + (s.completedAt == null ? "" : ", since " + s.completedAt) + ")")
+                : "stage " + s.stage + " (" + Stages.name(s.stage) + ")"
+                        + (Stages.isPhaseStage(s.stage) && s.phase > 0 ? ", phase P" + s.phase : "")));
+        if (s.quick != null) {
+            Map<String, Object> q = new LinkedHashMap<>();
+            q.put("description", s.quick.description);
+            q.put("apiChange", s.quick.apiChange);
+            m.put("quick", q);
+            lines.add("Quick change: " + s.quick.description + " (API change: " + (s.quick.apiChange ? "yes" : "no") + ")");
+        }
         String plan = s.branches.get("plan");
         String current = engine.git().currentBranch();
         Map<String, Object> branch = new LinkedHashMap<>();
@@ -52,6 +65,7 @@ public final class StatusService {
         runLines(s, m, lines);
         questionLines(feature, m, lines);
         findingLines(feature, m, lines);
+        buildLines(s, m, lines);
 
         List<Map<String, Object>> overrides = new ArrayList<>();
         for (FeatureState.Override o : s.overrides) {
@@ -74,12 +88,89 @@ public final class StatusService {
             lines.add("Skipped stage " + k.stage + " (" + k.at + "): " + k.reason);
         }
         m.put("skipped", skipped);
-        String next = complete ? "Complete. A human can run `aisdlc mode full` to go on to the plan (slice 1b)."
-                : s.stage > Stages.LAST_BUILT ? "Stages 6 and later are built in slice 1b."
+        String next = complete
+                ? (understand ? "Complete. A human can run `aisdlc mode full` to go on to the plan."
+                        : "Complete. `aisdlc pr status` follows the PRs; `aisdlc report --measures` builds the measures.")
                 : "Run `aisdlc step` (or the stage's skill) to carry on stage " + s.stage + "; `aisdlc state advance` moves to the next.";
         m.put("next", next);
         lines.add("Next: " + next);
         return new Report(m, lines);
+    }
+
+    /** Phases, work, PRs, the fix path and "red until" (slice 1b; section 17 names these keys for the UI). */
+    private void buildLines(FeatureState s, Map<String, Object> m, List<String> lines) {
+        List<Map<String, Object>> phases = new ArrayList<>();
+        for (FeatureState.Phase p : s.phases) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("id", p.id);
+            x.put("title", p.title);
+            x.put("branch", p.branch);
+            x.put("base", p.base);
+            x.put("baseCommit", p.baseCommit);
+            x.put("reviewRounds", p.review == null ? 0 : p.review.rounds);
+            phases.add(x);
+            lines.add("Phase " + p.id + (p.title == null ? "" : ": " + p.title) + (p.branch == null ? "" : " on " + p.branch)
+                    + (p.review != null && p.review.rounds > 0 ? ", " + p.review.rounds + " review round(s)" : ""));
+        }
+        m.put("phases", phases);
+        Map<String, Object> work = new LinkedHashMap<>();
+        for (Map.Entry<String, FeatureState.Work> e : s.work.entrySet()) {
+            FeatureState.Work w = e.getValue();
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("kind", w.kind);
+            x.put("phase", w.phase);
+            x.put("status", w.status);
+            x.put("attempts", w.attempts.size());
+            x.put("failed", w.failed);
+            x.put("pendingCheck", w.pendingCheck != null);
+            x.put("finishedBy", w.finishedBy);
+            x.put("commit", w.commit);
+            work.put(e.getKey(), x);
+            if (!"done".equals(w.status) && !"superseded".equals(w.status)) {
+                lines.add("Work " + e.getKey() + ": " + w.status + ", " + w.attempts.size() + " attempt(s), " + w.failed
+                        + " failed" + (w.pendingCheck != null ? ", a check is pending (the next `aisdlc step` runs it)" : ""));
+            }
+        }
+        m.put("work", work);
+        List<Map<String, Object>> prs = new ArrayList<>();
+        for (FeatureState.Pr p : s.prs) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("kind", p.kind);
+            x.put("phase", p.phase);
+            x.put("branch", p.branch);
+            x.put("target", p.target);
+            x.put("number", p.number);
+            x.put("preparedAt", p.preparedAt);
+            x.put("recordedAt", p.recordedAt);
+            x.put("merged", p.merged == null ? null : p.merged.at);
+            x.put("outcome", p.outcome);
+            prs.add(x);
+            lines.add("PR " + (p.number == null ? "(not recorded yet)" : "#" + p.number) + " " + p.branch + " -> " + p.target
+                    + (p.merged != null ? ", merged " + p.merged.at : ""));
+        }
+        m.put("prs", prs);
+        if (s.fix != null) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("phase", s.fix.phase);
+            x.put("n", s.fix.n);
+            x.put("startedAt", s.fix.startedAt);
+            x.put("returnTo", s.fix.returnTo == null ? null : s.fix.returnTo.branch);
+            m.put("fix", x);
+            lines.add("Fix pending on " + s.fix.phase + " (fix " + s.fix.n + ", since " + s.fix.startedAt + ")");
+        } else {
+            m.put("fix", null);
+        }
+        FeatureState.RedUntil red = s.contract == null ? null : s.contract.redUntil;
+        if (red != null) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            x.put("task", red.task);
+            x.put("since", red.since);
+            x.put("reason", red.reason);
+            m.put("redUntil", x);
+            lines.add("Red until " + red.task + " (since " + red.since + "): " + red.reason);
+        } else {
+            m.put("redUntil", null);
+        }
     }
 
     private void runLines(FeatureState s, Map<String, Object> m, List<String> lines) {

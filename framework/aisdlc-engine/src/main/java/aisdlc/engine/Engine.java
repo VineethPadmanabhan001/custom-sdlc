@@ -9,6 +9,7 @@ import aisdlc.core.Locations;
 import aisdlc.core.Paths;
 import aisdlc.core.StateStore;
 import aisdlc.core.Templates;
+import aisdlc.core.UserHome;
 import aisdlc.guard.GuardInstaller;
 import aisdlc.questions.QuestionService;
 import java.nio.file.Path;
@@ -28,8 +29,19 @@ public final class Engine {
     private final Paths paths;
     private final StateStore store;
     private final Git git;
+    private final UserHome userHome;
 
+    /** An engine that records nothing in a user-level folder ({@code repos.json} is not written): for tests and tools. */
     public Engine(Path repoRoot, Locations locations, Clock clock, Path jar) {
+        this(repoRoot, locations, clock, jar, null);
+    }
+
+    /**
+     * @param userHome the user-level folder ({@code start} appends the repo to its {@code repos.json}, O-16); null for
+     *                 none
+     */
+    public Engine(Path repoRoot, Locations locations, Clock clock, Path jar, UserHome userHome) {
+        this.userHome = userHome;
         this.root = repoRoot.toAbsolutePath().normalize();
         this.locations = locations;
         this.clock = clock;
@@ -43,7 +55,13 @@ public final class Engine {
      * The engine for a repo as the commands use it: platform home and team kit from the environment (a system property of the same name wins), the system clock and the running jar.
      */
     public static Engine forRepo(Path repoRoot) {
-        return new Engine(repoRoot, Locations.fromEnvironment(), Clock.system(), GuardInstaller.runningJar());
+        return new Engine(repoRoot, Locations.fromEnvironment(), Clock.system(), GuardInstaller.runningJar(),
+                UserHome.fromEnvironment());
+    }
+
+    /** The user-level folder, or null when this engine records nothing there. */
+    public UserHome userHome() {
+        return userHome;
     }
 
     public Path root() {
@@ -96,9 +114,15 @@ public final class Engine {
         return paths.rel(paths.featureDir(feature)) + "/";
     }
 
-    /** True when the feature is complete: mode understand, past stage 5. */
+    /**
+     * True when the feature is complete (O-21): mode understand at stage 6 or more; modes full and quick at stage 12
+     * ({@code completedAt} is set when stage 11 is left).
+     */
     public static boolean isComplete(FeatureState s) {
-        return FeatureState.MODE_UNDERSTAND.equals(s.mode) && s.stage > Stages.LAST_BUILT;
+        if (FeatureState.MODE_UNDERSTAND.equals(s.mode)) {
+            return s.stage > Stages.LAST_UNDERSTAND;
+        }
+        return s.stage >= Stages.COMPLETE;
     }
 
     /** Features that have a state file and are not complete. */

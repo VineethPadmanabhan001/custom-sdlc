@@ -21,8 +21,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/** Writes an agent's brief from a template (DD-19) and finds the agent's model. */
-final class Briefs {
+/**
+ * Writes an agent's brief from a template (DD-19) and finds the agent's model.
+ *
+ * <p>Every brief has 1a's {@code {{instructions}}}, {@code {{feature}}} and {@code {{featureDir}}}; each package adds
+ * the placeholders of its templates (spec section 8.12) through {@link #write(String, String, Map)}. A rendered brief
+ * that still holds a placeholder is a bug.
+ */
+public final class Briefs {
 
     private static final Pattern MODEL = Pattern.compile("(?m)^model:[ \\t]*(\\S+)[ \\t]*$");
 
@@ -33,7 +39,7 @@ final class Briefs {
     }
 
     /** The model for an agent: the platform's mapping, else the {@code model} line of the agent file in the plugin folder. */
-    String model(String agentName) {
+    public String model(String agentName) {
         ModelResolver resolver = new ModelResolver(engine.config());
         String fromFile = fileModel(agentName);
         String model = resolver.resolve(agentName, fromFile);
@@ -64,33 +70,73 @@ final class Briefs {
     }
 
     /**
-     * Renders {@code briefs/<template>.md} into {@code .aisdlc/local/briefs/<random>.md}.
+     * Renders {@code briefs/<template>.md} into {@code .aisdlc/local/briefs/<random>.md}, with the common placeholders
+     * ({@code instructions}, {@code feature}, {@code featureDir}) and {@code extra}; a value in {@code extra} wins.
      *
      * @return the brief's path relative to the repo root
      */
-    String write(String template, String feature, int round, List<String> failures) {
-        Paths paths = engine.paths();
-        Map<String, String> v = new LinkedHashMap<>();
-        v.put("instructions", instructions());
-        v.put("feature", feature);
-        v.put("featureDir", engine.featureRel(feature).replaceAll("/$", ""));
+    public String write(String template, String feature, Map<String, String> extra) {
+        Map<String, String> v = common(feature);
+        if (extra != null) {
+            v.putAll(extra);
+        }
+        return render(template, v);
+    }
+
+    /**
+     * Slice 1a's briefs (grill-round, clarify): the common placeholders plus {@code round}, {@code designChunks},
+     * {@code findings}, {@code answeredQuestions} and {@code failures}, then {@code extra}.
+     */
+    String write1a(String template, String feature, int round, List<String> failures, Map<String, String> extra) {
+        Map<String, String> v = common(feature);
         v.put("round", String.valueOf(round));
         v.put("designChunks", designChunks(feature));
         v.put("findings", findings(feature));
         v.put("answeredQuestions", questions(feature, template.contains("clarify")));
         v.put("failures", failures == null || failures.isEmpty() ? "(none)" : bullets(failures));
+        if (extra != null) {
+            v.putAll(extra);
+        }
+        return render(template, v);
+    }
+
+    /** Slice 1a's form of {@link #write1a} without extras. */
+    String write(String template, String feature, int round, List<String> failures) {
+        return write1a(template, feature, round, failures, null);
+    }
+
+    private Map<String, String> common(String feature) {
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("instructions", instructions());
+        v.put("feature", feature);
+        v.put("featureDir", engine.featureRel(feature).replaceAll("/$", ""));
+        return v;
+    }
+
+    private String render(String template, Map<String, String> v) {
+        Paths paths = engine.paths();
         String text = engine.templates().render("briefs/" + template + ".md", v);
         Path file = paths.briefFile(Ids.briefId());
         TextFiles.write(file, text);
         return paths.rel(file);
     }
 
-    /** The platform instructions, then each of the team kit's, in that order. */
-    String instructions() {
+    /**
+     * The instructions a brief inlines, in order: the platform's, then {@code instructions/standards.instructions.md}
+     * of the platform home with its front matter dropped (O-14), then each of the team kit's.
+     */
+    public String instructions() {
         List<String> parts = new ArrayList<>();
         Path platform = engine.locations().platformFile("instructions/platform.instructions.md");
         if (platform != null && Files.isRegularFile(platform)) {
             parts.add(TextFiles.read(platform).strip());
+        }
+        Path standards = engine.locations().platformFile("instructions/standards.instructions.md");
+        if (standards != null && Files.isRegularFile(standards)) {
+            String text = dropFrontMatter(TextFiles.read(standards)).strip();
+            if (!text.isEmpty()) {
+                parts.add(text);
+            }
         }
         Path team = engine.locations().teamFile("instructions");
         if (team != null && Files.isDirectory(team)) {
@@ -175,7 +221,29 @@ final class Briefs {
         return lines.isEmpty() ? "(none)" : bullets(lines);
     }
 
-    private static String bullets(List<String> lines) {
+    /** The text without a leading YAML front matter block ({@code ---} ... {@code ---}). */
+    static String dropFrontMatter(String text) {
+        String t = TextFiles.normalizeNewlines(text);
+        if (!t.startsWith("---\n")) {
+            return t;
+        }
+        int end = t.indexOf("\n---", 3);
+        if (end < 0) {
+            return t;
+        }
+        int after = t.indexOf('\n', end + 4);
+        return after < 0 ? "" : t.substring(after + 1);
+    }
+
+    /** Lines as a Markdown bullet list ({@code - } per line); {@code (none)} for an empty list. */
+    public static String bullets(List<String> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return "(none)";
+        }
+        return bulletsRaw(lines);
+    }
+
+    private static String bulletsRaw(List<String> lines) {
         StringBuilder sb = new StringBuilder();
         for (String l : lines) {
             if (sb.length() > 0) {
@@ -186,7 +254,8 @@ final class Briefs {
         return sb.toString();
     }
 
-    private static String oneLine(String s) {
+    /** The text on one line: line breaks and the spaces around them folded into one space. */
+    public static String oneLine(String s) {
         return s == null ? "" : s.replaceAll("\\s*\\R\\s*", " ").strip();
     }
 }

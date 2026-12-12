@@ -1,49 +1,65 @@
 package aisdlc.engine;
 
-import aisdlc.contract.ContractCheck;
 import aisdlc.core.AisdlcException;
-import aisdlc.core.Config;
 import aisdlc.core.FeatureState;
+import aisdlc.core.Feature;
 import aisdlc.core.Ids;
-import aisdlc.core.Json;
+import aisdlc.core.Paths;
 import aisdlc.core.TextFiles;
 import aisdlc.guard.GuardState;
-import aisdlc.questions.ClarificationsCheck;
 import aisdlc.questions.Question;
-import aisdlc.questions.QuestionService;
-import aisdlc.questions.QuestionsFile;
-import com.fasterxml.jackson.core.type.TypeReference;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /**
- * {@code aisdlc step} (DD-19): the next single step of the current stage, for stages 0 to 5. The engine holds the
- * order of steps; a front end carries out the answer and reports back with {@link #after}.
+ * {@code aisdlc step} (DD-19): the next single step, for every stage. The engine holds the order of steps; a front end
+ * carries out the answer and reports back with {@link #after}.
+ *
+ * <p>Since slice 1b this class is a dispatcher (spec section 8.2). It keeps 1a's rules for open steps, tokens, leases,
+ * runs and the guard file, then runs the {@link StepInterceptor}s of the {@link StepRegistry} in section 8.3's order,
+ * then the {@link StageHandler} of the feature's stage. Reports, choices, abandons and expired leases go back to the
+ * owner of the step ({@link StepOwner}).
  */
 public final class StepEngine {
-
-    /** How many times the clarifications record is tried before the engine stops. */
-    static final int CLARIFY_ATTEMPTS = 2;
 
     public static final String FRONT_CLI = "cli";
     public static final String FRONT_UI = "ui";
 
-    private static final String GRILL_ROUND_DONE = "grill.round.completed";
+    /** The roles whose reported steps leave documents for the next documents commit (section 8.7). */
+    private static final List<String> DOCUMENT_ROLES = List.of("griller", "planner");
 
     private final Engine engine;
+    private final StepRegistry registry;
     private final Briefs briefs;
     private final Guards guards;
 
     public StepEngine(Engine engine) {
+        this(engine, StepRegistry.standard(engine));
+    }
+
+    public StepEngine(Engine engine, StepRegistry registry) {
         this.engine = engine;
+        this.registry = registry;
         this.briefs = new Briefs(engine);
         this.guards = new Guards(engine);
+    }
+
+    Engine engine() {
+        return engine;
+    }
+
+    public StepRegistry registry() {
+        return registry;
+    }
+
+    Briefs briefs() {
+        return briefs;
     }
 
     // ---- step ----
@@ -61,12 +77,69 @@ public final class StepEngine {
             return openAnswer(feature, s);
         }
         refuseWhenAnotherFeatureRuns(feature);
-        return decide(feature, s, front, batch);
+        return decide(feature, front, batch);
     }
 
-    /** Records the report of a finished step, then answers as {@link #step} would. */
+    /** Records the report of a finished step, then answers as {@link #step} would (1a's form: no choice). */
     public Answer after(String feature, String id, String token, String frontEnd, boolean batch) {
+        return after(feature, id, token, frontEnd, batch, AfterReport.NONE);
+    }
+
+    /**
+     * Records the report of a finished step, then answers as {@link #step} would.
+     *
+     * <ul>
+     *   <li>An agent step: its owner reads the agent's files ({@link StepOwner#afterAgent}); a problem is
+     *       {@code stop} {@code invalid-result}.</li>
+     *   <li>A question ask: accepted once {@code questions answer} recorded the answer.</li>
+     *   <li>A typed ask: {@code report.choice} must be one of its choices, and a {@code needsText} choice needs
+     *       {@code report.text}; then its owner records it ({@link StepOwner#afterChoice}).</li>
+     * </ul>
+     * A wrong or missing token is refused (exit 3) before anything else.
+     */
+    public Answer after(String feature, String id, String token, String frontEnd, boolean batch, AfterReport report) {
         FeatureState s = prepare(feature);
+        FeatureState.OpenStep os = checkToken(feature, s, id, token);
+        return afterChecked(feature, s, os, frontEnd, batch, report == null ? AfterReport.NONE : report);
+    }
+
+    /**
+     * {@code step --after <id> --token <t> [--choice <v>] [--text-file <f>]} (O-2). The text file must be inside the
+     * feature folder; it is read (UTF-8; a byte-order mark and the final line breaks dropped) once the token is
+     * accepted, and deleted once the report is recorded. A text file that does not exist is ignored when the choice
+     * needs no text.
+     */
+    public Answer after(String feature, String id, String token, String frontEnd, boolean batch, String choice,
+                        Path textFile) {
+        FeatureState s = prepare(feature);
+        FeatureState.OpenStep os = checkToken(feature, s, id, token);
+        if (textFile != null && choice == null) {
+            throw AisdlcException.usage("--text-file goes with --choice <value>");
+        }
+        Path file = null;
+        String text = null;
+        if (textFile != null) {
+            Path abs = textFile.isAbsolute() ? textFile : engine.root().resolve(textFile);
+            OpenStepView view = OpenStepView.of(os);
+            Answer.Choice c = view.isChoice() ? view.answer().ask.choice(choice) : null;
+            boolean needs = c != null && c.needsText();
+            if (Files.isRegularFile(abs) || needs) {
+                file = fileInFeatureFolder(feature, textFile);
+                text = readText(file);
+            }
+        }
+        Answer a = afterChecked(feature, s, os, frontEnd, batch, AfterReport.choice(choice, text));
+        if (file != null) {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                // the report is recorded; a file left behind is harmless
+            }
+        }
+        return a;
+    }
+
+    private FeatureState.OpenStep checkToken(String feature, FeatureState s, String id, String token) {
         FeatureState.OpenStep os = s.openStep;
         if (os == null || id == null || !id.equals(os.id)) {
             throw AisdlcException.refused("no open step " + id + " for feature " + feature
@@ -75,68 +148,135 @@ public final class StepEngine {
         if (token == null || token.isBlank() || !Ids.sha256(token).equals(os.tokenSha256)) {
             throw AisdlcException.refused("the token is wrong or missing; the report of step " + id + " is refused");
         }
+        return os;
+    }
+
+    private Answer afterChecked(String feature, FeatureState s, FeatureState.OpenStep os, String frontEnd, boolean batch,
+                                AfterReport report) {
         String front = frontEnd == null ? os.frontEnd : front(frontEnd);
-        Answer was = Json.mapper().convertValue(os.answer, Answer.class);
-        String invalid = null;
+        OpenStepView view = OpenStepView.of(os);
+        StepOwner owner = ownerOf(view);
+        StepContext ctx = context(feature, front, batch, owner.key());
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("id", os.id);
         detail.put("kind", os.kind);
-        if (Answer.ASK.equals(os.kind)) {
-            String qid = was.ask.questionId;
+        if (view.work() != null) {
+            detail.put("work", view.work());
+        }
+        String problem = null;
+        if (view.isAsk() && !view.isChoice()) {
+            if (report.choice() != null) {
+                throw AisdlcException.usage("step " + os.id + " is a question: record the answer with "
+                        + view.answer().ask.record + ", then report without --choice");
+            }
+            String qid = view.answer().ask.questionId;
             Optional<Question> q = engine.questions(feature).get(qid);
             if (q.isEmpty() || q.get().answer == null) {
                 throw AisdlcException.refused("no answer is recorded for " + qid + " yet; record it first with: "
-                        + was.ask.record + " (or --accept-recommended), then report again");
+                        + view.answer().ask.record + " (or --accept-recommended), then report again");
             }
             detail.put("question", qid);
-        } else if (Answer.AGENT.equals(os.kind)) {
-            invalid = completeAgentStep(feature, s, detail);
+        } else if (view.isChoice()) {
+            Answer.Ask ask = view.answer().ask;
+            if (report.choice() == null || report.choice().isBlank()) {
+                throw AisdlcException.usage("step " + os.id + " is a choice: report it with --choice <value> (one of "
+                        + values(ask) + ")");
+            }
+            Answer.Choice c = ask.choice(report.choice());
+            if (c == null) {
+                throw AisdlcException.usage("'" + report.choice() + "' is not a choice of step " + os.id + "; the choices are "
+                        + values(ask));
+            }
+            if (c.needsText() && (report.text() == null || report.text().isBlank())) {
+                throw AisdlcException.usage("the choice '" + c.value + "' needs a text: write it to "
+                        + engine.paths().rel(engine.paths().choiceFile(feature, os.id)) + " and add --text-file <that path>");
+            }
+            owner.afterChoice(ctx, view, report);
+            detail.put("type", ask.type);
+            detail.put("choice", c.value);
+            if (report.text() != null) {
+                detail.put("text", report.text());
+            }
+        } else {
+            if (report.choice() != null) {
+                throw AisdlcException.usage("step " + os.id + " is an agent step: report it without --choice");
+            }
+            problem = owner.afterAgent(ctx, view, report);
+            if (report.reportedModel() != null) {
+                detail.put("reportedModel", report.reportedModel());
+            }
+            if (problem != null) {
+                detail.put("problem", problem);
+            }
         }
-        String problem = invalid;
+        String agentName = view.isAgent() && view.answer().agent != null ? view.answer().agent.name : null;
+        boolean documents = view.isAgent() && DOCUMENT_ROLES.contains(view.role());
+        String bad = problem;
         engine.store().update(feature, st -> {
             st.record(engine.clock(), "step.reported", detail);
             st.openStep = null;
-            if (problem == null && st.run != null) {
+            if (documents && agentName != null && !st.documents.pendingAgents.contains(agentName)) {
+                st.documents.pendingAgents.add(agentName);
+            }
+            if (bad == null && st.run != null) {
                 st.run.leaseUntil = engine.clock().isoPlusMinutes(leaseMinutes());
             }
         });
         if (problem != null) {
-            Answer stop = Answer.of(Answer.STOP, feature, s.stage, "The griller's result is not valid.");
-            stop.id = Ids.stepId();
-            stop.reason = problem;
-            endRun(feature);
-            return stop;
+            String who = agentName == null ? "agent" : agentName.substring(agentName.lastIndexOf(':') + 1);
+            return ctx.stop(Answer.STOP_INVALID_RESULT, "The " + who + "'s result is not valid.", problem, view.work(),
+                    List.of());
         }
         FeatureState fresh = engine.store().read(feature);
         guards.write(fresh.run, null);
-        return decide(feature, fresh, front, batch);
+        return decide(feature, front, batch);
     }
 
-    /** What a finished agent step leaves in the state; returns a problem text when the agent's files are not valid. */
-    private String completeAgentStep(String feature, FeatureState s, Map<String, Object> detail) {
-        if (s.stage == 4) {
-            try {
-                QuestionsFile f = engine.questions(feature).load();
-                int round = s.grill.round;
-                long added = f.questions.stream().filter(q -> q.round == round).count();
-                long blocking = f.questions.stream().filter(q -> q.round == round && q.blocking).count();
-                detail.put("round", round);
-                detail.put("questionsAdded", added);
-                detail.put("blocking", blocking);
-            } catch (AisdlcException e) {
-                return "questions.json is not valid after round " + s.grill.round + ": " + e.getMessage();
+    private static String values(Answer.Ask ask) {
+        return String.join(", ", ask.choices.stream().map(c -> c.value).toList());
+    }
+
+    private Path fileInFeatureFolder(String feature, Path given) {
+        Path file = given.isAbsolute() ? given : engine.root().resolve(given);
+        Path real;
+        Path dir;
+        try {
+            if (!Files.isRegularFile(file)) {
+                throw AisdlcException.usage("no such file: " + given);
             }
-            int round = s.grill.round;
-            engine.store().update(feature, st -> st.record(engine.clock(), GRILL_ROUND_DONE, new LinkedHashMap<>(Map.of("round", round))));
+            real = file.toRealPath();
+            Path featureDir = engine.paths().featureDir(Feature.require(feature));
+            dir = Files.isDirectory(featureDir) ? featureDir.toRealPath() : featureDir.toAbsolutePath().normalize();
+        } catch (IOException e) {
+            throw AisdlcException.usage("cannot read " + given + ": " + e.getMessage());
         }
-        return null;
+        if (!real.startsWith(dir)) {
+            throw AisdlcException.usage("--text-file must be inside the feature folder (" + engine.featureRel(feature) + ")");
+        }
+        return real;
+    }
+
+    /** The file's text without a byte-order mark and without the line breaks after the last word. */
+    static String readText(Path file) {
+        String s = TextFiles.read(file);
+        if (s.startsWith("﻿")) {
+            s = s.substring(1);
+        }
+        s = s.replaceAll("[\\r\\n]+$", "");
+        if (s.isBlank()) {
+            throw AisdlcException.usage("the text file is empty: " + file.getFileName());
+        }
+        return s;
     }
 
     // ---- abandon ----
 
     /**
-     * Ends an open run at once (human-only). With {@code adopt} the agent's work is kept and checked as if it had been
-     * reported. Slice 1a leaves the tree as it is: saving and restoring it comes with the task attempts of slice 1b.
+     * Ends an open run at once (human-only). The open agent step's tree is saved and restored, and nothing is counted
+     * (N-20): an attempt by the {@link AttemptLoop} under {@code refs/aisdlc/attempts/<work>/<n>-abandoned}, any other
+     * agent step (griller, planner, reviewer) under {@code refs/aisdlc/attempts/<step id>/1-abandoned} when it changed
+     * anything outside the feature and contract folders. With {@code adopt} the agent's work is kept and checked as if it had been
+     * reported; for an attempt, the checks run at the next {@code step}.
      *
      * @return one line for people
      */
@@ -147,32 +287,61 @@ public final class StepEngine {
         }
         StringBuilder msg = new StringBuilder();
         if (s.openStep != null) {
-            FeatureState.OpenStep os = s.openStep;
+            OpenStepView view = OpenStepView.of(s.openStep);
+            StepOwner owner = ownerOf(view);
+            StepContext ctx = context(feature, view.frontEnd() == null ? FRONT_CLI : view.frontEnd(), false, owner.key());
             Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("id", os.id);
-            detail.put("kind", os.kind);
+            detail.put("id", view.id());
+            detail.put("kind", view.kind());
             String event = "step.abandoned";
-            if (Answer.AGENT.equals(os.kind) && adopt) {
-                event = "step.adopted";
-                String problem = completeAgentStep(feature, s, detail);
-                msg.append(problem == null ? "Kept the agent's work." : "Kept the agent's work, but: " + problem + ".");
-            } else if (Answer.ASK.equals(os.kind)) {
-                Answer was = Json.mapper().convertValue(os.answer, Answer.class);
-                String qid = was.ask == null ? null : was.ask.questionId;
-                engine.store().update(feature, st -> {
-                    if (qid != null) {
-                        st.grill.asked.remove(qid);
+            if (view.isAgent()) {
+                boolean attempt = AttemptLoop.isAttemptStep(view);
+                if (!attempt) {
+                    String ref = saveOutside(feature, view);
+                    if (ref != null) {
+                        detail.put("ref", ref);
+                        msg.append("The agent changed files outside the feature folder; they are saved under ").append(ref)
+                                .append(" and the tree is restored. ");
                     }
-                });
-                msg.append("The question stays open.");
+                }
+                if (adopt) {
+                    event = "step.adopted";
+                    String problem = owner.afterAgent(ctx, view, AfterReport.NONE);
+                    msg.append(problem == null ? "Kept the agent's work." : "Kept the agent's work, but: " + problem + ".");
+                    if (attempt) {
+                        msg.append(" The next `aisdlc step` checks it (the precheck runs then).");
+                    }
+                    if (DOCUMENT_ROLES.contains(view.role()) && view.answer().agent != null) {
+                        String name = view.answer().agent.name;
+                        engine.store().update(feature, st -> {
+                            if (!st.documents.pendingAgents.contains(name)) {
+                                st.documents.pendingAgents.add(name);
+                            }
+                        });
+                    }
+                } else if (attempt) {
+                    msg.append("The attempt is saved and the tree restored; it does not count.");
+                }
+            } else if (view.isAsk()) {
+                msg.append(view.isChoice() ? "The choice stays open." : "The question stays open.");
             }
+            owner.onAbandon(ctx, view, adopt);
             String ev = event;
             engine.store().update(feature, st -> st.record(engine.clock(), ev, detail));
         }
         endRun(feature, "abandoned");
         engine.store().update(feature, st -> st.openStep = null);
         guards.write(null, null);
-        return ("Ended the open run of " + feature + ". " + msg + " The next `aisdlc step` starts fresh.").replace("  ", " ");
+        return ("Ended the open run of " + feature + ". " + msg.toString().trim() + " The next `aisdlc step` starts fresh.")
+                .replace("  ", " ");
+    }
+
+    /**
+     * For an agent step that is not an attempt: saves what changed outside the feature and contract folders under
+     * {@code refs/aisdlc/attempts/<step id>/1-abandoned} and restores those files to HEAD. Null when nothing changed.
+     */
+    private String saveOutside(String feature, OpenStepView view) {
+        return registry.attempts().saveAndRestoreOutside(feature, "refs/aisdlc/attempts/" + view.id() + "/1-abandoned");
     }
 
     // ---- shared preparation ----
@@ -182,16 +351,21 @@ public final class StepEngine {
         new StaleSync(engine).sync(feature);
         FeatureState s = engine.store().read(feature);
         if (s.openStep != null && engine.clock().isExpired(s.openStep.leaseUntil)) {
-            FeatureState.OpenStep os = s.openStep;
+            OpenStepView view = OpenStepView.of(s.openStep);
+            StepOwner owner = ownerOf(view);
+            StepContext ctx = context(feature, view.frontEnd() == null ? FRONT_CLI : view.frontEnd(), false, owner.key());
             Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("id", os.id);
-            detail.put("kind", os.kind);
-            detail.put("leaseUntil", os.leaseUntil);
-            Answer was = Json.mapper().convertValue(os.answer, Answer.class);
-            engine.store().update(feature, st -> {
-                if (Answer.ASK.equals(os.kind) && was.ask != null) {
-                    st.grill.asked.remove(was.ask.questionId);
+            detail.put("id", view.id());
+            detail.put("kind", view.kind());
+            detail.put("leaseUntil", view.leaseUntil());
+            if (view.isAgent() && !AttemptLoop.isAttemptStep(view)) {
+                String ref = saveOutside(feature, view);
+                if (ref != null) {
+                    detail.put("ref", ref);
                 }
+            }
+            owner.onAbandon(ctx, view, false);
+            engine.store().update(feature, st -> {
                 st.record(engine.clock(), "step.expired", detail);
                 st.openStep = null;
             });
@@ -229,251 +403,68 @@ public final class StepEngine {
         return engine.config().getInt("steps.leaseMinutes", 240);
     }
 
+    private StepContext context(String feature, String front, boolean batch, String owner) {
+        return new StepContext(this, feature, front, batch, owner);
+    }
+
+    /** The owner of an open step; a step with an unknown owner goes to its stage's handler. */
+    private StepOwner ownerOf(OpenStepView view) {
+        StepOwner o = registry.owner(view.owner());
+        if (o == null) {
+            o = registry.handler(view.stage());
+        }
+        if (o == null) {
+            throw AisdlcException.internal("no owner for step " + view.id() + " (" + view.owner() + ")");
+        }
+        return o;
+    }
+
     // ---- deciding ----
 
-    private Answer decide(String feature, FeatureState s, String front, boolean batch) {
-        int stage = s.stage;
-        if (stage > Stages.LAST_BUILT) {
-            if (Engine.isComplete(s)) {
-                return terminal(feature, s, Answer.DONE, "The feature is complete (mode understand). "
-                        + "To go on to the plan, a human runs: aisdlc mode full", null);
-            }
-            Answer a = terminal(feature, s, Answer.STOP, "Stage " + stage + " is built in slice 1b.", null);
-            a.reason = "built in slice 1b";
-            return a;
-        }
-        return switch (stage) {
-            case 0 -> stageStart(feature, s);
-            case 1 -> stageIngest(feature, s);
-            case 2 -> stagePin(feature, s);
-            case 3 -> stageContract(feature, s);
-            case 4 -> stageGrill(feature, s, front, batch);
-            default -> stageClarify(feature, s, front);
-        };
-    }
-
-    private Answer stageStart(String feature, FeatureState s) {
-        List<String> failures = new ExitChecks(engine).run(feature, s, 0);
-        if (!failures.isEmpty()) {
-            Answer a = terminal(feature, s, Answer.STOP, "The feature is not set up.", null);
-            a.reason = String.join("; ", failures);
-            return a;
-        }
-        return terminal(feature, s, Answer.DONE, "Stage 0 (start) is done: the folder, the plan branch and the state exist. "
-                + nextHint(s), null);
-    }
-
-    private Answer stageIngest(String feature, FeatureState s) {
-        if (Files.isRegularFile(engine.paths().designManifest(feature))) {
-            return terminal(feature, s, Answer.DONE, "Stage 1 (ingest) is done: the design is in "
-                    + engine.featureRel(feature) + "design/. " + nextHint(s), null);
-        }
-        Answer.Human h = human("run-command", "aisdlc ingest <path-to-design.docx>");
-        return terminal(feature, s, Answer.HUMAN, "Ingest the design: save it as .docx and run the command.", h);
-    }
-
-    private Answer stagePin(String feature, FeatureState s) {
-        if (Files.isRegularFile(engine.paths().pinFile())) {
-            return terminal(feature, s, Answer.DONE, "Stage 2 (pin) is done: the contract is pinned. " + nextHint(s), null);
-        }
-        Answer.Human h = human("run-command", "aisdlc contract pin <path-to-contract.yaml>");
-        return terminal(feature, s, Answer.HUMAN, "Pin the service's contract (a local OpenAPI file in this version).", h);
-    }
-
-    private Answer stageContract(String feature, FeatureState s) {
-        if (!Files.isRegularFile(engine.paths().pinFile())) {
-            Answer.Human h = human("run-command", "aisdlc contract pin <path-to-contract.yaml>");
-            return terminal(feature, s, Answer.HUMAN, "There is no pinned contract yet. Pin it first.", h);
-        }
-        String ran = "";
-        if (!ContractCheck.isUpToDate(engine.root(), feature)) {
-            try {
-                ContractCheck.Result r = new ContractCheck(engine.root(), engine.clock()).run(feature);
-                new StaleSync(engine).reopenStale(feature);
-                ran = " The check ran now: " + r.open() + " open finding(s).";
-            } catch (AisdlcException e) {
-                Answer a = terminal(feature, s, Answer.STOP, "The contract check could not run.", null);
-                a.reason = e.getMessage();
-                return a;
+    /** The interceptors in order (section 8.3), then the stage's handler; a complete feature is {@code done}. */
+    private Answer decide(String feature, String front, boolean batch) {
+        StepContext base = context(feature, front, batch, null);
+        for (StepInterceptor i : registry.interceptors()) {
+            Optional<Answer> a = i.before(base.withOwner(i.key()));
+            if (a != null && a.isPresent()) {
+                return a.get();
             }
         }
-        return terminal(feature, s, Answer.DONE, "Stage 3 (contract) is done: findings.json is up to date." + ran + " "
-                + nextHint(s), null);
+        FeatureState s = engine.store().read(feature);
+        if (Engine.isComplete(s)) {
+            String msg = FeatureState.MODE_UNDERSTAND.equals(s.mode)
+                    ? "The feature is complete (mode understand). To go on to the plan, a human runs: aisdlc mode full"
+                    : "The feature is complete. `aisdlc pr status` follows its PRs, and `aisdlc report --measures` builds "
+                    + "the measures.";
+            return base.done(msg);
+        }
+        StageHandler h = registry.handler(s.stage);
+        if (h == null) {
+            return base.stop("No step is defined for stage " + s.stage + ".", "no handler for stage " + s.stage);
+        }
+        StepContext ctx = base.withOwner(h.key());
+        h.prepare(ctx);
+        return h.decide(ctx);
     }
 
-    private Answer stageGrill(String feature, FeatureState s, String front, boolean batch) {
-        FeatureState st = s;
-        if (batch && !s.grill.batch) {
-            st = engine.store().update(feature, x -> x.grill.batch = true);
-        }
-        boolean isBatch = st.grill.batch;
-        if (completedRounds(st) == 0) {
-            return agentRound(feature, st, front, isBatch);
-        }
-        QuestionService svc = engine.questions(feature);
-        if (isBatch) {
-            return terminal(feature, st, Answer.DONE, "Batch grilling is done: " + summary(svc) + " " + nextHint(st), null);
-        }
-        Optional<Question> next = svc.nextDeveloperQuestion(st.grill.asked);
-        if (next.isPresent()) {
-            return ask(feature, st, next.get(), front);
-        }
-        List<Question> external = svc.unexportedExternal();
-        if (!external.isEmpty()) {
-            List<String> ids = external.stream().map(q -> q.id).toList();
-            Answer.Human h = human("export-questions", "aisdlc questions export --format md --to "
-                    + engine.featureRel(feature) + "questions-export.md" + featureFlag(feature));
-            return terminal(feature, st, Answer.HUMAN, "Questions for a BA or an API designer are waiting to be sent out ("
-                    + String.join(", ", ids) + "). Export them and send the file.", h);
-        }
-        int max = engine.config().getInt("grill.maxRounds", 3);
-        if (!svc.answersSinceLastRound().isEmpty() && completedRounds(st) < max) {
-            return agentRound(feature, st, front, false);
-        }
-        return terminal(feature, st, Answer.DONE, "Stage 4 (grill) is done: " + summary(svc) + " " + nextHint(st), null);
-    }
-
-    private static String summary(QuestionService svc) {
-        QuestionsFile f = svc.load();
-        long blocking = f.questions.stream().filter(q -> q.blocking).count();
-        long open = f.questions.stream().filter(aisdlc.questions.QuestionRules::isOpen).count();
-        return f.questions.size() + " question(s), " + blocking + " blocking, " + open + " open.";
-    }
-
-    private static int completedRounds(FeatureState s) {
-        int n = 0;
-        for (FeatureState.HistoryEntry h : s.history) {
-            if (GRILL_ROUND_DONE.equals(h.event)) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    private Answer agentRound(String feature, FeatureState s, String front, boolean batch) {
-        Answer pre = beforeAgent(feature, s);
-        if (pre != null) {
-            return pre;
-        }
-        Config config = engine.config();
-        String agent = config.getString("agents.grill", "aisdlc:griller");
-        int round = engine.questions(feature).openRound(batch);
-        String brief = briefs.write("grill-round", feature, round, null);
-        Answer a = agentAnswer(feature, s.stage, agent, brief,
-                "Run the " + agent + " agent on the brief: grilling round " + round + (batch ? " (batch)" : "") + ".");
-        return issue(feature, s, a, front, new GuardState.AgentStep(agent, s.stage, feature), st -> {
-            st.grill.round = round;
-            st.grill.lastRoundAt = engine.clock().iso();
-            st.grill.asked = new ArrayList<>();
-        });
-    }
-
-    private Answer stageClarify(String feature, FeatureState s, String front) {
-        ClarificationsCheck.Result check = ClarificationsCheck.check(engine.root(), feature);
-        if (check.ok()) {
-            return terminal(feature, s, Answer.DONE, "Stage 5 (clarify) is done: clarifications.md passes its check. "
-                    + nextHint(s), null);
-        }
-        if (s.clarify.attempts >= CLARIFY_ATTEMPTS) {
-            Answer a = terminal(feature, s, Answer.STOP, "clarifications.md still fails its check after "
-                    + CLARIFY_ATTEMPTS + " attempts.", null);
-            a.reason = "after " + CLARIFY_ATTEMPTS + " attempts these failures remain: " + String.join("; ", check.messages())
-                    + ". Fix " + engine.featureRel(feature) + "clarifications.md by hand, then run `aisdlc step` again.";
-            return a;
-        }
-        Answer pre = beforeAgent(feature, s);
-        if (pre != null) {
-            return pre;
-        }
-        Path clar = engine.paths().clarificationsMd(feature);
-        if (!Files.isRegularFile(clar)) {
-            String template = engine.templates().read("clarifications.md");
-            TextFiles.write(clar, template.replace("# Clarifications: <feature>", "# Clarifications: " + feature));
-        }
-        String agent = engine.config().getString("agents.clarify", "aisdlc:griller");
-        List<String> failures = s.clarify.attempts == 0 ? List.of() : check.messages();
-        String brief = briefs.write("clarify", feature, s.grill.round, failures);
-        Answer a = agentAnswer(feature, s.stage, agent, brief, "Run the " + agent + " agent on the brief: write "
-                + engine.featureRel(feature) + "clarifications.md (attempt " + (s.clarify.attempts + 1) + " of "
-                + CLARIFY_ATTEMPTS + ").");
-        return issue(feature, s, a, front, new GuardState.AgentStep(agent, s.stage, feature), st -> st.clarify.attempts++);
-    }
-
-    private Answer ask(String feature, FeatureState s, Question q, String front) {
-        Answer a = Answer.of(Answer.ASK, feature, s.stage, "Ask the developer " + q.id + " and record the answer.");
-        a.ask = new Answer.Ask();
-        a.ask.questionId = q.id;
-        a.ask.question = q.question;
-        a.ask.why = q.why;
-        a.ask.recommended = q.recommended;
-        a.ask.blocking = q.blocking;
-        a.ask.stakes = q.stakes;
-        a.ask.record = "aisdlc questions answer " + q.id + " --text-file " + engine.featureRel(feature) + "answer-" + q.id + ".txt"
-                + featureFlag(feature);
-        return issue(feature, s, a, front, null, st -> st.grill.asked.add(q.id));
-    }
-
-    /** {@code --feature <f>} when several features are started here (the questions commands need it then). */
-    private String featureFlag(String feature) {
-        return engine.store().list().size() > 1 ? " --feature " + feature : "";
-    }
-
-    private Answer agentAnswer(String feature, int stage, String agent, String brief, String message) {
-        Answer a = Answer.of(Answer.AGENT, feature, stage, message);
-        a.agent = new Answer.Agent();
-        a.agent.name = agent;
-        a.agent.model = briefs.model(agent);
-        a.agent.brief = brief;
-        return a;
-    }
-
-    /** The two checks before an agent runs (N-10): a clean tree and the plan branch. Returns a human answer, or null. */
-    private Answer beforeAgent(String feature, FeatureState s) {
-        List<String> allowed = List.of(engine.featureRel(feature), aisdlc.core.Paths.CONTRACT_REL + "/");
-        List<String> outside = engine.git().changesOutside(allowed);
-        if (!outside.isEmpty()) {
-            String shown = String.join(", ", outside.subList(0, Math.min(5, outside.size())))
-                    + (outside.size() > 5 ? " and " + (outside.size() - 5) + " more" : "");
-            return terminal(feature, s, Answer.HUMAN, "The working tree has changes outside " + engine.featureRel(feature)
-                    + " (" + shown + "). Commit or stash them first.",
-                    human("commit-or-stash", "git stash push --include-untracked   (or: git add -A && git commit -m \"<message>\")"));
-        }
-        String plan = s.branches.get("plan");
-        String current = engine.git().currentBranch();
-        if (plan != null && !plan.equals(current)) {
-            return terminal(feature, s, Answer.HUMAN, "You are on branch " + current + ", but this feature works on "
-                    + plan + ". Switch first.", human("switch-branch", "git switch " + plan));
-        }
-        return null;
-    }
-
-    private static Answer.Human human(String action, String command) {
-        Answer.Human h = new Answer.Human();
-        h.action = action;
-        h.command = command;
-        return h;
-    }
-
-    private String nextHint(FeatureState s) {
-        return "Run /aisdlc:next (aisdlc state advance) to move on to stage " + (s.stage + 1) + ".";
-    }
-
-    // ---- answers ----
+    // ---- answers (used by StepContext) ----
 
     /** A human, stop or done answer: ends the driver run. */
-    private Answer terminal(String feature, FeatureState s, String kind, String message, Answer.Human human) {
+    Answer terminal(String feature, String kind, String message, Answer.Human human) {
+        FeatureState s = engine.store().read(feature);
         Answer a = Answer.of(kind, feature, s.stage, message);
-        a.id = Ids.stepId();
         a.human = human;
-        if (s.run != null) {
-            endRun(feature, kind);
-        }
-        return a;
+        return finish(feature, a);
     }
 
-    /** Ends the run in the state and in {@code guard.json}. */
-    private void endRun(String feature) {
-        endRun(feature, "ended");
+    /** Gives a human, stop or done answer its ID and ends the run. */
+    Answer finish(String feature, Answer a) {
+        a.id = Ids.stepId();
+        FeatureState s = engine.store().read(feature);
+        if (s.run != null) {
+            endRun(feature, a.kind);
+        }
+        return a;
     }
 
     private void endRun(String feature, String why) {
@@ -489,12 +480,20 @@ public final class StepEngine {
         guards.write(null, null);
     }
 
-    /** Issues an agent or ask answer: a token, an open step, a run with a lease, and the guards' view of it. */
-    private Answer issue(String feature, FeatureState snapshot, Answer a, String front, GuardState.AgentStep agentStep,
-                         Consumer<FeatureState> extra) {
+    /**
+     * Issues an agent or ask answer: a token, an open step (with the owner's part), a run with a lease, and the guards'
+     * view of it.
+     */
+    Answer issue(StepContext ctx, Answer a, String role, Map<String, Object> data, GuardState.AgentStep agentStep,
+                 BiConsumer<FeatureState, Answer> extra) {
+        String feature = ctx.feature();
+        String front = ctx.front();
         String token = Ids.token();
-        a.id = Ids.stepId();
-        Map<String, Object> shown = Json.mapper().convertValue(a, new TypeReference<LinkedHashMap<String, Object>>() { });
+        if (a.id == null) {
+            a.id = Ids.stepId();
+        }
+        Map<String, Object> shown = StepContext.asMap(a);
+        shown.put(OpenStepView.ENGINE_KEY, OpenStepView.enginePart(ctx.owner(), role, data));
         String lease = engine.clock().isoPlusMinutes(leaseMinutes());
         FeatureState written = engine.store().update(feature, st -> {
             if (st.run == null) {
@@ -522,15 +521,28 @@ public final class StepEngine {
             d.put("id", a.id);
             d.put("kind", a.kind);
             d.put("stage", a.stage);
+            if (ctx.owner() != null) {
+                d.put("owner", ctx.owner());
+            }
             if (a.agent != null) {
                 d.put("agent", a.agent.name);
                 d.put("brief", a.agent.brief);
+                if (a.agent.work != null) {
+                    d.put("work", a.agent.work);
+                }
             }
             if (a.ask != null) {
-                d.put("question", a.ask.questionId);
+                if (a.ask.questionId != null) {
+                    d.put("question", a.ask.questionId);
+                }
+                if (a.ask.type != null) {
+                    d.put("type", a.ask.type);
+                }
             }
             st.record(engine.clock(), "step.issued", d);
-            extra.accept(st);
+            if (extra != null) {
+                extra.accept(st, a);
+            }
         });
         guards.write(written.run, agentStep);
         a.token = token;
@@ -538,10 +550,21 @@ public final class StepEngine {
     }
 
     private Answer openAnswer(String feature, FeatureState s) {
-        Answer a = Json.mapper().convertValue(s.openStep.answer, Answer.class);
+        Answer a = OpenStepView.of(s.openStep).answer();
         a.token = null;
         a.open = true;
         a.feature = feature;
         return a;
+    }
+
+    /** Where a feature's agents work now: see {@link StepContext#expectedBranch()}. */
+    public String expectedBranch(String feature) {
+        return StepContext.expectedBranch(engine, engine.store().read(feature));
+    }
+
+    /** {@code docs/aisdlc/<feature>/choice-<step id>.txt}, relative to the repo root. */
+    public String choiceFile(String feature, String stepId) {
+        Paths p = engine.paths();
+        return p.rel(p.choiceFile(feature, stepId));
     }
 }
