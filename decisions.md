@@ -71,6 +71,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-042 | 2026-12-12 | The audit record is the git history, the clarifications record and the plan file. Every AI-assisted commit carries a trailer line marking it. No separate run log in the pilot. | Traceable without extra tooling. | Round 8 |
 | D-043 | 2026-12-12 | Flux and deployment are out of scope for the pilot; the first slice ends at PRs. | Agents never deploy; keep the slice thin. | Round 8 |
 | D-044 | 2026-12-12 | The UI adds, beyond the CLI: stage advance by click, review pages with comments back to the agent, a grilling Q&A screen with export, a progress view with resume, a usage view (model and AI credits), and live progress while a task runs, never a blank screen. | The user's list. | Round 8 |
+| D-046 | 2026-12-12 | Framework shape **C: skills plus a Java state tool**. Skills, agents and instructions (Markdown) do the work and are the single definition for both front ends. One Java jar (`aisdlc`, Picocli) holds deterministic control: ingest, design and contract checks, task state, failure counting and escalation, pre-PR checks, ADO (stub), commit trailer. Hooks tie the jar into CLI sessions. The Spring MVC UI uses the same jar as a library together with the Copilot Java SDK. | Code where guarantees are needed; keeps the interactive Copilot CLI; works at CLI 1.0.96; grows from skills first (synthesis.md section 4). | Phase 3 choice |
 | D-045 | 2026-12-12 | Model routing is done per custom agent: each step's agent names its model (Sonnet default; Opus for spec and plan; Haiku where a script or test checks the output), with an Opus twin used after two failed attempts. The CLI and UI share the agent files. The CLI behaviour is tested on the VDI first; if the CLI ignores the field, it prompts the developer to switch with `/model`, while the UI switches automatically. | One definition for both front ends; the SDK supports it (source-checked); the CLI documents it. | Round 9 |
 
 ## Rejected options
@@ -144,7 +145,16 @@ A claim that neither source nor docs can settle is not recorded as fact. It goes
 ## Grill queue
 **Grilling complete and signed off (2026-12-12).** No tracker row is open (row 9 deferred by the user). The user agreed to the context summary at the top of `context.md` ("Please go ahead"). New facts found later are added to `context.md` and flagged to the user.
 
-**Phase 3 delivered (2026-12-12):** `synthesis.md` holds the comparison matrix, the stack-equivalents table and three framework shapes (A: skills kit; B: Java engine; C: skills plus a Java state tool). The lead recommends **C**. Phase 4 waits for the user's choice of shape.
+**Phase 3 delivered (2026-12-12):** `synthesis.md` holds the comparison matrix, the stack-equivalents table and three framework shapes. The user chose **C** (D-046).
+
+**Phase 4 in progress (2026-12-12):** `design.md` is drafted (DD-1 to DD-10). It is under an adversarial review by a fresh-context reviewer, as the kickoff asks. Then it goes to the user for approval. Phase 5 (build) starts only after approval.
+
+Platform facts settled for the design (CLI built-in help, 1.0.125; SDK docs), to re-check on 1.0.96 in the spike:
+- Skills: when names clash, the project wins over personal, plugins and added directories.
+- Agents: when file names clash, personal wins over the project.
+- Instructions are additive (personal, `COPILOT_CUSTOM_INSTRUCTIONS_DIRS`, repo).
+- Hook files: `.github/hooks/*.json` (trusted folder) or `~/.copilot/hooks`, with a `powershell` field and a default 30-second timeout. A failing `preToolUse` denies; a timed-out one allows.
+- The SDK takes explicit skill, agent, instruction, hook and plugin directories, plus hook callbacks.
 
 **Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
 
