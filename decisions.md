@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after the round 5 follow-ups. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after the CLI model test. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -108,7 +108,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-018 | Can Copilot CLI and the Java SDK both use the corporate proxy and a custom CA certificate, and with one config? | Agents 8, 9 + lead check | open |
 | Q-019 | Does VDI application control allow `runtime.node` and `copilot.exe` to run from `~/.copilot/runtime-cache/`? If not, the image installs them and `COPILOT_CLI_PATH` points the SDK there. | Experiment: run a minimal SDK app on the VDI (about 30 minutes) | **deferred** to the first build spike (needs the SDK through the Maven mirror). |
 | Q-020 | Which PowerShell is on the VDI image? | User | **settled (assumed)**: 5.1 only; PowerShell 7 not selected in round 3 (D-021). Confirm when convenient. |
-| Q-021 | Does Copilot CLI honour `model:` in a `.agent.md`, and do the CLI and the SDK load the same `.github/skills` and `.github/agents` identically? | Experiment: one agent file with `model:`, run from both, check which model answered (about 15 minutes) | open |
+| Q-021 | Does Copilot CLI honour `model:` in a `.agent.md`, and do the CLI and the SDK load the same `.github/skills` and `.github/agents` identically? | Experiment: one agent file with `model:`, run from both, check which model answered (about 15 minutes) | **partly**: the CLI's own help (1.0.125) documents it. The runtime test (2026-12-12) was blocked by a 403 on every session (Q-033). Re-run once the CLI works: test files are ready (see the round log). |
 | Q-022 | How do agents create ADO PRs and read work items? | User | **settled**: the in-house Java module (D-025). |
 | Q-023 | What counts as approval at a gate? | User | **settled**: an ADO PR approval only (D-020). |
 | Q-025 | How does the workflow read the Swagger spec, and who changes it? | User | **settled**: read-only at a pinned commit; humans raise changes (D-024). |
@@ -118,7 +118,10 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-029 | JaCoCo threshold and SonarQube quality-gate settings, so the workflow can run the same checks locally before opening a PR. | User, later | open |
 | Q-030 | Where do the platform, team and domain instructions live today (Confluence, ADO wiki, repo files), in what format, and can the parent POM and a sample repo be read through ADO? | User, round 6 | open |
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
-| Q-032 | The CLI on the VDI is 1.0.96; the Java SDK bundles a runtime built from CLI 1.0.126-2. Can the image pin the CLI to the same version the SDK bundles, and move both together? Otherwise the same skill can behave differently in the CLI and the UI. | User / image owners | open (recommended: yes) |
+| Q-032 | The CLI on the VDI is 1.0.96; the Java SDK bundles a runtime built from CLI 1.0.126-2. Can the image pin the CLI to the same version the SDK bundles, turn auto-update off, and move both together? Otherwise the same skill can behave differently in the CLI and the UI. Evidence that pinning is needed: auto-update moved the user's PC from 1.0.96 to 1.0.125 unnoticed. | User / image owners | open (recommended: yes) |
+| Q-033 | Copilot CLI on the user's PC is refused on every session: 403 "not authorized to use this Copilot feature" while listing models. Is the CLI signed in with the account that holds the Copilot seat, and is Copilot CLI enabled for that account's organisation? | User | open |
+| Q-034 | The signed-in account's organisation policy disables third-party MCP servers and the built-in GitHub MCP server. Is it the same account and policy on the VDI? | User | open |
+| Q-035 | The user's working Spring MVC + Copilot Java SDK app: which SDK version (`com.microsoft:copilot-sdk` 2.x or the archived `com.github.copilot` API), does it use the bundled runtime or the installed CLI, and how does it authenticate? Bears on Q-019 and Q-032. | User | open |
 | Q-024 | Is a Confluence "Export to Word" file a real OOXML .docx? Some Word exports are HTML saved with a .doc extension, which Apache POI's .docx reader cannot open. | Experiment: open one real export in Notepad. `PK` at the start means .docx; `MIME-Version` or `<html` means HTML | **deferred**: no real export available; slice 1 uses the sample .docx (D-031). Word on the VDI is the fallback converter. |
 
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
@@ -173,4 +176,12 @@ All 20 analysis files passed the mechanical check (headings present, every cited
 - **Design doc:** "I don't have access to an actual design. Just create a simple design in docs and work with it. It normally has high-level functional requirements, the flow of the API, mapping tables for each integration, and the final API mappings in a table. All will need to be reviewed and grilled to make sure they are good enough." → D-031, D-032; sample built in `docs/sample-design/`, answer key in `evals/sample-design/`.
 - **VDI CLI version:** 1.0.96. → Q-016, Q-004, Q-032.
 - **ADO:** "Keep ADO bits as dummy/stub now. I will integrate with the CLI tool available later." → D-033, Q-031 deferred.
-- **The two VDI checks (Q-019, Q-021):** the user asked what they meant; explained in plain terms. Q-019 is deferred to the first build spike; Q-021 can be tested on the personal PC, which runs the same CLI version.
+- **The two VDI checks (Q-019, Q-021):** the user asked what they meant; explained in plain terms. Q-019 is deferred to the first build spike; Q-021 can be tested on the personal PC.
+
+### CLI model test (2026-12-12)
+The user approved testing on the personal PC and said their Spring MVC app on the Copilot Java SDK runs there with the CLI.
+- The installed CLI is **1.0.125**, not 1.0.96: auto-update had moved it. The test therefore ran on 1.0.125. → Q-032.
+- Test setup: a throwaway git folder in the session scratchpad (`q021/`) with `.github/agents/model-probe.agent.md` (`model: claude-haiku-5.5`, no tools) and `model-probe-bad.agent.md` (a model ID that does not exist). Runs used `copilot -p ... --agent model-probe --add-dir <folder> --output-format json --no-auto-update`.
+- Run A (agent pinned to Haiku) and run B (no agent, control) both failed before any model call: 403 "not authorized to use this Copilot feature" when listing models, 0 premium requests used. The user's own sessions earlier that day show the same 403. Run C was not attempted. → Q-033.
+- Learned anyway: the CLI's own help documents `model` in agent files; model IDs (`claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`); the default model is `gpt-5.6-luna`, not Sonnet; JSON output carries model metrics; the organisation's policy disables third-party MCP and the GitHub MCP server. → context.md, Q-034.
+- Correction: a CLI log warning first read as "the CLI silently falls back to the default model" means something else. When the model catalog cannot be fetched, the CLI uses default capabilities and wire protocol for the requested model. Not evidence of model substitution.

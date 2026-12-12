@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after the round 5 follow-ups. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12, after the CLI model test. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
@@ -86,6 +86,17 @@ Each was checked by the lead against source or official docs (Step 4). Details a
 - **Hooks** can run PowerShell (`powershell` field) or a program directly (`exec` + `args`, CLI only), so a hook can be a Java jar. [confirmed, hooks reference]
 - **Billing:** Copilot usage is measured in AI credits; Enterprise includes 3,900 credits per user per month, pooled. Per-token list prices: Opus 5.5 is twice Sonnet 5.5; Haiku 5.5 is about a twentieth of Sonnet 5.5. [confirmed, docs.github.com 2026-12-12] How the user's "$250 per developer" maps to credits: [open]
 - **ADO PRs:** Copilot CLI has no first-party ADO PR tooling; the GitHub MCP server disables itself for ADO repos. [agent 9, not re-checked; Q-022]
+
+### From the CLI on the user's PC (2026-12-12, version 1.0.125)
+Checked by the lead with the installed CLI's built-in help and its own logs. This is the personal PC, so nothing here is assumed true of the VDI (principle 4).
+- **Auto-update is on by default:** the CLI the user had installed as 1.0.96 is now 1.0.125. The VDI must turn auto-update off and pin the version (Q-032). [confirmed, `copilot --version`]
+- **`model` in agent files is documented by the CLI itself:** "model picks the model the agent runs on, or a list of models to try in order." [confirmed, `copilot help agents`] The runtime test was blocked (see the 403 below; Q-021).
+- **Model IDs** in the catalog include `claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`. [confirmed, `copilot help config`]
+- **The default model is not Sonnet:** the CLI log shows "Using default model: gpt-5.6-luna". Workflows must name their model explicitly to follow D-011. [confirmed, CLI log 2026-12-12]
+- **JSON output reports model and agent metrics** (`modelMetrics`, `agentMetrics`), so tests can check which model ran, and usage can be measured for the post-pilot efficiency work (D-016). [confirmed, `copilot help billing`]
+- **Organisation policy disables MCP:** "Third-party MCP servers are disabled by your organization's Copilot policy, and so is the built-in GitHub MCP server." D-009 (MCP optional) already allows for this. Whether the same policy applies on the VDI: [open, Q-034] [confirmed on the PC, CLI session warning]
+- **The CLI on this PC is currently refused:** every session fails while listing models with 403 "not authorized to use this Copilot feature" ("Access denied by policy settings"), including the user's own sessions earlier that day. [confirmed, CLI logs; cause open, Q-033]
+- **The user has a Spring MVC app running on the Copilot Java SDK** on this PC. [confirmed, user] SDK version, runtime mode and authentication: [open, Q-035]
 
 ## Users
 - One pilot team of 5–15 people. [confirmed, round 1]
