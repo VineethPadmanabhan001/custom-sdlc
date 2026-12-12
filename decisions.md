@@ -1,6 +1,6 @@
 # Decisions, open questions and grilling tracker
 
-Last updated: 2026-12-12, after round 6. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
+Last updated: 2026-12-12, after round 7. Companion to `context.md`, which holds the facts. This file holds what was decided, what was rejected, what is still open, and how far the grilling has got.
 
 ## Tracker
 The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answered** or **deferred** (deferred only by the user). The grilling ends only when no row is open, the lead has summarised the context and the user explicitly agrees.
@@ -9,7 +9,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 |---|---|---|---|
 | 1 | Users and numbers | answered | One pilot team of 5–15 people (round 1). |
 | 2 | Team topology | answered | Developers run the workflow; the tech lead reviews; a BA or product owner answers grilling questions; QA uses it for tests; API designers take part (round 6). How non-developers take part: round 7. |
-| 3 | Current path from story to production, and where it hurts | open | Later round. |
+| 3 | Current path from story to production, and where it hurts | answered | All four pain points: requirement gaps found late, boilerplate, writing tests, review and rework cycles (round 7). |
 | 4 | Architecture standards, API contracts, testing expectations | answered | Existing Swagger contract, read-only and pinned (rounds 3–4); Java 25, Spring Boot 4, JUnit 6, contract tests vs OpenAPI (round 4); standards layered as parent POM → sample repo → platform, team and domain instructions (round 5). Detail to collect: where each instruction level lives (Q-030). |
 | 5 | Quality and security gates | answered | JaCoCo, SonarQube and security scans are in the enterprise pipeline, which the framework does not change; the framework runs build, unit and contract tests locally before each PR (rounds 4, 6). |
 | 6 | Approvals, audit and compliance | open | All workflow gates disabled at first; the developer advances stages by UI click; enabled gates pass only by ADO PR approval (rounds 3–4). Still open: audit and compliance needs. |
@@ -18,9 +18,9 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | 9 | Flux repo layout and environment promotion | open | Later round. |
 | 10 | Copilot licensing, allowed models, MCP policy | open | Answered: local MCP allowed but never a dependency (round 2); Enterprise plan, $250 per developer per month (round 2b); VDI CLI is 1.0.96 (follow-ups). Still open: who sets model policy and whether Haiku is enabled; pinning the CLI to the SDK's runtime version (Q-032). |
 | 11 | Network and proxy limits | answered | Corporate proxy exists. Only Copilot endpoints, ADO Services and the internal Maven mirror may be reached from the VDI; github.com may not (rounds 2 and 2b). Proxy and CA settings for the CLI and SDK: Q-018. |
-| 12 | What teams may customise; what is mandatory | answered | The framework defines its own platform, team and domain levels (D-034); nothing in them is locked (D-036). The hard limits (never merge or deploy; egress) are enforced by tooling, not instructions; to confirm in round 7. |
+| 12 | What teams may customise; what is mandatory | answered | The framework defines its own platform, team and domain levels (D-034); nothing in them is locked. The hard limits (never merge or deploy; egress) are fixed and enforced by tooling (D-036, confirmed round 7). |
 | 13 | What the UI must do that the CLI does not | open | Partly: the UI is where the developer clicks to advance stages (round 4). Rest in a later round. |
-| 14 | How we will measure success | open | Later round. |
+| 14 | How we will measure success | answered | Lead time; fewer late requirement defects; accepted output; adoption and satisfaction (round 7). Baselines: Q-036. |
 | 15 | The first use case | answered | Greenfield API from a Word design doc, steps 1–7 (round 1). Step 4 is a clarifications record against the existing spec (round 3). Input until a real doc exists: the sample design in `docs/sample-design/` (follow-ups, D-031). |
 | 16 | Model routing | open | Starting rule agreed (round 2, D-011). Stays open until Q-005 confirms the CLI and SDK can set the model per step. |
 
@@ -62,10 +62,12 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-033 | 2026-12-12 | ADO integration is a stub for now: the workflow calls an ADO interface with a dummy implementation. The user plugs in the in-house CLI tool later; D-025 stays the target. | Keeps the build moving without ADO access. | Follow-ups |
 | D-034 | 2026-12-12 | The framework defines its own three instruction levels (platform, team, domain): format, locations and precedence. It ships sample content; the organisation's real instructions are mapped in later. Designed in Phase 4. | "You can create your own 3 levels." | Round 6 |
 | D-035 | 2026-12-12 | ADO branch policies are the enterprise's decision. The framework neither defines nor changes them, and must work under any policy (agents open PRs; humans merge as the policy requires). | "ADO branch policy is for enterprise to decide." | Round 6 |
-| D-036 | 2026-12-12 | Nothing is locked in the instruction levels: the platform level supplies defaults, and teams and domains may change anything. The hard limits of D-002 (never merge or deploy) and D-015 (egress) are enforced by tooling, not instructions, so they stay. | User chose "nothing locked"; the tooling reading is assumed and confirmed in round 7. | Round 6 |
+| D-036 | 2026-12-12 | Nothing is locked in the instruction levels: the platform level supplies defaults, and teams and domains may change anything. The hard limits of D-002 (never merge or deploy) and D-015 (egress) are fixed and enforced by tooling, not instructions; no team setting changes them. | User chose "nothing locked" (round 6) and confirmed the hard limits stay fixed (round 7). | Rounds 6–7 |
 | D-037 | 2026-12-12 | Pipelines and security scanning are the enterprise's. Before each PR the framework runs the build, unit tests and contract tests locally; JaCoCo, SonarQube and security scans stay in the pipeline. | Fewer red PRs without touching enterprise pipelines. | Round 6 |
 | D-038 | 2026-12-12 | The engine-version gap between the CLI (1.0.96) and the SDK's bundled runtime (1.0.126) is accepted. Every skill and agent change is tested in both the CLI and the UI. | User chose to accept the gap and test both, rather than pin. | Round 6 |
 | D-039 | 2026-12-12 | The workflow serves five roles: developers (run it), tech lead (reviews), BA or product owner (answers grilling questions), QA (tests), API designers (contract and mappings). | Pilot team make-up. | Round 6 |
+| D-040 | 2026-12-12 | Non-developers take part through the developer: open grilling questions are exported as a short document (Markdown, or Word on request), and the answers go into the clarifications record. No setup for non-developers in the pilot. | Keeps setup to developers only (D-008). | Round 7 |
+| D-041 | 2026-12-12 | The pilot is judged on four measures: lead time, fewer late requirement defects, accepted output, and adoption and satisfaction. | All four pain points matter (round 7). | Round 7 |
 
 ## Rejected options
 | Option | Why rejected | When |
@@ -78,6 +80,8 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | MCP as a required part of any workflow | MCP may be blocked (D-009). | Round 2 |
 | Developer switches to Opus by hand | The workflow switches (D-011). | Round 2 |
 | A shared UI server | The UI runs on the developer's machine (D-012). | Round 2 |
+| Non-developers running the UI or CLI in the pilot | They take part through the developer (D-040). | Round 7 |
+| A team setting that lets agents merge, deploy or reach other hosts | Hard limits stay fixed (D-036). | Round 7 |
 | Installing skills or plugins from github.com (marketplaces, `copilot plugin install owner/repo`) | github.com is not reachable from the VDI (D-015). | Round 2b |
 | Designing for a non-persistent VDI | The VDI is persistent (D-014). | Round 2b |
 | The workflow authoring a new spec (Spec Kit's `/specify` flow as-is) | The spec exists before development (D-017). Spec Kit's clarify and analyse ideas still apply to the clarifications record. | Round 3 |
@@ -124,6 +128,7 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 | Q-029 | JaCoCo threshold and SonarQube quality-gate settings, so the workflow can run the same checks locally before opening a PR. | User, later | open |
 | Q-030 | Where do the platform, team and domain instructions live today? | User | **settled**: not needed; the framework defines its own three levels (D-034). |
 | Q-031 | Which ADO scopes does the PAT need, and what is the organisation's maximum PAT lifetime? PAT expiry turns the one-time setup into a recurring renewal. | User / ADO admins | **deferred** while ADO is a stub (D-033). |
+| Q-036 | Where do the "before" figures come from for lead time and late requirement defects: past ADO work items and PR history, or a team estimate? | User, before the pilot starts | open |
 | Q-032 | CLI 1.0.96 versus the SDK's bundled runtime 1.0.126: pin both to one version? | User | **settled**: accept the gap; test both front ends (D-038). Auto-update on the VDI is still worth turning off, so the gap does not move unnoticed. |
 | Q-033 | Copilot CLI on the user's **personal laptop** refuses every session (403 "not authorized to use this Copilot feature"). Personal-account issue; it matters only if CLI tests are to run on the laptop. Otherwise the Q-021 runtime test waits for a working environment. | User (optional) | open, laptop only |
 | Q-034 | Does the laptop's MCP-blocking policy also apply on the VDI? | User | **not applicable**: the laptop uses a personal account; its policy says nothing about the company (D-013). The company's MCP stance stays D-009. |
@@ -133,9 +138,9 @@ Questions that the analysis, the docs or the user must settle. Each names who or
 A claim that neither source nor docs can settle is not recorded as fact. It goes here with the experiment that would settle it.
 
 ## Grill queue
-**Round 7 (next):** confirm the hard limits stay with "nothing locked" (D-036); how non-developers take part in grilling and reviews; the current path to production and where it hurts (3); success measures (14).
+**Round 8 (next):** audit and compliance (6); Flux and deployment (9); model policy and Haiku (10); what the UI does beyond the CLI (13).
 
-**Later:** current path to production and pain points (3), audit and compliance (6), Flux layout and promotion (9), what the UI does beyond the CLI (13), success measures (14), model policy and Haiku (10), model routing once Q-021 is tested (16).
+**Then:** model routing (16): settle a fallback in case the Q-021 runtime test fails; then the full context summary for sign-off.
 
 **Later:** team topology, current pain points, audit and compliance, Flux layout and promotion, customisation boundaries, UI-only features, success measures.
 
@@ -206,3 +211,9 @@ The user approved testing on the personal PC and said their Spring MVC app on th
 - **Pipelines and scanning:** enterprise-owned; local pre-checks (recommended option). → D-037.
 - **CLI and SDK versions:** "Accept the gap; test both." → D-038, Q-032 settled.
 - **Roles:** developers run it, tech lead reviews, BA or product owner joins, QA uses it for tests, "API designers". → D-039.
+
+### Round 7 (2026-12-12)
+- **Hard limits:** "Yes, keep both fixed." → D-036 confirmed.
+- **Non-developers:** through the developer (recommended option). → D-040.
+- **Pain points:** all four (requirement gaps found late, boilerplate, tests, review and rework). → row 3.
+- **Success measures:** all four (lead time, fewer late requirement defects, accepted output, adoption and satisfaction). → D-041, Q-036.

@@ -1,6 +1,6 @@
 # Context: enterprise AI software factory
 
-Last updated: 2026-12-12, after round 6. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
+Last updated: 2026-12-12, after round 7. Phase 2 (grilling) is in progress. **Not signed off.** No Phase 3 work starts until the user explicitly agrees with a summary of this file.
 
 Each fact is marked:
 - **[confirmed]**: stated by the user, or checked against source or official docs (the source is named).
@@ -33,7 +33,7 @@ These apply to every design choice that follows.
   3. **Instructions at three levels:** common to the whole platform, per team, and per domain used by teams.
   The framework defines **its own three instruction levels** (platform, team, domain): their format, where they live and which level wins. The organisation's real instructions are mapped into them later; until then the framework ships its own sample content. [confirmed, 2026-12-12] Designed in Phase 4.
 - **Nothing is locked at the platform level.** The platform level supplies defaults; teams and domains may change anything in the instructions. [confirmed, round 6]
-- The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the network controls traffic. So "nothing locked" does not reopen them. [assumed, round 6; to confirm in round 7]
+- The two hard limits, agents never merge or deploy (D-002) and no traffic beyond Copilot, ADO and the Maven mirror (D-015), are **fixed**. They are enforced by the tooling rather than by instructions: the framework's ADO interface has no merge or deploy operation, and the network controls traffic. No team setting can change them. [confirmed, round 7]
 - Flux repo layout and environment promotion. [open]
 
 ## Developer machines and stack limits
@@ -115,7 +115,16 @@ Personal laptop only (says nothing about the company):
   - A **BA or product owner** answers grilling questions about requirements and mappings.
   - **QA** uses the clarifications and plan to design tests, or reviews the generated tests.
   - **API designers** take part. Presumably they own the design doc's API mappings and the Swagger contract, so contract deviations go to them. [assumed]
-- How non-developers (BA, product owner, QA, API designers) take part, given that the CLI and UI run on developers' VDIs: [open, round 7]
+- **Non-developers take part through the developer.** The developer runs the workflow; open grilling questions are exported as a short document for the BA, product owner or API designer; their answers are recorded in the clarifications record. Non-developers need no setup in the pilot. [confirmed, round 7] Export format: Markdown, plus Word when a reader prefers it. [assumed]
+
+## Where it hurts today, and how success is measured
+- **Pain points** in the current path from story to production: requirement gaps found late, boilerplate code, writing tests, and review and rework cycles. All four. [confirmed, round 7] The first slice touches each one: grilling (gaps), plan and build (boilerplate), TDD (tests), and a plan PR followed by small phase PRs (review).
+- **Success measures** for the pilot [confirmed, round 7]:
+  1. Lead time, from design doc to first PR or to all phases merged, against similar past work.
+  2. Fewer late requirement defects, meaning defects or rework traced to unclear requirements.
+  3. Accepted output: generated code and tests that reviewers accept without major rework.
+  4. Adoption and satisfaction: pilot developers who keep using it, and what they say.
+- Where the "before" figures for measures 1 and 2 come from (past ADO work items, PR history, team estimate): [open, Q-036]
 
 ## Autonomy
 - Agents draft, and may create branches, commits and PRs. [confirmed, round 1]
