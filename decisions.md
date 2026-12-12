@@ -79,6 +79,7 @@ The kickoff's "cover at least" list, plus row 16. Each row is **open**, **answer
 | D-050 | 2026-12-12 | **The Phase 4 design is approved** (`design.md`, draft v3 with N-24 fixed). Its decisions DD-1 to DD-24 are copied below with their IDs. The approval also covers the lead's choices made during review: services carry no framework artefact (N-15), "never merge" rests on no command plus the base branch's policy (R-13), permission allow rules live in the repo's local settings (R-15), and AI trailers carry one value per line (R-14). | The user: "Approved" (2026-12-12), after the final review's "Approve" (`design-review-open.md`). | Phase 4 |
 | D-051 | 2026-12-12 | Amends D-025: agents reach ADO only through the `aisdlc` jar's adapter, never by calling the in-house module directly. The adapter is the ADO stub in the pilot (D-033, DD-18). | One place to log and limit ADO calls; part of the egress and merge limits (DD-15). | Approved with the design (D-050) |
 | D-052 | 2026-12-12 | Acceptance scenarios are optional and off by default. Requirements are traced to the design document's own IDs (FR-01 and so on), so the workflow writes no new spec content. | Keeps D-017: the spec exists before development. | Approved with the design (D-050) |
+
 ## Design decisions (DD-1 to DD-24)
 Approved with the design on 2026-12-12 (D-050). Each row is copied unchanged from `design.md` section 10, which, with the sections it points to, holds the detail and the reasons. The IDs stay DD- so the design's references still hold.
 
@@ -108,6 +109,7 @@ Approved with the design on 2026-12-12 (D-050). Each row is copied unchanged fro
 | DD-22 | Contract tests use a validator against an **effective contract**, kept once per service: the pinned file plus a JSON Patch per declared deviation. Each patch is limited to its deviation's locations and shown to the developer. Nothing is switched off. Coverage is judged per phase. Skipped and missing tests are found from the test reports. The setup is generated into the service, which carries no framework artefact. Configurable with `contract.tests`: `on` (the default), `report` or `off`, set by the platform only, for now (D-049) |
 | DD-23 | The framework acts only where chosen. User-wide, setup only adds the `/aisdlc` commands and turns auto-update and telemetry off. Skills and agents, the team kit's included, run only when invoked; instructions are inlined into briefs. Guards and permission rules are installed per repo, and act only during driver runs, the main session included. Their fixed rules cannot be configured away |
 | DD-24 | Partial use: modes `full`, `understand` (which can continue into `full`) and `quick` (which handles API changes first). Any stage can be skipped and any task done by hand, recorded, with `partial` for tasks an agent started. Normal Copilot can be used between driver runs in the same repo |
+
 ## Rejected options
 | Option | Why rejected | When |
 |---|---|---|
