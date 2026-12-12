@@ -66,7 +66,7 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 | 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner |
 | 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
 | 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR (the stub records it) | PR record exists |
-| 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10); one commit per task through `aisdlc commit`; box ticked in `plan.md` by `aisdlc task done` | Every task in the phase is done (each needs a green `precheck`) |
+| 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). `aisdlc task done` ticks each task in `plan.md` and commits it, after a green `precheck` on the same tree (DD-4) | Every task in the phase is done |
 | 9 | **Review phase N** | `aisdlc:reviewer` (fresh context; reads the phase diff, the plan and the clarifications) | Sonnet | `reviews/pN.md`; findings recorded with `aisdlc review record`; fixes by the builder; at most 3 rounds per phase | No open blocking finding; after 3 rounds the phase stops for the developer |
 | 10 | **Phase PR** | jar `aisdlc pr open --kind phase` | none | Phase branch pushed by the jar; PR targeting the branch below it (retargeted with `aisdlc pr retarget` after a merge) | PR record exists |
 | 11 | **Finish** | jar `aisdlc report` | none | `report.md` (committed): timestamps, attempts, escalations, overrides, counts of findings and questions, and a requirement-to-test map for QA (D-039, D-041) | Every phase has a PR |
@@ -81,12 +81,23 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020).
 
 **DD-4. The jar records results; agents cannot claim success.**
-- `aisdlc precheck` runs the build, unit tests and contract tests itself, and records the result with a hash of the working tree. Agents do not report build results.
-- `aisdlc task done` refuses unless the last `precheck` on the current tree was green. Contract tests disabled for a declared deviation are skipped, not failed (DD-11).
-- A red `precheck` counts as a failed attempt on the current task.
-  - After the second failure, the jar answers `escalate: aisdlc:builder-opus`, or the team's `agents.build-escalation`.
+- **Two ways to run tests, and only one is counted** (user review comment R-1):
+  - `aisdlc test [<selector>]` runs chosen tests at any time and is **never counted**. Its `--expect-fail` form is the test-first red step: it records that the new test failed before the code existed, as evidence for the report. It warns if the test already passes, because then the test probably does not test the change.
+  - `aisdlc precheck` runs the full check (build, unit tests, contract tests). It records the result with a hash of the working tree. The `build` skill runs it once per attempt, when the builder believes the task is complete. Agents never report build results themselves.
+- **What counts as a failed attempt:** a red `precheck` during the build stage, while a task is open.
+  - Running `precheck` again on an unchanged tree returns the earlier result without counting it twice; this is also the "never retry unchanged" rule.
+  - Red prechecks outside the build stage, during review for example, are recorded but never counted against a task.
+- **The tree hash** covers the working tree, new files included, minus git-ignored files and minus `plan.md`, which only the jar writes. Ticking a box therefore never changes what was checked.
+- **`aisdlc task done` does the check, the tick and the commit in one step.**
+  - It refuses unless the last `precheck` on the current tree was green.
+  - It then ticks the task in `plan.md` and commits the code together with `plan.md`, adding the AI trailer.
+  - Because nothing can change between the check and the commit, every agent commit of code is a tree that passed `precheck`.
+  - Contract tests disabled for a declared deviation are skipped, not failed (DD-11).
+- **Other code commits**, such as review fixes, go through `aisdlc commit`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`.
+- **Escalation:**
+  - After the second failed attempt, the jar answers `escalate: aisdlc:builder-opus`, or the team's `agents.build-escalation`.
   - After two more failures on the Opus agent, the task stops with `needs-developer`.
-- The reviewer records its findings with `aisdlc review record`. Rounds are counted per phase.
+- **Review:** the reviewer proves its findings with `aisdlc test` and records them with `aisdlc review record`. Rounds are counted per phase.
 - Every retry changes something: a fresh context, a stronger model, or a smaller task. Never retry unchanged (aiworkspace `tribunal`, Superpowers, pstack).
 - **Escalation in the CLI:** the `build` skill hands the next attempt to the Opus agent. If the spike shows the CLI ignores an agent's `model`, the skill asks the developer to switch with `/model claude-opus-5.5` and to switch back afterwards (D-045). The same fallback covers each stage's starting model.
 
@@ -200,8 +211,8 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 | `grill` | Runs rounds. The griller agent writes the next batch of questions, each with a recommended answer and why. The main session asks them one at a time and records each answer. Repeats until the griller reports nothing blocking. Covers all four design parts and the contract, and tags BA and API-designer questions. `--batch` writes the questions and asks nothing (used by evals) | Spec Kit `clarify` (MIT); Addy `interview-me` (MIT); Kiro requirements analysis (idea only); aiworkspace stakes-based assumptions (Apache 2.0); aictrl untrusted-evidence paragraph (MIT); this session's grilling skill |
 | `clarify` | Has the griller write `clarifications.md` from the answers. Reads open review comments first | aictrl `spec-review` verdict words (MIT); ai-native-sdlc blocking/non-blocking concerns (MIT); spec-gate deferred/waived table (MIT); Kiro WHEN/SHALL criteria (idea only, used when scenarios are on) |
 | `plan` | Has the planner write `plan.md`: phases as PRs; tasks with files, requirements and tests; two approaches weighed before choosing. Reads open review comments first | pstack `multi-phase-plan` (MIT); Superpowers `writing-plans` (MIT); spec-gate plan fields (MIT); awesome-copilot `structured-autonomy` (MIT, adapted from commits to PRs); poteto `architect` (idea only) |
-| `build` | Per task, hands the work to the builder: failing test first where it makes sense, implement, `aisdlc precheck`, `aisdlc task done`, `aisdlc commit`. Follows the jar's escalation | Addy `incremental-implementation` and TDD (MIT); Superpowers resume protocol (MIT, ported to the jar); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
-| `review` | Hands the phase diff to the reviewer, which runs in a fresh context. Findings must be proven by a test or by `precheck`. At most 3 rounds | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
+| `build` | Per task, hands the work to the builder:<br>1. Where test-first makes sense, write the failing test and run `aisdlc test --expect-fail` (never counted).<br>2. Implement, running `aisdlc test` as often as needed (never counted).<br>3. Run `aisdlc precheck` once, as the attempt.<br>4. Run `aisdlc task done`, which ticks the task and commits it.<br>Follows the jar's escalation | Addy `incremental-implementation` and TDD (MIT); Superpowers resume protocol (MIT, ported to the jar); pstack `tdd` "where cheap" (MIT); awesome-copilot `java-junit` and `spring-boot-testing` (MIT, pinned and edited for Java 25, Spring Boot 4, JUnit 6) |
+| `review` | Hands the phase diff to the reviewer, which runs in a fresh context. Findings must be proven by a test run (`aisdlc test`). At most 3 rounds | ai-native-sdlc review mechanics (MIT); aiworkspace `tribunal` context wall (Apache 2.0); aictrl review triage (MIT); pstack "only run-proven findings" (MIT) |
 | `open-pr` | Opens the PR through the jar (stub). Never merges | aictrl `implement-code-change` "never merge or deploy" (MIT) |
 | `next` | Shows what is next, then runs `aisdlc state advance`, which the developer approves, and starts the next stage's skill. The CLI equivalent of the UI's **Next** | Addy `/build` resume (MIT); Superpowers resume protocol (MIT) |
 | `status` | Shows the stage, phase, tasks, attempts, open questions and stale items | — |
@@ -223,7 +234,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | `aisdlc:planner` | `claude-opus-5.5` | Stage 6 | read, search, edit (the feature folder, by guard), shell |
 | `aisdlc:builder` | `claude-sonnet-5.5` | Stage 8 | read, search, edit, shell |
 | `aisdlc:builder-opus` | `claude-opus-5.5` | Stage 8 after two failed attempts | as `builder` |
-| `aisdlc:reviewer` | `claude-sonnet-5.5` | Stage 9 | read, search, shell (to run `precheck` and single tests as proof); no edit |
+| `aisdlc:reviewer` | `claude-sonnet-5.5` | Stage 9 | read, search, shell (to run `aisdlc test` as proof); no edit |
 
 - **Model IDs:** these are the IDs the CLI lists in its 1.0.125 help. The spike checks that 1.0.96 and the SDK accept them.
 - **Where the model is set:** only in the agent file. There is no model key in configuration, so the CLI and the UI cannot disagree (D-001).
@@ -270,13 +281,13 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Contract | `contract pin` (the ADO stub reads a local path) |
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
-| State | `state show`, `advance` (human-only), `rebuild`; `task done` (refuses without a green precheck); `review record` |
-| Build | `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash. JUnit 6 and the contract-test setup come from the service's POM |
+| State | `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
+| Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only in the build stage with a task open; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
 | Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`. The PR commands use the **ADO adapter, a stub for now** (D-033); the in-house Picocli tool plugs in behind the same interface. **There is no merge, approve, complete or deploy command** (D-036) |
 | Hooks | `hook context`, `hook stop` |
 | Config | `config get <key>` (merged: domain over team over platform) |
 
-**AI trailer wording** (D-042; context.md left it to Phase 4). One line, added only by `aisdlc commit`:
+**AI trailer wording** (D-042; context.md left it to Phase 4). One line, added only by the jar (`aisdlc task done` and `aisdlc commit`):
 
 ```text
 AI-Assisted: GitHub Copilot (claude-sonnet-5.5); aisdlc 0.1.0; agent aisdlc:builder; task P1-T3
@@ -350,6 +361,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
    - ingest and re-ingest against the sample `.docx`;
    - `check contract` against C1–C5 and issues 4 and 7 of the answer key;
    - state transitions, precheck recording, escalation, locking and rebuild;
+   - test-first red runs, review runs and repeated prechecks are never counted as failed attempts, and `task done`'s tick never invalidates its own precheck (R-1);
    - configuration merging;
    - the ADO adapter interface has no merge method.
 2. **Kit lint (`aisdlc lint-kit`):**
@@ -445,7 +457,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-1 | Work in Markdown, control in Java: the jar decides state and records facts itself |
 | DD-2 | One jar used two ways: the `aisdlc` command for the CLI, a library for the UI |
 | DD-3 | Agents write, the main session asks: the thinking agents run as subagents on their own models and write files; the CLI chat or the UI asks the developer |
-| DD-4 | The jar records build results and counts failures; `task done` needs a green precheck; escalation to Opus after two failures, then to the developer after two more; every retry changes context, model or task size |
+| DD-4 | The jar records build results and counts failures. Only `precheck` counts, once per attempt, in the build stage; `aisdlc test` (test-first red runs, review proof) is never counted; an unchanged tree is not counted twice. `task done` checks, ticks and commits in one step, and the tree hash leaves out `plan.md`. Escalation goes to Opus after two failures, then to the developer after two more; every retry changes context, model or task size |
 | DD-5 | Human-only commands (advance, import answers, overrides, gate approval) need a human: buttons in the UI, approval prompts in the CLI; chat answers are recorded as the developer's |
 | DD-6 | BA and API-designer questions are tagged, exported (Markdown first), and imported back with who answered |
 | DD-7 | No agent blocks waiting for a human; review comments are read by the stage that produced the artefact, and **Send back** re-runs it |
@@ -501,3 +513,11 @@ The reviewer also named what must not be lost, and the design keeps all of it:
 - an ADO adapter with no merge method behind a stub;
 - seeded-issue evals against a baseline;
 - Haiku adopted only on evidence.
+
+## 13. The user's review comments
+
+Comments are numbered R-1, R-2 and so on, in the order the user gave them.
+
+| # | Comment | Handling |
+|---|---|---|
+| R-1 | "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and `task done` changes the tree its precheck hashed." | **Accepted** (DD-4). The same flaw also hit the reviewer, which ran `precheck` as proof, and repeated prechecks on an unchanged tree. Changes:<br>• `aisdlc test`, including the `--expect-fail` red step, is never counted; only `precheck` counts, once per attempt, in the build stage with a task open.<br>• An unchanged tree returns its earlier result without counting again.<br>• The tree hash leaves out `plan.md`.<br>• `task done` checks, ticks and commits in one step.<br>• `aisdlc commit` refuses code changes without a green precheck.<br>• The reviewer proves its findings with `aisdlc test`.<br>• Jar unit tests cover each case. |

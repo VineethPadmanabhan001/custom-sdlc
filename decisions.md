@@ -287,3 +287,11 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - A late answer that differs from the assumption becomes a follow-up task.
   - Contract tests for a deviation awaiting a contract change are disabled with its ID, and listed in the PR.
   - This replaces the proposed `follow-contract` default (item 4). → design.md DD-11, DD-12.
+
+### Phase 4 user review (2026-12-12)
+- **R-1:** "Precheck counting breaks on the build skill's own steps. A test-first red run counts as a failed attempt, and task done changes the tree its precheck hashed." Accepted.
+  - `aisdlc test` (including the `--expect-fail` red step and the reviewer's proof runs) is never counted.
+  - Only `precheck` counts, once per attempt, in the build stage. An unchanged tree is not counted twice.
+  - The tree hash leaves out `plan.md`.
+  - `task done` checks, ticks and commits in one step.
+  - → design.md DD-4, section 13.
