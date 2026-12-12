@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import aisdlc.core.Clock;
 import aisdlc.core.Json;
 import aisdlc.guard.GuardState;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.ByteArrayInputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -130,5 +131,108 @@ class GuardCommandTest {
                 "cwd", sub.toString().replace('\\', '/')));
         assertThat(run(raw)).isZero();
         assertThat(Json.parse(out.toString().trim()).get("permissionDecision").asText()).isEqualTo("deny");
+    }
+
+    // ---- the hook feed of aisdlc watch (D-060) ----
+
+    private java.util.List<JsonNode> feed(String name) {
+        return aisdlc.core.ActivityFiles.readLines(repo.resolve(".aisdlc/local/activity").resolve(name));
+    }
+
+    private String subagentHook(boolean stop) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("sessionId", "main-session");
+        m.put("timestamp", 1797156000123L);
+        m.put("cwd", repo.toString());
+        m.put("transcriptPath", repo.resolve("session-state/abc/events.jsonl").toString());
+        m.put("agentName", "aisdlc:griller");
+        m.put("agentDisplayName", "Griller");
+        m.put("agentDescription", "Grills a design");
+        if (stop) {
+            m.put("agentId", "sub-1");
+            m.put("agentType", "custom");
+            m.put("stopReason", "end_turn");
+            m.put("response", "SECRET RESPONSE TEXT");
+        }
+        return Json.compact(m);
+    }
+
+    @Test
+    void subagentHooksRecordOneLineEachAndPrintNothing() {
+        assertThat(run(subagentHook(false), "--event", "subagentStart", "--repo", repo.toString())).isZero();
+        assertThat(run(subagentHook(true), "--event", "subagentStop", "--repo", repo.toString())).isZero();
+        assertThat(out.toString()).isEmpty();
+        var lines = feed("agents.jsonl");
+        assertThat(lines).hasSize(2);
+        JsonNode start = lines.get(0);
+        assertThat(start.get("time").asText()).isEqualTo(java.time.Instant.ofEpochMilli(1797156000123L).toString());
+        assertThat(start.get("event").asText()).isEqualTo("subagentStart");
+        assertThat(start.get("sessionId").asText()).isEqualTo("main-session");
+        assertThat(start.get("agent").asText()).isEqualTo("aisdlc:griller");
+        assertThat(start.get("transcriptPath").asText()).endsWith("events.jsonl");
+        assertThat(start.get("stopReason").isNull()).isTrue();
+        assertThat(lines.get(1).get("stopReason").asText()).isEqualTo("end_turn");
+        assertThat(lines.get(1).has("response")).isFalse();
+        assertThat(lines.toString()).doesNotContain("SECRET");
+    }
+
+    @Test
+    void aSubagentHookThatCannotWriteStillExitsZeroAndPrintsNothing() throws Exception {
+        Files.createDirectories(repo.resolve(".aisdlc/local"));
+        Files.writeString(repo.resolve(".aisdlc/local/activity"), "blocked");
+        assertThat(run(subagentHook(false), "--event", "subagentStart", "--repo", repo.toString())).isZero();
+        assertThat(run("not json", "--event", "subagentStop", "--repo", repo.toString())).isZero();
+        assertThat(out.toString()).isEmpty();
+        assertThat(err.toString()).isEmpty();
+    }
+
+    @Test
+    void aDecidedCallIsRecordedWithItsSummaryOnly() {
+        activeRun();
+        String raw = Json.compact(java.util.Map.of("sessionId", "s-1", "timestamp", 1797156000000L, "toolName", "edit",
+                "cwd", repo.toString(), "toolArgs", java.util.Map.of("path", repo.resolve("docs/a.md").toString(),
+                        "old_str", "OLD BODY", "new_str", "NEW BODY")));
+        assertThat(run(raw, "--event", "preToolUse")).isZero();
+        assertThat(run(hook("powershell", "git push"), "--event", "preToolUse")).isZero();
+        var lines = feed("tools.jsonl");
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0).get("tool").asText()).isEqualTo("edit");
+        assertThat(lines.get(0).get("summary").asText()).isEqualTo("docs/a.md");
+        assertThat(lines.get(0).get("decision").asText()).isEqualTo("allow");
+        assertThat(lines.get(0).get("sessionId").asText()).isEqualTo("s-1");
+        assertThat(lines.get(1).get("decision").asText()).isEqualTo("deny");
+        assertThat(lines.get(1).get("summary").asText()).isEqualTo("git push");
+        assertThat(lines.toString()).doesNotContain("BODY");
+    }
+
+    @Test
+    void noToolFeedWithoutGuardJson() throws Exception {
+        Files.createDirectories(repo.resolve(".git"));
+        assertThat(run(hook("powershell", "git status"), "--event", "preToolUse")).isZero();
+        assertThat(repo.resolve(".aisdlc/local/activity/tools.jsonl")).doesNotExist();
+    }
+
+    @Test
+    void theDecisionStaysTheSameWhenTheFeedCannotBeWritten() throws Exception {
+        activeRun();
+        assertThat(run(hook("powershell", "git push"), "--event", "preToolUse")).isZero();
+        String withFeed = out.toString();
+        assertThat(feed("tools.jsonl")).hasSize(1);
+        java.nio.file.Path dir = repo.resolve(".aisdlc/local/activity");
+        try (var s = Files.list(dir)) {
+            for (java.nio.file.Path p : s.toList()) {
+                Files.delete(p);
+            }
+        }
+        Files.delete(dir);
+        Files.writeString(dir, "blocked");
+        out = new StringWriter();
+        assertThat(run(hook("powershell", "git push"), "--event", "preToolUse")).isZero();
+        assertThat(out.toString()).isEqualTo(withFeed);
+        assertThat(err.toString()).isEmpty();
+        out = new StringWriter();
+        assertThat(run(hook("powershell", "git status"), "--event", "preToolUse")).isZero();
+        assertThat(out.toString()).isEmpty();
+        assertThat(repo.resolve(".aisdlc/local/guard-errors.log")).doesNotExist();
     }
 }

@@ -190,4 +190,53 @@ class GuardInstallerTest {
     void runningJarIsNullWhenRunningFromClasses() {
         assertThat(GuardInstaller.runningJar()).isNull();
     }
+
+    // ---- the watch hooks (D-060) ----
+
+    @Test
+    void installAddsTheTwoSubagentHooksAsExecsOfTheJar() {
+        installer.install(repo, GuardForm.JAVA);
+        for (String ev : java.util.List.of("subagentStart", "subagentStop")) {
+            JsonNode e = read().at("/hooks/" + ev + "/0");
+            assertThat(e.get("aisdlc").asBoolean()).isTrue();
+            assertThat(e.get("type").asText()).isEqualTo("command");
+            assertThat(e.get("exec").asText()).isEqualTo("java");
+            assertThat(e.get("args")).extracting(JsonNode::asText)
+                    .containsExactly("-jar", jar.toAbsolutePath().toString(), "guard", "--event", ev);
+            assertThat(read().at("/hooks/" + ev)).hasSize(1);
+        }
+    }
+
+    @Test
+    void thePowershellFormAlsoGetsTheSubagentHooksAsJarExecs() {
+        installer.install(repo, GuardForm.POWERSHELL);
+        assertThat(read().at("/hooks/preToolUse/0").has("powershell")).isTrue();
+        assertThat(read().at("/hooks/subagentStart/0/exec").asText()).isEqualTo("java");
+        assertThat(read().at("/hooks/subagentStop/0/args/4").asText()).isEqualTo("subagentStop");
+    }
+
+    @Test
+    void withoutAKnownJarTheSubagentHooksAreLeftOut() throws Exception {
+        new GuardInstaller(Locations.of(home, null), null).install(repo, GuardForm.POWERSHELL);
+        assertThat(read().path("hooks").has("subagentStart")).isFalse();
+        assertThat(read().path("hooks").has("subagentStop")).isFalse();
+        new GuardInstaller(Locations.of(home, null), tmp.resolve("missing.jar")).install(repo, GuardForm.POWERSHELL);
+        assertThat(read().path("hooks").has("subagentStart")).isFalse();
+    }
+
+    @Test
+    void installingTwiceKeepsOneSubagentEntryAndRemoveKeepsOtherEntries() throws Exception {
+        Files.createDirectories(settings.getParent());
+        Files.writeString(settings, "{ \"hooks\": { \"subagentStart\": [ { \"type\": \"command\", \"bash\": \"./mine.sh\" } ] } }");
+        installer.install(repo, GuardForm.JAVA);
+        installer.install(repo, GuardForm.JAVA);
+        assertThat(read().at("/hooks/subagentStart")).hasSize(2);
+        assertThat(read().at("/hooks/subagentStop")).hasSize(1);
+        installer.remove(repo);
+        JsonNode s = read();
+        assertThat(s.at("/hooks/subagentStart")).hasSize(1);
+        assertThat(s.at("/hooks/subagentStart/0/bash").asText()).isEqualTo("./mine.sh");
+        assertThat(s.path("hooks").has("subagentStop")).isFalse();
+        assertThat(s.path("hooks").has("preToolUse")).isFalse();
+    }
 }

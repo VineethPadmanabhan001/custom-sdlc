@@ -94,7 +94,7 @@ class SmokeTest {
         StringWriter o = new StringWriter();
         assertThat(Main.run(new String[] {"--help"}, new PrintWriter(o), new PrintWriter(new StringWriter()))).isZero();
         for (String c : List.of("config", "ingest", "contract", "questions", "guard", "check", "start", "step", "status", "state",
-                "mode", "close", "plugin")) {
+                "mode", "close", "plugin", "watch")) {
             assertThat(plain(o.toString())).containsPattern("(?m)^\\s+" + c + "\\s");
         }
     }
@@ -213,5 +213,84 @@ class SmokeTest {
         // reading stdin: with nothing to read the command still exits 0
         assertThat(Main.commandLine(new PrintWriter(new StringWriter()), new PrintWriter(new StringWriter())).getSubcommands())
                 .containsKeys("guard", "check", "plugin", "questions", "contract", "ingest");
+    }
+
+    // ---- watch (D-060) ----
+
+    private static String event(String type, String ts, java.util.Map<String, Object> data) {
+        java.util.Map<String, Object> e = new java.util.LinkedHashMap<>();
+        e.put("type", type);
+        e.put("data", data);
+        e.put("id", type + "-" + ts);
+        e.put("timestamp", ts);
+        e.put("parentId", null);
+        return Json.compact(e) + "\n";
+    }
+
+    @Test
+    void watchOncePrintsTheRepoSessionFromAFixture() throws IOException {
+        Path copilot = tmp.resolve("copilot");
+        Path dir = Files.createDirectories(copilot.resolve("session-state/fixture-1"));
+        Files.writeString(dir.resolve("workspace.yaml"), "id: fixture-1\ncwd: " + repo + "\n");
+        String log = event("session.start", "2026-12-13T10:00:00Z", java.util.Map.of("sessionId", "fixture-1"))
+                + event("tool.execution_start", "2026-12-13T10:00:01Z", java.util.Map.of("toolCallId", "c1",
+                        "toolName", "task", "arguments", java.util.Map.of("agent_type", "aisdlc:griller",
+                                "description", "Round 1", "prompt", "BRIEF TEXT")))
+                + event("subagent.started", "2026-12-13T10:00:02Z", java.util.Map.of("toolCallId", "c1",
+                        "agentName", "aisdlc:griller", "agentDisplayName", "Griller", "model", "claude-sonnet-5.5"))
+                + event("tool.execution_start", "2026-12-13T10:00:03Z", java.util.Map.of("toolCallId", "c2",
+                        "toolName", "edit", "parentToolCallId", "c1", "arguments", java.util.Map.of(
+                                "path", repo.resolve("docs/aisdlc/x.md").toString(), "new_str", "FILE BODY")))
+                + "{ not json\n"
+                + event("session.shutdown", "2026-12-13T10:00:09Z", java.util.Map.of());
+        Files.writeString(dir.resolve("events.jsonl"), log);
+        assertThat(run("watch", "--once", "--copilot-home", copilot.toString())).as(err).isZero();
+        assertThat(out).contains("-- source: session log; session fixture-1 (not running)")
+                .contains("task  aisdlc:griller: Round 1")
+                .contains(">> griller started (claude-sonnet-5.5)")
+                .containsPattern("griller +edit  docs/aisdlc/x\\.md")
+                .contains("-- session ended")
+                .doesNotContain("BRIEF").doesNotContain("FILE BODY");
+        assertThat(run("watch", "--list", "--copilot-home", copilot.toString())).as(err).isZero();
+        assertThat(out).contains("griller").contains("aisdlc:griller");
+        assertThat(run("watch", "--once", "--copilot-home", tmp.resolve("none").toString())).isEqualTo(2);
+        assertThat(err).contains("no Copilot session found");
+    }
+
+    @Test
+    void theHookFeedWrittenByTheGuardIsReadByWatch() throws IOException {
+        aisdlc.guard.GuardState.write(repo, null, null);
+        String start = Json.compact(java.util.Map.of("sessionId", "main-1", "timestamp", 1797156001000L,
+                "cwd", repo.toString(), "transcriptPath", tmp.resolve("x/main-1/events.jsonl").toString(),
+                "agentName", "aisdlc:griller", "agentDisplayName", "Griller", "agentDescription", "d"));
+        String call = Json.compact(java.util.Map.of("sessionId", "sub-1", "timestamp", 1797156002000L,
+                "cwd", repo.toString(), "toolName", "create", "toolArgs", java.util.Map.of(
+                        "path", repo.resolve("docs/q.md").toString(), "file_text", "SECRET BODY")));
+        String stop = Json.compact(java.util.Map.of("sessionId", "main-1", "timestamp", 1797156005000L,
+                "cwd", repo.toString(), "agentName", "aisdlc:griller", "stopReason", "end_turn",
+                "response", "SECRET RESPONSE"));
+        guard(start, "subagentStart");
+        guard(call, "preToolUse");
+        guard(stop, "subagentStop");
+        assertThat(run("watch", "--once", "--source", "hooks", "--copilot-home", tmp.resolve("none").toString()))
+                .as(err).isZero();
+        assertThat(out).contains("-- source: hook feed")
+                .contains(">> griller started")
+                .containsPattern("griller +create  docs/q\\.md")
+                .contains("<< griller finished: 1 tool call, 4.0s (end_turn)")
+                .doesNotContain("SECRET");
+        String feed = Files.readString(repo.resolve(".aisdlc/local/activity/agents.jsonl"))
+                + Files.readString(repo.resolve(".aisdlc/local/activity/tools.jsonl"));
+        assertThat(feed).doesNotContain("SECRET");
+    }
+
+    private void guard(String stdin, String event) {
+        picocli.CommandLine cl = new picocli.CommandLine(new aisdlc.guard.cli.GuardCommand(
+                new java.io.ByteArrayInputStream(stdin.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                aisdlc.core.Clock.system()));
+        StringWriter o = new StringWriter();
+        cl.setOut(new PrintWriter(o));
+        assertThat(cl.execute("--event", event, "--repo", repo.toString())).isZero();
+        assertThat(o.toString()).isEmpty();
     }
 }

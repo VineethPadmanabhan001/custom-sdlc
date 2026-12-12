@@ -27,3 +27,6 @@ guards:
 network:
   docsGroups: [core]
   docsHosts: {}
+watch:
+  source: auto            # auto | session-log | hooks (D-060)
+  copilotHome:            # empty: --copilot-home, else COPILOT_HOME, else <user.home>/.copilot

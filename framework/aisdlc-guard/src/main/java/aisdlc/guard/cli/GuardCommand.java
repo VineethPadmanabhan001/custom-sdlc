@@ -1,6 +1,7 @@
 package aisdlc.guard.cli;
 
 import aisdlc.core.Clock;
+import aisdlc.guard.ActivityFeed;
 import aisdlc.guard.GuardDecision;
 import aisdlc.guard.GuardRules;
 import aisdlc.guard.GuardState;
@@ -24,11 +25,18 @@ import picocli.CommandLine.Spec;
  * from stdin and prints the CLI's hook output for deny and ask; for allow it prints nothing. The exit code is 0
  * always: a failing preToolUse hook denies every call in the CLI. On odd input or an internal error it writes a line
  * to {@code .aisdlc/local/guard-errors.log} and answers allow when no run is active and deny when one is.
+ *
+ * <p>The hook feed of {@code aisdlc watch} (D-060): after a decision, one line goes to
+ * {@code .aisdlc/local/activity/tools.jsonl} (only when the repo has {@code guard.json}); with
+ * {@code --event subagentStart|subagentStop} the command records one line in {@code agents.jsonl}, prints nothing and
+ * never denies. A failure to write the feed never changes the decision or the exit code.
  */
-@Command(name = "guard", description = "Hook entry point: reads a hook call from stdin, prints deny or ask output.")
+@Command(name = "guard", description = "Hook entry point: reads a hook call from stdin, prints deny or ask output;"
+        + " records subagent starts and stops for aisdlc watch.")
 public class GuardCommand implements Callable<Integer> {
 
-    @Option(names = "--event", defaultValue = "preToolUse", description = "Hook event (only preToolUse is decided).")
+    @Option(names = "--event", defaultValue = "preToolUse",
+            description = "Hook event: preToolUse (decided), subagentStart or subagentStop (recorded only).")
     String event;
 
     @Option(names = "--repo", hidden = true, description = "Repo root (default: found from the call's folder).")
@@ -56,6 +64,10 @@ public class GuardCommand implements Callable<Integer> {
         String raw = "";
         try {
             raw = new String(stdin.readAllBytes(), StandardCharsets.UTF_8);
+            if (ActivityFeed.isSubagentEvent(event)) {
+                recordSubagent(raw);
+                return 0;
+            }
             if (event != null && !event.equalsIgnoreCase("preToolUse")) {
                 return 0;
             }
@@ -68,11 +80,27 @@ public class GuardCommand implements Callable<Integer> {
             if (!input.parsed() && ctx.state().present()) {
                 logError(root, input.parseProblem(), raw);
             }
-            print(GuardRules.decide(input, ctx));
+            GuardDecision decision = GuardRules.decide(input, ctx);
+            print(decision);
+            if (input.parsed()) {
+                ActivityFeed.logTool(root, input, decision, clock);
+            }
         } catch (Throwable t) {
             failSafe(root, t, raw);
         }
         return 0;
+    }
+
+    /** Records a subagent start or stop for {@code aisdlc watch}; never prints, never throws. */
+    private void recordSubagent(String raw) {
+        try {
+            Path root = findRoot(HookInput.parse(raw));
+            if (root != null) {
+                ActivityFeed.logAgent(root, event, raw, clock);
+            }
+        } catch (Throwable t) {
+            // the feed is best effort; the hook still exits 0
+        }
     }
 
     private Path findRoot(HookInput input) {

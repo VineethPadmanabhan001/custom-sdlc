@@ -39,7 +39,8 @@ public final class Main implements Runnable {
                 new aisdlc.engine.cli.StateCommand(),
                 new aisdlc.engine.cli.ModeCommand(),
                 new aisdlc.engine.cli.CloseCommand(),
-                new aisdlc.engine.cli.PluginCommand()
+                new aisdlc.engine.cli.PluginCommand(),
+                new aisdlc.watch.cli.WatchCommand()
         );
     }
 

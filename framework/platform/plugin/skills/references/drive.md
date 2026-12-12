@@ -14,7 +14,7 @@ Every stage skill uses this loop. The `aisdlc` jar decides the order of steps. Y
 **agent.** The jar wants an agent to do a piece of work.
 - The answer names the agent (`agent.name`), its model (`agent.model`) and a brief file (`agent.brief`).
 - Start that agent as a subagent. Give it one instruction: read the brief file at that path and follow it. Wait until it finishes.
-- Before you start it, tell the developer in one line which agent is starting, and that `aisdlc watch` in a second terminal shows what it is doing.
+- Before you start it, tell the developer in one line which agent is starting, and that `aisdlc watch --agent <short name>` (for example `--agent griller`), run in a second terminal in the repo folder, shows what it is doing. It only reads, and Ctrl+C stops it.
 - Do not do the agent's work yourself. Do not paste the token into the prompt. Do not open the brief and add to it.
 - The model is set in the agent's file. If the CLI does not apply it (the agent says it runs on another model, or the developer tells you so), say this before you hand over: "Please switch with `/model <model>` now, and tell me when you are ready." After the agent finishes, say: "You can switch back to your usual model."
 - When the agent returns, report with `--after`. Do not judge its result. The jar reads the files.

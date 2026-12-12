@@ -36,22 +36,24 @@ public final class HookInput {
     private final List<String> paths;
     private final String cwd;
     private final String sessionId;
+    private final JsonNode toolArgs;
     private final String parseProblem;
 
     private HookInput(String raw, String toolName, String command, List<String> paths, String cwd, String sessionId,
-            String problem) {
+            JsonNode toolArgs, String problem) {
         this.raw = raw == null ? "" : raw;
         this.toolName = toolName == null ? "" : toolName;
         this.command = command == null ? "" : command;
         this.paths = List.copyOf(paths);
         this.cwd = cwd == null ? "" : cwd;
         this.sessionId = sessionId == null ? "" : sessionId;
+        this.toolArgs = toolArgs != null ? toolArgs : Json.mapper().createObjectNode();
         this.parseProblem = problem;
     }
 
     /** Builds an input directly (for tests). */
     public static HookInput of(String toolName, String command, List<String> paths, String cwd) {
-        return new HookInput("", toolName, command, paths == null ? List.of() : paths, cwd, "", null);
+        return new HookInput("", toolName, command, paths == null ? List.of() : paths, cwd, "", null, null);
     }
 
     public static HookInput parse(String rawText) {
@@ -103,12 +105,16 @@ public final class HookInput {
             command = plainCommand;
         }
         collectPaths(root, paths);
+        JsonNode argsNode = args;
+        if (argsNode == null && plainCommand != null) {
+            argsNode = Json.mapper().createObjectNode().put("command", plainCommand);
+        }
         return new HookInput(text, tool, command, paths, firstText(root, CWD_KEYS),
-                firstText(root, new String[] {"sessionId", "session_id"}), null);
+                firstText(root, new String[] {"sessionId", "session_id"}), argsNode, null);
     }
 
     private static HookInput problem(String raw, String why) {
-        return new HookInput(raw, "", "", List.of(), "", "", why);
+        return new HookInput(raw, "", "", List.of(), "", "", null, why);
     }
 
     private static String firstText(JsonNode o, String[] keys) {
@@ -210,6 +216,14 @@ public final class HookInput {
      */
     public String sessionId() {
         return sessionId;
+    }
+
+    /**
+     * The tool's arguments as an object (empty when there were none; a plain command string becomes
+     * {@code {"command": ...}}). Used for the watch feed's summary, never for a decision.
+     */
+    public JsonNode toolArgs() {
+        return toolArgs;
     }
 
     /** Null when the input could be read; else what was wrong. */

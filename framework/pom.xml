@@ -16,6 +16,7 @@
     <module>aisdlc-contract</module>
     <module>aisdlc-questions</module>
     <module>aisdlc-guard</module>
+    <module>aisdlc-watch</module>
     <module>aisdlc-engine</module>
     <module>aisdlc-cli</module>
     <module>aisdlc-evals</module>
@@ -47,6 +48,7 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version></dependency>
 
       <!-- libraries -->

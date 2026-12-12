@@ -27,6 +27,10 @@ import java.util.List;
  * <p>Form {@code java} (exec of {@code java -jar aisdlc.jar guard ...}) is the robust one: it needs no script file,
  * which a blocking execution policy stops (check 7a). Form {@code powershell} runs {@code guards/guard.ps1}, for
  * machines where scripts may run.
+ *
+ * <p>For {@code aisdlc watch} (D-060) it also registers {@code subagentStart} and {@code subagentStop} hooks, marked
+ * the same way, always as an exec of {@code java -jar aisdlc.jar guard --event <event>} whatever the form; when the
+ * jar is not known they are left out.
  */
 public final class GuardInstaller {
 
@@ -61,6 +65,9 @@ public final class GuardInstaller {
             "write");
 
     private static final String HOOK_EVENT = "preToolUse";
+
+    /** The hook events that feed {@code aisdlc watch}; they only record, they never decide. */
+    public static final List<String> WATCH_EVENTS = List.of(ActivityFeed.SUBAGENT_START, ActivityFeed.SUBAGENT_STOP);
 
     private final Locations locations;
     private final Path jarPath;
@@ -104,6 +111,17 @@ public final class GuardInstaller {
         ArrayNode pre = arrayChild(hooks, HOOK_EVENT);
         removeMarked(pre);
         pre.add(entry);
+        for (String ev : WATCH_EVENTS) {
+            ObjectNode watchEntry = jarEntry(ev);
+            boolean existed = hooks.has(ev);
+            ArrayNode list = arrayChild(hooks, ev);
+            removeMarked(list);
+            if (watchEntry != null) {
+                list.add(watchEntry);
+            } else if (list.isEmpty() && !existed) {
+                hooks.remove(ev);
+            }
+        }
 
         Json.write(paths.copilotLocalSettings(), settings);
         addExcludes(root);
@@ -174,6 +192,26 @@ public final class GuardInstaller {
             String p = script.toAbsolutePath().toString();
             e.put("powershell", p.matches(".*[\\s()&;'\\[\\]$`].*") ? "& '" + p.replace("'", "''") + "'" : p);
         }
+        e.put(MARK, true);
+        return e;
+    }
+
+    /** An exec of the jar for a watch event, or null when the jar is not known. */
+    ObjectNode jarEntry(String event) {
+        if (jarPath == null || !Files.isRegularFile(jarPath)) {
+            return null;
+        }
+        ObjectNode e = Json.mapper().createObjectNode();
+        e.put("type", "command");
+        e.put("cwd", ".");
+        e.put("timeoutSec", TIMEOUT_SEC);
+        e.put("exec", "java");
+        ArrayNode args = e.putArray("args");
+        args.add("-jar");
+        args.add(jarPath.toAbsolutePath().toString());
+        args.add("guard");
+        args.add("--event");
+        args.add(event);
         e.put(MARK, true);
         return e;
     }

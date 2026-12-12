@@ -20,6 +20,10 @@
       <artifactId>aisdlc-engine</artifactId>
     </dependency>
     <dependency>
+      <groupId>aisdlc</groupId>
+      <artifactId>aisdlc-watch</artifactId>
+    </dependency>
+    <dependency>
       <groupId>info.picocli</groupId>
       <artifactId>picocli</artifactId>
     </dependency>
