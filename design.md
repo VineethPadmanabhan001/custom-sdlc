@@ -91,10 +91,10 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 |---|---|---|---|---|---|
 | 0 | **Start** | jar `aisdlc start` | none | Feature folder; branch `<prefix>/<feature>/plan`; local state | Folder and branch exist |
 | 1 | **Ingest** | jar `aisdlc ingest` | none | `design/design.md`; `design/chunks/<heading-path>.md` (stable IDs, DD-12); `design/images/`; `design/manifest.json` (file hash, chunk and table-row hashes) | Every heading and table accounted for; images listed for a human description |
-| 2 | **Pin contract** | jar `aisdlc contract pin` | none | `contract/<name>.yaml`; `contract/pin.json` (repo, path, commit) | File parses as OpenAPI |
+| 2 | **Pin contract** | jar `aisdlc contract pin` | none | `contract/<name>.yaml`; `contract/pin.json` (repo, path, commit). Later: `contract/deviations.yaml` and the generated `contract/<name>.effective.yaml` (DD-22) | File parses as OpenAPI |
 | 3 | **Contract check** | jar `aisdlc check contract` | none | `findings.md` and `findings.json` (F-001...): differences between the design's final API mapping table and the pinned contract (names, enum values, types and formats, required fields) | Runs to completion. Findings feed stage 4; they are not a pass/fail |
 | 4 | **Grill** (in rounds) | `aisdlc:griller` subagent writes each round's questions; the main session asks the developer one at a time; BA and API-designer questions go out through the export (DD-6) | Opus (griller) | `questions.md` and `questions.json` (GQ-001...): question, why it matters, recommended answer, who should answer, answer, source, status | Every finding and question is answered, accepted as an assumption, or deferred |
-| 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner |
+| 5 | **Clarifications record** | `aisdlc:griller` | Opus | `clarifications.md`: clarifications, corrections to the design, **deviations from the contract** (each with an owner and the side the answer chose, DD-11), assumptions (recommended answers accepted while the real answer is awaited), deferred items, and the requirement list traced to the design's own IDs (FR-01...). Acceptance scenarios are optional (`clarifications.scenarios`, off by default). This record is the working spec: the build follows it, not the not-yet-updated design or contract | Every finding resolved or carried as an assumption; every deviation has an owner; every deviation patch applies cleanly to the pinned contract (DD-22) |
 | 6 | **Plan** | `aisdlc:planner` | Opus | `plan.md`: phases (one PR each); tasks with files, the requirements they cover, the clarifications and assumptions they rely on, and their tests; how each deviation is handled; risks; a table of deferred and waived items | Every requirement is covered by a task or waived; every deviation is handled as its answer or assumption says; phases and tasks well formed |
 | 7 | **Plan PR** | jar `aisdlc commit`, `aisdlc pr open --kind plan` | none | Commit of the feature folder with the AI trailer; plan branch pushed by the jar; PR opened by the developer in ADO from the jar's prepared link and text, then recorded (DD-18) | PR number recorded |
 | 8 | **Build phase N** (one pass per phase) | `aisdlc:builder`; `aisdlc:builder-opus` after two failed attempts on a task | Sonnet, escalating to Opus | Code and tests on `<prefix>/<feature>/pN`, stacked on the branch below (D-027, DD-10). After each builder attempt the step loop runs `precheck`; when it is green, the loop ticks the task in `plan.md` and commits it (DD-4, DD-19) | Every task in the phase is done |
@@ -123,7 +123,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
   - It refuses unless the last `precheck` on the current tree was green.
   - It then ticks the task in `plan.md` and commits the code together with `plan.md`, adding the AI trailer.
   - Because nothing can change between the check and the commit, every agent commit of code is a tree that passed `precheck`.
-  - Contract tests disabled for a declared deviation are skipped, not failed (DD-11).
+  - Contract tests validate against the effective contract, so a declared deviation never makes them fail (DD-22).
 - **Other code commits**, such as review fixes, go through `aisdlc commit`, which the step loop runs after a green `precheck`. It refuses to commit code changes unless the last `precheck` on the current tree was green. Commits that touch only the feature folder need no `precheck`.
 - **Escalation:**
   - After the second failed attempt, the next `step` answer hands the task to `aisdlc:builder-opus`, or to the team's `agents.build-escalation`.
@@ -239,7 +239,7 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 
 | Step | What the jar does | What the developer does in ADO |
 |---|---|---|
-| **Open a PR** (`aisdlc pr open`) | • Pushes the branch.<br>• Writes the PR title and description to `.aisdlc/local/pr-<branch>.md`: what the PR covers, the assumptions it relies on, disabled contract tests, and the AI-assisted note.<br>• Prints a link to ADO's "create pull request" page with the source and target branches filled in. The link is built from the repo's remote URL | 1. Open the link.<br>2. Paste the title and description.<br>3. Create the PR.<br>4. Record its number: `aisdlc pr record <number>` |
+| **Open a PR** (`aisdlc pr open`) | • Pushes the branch.<br>• Writes the PR title and description to `.aisdlc/local/pr-<branch>.md`: what the PR covers, the assumptions it relies on, the contract deviations (the effective contract's differences from the pinned one), and the AI-assisted note.<br>• Prints a link to ADO's "create pull request" page with the source and target branches filled in. The link is built from the repo's remote URL | 1. Open the link.<br>2. Paste the title and description.<br>3. Create the PR.<br>4. Record its number: `aisdlc pr record <number>` |
 | **Retarget** after the PR below merges | `aisdlc restack --onto <target>` rebases and force-pushes the feature's own branches with lease. It then prints which PR to retarget, and to which branch | 1. In that PR, change the target branch.<br>2. Run `aisdlc pr record <number> --retargeted` |
 | **Merge** | Nothing: agents never merge (D-036).<br>`aisdlc pr status` fetches and looks on the target branch for ADO's default merge message ("Merged PR <id>:"). That gives the merge and its time | Merge under the branch policy. If the merge is not detected, for example because of a custom message, record it: `aisdlc pr merged <number>` |
 | **Outcome**, for the "accepted output" measure | Counts the commits added after the PR opened that lack the AI trailer (human rework), and the lines they changed | At merge, record the reviewers' verdict: `aisdlc pr merged <number> --outcome as-is\|minor\|major\|abandoned` |
@@ -261,16 +261,44 @@ A gate passes only on an ADO PR approval, as reported by the ADO adapter (D-020)
 
   | Answer | What gets built | Contract tests |
   |---|---|---|
-  | The contract is right | The contract | Pass. The design document gets a correction note for its owner |
-  | The design is right; the contract will change | The clarification | The tests that check the old contract are disabled, with the deviation ID as the reason: JUnit 6 `@Disabled("DEV-01: contract change pending")`. They are skipped everywhere, the enterprise pipeline included, so the PR is not red. `pr open` lists them |
-  | No answer yet | The recommended answer, as an assumption | As the recommended answer implies |
+  | The contract is right | The contract | They validate against the pinned contract. The design document gets a correction note for its owner |
+  | The design is right; the contract will change | The clarification | A patch for the deviation makes the **effective contract** match the answer. The tests validate against it, so the agreed answer is tested and nothing is switched off (DD-22) |
+  | No answer yet | The recommended answer, as an assumption | As the recommended answer implies: a patch, marked as an assumption, if it says the design is right |
 
-- **No hidden switch-offs.** `precheck` refuses any disabled test that does not name a declared deviation.
+- **No hidden switch-offs:** checked from the test results, not the source (DD-22).
 - **When the owners catch up:**
-  - Pinning a newer contract (`aisdlc contract pin`) lists the disabled tests to switch back on. Anywhere the new contract still differs from the clarification becomes a new finding.
+  - Pinning a newer contract (`aisdlc contract pin`) applies the patches again (DD-22). A patch the new contract already includes is dropped, and its deviation is marked `incorporated`. A patch that no longer applies becomes a new finding.
   - Re-ingesting an updated design (DD-12) marks the clarifications the design now includes as `incorporated`. Anything that still differs becomes a new finding.
-- **Why contract tests are the only special case:** they are the only automated check of the code against the original spec. The design document has no automated test, so an out-of-date design document blocks nothing.
+- **Why contract tests are the only special case:** they are the only automated check of the code against the original spec. The effective contract keeps them checking the agreed answer (DD-22). The design document has no automated test, so an out-of-date design document blocks nothing.
 
+**DD-22. Contract tests: a validator, and an effective contract** (user review comment R-8).
+- **A validator does the judging, not assertions the agent writes.**
+  - Contract tests call the API with test scenarios. A validator library checks every request and response against the contract file.
+  - The agent writes the scenarios, but it cannot bend the judgement.
+  - The platform's test library `aisdlc-contract-test` (test scope, DD-16) sets the validator up. The default is Atlassian's `swagger-request-validator` (Apache 2.0; the licence is checked again when it is added).
+  - If a team's parent POM already validates against OpenAPI, the library wraps that instead (Q-038).
+- **Coverage, so the happy path alone cannot pass.**
+  - The library records which operation and which response code each validated call hit.
+  - `precheck` reports every operation, and every documented response code, that no test exercised. This warns by default; a team can make it blocking (DD-8).
+- **The effective contract.** A deviation never switches a test off.
+  - **Patches:** each deviation whose answer, or accepted assumption, says "the design is right" carries a patch. A patch is a list of JSON Patch operations (RFC 6902) on the pinned contract. Patches are kept in `contract/deviations.yaml`, each with its deviation ID, its clarification, and who answered.
+  - **Generating the file:** the jar applies the patches to the pinned file and writes `contract/<name>.effective.yaml`. The contract tests validate against that file.
+  - **Example, deviation C1:**
+    - move `/components/schemas/OrderStatus/properties/orderNumber` to `.../orderId`;
+    - update the schema's `required` list to match.
+    - Every other check on the endpoint stays on, and the agreed field name is itself tested.
+  - **Patches the jar refuses:** any patch that does not belong to a declared deviation with an owner and an answer or assumption.
+  - **No hand edits:** the effective file is generated, never edited by hand. It is guarded, and the jar checks its hash.
+  - **In each phase PR:** the description shows every difference between the effective and the pinned contract, with its owner.
+  - **On a newer pinned contract:**
+    - the jar applies the patches again;
+    - a patch the new contract already includes is dropped;
+    - a patch that no longer applies becomes a finding;
+    - once the API designers have caught up, no patches are left, and the effective contract equals the pinned one.
+- **No hidden switch-offs, checked from the test results.** `precheck` reads the Surefire and Failsafe reports, not the source, because a test can be skipped in many ways besides `@Disabled`:
+  - **Skipped tests:** any skipped test is reported. The developer either accepts it, recorded with a reason, or it counts as red.
+  - **Missing tests:** a test that passed in the last green precheck on the branch, and has now disappeared, is reported.
+  - **POM changes:** a POM change that excludes tests or changes the test plugins' configuration is reported, like an added repository (DD-15).
 **DD-12. Re-ingest after the design changes.**
 - **Stable chunk IDs:** each ID comes from the heading path, for example `5-3-carrier-service`, not from the chunk's position. It survives edits elsewhere in the document.
 - **Hashes:** `manifest.json` records a hash for the file, for each chunk and for each table row.
@@ -377,12 +405,12 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 | Setup | `setup --team <name>`, `doctor` (Java, CLI and SDK runtime versions; paths; plugins loaded; settings), `update`, `lint-kit` |
 | Feature | `start`, `status`, `report` |
 | Ingest | `ingest <docx>`. Uses Apache POI: headings, lists and tables become Markdown; images are saved out; comments are kept; chunk IDs are stable and re-ingest marks stale items (DD-12) |
-| Contract | `contract pin` (the ADO stub reads a local path) |
+| Contract | `contract pin` (the ADO stub reads a local path; applies the deviation patches again); `contract effective` (writes the effective contract from the pinned file and the patches) (DD-22) |
 | Checks | `check contract`, `check clarifications`, `check plan`, `check state`; `--override` (human-only) |
 | Plan | `plan revise [--split <task>]` (human-only): asks for a revise run. The jar also opens one itself when a late answer differs (DD-20) |
 | Questions | `questions add`, `answer` (source: developer, in chat), `import` (human-only), `export --format md`. An answer that differs from an accepted assumption lists the tasks and PRs built on it (DD-11) |
 | State | `step [--stage <s>] [--after <id>]`: the stage loop (DD-19); `state show`, `advance` (human-only), `rebuild`; `task done` (checks for a green precheck on the current tree, ticks the task and commits it, in one step); `review record` |
-| Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; counted as an attempt only when the step loop runs it after a builder attempt; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
+| Build | `test [<selector>] [--expect-fail]`: chosen tests at any time; never counted. `precheck`: runs the Maven wrapper (compile, unit tests, contract tests) and records the result and tree hash; reads the test reports for skipped and missing tests and for contract coverage (DD-22); counted as an attempt only when the step loop runs it after a builder attempt; an unchanged tree returns its earlier result. JUnit 6 and the contract-test setup come from the service's POM |
 | Git and ADO | `commit` (adds the AI trailer); `restack`, `restack --onto`; `pr open`, `pr status`, `pr retarget`; `pr record`, `pr merged` (human-only). The PR commands use the **ADO adapter, a stub for the pilot** (D-033): it pushes with git and prepares each ADO step for the developer (DD-18). The in-house Picocli tool plugs in behind the same interface after the pilot. **There is no merge, approve, complete or deploy command** (D-036) |
 | Hooks | `hook context`, `hook stop` |
 | Config | `config get <key>` (merged: domain over team over platform) |
@@ -460,10 +488,11 @@ Layers 1, 2, 4 and 5 hold even if hooks do not fire inside subagents.
 
 ## 6. Packaging, versioning, distribution and testing
 
-**DD-16. Packaging.** One Maven multi-module build in ADO Pipelines produces three artefacts with **one version number**:
+**DD-16. Packaging.** One Maven multi-module build in ADO Pipelines produces four artefacts with **one version number**:
 1. `aisdlc-platform-<v>.zip`: the plugin folder (skills, agents, instructions, hooks, templates, `platform.yaml`).
 2. `aisdlc-<v>.jar`: the tool.
 3. `aisdlc-ui-<v>.jar`: the Spring MVC app (a Spring Boot executable jar), with the Copilot Java SDK library. The SDK's engine is not bundled (see "Copilot engine" below).
+4. `aisdlc-contract-test-<v>.jar`: the test library that services add in test scope. It sets up the contract validator against the effective contract and records coverage (DD-22).
 
 They are published to the internal Maven feed, which the VDI can reach (D-015).
 
@@ -572,7 +601,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015).
 |---|---|---|---|
 | **Spike** on the VDI | 1 | Go or no-go on each item in section 9, including a minimal SDK app | Each item checked; the design adjusted |
 | **Slice 1a: understand the design** | 2–5 | **Jar core:** the step engine for stages 0–5, state with locking, config merging, ingest with stable IDs, contract pin, `check contract`, questions<br>**Eval harness:** CLI first, batch grilling<br>**Skills:** `start`, `ingest`, `check-contract`, `grill`, `clarify`, `next`, `status`<br>**Agent:** griller<br>CLI only | On the sample design, batch grilling finds most seeded issues with few false alarms (thresholds set after the first baseline run) |
-| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** the step engine for stages 6–11, `docs api` and `docs web` with the egress controls (DD-15, DD-21), precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, deviation decisions, `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests (any disabled for a declared deviation are listed), after installing through `setup` on a clean profile |
+| **Slice 1b: plan and build** | 6–9 | **Agents:** planner, builder, builder-opus, reviewer<br>**Skills:** `plan`, `build`, `review`, `open-pr`<br>**Jar:** the step engine for stages 6–11, `docs api` and `docs web` with the egress controls (DD-15, DD-21), precheck recording, escalation, review record, commit and trailer, PR stub with the hand steps (DD-18), restack, the effective contract and `aisdlc-contract-test` (DD-22), `check plan`<br>**Hooks**<br>**Install:** setup, doctor, update, packaging, `lint-kit` | The Order Status API is built from the sample through stacked phase PRs (stubbed), with green contract tests validated against the effective contract (C1–C5 decided and listed), after installing through `setup` on a clean profile |
 | **Slice 1c: the UI** | 10–14 | **First:** the stage runner on the step engine, timeline with **Next**, live run panel, Q&A, progress<br>**Then:** review pages with **Send back**, usage<br>**Evals:** the SDK engine for evals, and parity tests | The whole slice runs from the UI with the same files as the CLI; parity evals pass |
 | **Pilot** | after week 14 | 1–2 real features with the pilot team, on the ADO stub: developers open, retarget and record PRs by hand from the jar's prepared steps (DD-18) | Measures recorded against the baselines (D-041, Q-036). Lead time includes the hand PR steps, reported separately |
 | **After the pilot** | — | Real ADO integration (the user's tool) replaces the hand PR steps behind the same commands; gates and the write guard; Word export and the Word re-save path if needed, Haiku trials, token efficiency (D-016), Flux (D-043) | — |
@@ -614,17 +643,18 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 | DD-8 | Exit checks warn by default and record overrides; teams can make a check blocking |
 | DD-9 | `plan.md` is committed; changing machine state is local and git-ignored, written by one writer at a time with a lock; `report.md` carries the audit data |
 | DD-10 | Stacked branches `<prefix>/<feature>/plan` and `/pN`; restack and retarget commands |
-| DD-11 | Build from the clarifications received; never wait for the design or contract to be updated. Unanswered items go ahead on the recommended answer as a listed assumption; late answers that differ become follow-up tasks. Contract tests for a deviation awaiting a contract change are disabled with its ID (skipped in the pipeline too) and listed in the PR |
+| DD-11 | Build from the clarifications received; never wait for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption. Late answers that differ become follow-up tasks. A deviation awaiting a contract change is tested through the effective contract (DD-22) |
 | DD-12 | Stable chunk IDs and hashes; re-ingest marks changed items stale, and clarifications the updated design now includes as incorporated |
 | DD-13 | No customisation by shadowing names; configuration points stages to agents, including the escalation agent |
 | DD-14 | Configuration merges domain over team over platform, key by key; models live only in agent files |
 | DD-15 | Both hard limits rest on several layers, not only on controls the framework does not own. **Never merge:** no command, the adapter holds the PAT, guards, no agent push, branch policy. **Egress:** no web tools for agents, documentation only through the jar, network commands refused, Maven kept on the mirror, the same rules in the UI, no MCP added; the proxy is an extra layer only |
-| DD-16 | Three artefacts, one version, internal Maven feed; image plus one-time setup plus per-user `aisdlc update`; telemetry off; the Copilot engine fetched unchanged from the Maven mirror (or installed by the image), never bundled |
+| DD-16 | Four artefacts (platform zip, tool jar, UI jar, contract-test library), one version, internal Maven feed. Image plus one-time setup plus per-user `aisdlc update`. Telemetry off. The Copilot engine is fetched unchanged from the Maven mirror (or installed by the image), never bundled |
 | DD-17 | The UI is a local, single-user Spring MVC app on the Copilot Java SDK, with a launch token, live streaming progress and the jar in-process |
 | DD-18 | The pilot runs on the ADO stub. The jar pushes with git and prepares each PR step; developers open, retarget and record PRs by hand. Lead time includes the hand work, reported separately. The real integration replaces the hand steps after the pilot, behind the same commands |
 | DD-19 | The jar runs every stage's loop. `aisdlc step` does the mechanical steps itself and returns the next step that needs a front end (`agent`, `ask`, `human`, `stop`, `done`), with an ID to report back. The CLI's skills and the UI's stage runner only carry out its answers; agents carry the know-how, and the jar writes their briefs |
 | DD-20 | `plan.md` stays locked after the plan PR opens, except in revise runs the jar opens for a recorded reason: review comments, a late answer that differs, or a split the developer chose. The jar checks each change (done tasks and ticks untouched, reasons named) and logs it; edits outside a revise run stop the loop. After the plan PR, document changes are committed at the top of the stack, and each phase PR lists the plan changes since the PR below |
 | DD-21 | Agents read documentation only through the jar: `docs api` from the Maven mirror (version-exact, no new traffic), and `docs web` from a platform-owned documentation allow list (GET only, logged, no search) |
+| DD-22 | Contract tests use a validator against an **effective contract**: the pinned file plus a JSON Patch per declared deviation. Nothing is switched off, and agreed answers are tested. Coverage of operations and response codes is reported. Skipped and missing tests are found from the test reports, not the source |
 
 ## 11. What needs your decision
 
@@ -636,6 +666,7 @@ The earlier estimate was 10 weeks with slices in parallel; this one is 14 weeks 
 6. **Copilot engine: decided, option B (2026-12-12).** The engine is fetched unchanged from the Maven mirror and never bundled (DD-16). What remains is approving the SDK and its engine for use, which the pilot needs anyway (Q-037).
 7. **Timeline:** about 14 weeks to the pilot, with slices built in order.
 8. **The documentation catalogue** (DD-21, Appendix A): **confirmed** (2026-12-12). Both cloud groups are kept, and messaging covers Kafka, RabbitMQ, IBM MQ, ActiveMQ and Apache Camel. Security: the user reports that these sites are reachable from the VDI, and considers that sufficient (2026-12-12).
+9. **Contract tests today (Q-038):** what do your teams use for "contract tests against OpenAPI" (D-026)? If the parent POM already provides a validator, `aisdlc-contract-test` wraps it.
 
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
@@ -715,3 +746,4 @@ Comments are numbered R-1, R-2 and so on, in the order the user gave them.
 | R-5 | "All the work now runs in subagents, but the spike doesn't test whether guards fire, or how permission prompts behave, inside one." Suggests two checks of about fifteen minutes each. | **Accepted.** Spike items 14 and 15 test them, with a fallback for each outcome. Further changes:<br>• Human-only commands are run only from the main session or by the developer (DD-5).<br>• The guards learn which agent is running from `guard.json`, not from the CLI.<br>• DD-15 now states which hard-limit layers hold without hooks.<br>• In the UI the question does not arise, because each agent is its session's own agent (DD-19).<br>• The three other spike checks the review lists under R-5 (network reach, the UI's packaging, guards in unrelated repos) will be added with the findings they belong to. |
 | R-6 | "The plan file is locked, but three parts of the design need to change it" (DD-7 revise from comments, DD-11 follow-up tasks, DD-4 smaller task). Also, no rule for which branch late changes go on. Suggested: jar commands for add, split and revise, and committing changes on the current phase branch | **Accepted, with one refinement** (DD-20). One revise run covers add, split and revise, because the planner writes the task text in every case. Its details:<br>• The jar opens a revise run only for a recorded reason, then checks the change: done tasks and ticks untouched, every change naming its reason.<br>• The jar logs each revision in `plan.md`.<br>• Edits to `plan.md` outside a revise run stop the loop.<br>• After the plan PR opens, changes are committed at the top of the stack, and each phase PR lists the plan changes. |
 | R-7 | "The 'no other traffic' limit may rest on nothing we build": five of the six DD-15 layers are about merging, and the only egress layer, the network, is not ours. The user added: "We should let coding agent download documentation from safe areas like for Java, Microsoft, AWS services, Redis etc." Asked whether to add the framework's own controls | **Accepted.** D-010 says the proxy lets internet traffic through, so the framework must enforce the limit itself.<br>• DD-15 now has separate egress layers: no web tools for agents, documentation only through the jar, network commands refused whatever the host, Maven kept on the mirror (POM check, `mirrorOf *`), the same rules in the UI, no MCP added. The proxy is only an extra layer.<br>• The user's documentation request became D-047 and DD-21: `docs api` from the Maven mirror, and `docs web` from a platform-owned allow list, logged, with no search.<br>• Spike item 16 checks network reach. |
+| R-8 | Contract tests: three gaps. Who writes them (an agent judging its own code proves little); what disabling a test switches off (with a validator, one renamed field disables a whole endpoint); and what tests the agreed answer. Suggested: an effective contract patched with each deviation, and skipped tests found from the results, not by searching the source | **Accepted** (DD-22):<br>• A validator judges every request and response against the contract, set up by a new test library, `aisdlc-contract-test`.<br>• An effective contract is built from the pinned file plus a JSON Patch per deviation. Nothing is disabled, and the agreed answer is tested.<br>• Skipped and missing tests are found from the Surefire and Failsafe reports.<br>• **Added by the lead:** contract coverage, so every operation and response code is exercised; testing only the happy path cannot pass.<br>• DD-11, DD-4, DD-16 and DD-18 are updated. Q-038 asks what the teams use today. |
