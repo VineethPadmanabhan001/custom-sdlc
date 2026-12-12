@@ -305,3 +305,7 @@ The user approved testing on the personal PC and said their Spring MVC app on th
   - `aisdlc step` returns the single next step (`agent`, `ask`, `human`, `stop` or `done`) and does the mechanical steps itself.
   - Skills become one shared driver; agent files carry the know-how; the UI's stage runner uses the same engine.
   - → design.md DD-19, spike item 13.
+- **R-5 (user):** the spike must test guards and permission prompts inside a subagent, since all the work now runs in subagents. Accepted.
+  - Spike items 14 and 15 test this, with fallbacks: git hooks while an agent step is open; allow rules for the agents' working set; human-only commands run in a terminal.
+  - Human-only commands are run only from the main session.
+  - DD-15 notes the layers that hold without hooks.
