@@ -6,29 +6,31 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 *(Updated as the work goes; the full entries are below.)*
 
-**Decisions to review** (all in `decisions.md`, marked "Lead's call, for review"):
+**Decisions to review** (all in `decisions.md` or the specs, marked "Lead's call, for review"):
 - D-061: answers are recorded through a file, so the shell cannot change the developer's words.
 - D-062: CLI evals in `-p` run the skill through the model; the hooks variable must be `true`.
 - D-063: griller v2 (four systematic passes) and the pass mark for batch grilling (average recall at least 80% over 3 runs per sample; at most 1 question per run matching neither an issue nor a deviation).
 - D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
 - D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
-- Q-042 (new, open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+- Q-042 (open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+- **New since yesterday:**
+  - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
+  - **A-28** (1b spec): stage 9 no longer passes a phase that nobody reviewed. Going on without a review now needs `state skip 9 --reason` or `--override` with a reason. The build eval does the human step `export-questions` for the developer.
+  - **B-10** (1c spec): the stage runner's API (WP32).
+  - **D-067 / A-29, your request:** instructions to the models follow plain, controlled English, at least 80% of sentences per file. The rules are our own, after ASD-STE100's published principles, since the ASD dictionary is copyrighted. `lint-kit` enforces them on the plugin at every build and on team kits at `setup`; a build test covers the brief templates and instruction files. Every file already passed (plugin 88.9%), so no prompt was rewritten.
 - Smaller calls made during the build:
-  - in the specs: agreements A-21 to A-26 (1b spec, section 22) and B-1 to B-9 (1c spec, section 20);
+  - in the specs: agreements A-21 to A-28 (1b spec, section 22) and B-1 to B-10 (1c spec, section 20);
   - the reviewer's instruction fix (`1bdb712`);
   - the patch question showing each patch's own change (`f91a38c`).
 
 **Where things stand:**
-- Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built. Full build 699 tests.
-- Slice 1b: all eighteen packages (WP9–WP26) built and committed. Full build of 20 modules green, about 2,280 tests (31 minutes). The end-to-end test runs a feature from stage 0 to stage 11 with fake agents.
+- Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built.
+- Slice 1b: built and committed (WP9–WP26, plus the eval fixes WP41 and A-28).
 - Slice 1b eval with real agents:
-  - **the smoke run is green** (11 of 11 checks);
-  - **the full run found two product bugs**: a task ticked without its named tests, and builders unable to create a folder. Both are being fixed (WP41), then the full run is repeated, at 100 AI credits per run (your choice).
-- Slice 1c: the foundation and wave A are done:
-  - the engine interface, both SDK adapters, the activity feed, the UI shell and security, and the engine additions;
-  - the live SDK check passed on the laptop.
-  - The stage runner (WP32) is being built.
-
+  - the smoke run is green (11 of 11 checks);
+  - in the third full run, phase 1 was built cleanly: all four tasks, with their trailers and tests, so the WP41 fixes work. The run stopped at the phase 1 review, on a real question for the API designer, and showed the A-28 gap (fixed). The run is repeated next.
+- Slice 1c: the foundation, wave A and the stage runner are done. Wave C (the screens, install and evals: WP34 to WP38) is being built, then WP40 (end-to-end and parity) and the laptop UI run.
+- Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in `C:\ProgramData\McAfee\wps\log`. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to `D:\aisdlc-eval` (your permission).
 ## How the work runs
 
 - The lead (Opus) writes each slice's build spec, splits it into work packages, hands them to builder agents (Sonnet, as the kickoff asks), reviews what comes back, runs the full build and commits locally. Nothing is pushed.
@@ -226,3 +228,49 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Next:
   - wave C (WP34 to WP38: screens, install, evals);
   - then WP40 (end-to-end and parity), and the laptop UI run.
+
+## 2026-12-14
+
+### Slice 1b fixes from the eval (WP41) and `tests-name`
+- WP41's three fixes are committed: a task is not done until the tests it names have run (`c374e68`), `aisdlc mkdir` (`b400633`), and an abandoned review-comments run clears its hash (`e893c66`). Engine 354 tests, guard 757 (699 vectors), CLI 21.
+- `check plan` gains the code `tests-name`: a `Tests` entry like "OmsClientTest (new)" could never match a test, and the task would use up its attempts. The planner's instructions say the same (`8d4099c`). Recorded as A-27.
+
+### Disk
+- C: filled up during the builds. The cause is McAfee's web protection service, which writes a diagnostic trace to `C:\ProgramData\McAfee\wps\log`. It keeps a rolling set of about 114 files (14.5 GB), so it does not grow past that. McAfee's self-protection refuses to delete them, even to an administrator. That is left to you, and I did not try to get around it.
+- From now on, Maven and the tests put their temp files on D: (`D:\aisdlc-tmp`, set per command only), and new eval workspaces go to `D:\aisdlc-eval`, with your permission.
+
+### Wave C seam (`84c5f18`)
+- Before the three screen packages start, the lead added the shared seam:
+  - `UiCopilot`: the process's one Copilot engine, made at the first agent step;
+  - `UiRunners`: one stage runner per repo;
+  - `ScreenAskBroker`;
+  - the screens' permission broker and run events, which WP34 completes.
+
+### The third full 1b eval run (`C:\aisdlc-eval\build-3`)
+- **Phase 1 was built cleanly:** P1-T1 (contract-test setup, no AI trailer) and P1-T2 to P1-T4, each with its trailers. P1-T3, where the second run failed, passed. The WP41 fixes work with real agents.
+- A builder raised a real question for the API designer (GQ-011): the contract gives the 404 no body, but the standards ask for RFC 9457 problem details. It built an empty 404 meanwhile, as the contract says. The question was non-blocking.
+- **This found a product gap (fixed, A-28, lead's call, for review):**
+  - At stage 9, the jar's first answer was the human step `export-questions`, so the reviewer model stopped, as it should.
+  - The eval then ran `state advance`, and the jar let stage 9 pass with no review at all: its exit check asked only for no open blocking finding.
+  - Now stage 9's exit check also needs at least one reviewer round. Going on without a review needs `state skip 9 --reason` or `--override`, and both are recorded.
+- **The eval script now does the `export-questions` step for the developer.** It exports, nobody answers, and it runs that model stage once more. After every model run it asks the jar once, and needs `done` before it advances.
+- Cost of the run: plan, build P1 and review P1, 3 premium requests.
+
+### Interruptions
+- The Claude Code process restarted twice tonight. Each restart stopped the five wave C builders, before they had changed anything. They were resumed from their saved transcripts, so no work was lost.
+
+### Plain English for instructions to the models (D-067, A-29) — commit `c034bc7`
+- **You asked** to enforce 80% "aviation English", mainly for the instructions given to the LLM. I read it as ASD-STE100, Simplified Technical English.
+- **The rules are our own**, after STE's published principles, because the ASD dictionary of approved words is copyrighted:
+  - an instruction has at most 20 words, and any other sentence at most 25;
+  - an instruction is in the active voice and gives one action;
+  - a paragraph has at most 6 sentences;
+  - no word from our own list of words with a plainer form.
+- **Score:** the share of sentences that pass every rule. Each file needs at least 80%.
+- **Where it is enforced:**
+  - `lint-kit` gains the rule `writing`: every Markdown file under `skills/` and `agents/`, and a team kit's `instructions/`. So the platform plugin is checked on every build, and a team kit at `setup` and `update`.
+  - A build test holds the brief templates and `platform/instructions` to the same minimum.
+  - `aisdlc lint-writing <files>` lists each failing sentence, for authors. Agents cannot run it.
+- **Measured before enforcing:** plugin 88.9%, brief templates 90.5%, instruction files 94.9%. Every file was already at 80% or more (the lowest, `check-contract`, at 80.0%), so no prompt was rewritten and the grilling eval results still hold.
+- Lint module: 88 tests.
+- An accident while recording it: a PowerShell write emptied `slice-1b-spec.md` for a moment. It was restored from git at once, and my two edits made again. Nothing was lost.
