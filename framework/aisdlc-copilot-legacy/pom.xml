@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aisdlc</groupId>
+    <artifactId>aisdlc-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>aisdlc-copilot-legacy</artifactId>
+  <name>aisdlc-copilot-legacy</name>
+  <description>LegacySdkEngine on com.github:copilot-sdk-java (D-057; slice 1c, WP30). Found through ServiceLoader.</description>
+  <dependencies>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
+      <dependency><groupId>com.github</groupId><artifactId>copilot-sdk-java</artifactId></dependency>
+      <!-- the shared CopilotEngineContract (13.1) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <!-- fixture events go through the adapter, then through ActivityModel, to the expected items (13.2) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId><scope>test</scope></dependency>
+  </dependencies>
+</project>

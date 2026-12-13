@@ -31,6 +31,11 @@
     <module>aisdlc-cli</module>
     <module>aisdlc-dist</module>
     <module>aisdlc-evals</module>
+    <!-- slice 1c (O-56): the engine interface, one module per SDK adapter, the headless stage runner -->
+    <module>aisdlc-copilot</module>
+    <module>aisdlc-copilot-legacy</module>
+    <module>aisdlc-copilot-current</module>
+    <module>aisdlc-runner</module>
   </modules>
 
   <properties>
@@ -39,10 +44,15 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <picocli.version>4.7.7</picocli.version>
-    <jackson.version>2.22.4</jackson.version>
+    <!-- O-55: the version both Copilot SDKs ask for, for every module (Spring Boot 4.0.7's BOM would give 2.21.4) -->
+    <jackson.version>2.23.0</jackson.version>
     <poi.version>5.4.0</poi.version>
     <junit.version>6.1.3</junit.version>
     <assertj.version>3.27.7</assertj.version>
+    <!-- slice 1c (O-53, O-57): the two Copilot SDKs, each used by one adapter module only, and Spring Boot for aisdlc-ui -->
+    <copilot-sdk-legacy.version>1.0.34</copilot-sdk-legacy.version>
+    <copilot-sdk-current.version>2.0.12</copilot-sdk-current.version>
+    <spring-boot.version>4.0.7</spring-boot.version>
 
     <compiler.plugin.version>3.14.0</compiler.plugin.version>
     <surefire.plugin.version>3.5.4</surefire.plugin.version>
@@ -52,7 +62,8 @@
     <assembly.plugin.version>3.7.1</assembly.plugin.version>
 
     <!-- Integration tests are JUnit tests tagged "it". They run only with -Pit (offline, against the local Maven repository). -->
-    <aisdlc.it.excludedGroups>it</aisdlc.it.excludedGroups>
+    <!-- Real SDK runs are JUnit tests tagged "sdk". They run only with -Psdk, by hand, on the laptop (slice 1c section 1). -->
+    <aisdlc.it.excludedGroups>it,sdk</aisdlc.it.excludedGroups>
     <aisdlc.it.groups></aisdlc.it.groups>
   </properties>
 
@@ -76,6 +87,16 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ui</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-cli</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-evals</artifactId><version>${project.version}</version></dependency>
+      <!-- slice 1c -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot-legacy</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot-current</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId><version>${project.version}</version></dependency>
+      <!-- test-jars: the engine's fake agents (1a, 1b), the fake Copilot engine (13.1), the runner's test wiring -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version><type>test-jar</type></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><version>${project.version}</version><type>test-jar</type></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId><version>${project.version}</version><type>test-jar</type></dependency>
 
       <!-- libraries -->
       <dependency>
@@ -106,6 +127,18 @@
         <groupId>org.assertj</groupId>
         <artifactId>assertj-core</artifactId>
         <version>${assertj.version}</version>
+      </dependency>
+      <!-- D-057: the SDK the UI drives CLI 1.0.96 (protocol 3) with; aisdlc-copilot-legacy only -->
+      <dependency>
+        <groupId>com.github</groupId>
+        <artifactId>copilot-sdk-java</artifactId>
+        <version>${copilot-sdk-legacy.version}</version>
+      </dependency>
+      <!-- O-57: the SDK for a protocol-4 CLI and the mirror route; aisdlc-copilot-current only -->
+      <dependency>
+        <groupId>com.microsoft</groupId>
+        <artifactId>copilot-sdk</artifactId>
+        <version>${copilot-sdk-current.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -168,6 +201,12 @@
           <artifactId>maven-assembly-plugin</artifactId>
           <version>${assembly.plugin.version}</version>
         </plugin>
+        <!-- slice 1c: repackages aisdlc-ui (section 14.1) -->
+        <plugin>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-maven-plugin</artifactId>
+          <version>${spring-boot.version}</version>
+        </plugin>
       </plugins>
     </pluginManagement>
   </build>
@@ -177,8 +216,16 @@
     <profile>
       <id>it</id>
       <properties>
-        <aisdlc.it.excludedGroups></aisdlc.it.excludedGroups>
+        <aisdlc.it.excludedGroups>sdk</aisdlc.it.excludedGroups>
         <aisdlc.it.groups>it</aisdlc.it.groups>
+      </properties>
+    </profile>
+    <!-- mvn -Psdk -pl <adapter> verify: runs only the tests tagged "sdk" (a real SDK and CLI, no model call; by hand, on the laptop). -->
+    <profile>
+      <id>sdk</id>
+      <properties>
+        <aisdlc.it.excludedGroups>it</aisdlc.it.excludedGroups>
+        <aisdlc.it.groups>sdk</aisdlc.it.groups>
       </properties>
     </profile>
   </profiles>

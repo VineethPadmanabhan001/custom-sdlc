@@ -110,13 +110,26 @@ class DistArtefactsTest {
         assumeTrue(VERSION != null, "run through Maven");
         Path jar = artefact("aisdlc-ui-" + VERSION + ".jar");
         try (JarFile jf = new JarFile(jar.toFile())) {
-            assertThat(jf.getManifest().getMainAttributes().getValue("Main-Class")).isEqualTo("aisdlc.ui.Main");
+            // slice 1c, 14.1 (WP27): Spring Boot's repackaged jar, which starts aisdlc.ui.UiApplication
+            assertThat(jf.getManifest().getMainAttributes().getValue("Main-Class"))
+                    .isEqualTo("org.springframework.boot.loader.launch.PropertiesLauncher");
+            assertThat(jf.getManifest().getMainAttributes().getValue("Start-Class")).isEqualTo("aisdlc.ui.UiApplication");
         }
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        Process p = new ProcessBuilder(java, "-jar", jar.toString()).redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
-        assertThat(p.waitFor(60, TimeUnit.SECONDS)).isTrue();
-        assertThat(p.exitValue()).isZero();
-        assertThat(out).isEqualTo("The aisdlc UI comes in a later version.\n");
+        Path log = Files.createTempFile("aisdlc-ui-run", ".log");
+        try {
+            Process p = new ProcessBuilder(java, "-jar", jar.toString()).redirectErrorStream(true)
+                    .redirectOutput(log.toFile()).start();
+            boolean ended = p.waitFor(60, TimeUnit.SECONDS);
+            if (!ended) {
+                p.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+            }
+            String out = Files.readString(log, StandardCharsets.UTF_8).replace("\r\n", "\n");
+            assertThat(ended).as("the UI jar ended within 60 s; output: %s", out).isTrue();
+            assertThat(p.exitValue()).isZero();
+            assertThat(out).isEqualTo("The aisdlc UI comes in a later version.\n");
+        } finally {
+            Files.deleteIfExists(log);
+        }
     }
 }

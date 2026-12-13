@@ -12,12 +12,22 @@
 
   <artifactId>aisdlc-evals</artifactId>
   <name>aisdlc-evals</name>
-  <description>Batch-grilling grader, with its own runnable jar aisdlc-evals.jar</description>
+  <description>Batch-grilling grader, with its own runnable jar aisdlc-evals.jar; slice 1c adds sdk-run and parity</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-contract</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
+      <!-- slice 1c (12.1): sdk-run builds an Engine on the workspace, LegacySdkEngine on the installed CLI, and the
+           StageRunner, with an eval-only permission broker and ask broker. The shade below merges META-INF/services. -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot-legacy</artifactId></dependency>
+      <!-- tests (WP38): sdk-run on a fixture workspace with the fake engine and the fake agents, to done in batch -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId><type>test-jar</type><scope>test</scope></dependency>
   </dependencies>
 
   <build>

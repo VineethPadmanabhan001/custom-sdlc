@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aisdlc</groupId>
+    <artifactId>aisdlc-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>aisdlc-copilot</artifactId>
+  <name>aisdlc-copilot</name>
+  <description>The Copilot engine interface, its locator and the child environment; no SDK (slice 1c, WP29). Its test-jar holds the fake engine.</description>
+  <dependencies>
+      <!-- Json, Config, UserHome, InstallInfo, ProcessRunner (the locator) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <!-- JsonNode is part of the interface (EngineListener, ToolCall, PermissionAsk) -->
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- the test-jar: FakeCopilotEngine and CopilotEngineContract (13.1, O-90), for the adapters, the runner, the UI and the evals -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-jar</id>
+            <goals><goal>test-jar</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aisdlc</groupId>
+    <artifactId>aisdlc-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>aisdlc-runner</artifactId>
+  <name>aisdlc-runner</name>
+  <description>The stage runner on the step engine, guards as callbacks, permission policy, activity, usage; headless, for the UI and the evals (DD-19; slice 1c, WP31, WP32). No SDK: adapters are found at run time.</description>
+  <dependencies>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <!-- StepEngine, Answer, AfterReport, HandOff, HumanActions -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId></dependency>
+      <!-- ActivityModel, Summaries, SessionFinder, SessionLog, HookFeed (section 10) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId></dependency>
+      <!-- the engine interface only; never an adapter (section 2) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
+      <!-- GuardToolGate and PermissionPolicy: HookInput, GuardRules, RepoContext (section 7) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
+      <!-- BuildFeed: the build log of a precheck or test run (10.4) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId></dependency>
+      <!-- the ask broker and late answers -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+
+      <!-- tests (13.2): the fake engine, and 1a's and 1b's fake agents and fake Maven -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><type>test-jar</type><scope>test</scope></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- the test-jar: the runner's test wiring, for the UI's end-to-end and parity tests (WP40) and the evals (WP38) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-jar</id>
+            <goals><goal>test-jar</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

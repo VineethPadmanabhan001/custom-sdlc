@@ -17,6 +17,9 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-lint</artifactId></dependency>
+      <!-- slice 1c (14.4, WP37): doctor's engine-source check runs the UI's EngineLocator. The module holds no SDK, so the
+           tool jar still holds no SDK and no Spring (DD-16). -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

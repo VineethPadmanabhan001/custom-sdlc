@@ -26,4 +26,20 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- the test-jar (slice 1c, 13.1): 1a's and 1b's fake agents and fake Maven, reused by the runner, the UI and the evals -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-jar</id>
+            <goals><goal>test-jar</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

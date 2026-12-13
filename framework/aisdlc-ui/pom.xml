@@ -12,27 +12,132 @@
 
   <artifactId>aisdlc-ui</artifactId>
   <name>aisdlc-ui</name>
-  <description>Placeholder UI jar; slice 1c fills it (WP23)</description>
+  <description>The local web UI (DD-17): Spring MVC with Thymeleaf on 127.0.0.1, over the stage runner (slice 1c, WP33-WP37, WP40)</description>
+
+  <!--
+    Imports, in this order (O-55): the Jackson 2 BOM first, so every com.fasterxml.jackson artefact is the parent's
+    jackson.version (2.23.0, what both SDKs ask for) and not the 2.21.4 of Spring Boot's BOM; then the parent's JUnit BOM,
+    so the UI's tests run on the same JUnit as every other module; then Spring Boot's BOM for the rest. The first import
+    that manages an artefact wins.
+  -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
-      <!-- no dependencies yet -->
+      <!-- the jar's own modules (section 9.2's "Data from" and "Writes" columns) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-vcs</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+
+      <!--
+        The SDK adapters are in the jar but not on the compile class path: the UI reaches them only through
+        EngineFactory and ServiceLoader (section 2), and ui.sdk picks one at start (5.7).
+      -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot-legacy</artifactId><scope>runtime</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot-current</artifactId><scope>runtime</scope></dependency>
+
+      <!-- O-53: these two starters, and the test starter below. Nothing else from Spring. -->
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-thymeleaf</artifactId></dependency>
+
+      <!-- tests: @WebMvcTest and @SpringBootTest (13.2); the fake engine, the fake agents, the runner's wiring (13.3) -->
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId><type>test-jar</type><scope>test</scope></dependency>
   </dependencies>
 
   <build>
+    <!-- section 14.1: aisdlc-ui-<v>.jar -->
+    <finalName>aisdlc-ui-${project.version}</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <configuration>
           <archive>
-            <manifest>
-              <mainClass>aisdlc.ui.Main</mainClass>
-            </manifest>
             <manifestEntries>
               <Implementation-Title>aisdlc-ui</Implementation-Title>
               <Implementation-Version>${project.version}</Implementation-Version>
             </manifestEntries>
           </archive>
         </configuration>
+      </plugin>
+      <!--
+        Section 14.1: the ZIP layout starts through PropertiesLauncher, which honours -Dloader.path (14.2). The repackaged
+        jar replaces the module's main artefact, so aisdlc-dist and `mvn dependency:copy` get it under the same coordinates.
+        includeTools=false: the jar holds no jar-mode tools library (O-53).
+      -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <mainClass>aisdlc.ui.UiApplication</mainClass>
+          <layout>ZIP</layout>
+          <includeTools>false</includeTools>
+        </configuration>
+        <executions>
+          <execution>
+            <id>repackage</id>
+            <goals><goal>repackage</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Tests named *ArtefactTest read the repackaged jar, so they run in verify (after package); the others run in test. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <aisdlc.version>${project.version}</aisdlc.version>
+            <aisdlc.uiJar>${project.build.directory}/${project.build.finalName}.jar</aisdlc.uiJar>
+            <aisdlc.jacksonVersion>${jackson.version}</aisdlc.jacksonVersion>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <id>default-test</id>
+            <configuration>
+              <excludes><exclude>**/*ArtefactTest.java</exclude></excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>artefact</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <includes><include>**/*ArtefactTest.java</include></includes>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
