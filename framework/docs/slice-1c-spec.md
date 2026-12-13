@@ -1240,3 +1240,26 @@ What the builders found or decided, accepted by the lead. A later package follow
   - **Agent check:** after `open` and `resume`, the adapter compares `getCurrentAgent()` with the selected agent and throws `AGENT_NOT_FOUND` on a mismatch, so an unknown agent never falls back to the default.
   - **Engine JAR:** found through the class loader (`native/<classifier>/...`), so `-Dloader.path` is enough (L14). A missing one gives `NOT_FOUND`, naming `loader.path`. The SDK unpacks the engine under `%USERPROFILE%\.copilot\runtime-cache\` (VDI note G3).
   - `forSpawnedStdio(<absolute path>)` starts the file directly, `.cmd` included (from the 2.0.12 bytecode).
+- **B-7, the UI shell and security (WP33; accepted).**
+  - **`Referrer-Policy: same-origin`, not `no-referrer` (section 8.4 is corrected by this).** Under `no-referrer` a browser sends `Origin: null` and no Referer on a same-origin form post, and the Origin check would refuse every form. `same-origin` still sends nothing to other sites. L13 confirms it in Edge.
+  - `Cache-Control: no-store` goes on every answer. The Origin check covers every method but GET, HEAD included. A Referer passes only if it equals the origin or starts with the origin plus `/`.
+  - **Hardening:** Spring reads its configuration from the jar only (`spring.config.location=optional:classpath:/`), and static files come only from `classpath:/static/`, so files in the repo cannot reconfigure the UI. Arguments never reach Spring. `SecretLogFilter` drops any log line that would carry a token or cookie value. `ui.log` rolls at 5 MB, 3 kept.
+  - **Instances:** a recorded instance is live only if its process is alive and its port answers on 127.0.0.1. Shutdown removes `instance.json` only when it names this process. Leftover launch files are deleted at start. `ui.openBrowser: false` acts like `--no-browser`.
+  - **Repo IDs and homes:** the launch repo is the git root of `--repo`, or of the current folder. A repo ID is made from the absolute, normalised, lower-cased (on Windows) path. The platform home is `AISDLC_HOME`, else install.json's `platformHome`.
+  - **Pages:** `POST /shutdown` without `confirm=yes` shows a confirmation page. `/health` needs the cookie. On reconnect, the notifications stream sends the current approvals state.
+  - **`--version`** prints `aisdlc-ui <v>` from the manifest. Exit codes: 2 for mirror with legacy or bad arguments, 4 for a failed start.
+  - **Seams for the screens and the runner** (wired by WP34 to WP36 and WP40):
+    - `EngineClient` (`status()`, `stop()`): one bean over the `CopilotEngine`. `status()` never starts it.
+    - `WaitingApprovals`: `ScreenPermissionBroker.decide` adds its future there. Shutdown and the banner already use it.
+    - `Notifications.runChanged(repoId, feature, status)`: called from `RunEvents.answer`.
+    - `UiEngines`: `forRepo` and `forRepoId`; `requireStableJar()` must be called before **Start**; `perRepo` keeps one runner per repo.
+    - `RepoRegistry`, `UiContext.settings()`, and `SseChannels` / `SseChannel` (data is one `Json.compact` line, never a token).
+  - **Screen pattern:**
+    - Each screen is a controller under `/r/{repo}/...` with a template that replaces `layout :: page(...)`.
+    - Templates use `th:text` only. No inline script, `style=` or `on*=` attribute (the scans fail the build).
+    - Confirmations use `data-confirm` plus a hidden `confirm` field. A POST redirects with a result code, never flash attributes.
+    - Slice tests use `@WebMvcTest(controllers = X.class) @ContextConfiguration(classes = UiApplication.class)`.
+    - Every screen bean must be buildable in `SecurityTest`'s context (with fakes), because `SecurityTest` checks every route.
+  - **WP37** adds the `--probe` and `--check-loader-path` branches to `UiLauncher.Options.parse` and `launch`, which are WP33's files (lead's call).
+  - **Accepted risk (DD-17):** a local process that can write `<user home>\ui\launch\` and make a local HTTP request can get a cookie. The guards refuse network commands during runs.
+  - **Lead's fix:** `UiStackTest.StackApp` is now a plain `@Configuration`, so screen tests do not see two `@SpringBootConfiguration` classes.

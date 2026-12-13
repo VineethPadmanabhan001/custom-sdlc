@@ -8,10 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,7 +39,9 @@ class UiStackTest {
                 .andExpect(content().string(not(containsString("<img"))));
     }
 
-    @SpringBootConfiguration
+    // A plain @Configuration, not @SpringBootConfiguration: a second one would make every screen test that does not name
+    // its classes fail with "Found multiple @SpringBootConfiguration" (WP33).
+    @Configuration
     @EnableAutoConfiguration
     @Import(StackController.class)
     static class StackApp {
