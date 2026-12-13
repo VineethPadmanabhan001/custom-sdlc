@@ -92,7 +92,7 @@ Use the mirror's web page if it has a search box. Otherwise type `mvn -q depende
 |---|---|---|---|
 | G1 | Network team: does the proxy block sites outside the allowed list? Does it accept the Windows sign-in (NTLM or Kerberos)? | 16a | |
 | G2 | Desktop or security team: is application control (AppLocker or WDAC) on? May unsigned PowerShell scripts run? Could the platform team sign the framework's scripts with the company's code-signing certificate? | 7 | |
-| G3 | Desktop team: may programs run from the user profile (for example under `%USERPROFILE%\.copilot`)? This matters for the last fallback only | 1 (Q-019) | |
+| G3 | Desktop team: may programs run from the user profile (for example under `%USERPROFILE%\.copilot`)? This matters for the last fallback only: on the `mirror` route the 2.0.12 SDK unpacks its engine to `%USERPROFILE%\.copilot\runtime-cache\` and runs it from there | 1 (Q-019) | |
 | G4 | Whoever approves libraries: may `com.microsoft:copilot-sdk` (MIT) be used, or `com.github:copilot-sdk-java` (MIT) as the fallback? | Q-037 | |
 
 ## H. Optional: the ADO hand steps
