@@ -1279,3 +1279,24 @@ What the builders found or decided, accepted by the lead. A later package follow
     - a CLI that exits mid-turn gives `ENGINE_STOPPED` within 250 ms.
   - **`forStdio(<absolute path>)`** starts the file directly, `.cmd` included (from the bytecode; L1 confirms it).
   - **The `-Psdk` check ran on the laptop, 2026-12-13** (`mvn -B -o -Psdk -pl aisdlc-copilot-legacy verify -Daisdlc.sdk.cliPath=<copilot.exe>`). The CLI ran in a temp folder outside the project, and no prompt was sent. Result: engine 1.0.96, protocol 3, signed in (user type), 16 models including `claude-sonnet-5.5`. So start, status, sign-in and models work through SDK 1.0.34.
+- **B-9, engine, questions and guard additions (WP28; accepted).**
+  - **`StepEngine.reissue(feature, frontEnd, pid)`** restarts the step's lease and the run's, and rewrites `guard.json`. It also works for an open `ask` on the UI. It records `step.reissued` `{id, kind, frontEnd, pid, previousPid?}`. Every step issued to front end `ui` stores the UI's process ID when it is issued (N-5).
+  - **`attachSession(feature, stepId, sdkSessionId, pid)`** returns nothing. It refuses a step that is not an agent step, or one held by another live UI process.
+  - **`HumanActions`** has one method per human-only command (the 6.7 table), plus `abandon`, `ingest`, `contractPin` and `restack`. It is built as `new HumanActions(registry, maven)`, or with a separate git runner. `precheckForce` repeats `PrecheckCommand`'s logic, so keep the two in step. `GuardRules.HUMAN_ONLY_COMMANDS` lists the human-only forms.
+  - **`ReviewComments`** (documents `clarifications` and `plan`):
+    - `add(feature, doc, anchor, text)`, `read` and `review`;
+    - an entry is `### On <anchor>:` and `- At:`, then the text exactly as typed (CRLF becomes LF);
+    - it refuses an unknown anchor, a missing document and an empty comment.
+  - **`DocBlocks`:**
+    - block kinds `HEADING`, `PARAGRAPH`, `LIST_ITEM`, `TABLE_ROW` and `CODE`;
+    - a block's anchor is its item ID when its text starts with one, else a slug (`slug#n` for repeats);
+    - a plan task with its keys is one block. Blocks before the first heading are under `top`.
+  - **`QuestionService.answer(id, text, vsAssumption, source)`** takes `CHAT` or `UI`. **`answerFor(id, text, by, vsAssumption)`** needs a name, and its source is `UI_ENTRY`.
+  - **The clarify comments rule** runs before 1a's loop. Every clarify brief carries `{{reviewComments}}` and stores the hash. An empty comments file counts as none. The rule is skipped once `clarifications.md` is locked.
+  - **Lead's call:** abandoning a comments run, on the clarifications or the plan, clears its stored hash, so **Send back** works again after an abandon. The 1b fix package does this.
+  - **The guard's `reviews/` rule (O-95)** covers edit tools, as 1b's planner rule does. 1b's vector `1b-griller-allow-edit-reviews` is replaced by `1c-griller-deny-edit-reviews-plan`.
+  - **Engine test-jar:**
+    - public: `TestEnv`, `Support`, `Fakes`, `BuildFakes`, `DocsFixture`, `PrFixture`, `ReviewFixture`, and the new `FakeMaven` and `SampleStory`;
+    - `aisdlc.engine.testjar.TestJarUseTest` shows how a test in another package builds an engine with fakes;
+    - use `new TestEnv(tmp, true)` when the precheck runs;
+    - set the `AISDLC_HOME` system property for CLI commands.
