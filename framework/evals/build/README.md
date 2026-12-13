@@ -76,6 +76,8 @@ Stages 0 to 5 are seeded, and stages 7, 10 and 11 run in the jar with no model, 
    Then `state advance` to stage 5 and the stage 5 loop: the script is the front end, holds the tokens, and accepts the two patch asks itself (`step --after <id> --token <t> --choice accept`). It stops if stage 5 asks anything else or wants an agent. Then `state advance` to stage 6.
 7. Commits everything, so the tree is clean when the planner starts, and checks that no key file is in the workspace.
 
+**`-NoFeature`** (slice 1c, for `..\ui\Invoke-UiRun.ps1`, the laptop run in the UI): with this switch the script does steps 1 to 4 (the sandbox install, the kit, the setup, and the workspace with its bare origin and the sample `.docx` and contract committed under `source\`) and stops before `aisdlc start`: no feature is started and nothing is seeded. It still commits (when something is left), checks that the tree is clean, writes `run.json` with `"feature"` set and `"started": false`, and prints the run folder. Without the switch nothing changes.
+
 ## What `Invoke-BuildEval.ps1` does
 
 For each stage that needs an agent it makes one CLI call. The calls, exactly:

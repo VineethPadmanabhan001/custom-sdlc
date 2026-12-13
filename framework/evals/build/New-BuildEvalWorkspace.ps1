@@ -27,7 +27,13 @@ Steps (spec section 19):
     Then "state advance" to stage 6.
  5. Commit everything, so the tree is clean when the planner starts.
 
-Prints the run folder as its last output line. Pass it to Invoke-BuildEval.ps1.
+With -NoFeature the script does steps 1 and 2 and the workspace part of step 3 (setup into the sandbox, the service repo, its
+bare origin, the sample .docx and contract committed under source\), and stops before "aisdlc start": no feature is started and
+nothing is seeded. It still commits (when something is left), checks that the tree is clean, and writes run.json with
+"feature" set and "started": false. That workspace is for evals\ui\Invoke-UiRun.ps1, which starts the feature in the UI.
+Without the switch nothing changes.
+
+Prints the run folder as its last output line. Pass it to Invoke-BuildEval.ps1 (or, with -NoFeature, to Invoke-UiRun.ps1).
 
 Windows PowerShell 5.1 syntax. Run with PowerShell 7 here: pwsh -File New-BuildEvalWorkspace.ps1 ... (no -ExecutionPolicy Bypass).
 
@@ -40,7 +46,8 @@ The folder with the three artefacts (default: framework\aisdlc-dist\target\dist,
 .PARAMETER SampleDir
 The sample design folder (default: docs\sample-design in the project): one .docx, and one .yaml in contract\.
 .PARAMETER Feature
-The feature name (default: order-status; the key and the fixtures use it).
+The feature name (default: order-status; the key and the fixtures use it). With -NoFeature it is only written to run.json: the
+UI run starts a feature of this name.
 .PARAMETER Team
 The sample team's name (default: sample).
 .PARAMETER Java
@@ -52,6 +59,9 @@ Adds -o to the wrapper command.
 .PARAMETER WrapperArgs
 More arguments for "wrapper:wrapper", for example -Dmaven=3.9.9 or -DdistributionUrl=<url> (the wrapper downloads Maven
 on its first run unless it points at a local distribution).
+.PARAMETER NoFeature
+Stop before "aisdlc start": make the sandbox install, the service repo with its bare origin and the sample files under source\,
+but start no feature and seed nothing. run.json gets "started": false. For Invoke-UiRun.ps1.
 #>
 [CmdletBinding()]
 param(
@@ -64,7 +74,8 @@ param(
     [string]$Java = 'java',
     [string]$Mvn = 'mvn',
     [switch]$MavenOffline,
-    [string[]]$WrapperArgs = @()
+    [string[]]$WrapperArgs = @(),
+    [switch]$NoFeature
 )
 
 Set-StrictMode -Version 2.0
@@ -209,78 +220,80 @@ Invoke-Git $script:Workspace @('add', '-A') | Out-Null
 Invoke-Git $script:Workspace @('commit', '-q', '-m', 'Sample design and contract') | Out-Null
 Invoke-Git $script:Workspace @('push', '-q', 'origin', 'main') | Out-Null
 
-$jarEnv = @{ 'AISDLC_USER_HOME' = $userHome; 'AISDLC_HOME' = $null; 'AISDLC_TEAM_DIR' = $null }
-$saved = Set-Env $jarEnv
-try {
-    # stages 0 to 3, through the jar, as in the grilling eval's workspace
-    Invoke-Aisdlc @('start', $Feature) | Out-Null
-    Step-AdvanceTo 1
-    Invoke-Aisdlc @('ingest', ('source\' + $docxName), '--feature', $Feature) | Out-Null
-    Step-AdvanceTo 2
-    Invoke-Aisdlc @('contract', 'pin', ('source\' + $contractFileName), '--name', $contractName) | Out-Null
-    Step-AdvanceTo 3
-    Invoke-Aisdlc @('step', '--feature', $Feature) | Out-Null      # stage 3 runs the contract check
-    Step-AdvanceTo 4
+if (-not $NoFeature) {
+    $jarEnv = @{ 'AISDLC_USER_HOME' = $userHome; 'AISDLC_HOME' = $null; 'AISDLC_TEAM_DIR' = $null }
+    $saved = Set-Env $jarEnv
+    try {
+        # stages 0 to 3, through the jar, as in the grilling eval's workspace
+        Invoke-Aisdlc @('start', $Feature) | Out-Null
+        Step-AdvanceTo 1
+        Invoke-Aisdlc @('ingest', ('source\' + $docxName), '--feature', $Feature) | Out-Null
+        Step-AdvanceTo 2
+        Invoke-Aisdlc @('contract', 'pin', ('source\' + $contractFileName), '--name', $contractName) | Out-Null
+        Step-AdvanceTo 3
+        Invoke-Aisdlc @('step', '--feature', $Feature) | Out-Null      # stage 3 runs the contract check
+        Step-AdvanceTo 4
 
-    # ---- 4. stages 4 and 5 from the fixtures ----
-    $featureDir = Join-Path (Join-Path (Join-Path $script:Workspace 'docs') 'aisdlc') $Feature
-    $findingsFile = Join-Path $featureDir 'findings.json'
-    $findings = @((Get-Content -LiteralPath $findingsFile -Raw | ConvertFrom-Json).findings)
-    # C1 to C5 are matched to findings by what the finding says, so a change of finding IDs does not matter.
-    $caseRules = [ordered]@{ 'C1' = 'orderId|orderNumber'; 'C2' = 'RECEIVED|\bNEW\b'; 'C3' = 'carrier'; 'C4' = 'payment\.amount'; 'C5' = 'customerReference' }
-    $caseIds = [ordered]@{}
-    foreach ($case in $caseRules.Keys) {
-        $ids = @($findings | Where-Object { $_.message -match $caseRules[$case] } | ForEach-Object { $_.id })
-        if ($ids.Count -eq 0) { throw ('No finding matches ' + $case + ' (' + $caseRules[$case] + ') in ' + $findingsFile) }
-        $caseIds[$case] = $ids
-    }
-    $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    foreach ($name in @('questions.json', 'clarifications.md', 'deviation-patches.yaml')) {
-        $text = [System.IO.File]::ReadAllText((Join-Path (Join-Path $here 'fixtures') $name))
-        $text = $text.Replace('{{now}}', $now)
-        foreach ($case in $caseIds.Keys) {
-            $ids = $caseIds[$case]
-            $text = $text.Replace('{{F:' + $case + '}}', ($ids -join ', '))
-            $text = $text.Replace('{{FJ:' + $case + '}}', (($ids | ForEach-Object { '"' + $_ + '"' }) -join ', '))
+        # ---- 4. stages 4 and 5 from the fixtures ----
+        $featureDir = Join-Path (Join-Path (Join-Path $script:Workspace 'docs') 'aisdlc') $Feature
+        $findingsFile = Join-Path $featureDir 'findings.json'
+        $findings = @((Get-Content -LiteralPath $findingsFile -Raw | ConvertFrom-Json).findings)
+        # C1 to C5 are matched to findings by what the finding says, so a change of finding IDs does not matter.
+        $caseRules = [ordered]@{ 'C1' = 'orderId|orderNumber'; 'C2' = 'RECEIVED|\bNEW\b'; 'C3' = 'carrier'; 'C4' = 'payment\.amount'; 'C5' = 'customerReference' }
+        $caseIds = [ordered]@{}
+        foreach ($case in $caseRules.Keys) {
+            $ids = @($findings | Where-Object { $_.message -match $caseRules[$case] } | ForEach-Object { $_.id })
+            if ($ids.Count -eq 0) { throw ('No finding matches ' + $case + ' (' + $caseRules[$case] + ') in ' + $findingsFile) }
+            $caseIds[$case] = $ids
         }
-        if ($text -match '\{\{') { throw ('Fixture ' + $name + ' still has a placeholder after substitution.') }
-        Write-TextFile (Join-Path $featureDir $name) $text
-    }
-    Write-Step ('fixtures written: ' + (($caseIds.Keys | ForEach-Object { $_ + '=' + ($caseIds[$_] -join '+') }) -join ', '))
-    Invoke-Aisdlc @('check', 'clarifications', '--feature', $Feature) | Out-Null
-    Step-AdvanceTo 5
-
-    # Stage 5: the script is the front end. It holds the tokens and accepts the patch asks itself.
-    $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--front-end', 'cli', '--feature', $Feature))
-    $guard = 0
-    while ($true) {
-        $guard++
-        if ($guard -gt 20) { throw 'Stage 5 did not finish after 20 answers.' }
-        $kind = [string](Get-Prop $answer 'kind')
-        if ($kind -eq 'done') { break }
-        if ($kind -eq 'ask') {
-            $ask = Get-Prop $answer 'ask'
-            $type = [string](Get-Prop $ask 'type')
-            if ($type -ne 'patch') {
-                throw ('Stage 5 asked something other than a patch (type "' + $type + '"): ' + [string](Get-Prop $ask 'prompt'))
+        $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        foreach ($name in @('questions.json', 'clarifications.md', 'deviation-patches.yaml')) {
+            $text = [System.IO.File]::ReadAllText((Join-Path (Join-Path $here 'fixtures') $name))
+            $text = $text.Replace('{{now}}', $now)
+            foreach ($case in $caseIds.Keys) {
+                $ids = $caseIds[$case]
+                $text = $text.Replace('{{F:' + $case + '}}', ($ids -join ', '))
+                $text = $text.Replace('{{FJ:' + $case + '}}', (($ids | ForEach-Object { '"' + $_ + '"' }) -join ', '))
             }
-            Write-Step ('accepting: ' + [string](Get-Prop $ask 'prompt'))
-            $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--after', [string]$answer.id, '--token', [string]$answer.token,
-                    '--choice', 'accept', '--feature', $Feature))
-            continue
+            if ($text -match '\{\{') { throw ('Fixture ' + $name + ' still has a placeholder after substitution.') }
+            Write-TextFile (Join-Path $featureDir $name) $text
         }
-        $why = [string](Get-Prop $answer 'reason') + ' ' + [string](Get-Prop $answer 'message')
-        throw ('Stage 5 gave "' + $kind + '", not a patch ask or done: ' + $why + ' (the seeded files should satisfy stage 5 without a model; is the jar older than WP18?)')
+        Write-Step ('fixtures written: ' + (($caseIds.Keys | ForEach-Object { $_ + '=' + ($caseIds[$_] -join '+') }) -join ', '))
+        Invoke-Aisdlc @('check', 'clarifications', '--feature', $Feature) | Out-Null
+        Step-AdvanceTo 5
+
+        # Stage 5: the script is the front end. It holds the tokens and accepts the patch asks itself.
+        $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--front-end', 'cli', '--feature', $Feature))
+        $guard = 0
+        while ($true) {
+            $guard++
+            if ($guard -gt 20) { throw 'Stage 5 did not finish after 20 answers.' }
+            $kind = [string](Get-Prop $answer 'kind')
+            if ($kind -eq 'done') { break }
+            if ($kind -eq 'ask') {
+                $ask = Get-Prop $answer 'ask'
+                $type = [string](Get-Prop $ask 'type')
+                if ($type -ne 'patch') {
+                    throw ('Stage 5 asked something other than a patch (type "' + $type + '"): ' + [string](Get-Prop $ask 'prompt'))
+                }
+                Write-Step ('accepting: ' + [string](Get-Prop $ask 'prompt'))
+                $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--after', [string]$answer.id, '--token', [string]$answer.token,
+                        '--choice', 'accept', '--feature', $Feature))
+                continue
+            }
+            $why = [string](Get-Prop $answer 'reason') + ' ' + [string](Get-Prop $answer 'message')
+            throw ('Stage 5 gave "' + $kind + '", not a patch ask or done: ' + $why + ' (the seeded files should satisfy stage 5 without a model; is the jar older than WP18?)')
+        }
+        $deviations = Join-Path $script:Workspace 'docs\aisdlc\contract\deviations.yaml'
+        $effective = Join-Path $script:Workspace ('docs\aisdlc\contract\' + $contractName + '.effective.yaml')
+        foreach ($f in @($deviations, $effective)) {
+            if (-not (Test-Path -LiteralPath $f)) { throw ('Stage 5 is done but ' + $f + ' does not exist: the patches were not merged.') }
+        }
+        Step-AdvanceTo 6
     }
-    $deviations = Join-Path $script:Workspace 'docs\aisdlc\contract\deviations.yaml'
-    $effective = Join-Path $script:Workspace ('docs\aisdlc\contract\' + $contractName + '.effective.yaml')
-    foreach ($f in @($deviations, $effective)) {
-        if (-not (Test-Path -LiteralPath $f)) { throw ('Stage 5 is done but ' + $f + ' does not exist: the patches were not merged.') }
+    finally {
+        Restore-Env $saved
     }
-    Step-AdvanceTo 6
-}
-finally {
-    Restore-Env $saved
 }
 
 # ---- 5. commit, so the tree is clean when the planner starts; no key in the workspace ----
@@ -290,16 +303,35 @@ if ($leaks.Count -gt 0) {
     throw ('Key files found in the workspace: ' + (($leaks | ForEach-Object { $_.FullName }) -join ', '))
 }
 Invoke-Git $script:Workspace @('add', '-A') | Out-Null
-Invoke-Git $script:Workspace @('commit', '-q', '-m', 'Eval workspace: stages 0 to 5 seeded from fixtures') | Out-Null
+if ($NoFeature) {
+    # nothing was seeded: the sample files are committed already, so there may be nothing left to commit
+    $pending = @((Invoke-Git $script:Workspace @('status', '--porcelain')).Lines)
+    if ($pending.Count -gt 0) {
+        Invoke-Git $script:Workspace @('commit', '-q', '-m', 'Eval workspace: no feature started') | Out-Null
+    }
+}
+else {
+    Invoke-Git $script:Workspace @('commit', '-q', '-m', 'Eval workspace: stages 0 to 5 seeded from fixtures') | Out-Null
+}
 $dirty = @((Invoke-Git $script:Workspace @('status', '--porcelain')).Lines)
 if ($dirty.Count -gt 0) { throw ('The workspace tree is not clean: ' + ($dirty -join ' | ')) }
 $branch = ((Invoke-Git $script:Workspace @('rev-parse', '--abbrev-ref', 'HEAD')).Lines -join '')
-Write-Step ('branch ' + $branch + ', ready at stage 6')
+if ($NoFeature) {
+    Write-Step ('branch ' + $branch + ', ready: no feature started (-NoFeature); Invoke-UiRun.ps1 starts "' + $Feature + '" in the UI')
+}
+else {
+    Write-Step ('branch ' + $branch + ', ready at stage 6')
+}
 
 $info = [ordered]@{
     schema = 1; run = $run; workspace = $script:Workspace; origin = $originBare; userHome = $userHome; profile = $profileDir
     copilotHome = $copilotHome; feature = $Feature; team = $Team; dist = $dist; contractName = $contractName
     createdAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+}
+if ($NoFeature) {
+    $info['started'] = $false
+    $info['docx'] = $docxName
+    $info['contractFile'] = $contractFileName
 }
 Write-TextFile (Join-Path $run 'run.json') ($info | ConvertTo-Json -Depth 4)
 Write-Output $run
