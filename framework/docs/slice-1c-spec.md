@@ -1196,3 +1196,31 @@ The design wins in each case. The resolution is the open point named.
 15. **1a's no-new-libraries rule** meets DD-17's Spring MVC app and the SDK. O-53 lists them for the lead.
 16. **Jackson versions** differ across the parent, the SDKs and Boot's BOM. O-55.
 17. **`ui.runtime.*` and `ui.sdk` platform-only** (1a, 1b) versus new user-facing UI keys. O-74 makes all `ui.*` platform-only.
+
+## 20. Agreements made during the build
+
+What the builders found or decided, accepted by the lead. A later package follows these where they differ from the sections above.
+
+- **B-1, foundation (WP27).**
+  - 1b's `aisdlc.install.InstallRecord` is now `aisdlc.core.InstallInfo`, with the file format unchanged. It adds `read(UserHome)`, `stableJarPath()`, `platformHomePath()`, `pluginFolders()` and `cliPath()`.
+  - `UserHome` adds `uiInstanceFile()`, `uiLog()` and `launchFile(id)`, which refuses an id that leaves its folder. `Paths` adds `usageDir()`, `usageFile(feature)` and `clarificationsReviewComments(feature)`.
+  - `HandOff` has `SENTENCE`, `BRIEF` and `briefOf(prompt)` for fakes. `prompt()` refuses a path that is blank, absolute, outside the repo or on several lines.
+  - The UI POM imports the BOMs in this order: Jackson 2, then the parent's JUnit, then Boot. The Boot plugin has `includeTools=false`.
+  - Both adapters are `runtime` dependencies of the UI, so UI code reaches them only through `EngineFactory` and `ServiceLoader`. `copilot-current` resolves and is bundled.
+  - `aisdlc-runner` has a test-jar. `aisdlc-install` depends on `aisdlc-copilot`, for WP37's locator check; the tool jar still holds no SDK and no Spring.
+  - The parent excludes the test groups `it` and `sdk` by default. `-Psdk` runs only `sdk` tests.
+  - UI tests named `*ArtefactTest` run in `verify`, after repackage. WP37's L14 test uses that name.
+  - Boot's BOM moves commons-codec, commons-lang3 and log4j-api, but in the UI jar only.
+  - JNA is only for the 1.0.34 SDK's in-process host. The stdio route does not need it.
+- **B-2, the UI and the dist test (lead's call, given to WP33).** `UiApplication` gets a `--version` mode that prints the version and exits 0 without a server. `DistArtefactsTest` runs the UI jar with `--version`. 1b's `aisdlc.ui.Main` and `MainTest` may go. The `th:utext` scan reads `src/main/resources/templates`.
+- **B-3, engine test helpers (lead's call, given to WP28).** WP28 makes public, in the engine test-jar, what a test in another package needs to build an engine on a temp repo with fake agents and a fake Maven.
+- **B-4, activity (WP31).**
+  - Build lines: `BuildLog.follow` (section 10.4) does not exist. `BuildFeed` follows `current.json` and the log through `aisdlc.watch.BuildLogFeed`, as `aisdlc watch` does. It emits every line, each flagged `important` by 1b 9.8's filter. Build lines are `BuildFeed.Line`, with their own sequence, not `ItemView`s.
+  - `AgentView` also carries the five token totals.
+  - `OUTPUT` and `USAGE` are not kept in the run's ring. The `output` and `usage` events carry them. Output is kept for the 100 latest tool calls, `outputLines` lines each.
+  - All items share one sequence, so one `Last-Event-ID` works on every run stream.
+  - The main agent's key is `<session>.main`. Main shows `done` or `failed` only after `endTrack(session, ok)` or `session.shutdown`.
+  - `RunActivity.addSecret` masks a secret in every view. WP32 calls it with each step token, and still never puts a token in an event.
+  - Listener callbacks run under `RunActivity`'s lock: a listener hands work to a queue and returns at once.
+  - WP32's `RunnerSettings` passes `ui.activity.items` and `ui.activity.outputLines` to the `RunActivity` constructor.
+  - WP34's sessions page calls `SessionFinder.scan()` directly.
