@@ -504,9 +504,16 @@ public class FeatureState {
         public List<String> asked = new ArrayList<>();
     }
 
-    @JsonPropertyOrder({"attempts"})
+    @JsonPropertyOrder({"attempts", "commentsSha256"})
     public static class Clarify {
         public int attempts;
+        /**
+         * The SHA-256 of {@code reviews/clarifications.md} that the last griller run of stage 5 was given (slice 1c, O-78);
+         * null when none was. Optional, so the schema stays 2: absent from the file when null, and a 1b jar that writes the
+         * file drops it, which costs one comments run at most.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String commentsSha256;
     }
 
     @JsonPropertyOrder({"id", "startedAt", "leaseUntil", "frontEnd"})
@@ -517,7 +524,7 @@ public class FeatureState {
         public String frontEnd;
     }
 
-    @JsonPropertyOrder({"id", "kind", "tokenSha256", "issuedAt", "leaseUntil", "frontEnd", "answer"})
+    @JsonPropertyOrder({"id", "kind", "tokenSha256", "issuedAt", "leaseUntil", "frontEnd", "pid", "sdkSessionId", "answer"})
     public static class OpenStep {
         public String id;
         public String kind;
@@ -525,6 +532,18 @@ public class FeatureState {
         public String issuedAt;
         public String leaseUntil;
         public String frontEnd;
+        /**
+         * The process of the UI that holds the step (N-5, slice 1c); null on the CLI's steps and when not known. Optional,
+         * so the schema stays 2: absent from the file when null.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public Long pid;
+        /**
+         * The SDK session the UI runs the step's agent in (DD-9, O-63, slice 1c); null otherwise. Optional: absent from the
+         * file when null. A 1b jar that writes the file drops it, which loses only the resume shortcut.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String sdkSessionId;
         public Map<String, Object> answer = new LinkedHashMap<>();
     }
 
