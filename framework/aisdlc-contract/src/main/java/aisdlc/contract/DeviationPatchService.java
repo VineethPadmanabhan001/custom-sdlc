@@ -207,6 +207,7 @@ public final class DeviationPatchService {
         all.putAll(pending);
         JsonNode tree = pinned.deepCopy();
         Map<String, List<Refusal>> failed = new LinkedHashMap<>();
+        Map<String, JsonNode[]> change = new LinkedHashMap<>();   // a new patch's contract just before and just after it
         for (Map.Entry<String, DeviationsFile.Entry> e : all.entrySet()) {
             if (!e.getValue().isActive()) {
                 continue;
@@ -217,6 +218,9 @@ public final class DeviationPatchService {
                 List<String> bad = OpenApiModel.problems(next);
                 if (!bad.isEmpty()) {
                     throw new Failure(INVALID_CONTRACT, "after the patch the contract is not valid: " + String.join("; ", bad));
+                }
+                if (isNew) {
+                    change.put(e.getKey(), new JsonNode[] {tree, next});
                 }
                 tree = next;
             } catch (JsonPatch.PatchException | Failure ex) {
@@ -239,7 +243,9 @@ public final class DeviationPatchService {
                 r.addAll(failed.get(key));
             }
             if (r.isEmpty()) {
-                verdicts.add(new Verdict(p.deviation(), key, true, List.of(), PatchDiff.render(pinned, tree, p), pending.get(key)));
+                JsonNode[] c = change.get(key);
+                String diff = c != null ? PatchDiff.renderChange(c[0], c[1], p) : PatchDiff.render(pinned, tree, p);
+                verdicts.add(new Verdict(p.deviation(), key, true, List.of(), diff, pending.get(key)));
             } else {
                 verdicts.add(new Verdict(p.deviation(), key, false, r, null, null));
             }

@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The plain difference (section 10.3, N-9): for each location a patch touches, the pinned value as YAML (or
- * {@code (absent)}), then the effective value, at most {@value #MAX_LINES} lines each. It is the {@code ask.detail} of a
- * {@code patch} ask.
+ * The plain difference (section 10.3, N-9): for each location a patch touches, one value as YAML (or {@code (absent)}),
+ * then the other, at most {@value #MAX_LINES} lines each. The {@code ask.detail} of a {@code patch} ask shows the
+ * contract just before and just after the patch ({@link #renderChange}); the audit report shows pinned against effective.
  */
 public final class PatchDiff {
 
@@ -22,6 +22,21 @@ public final class PatchDiff {
     }
 
     public static String render(JsonNode pinned, JsonNode effective, String label, List<String> locations, JsonNode ops) {
+        return render(pinned, effective, label, locations, ops, "Pinned contract", "Effective contract");
+    }
+
+    /**
+     * The patch's own change, for the {@code patch} ask: each location it touches just before it and just after it. The
+     * patches before it in key order are already applied on both sides, so when two patches change one location (D-001
+     * renames a required field, D-005 adds one) each shows only its own change. The audit report keeps
+     * {@link #render(JsonNode, JsonNode, DeviationPatches.Patch)}, pinned against effective.
+     */
+    public static String renderChange(JsonNode before, JsonNode after, DeviationPatches.Patch patch) {
+        return render(before, after, patch.deviation(), patch.locations(), patch.ops(), "Before this patch", "After this patch");
+    }
+
+    private static String render(JsonNode left, JsonNode right, String label, List<String> locations, JsonNode ops,
+                                 String leftTitle, String rightTitle) {
         List<String> touched = new ArrayList<>();
         for (String loc : locations) {
             if (touches(loc, ops)) {
@@ -35,8 +50,8 @@ public final class PatchDiff {
         sb.append("Deviation ").append(label).append(": what the patch changes in the contract\n");
         for (String loc : touched) {
             sb.append('\n').append("Location ").append(loc).append('\n');
-            section(sb, "Pinned contract", JsonPatch.valueAt(pinned, loc));
-            section(sb, "Effective contract", JsonPatch.valueAt(effective, loc));
+            section(sb, leftTitle, JsonPatch.valueAt(left, loc));
+            section(sb, rightTitle, JsonPatch.valueAt(right, loc));
         }
         return sb.toString();
     }

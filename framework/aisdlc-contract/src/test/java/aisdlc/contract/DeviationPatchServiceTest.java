@@ -311,18 +311,36 @@ class DeviationPatchServiceTest {
     // ---- PatchDiff ----
 
     @Test
-    void theDiffShowsPinnedThenEffectiveForEachTouchedLocation() throws IOException {
+    void theDiffShowsBeforeThenAfterForEachTouchedLocation() throws IOException {
         TestSupport.writePatches(repo, TestSupport.PATCH_C1);
         DeviationPatchService.Verdict v = service.review(TestSupport.FEATURE).verdicts().get(0);
         assertThat(v.accepted()).isTrue();
         String d = v.diff();
         assertThat(d).startsWith("Deviation D-001: what the patch changes in the contract\n")
-                .contains("Location /components/schemas/OrderStatus/properties/orderNumber\n  Pinned contract:\n    type: string\n  Effective contract:\n    (absent)\n")
-                .contains("Location /components/schemas/OrderStatus/properties/orderId\n  Pinned contract:\n    (absent)\n  Effective contract:\n    type: string\n")
-                .contains("Location /components/schemas/OrderStatus/required\n  Pinned contract:\n    - orderNumber\n")
+                .contains("Location /components/schemas/OrderStatus/properties/orderNumber\n  Before this patch:\n    type: string\n  After this patch:\n    (absent)\n")
+                .contains("Location /components/schemas/OrderStatus/properties/orderId\n  Before this patch:\n    (absent)\n  After this patch:\n    type: string\n")
+                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch:\n    - orderNumber\n")
                 .contains("    - orderId\n");
         // the effective side of the path locations
         assertThat(d).contains("Location /paths/~1v1~1orders~1{orderNumber}~1status");
+    }
+
+    @Test
+    void twoPatchesAtOneLocationEachShowOnlyTheirOwnChange() throws IOException {
+        // D-001 renames orderNumber to orderId in required; D-002 adds customerReference to the same list.
+        TestSupport.writePatches(repo, TestSupport.PATCH_C1, TestSupport.PATCH_C5);
+        List<DeviationPatchService.Verdict> vs = service.review(TestSupport.FEATURE).verdicts();
+        assertThat(vs).extracting(DeviationPatchService.Verdict::accepted).containsExactly(true, true);
+        String first = vs.get(0).diff();
+        String second = vs.get(1).diff();
+        assertThat(first).startsWith("Deviation D-001:").doesNotContain("customerReference");
+        assertThat(second).startsWith("Deviation D-002:")
+                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch:\n")
+                .doesNotContain("orderNumber");
+        String before = second.substring(second.indexOf("Before this patch:"), second.indexOf("After this patch:"));
+        String after = second.substring(second.indexOf("After this patch:"));
+        assertThat(before).contains("- orderId").doesNotContain("customerReference");
+        assertThat(after).contains("- orderId").contains("- customerReference");
     }
 
     @Test
