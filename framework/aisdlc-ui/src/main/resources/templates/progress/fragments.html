@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Parts of the progress screen (slice 1c, section 9.9; WP35). Every text goes out with th:text. -->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- a table of tasks (or other work items) with the button that records a task as done by hand -->
+<table th:fragment="tasks(rows, base)" class="tasks">
+  <thead>
+    <tr>
+      <th>Task</th><th>Title</th><th>Ticked</th><th>Status</th><th>Attempts</th><th>Finished by</th>
+      <th>Escalated</th><th>Last result</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr th:each="t : ${rows}" th:id="${'task-' + t.id}">
+      <td class="mono" th:text="${t.id}">P1-T1</td>
+      <td th:text="${t.title}">title</td>
+      <td th:text="${t.ticked ? 'yes' : 'no'}">no</td>
+      <td><span class="badge" th:classappend="${t.status == 'done' or t.status == 'by-hand' ? 'ok' : (t.status == 'stopped' ? 'bad' : '')}"
+                th:text="${t.status}">open</span></td>
+      <td th:text="${t.attemptsText}">0 of 4</td>
+      <td th:text="${t.finishedBy}">builder</td>
+      <td th:text="${t.escalated ? 'yes' : 'no'}">no</td>
+      <td>
+        <span th:if="${t.lastResult}" th:text="${t.lastResult}">green</span>
+        <span class="muted mono" th:if="${t.lastPrecheck}" th:text="${'(' + t.lastPrecheck + ')'}">(PC-1)</span>
+      </td>
+      <td>
+        <form method="post" th:if="${t.canDoneByHand}" th:action="@{${base} + '/progress/tasks/' + ${t.id} + '/done-by-hand'}"
+              data-confirm="Record this task as done by you? It needs a green check on the tree.">
+          <input type="hidden" name="confirm" value="">
+          <button type="submit">Done by hand</button>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!--
+  The PR panel (slice 1c, section 9.7; WP35). The jar never calls ADO: the developer opens, retargets and merges there, and
+  records it here. Every text goes out with th:text; the one link is the prepared PR's, and only an https or http address.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${page.feature + ' pull requests'}, content=~{::main})}">
+<body>
+<main class="screen" data-refresh-on-run th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+  <h1>Pull requests <span class="muted" th:text="${page.feature}">feature</span></h1>
+
+  <p id="result" class="result" role="status" th:if="${page.resultText}" th:text="${page.resultText}">Done.</p>
+  <p id="refusal" class="refusal" role="alert" th:if="${page.error}" th:text="${page.error}">Refused.</p>
+  <p class="refusal" role="alert" th:each="w : ${page.warnings}" th:text="${w}">A warning.</p>
+
+  <form method="post" th:action="@{${base} + '/pr/status'}">
+    <div class="actions">
+      <button type="submit">Check merges</button>
+      <span class="muted">Looks for the "Merged PR n:" commits on each target branch, as <span class="mono">aisdlc pr status</span> does.</span>
+    </div>
+  </form>
+
+  <section id="status-report" class="panel" th:if="${page.report}">
+    <h2>What the check found</h2>
+    <p class="muted" th:if="${page.report.rows.isEmpty()}">No pull request is prepared yet.</p>
+    <table th:unless="${page.report.rows.isEmpty()}">
+      <thead><tr><th>PR</th><th>Branch</th><th>Target</th><th>State</th><th>Merge commit</th><th>Outcome</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${page.report.rows}">
+          <td th:text="${(r.number != null ? '#' + r.number : 'not recorded') + ' (' + r.label + ')'}">#1 (plan)</td>
+          <td class="mono" th:text="${r.branch}">branch</td>
+          <td class="mono" th:text="${r.target}">main</td>
+          <td th:text="${r.state}">open</td>
+          <td class="mono" th:text="${r.mergeCommit}">abc</td>
+          <td th:text="${r.outcome}">as-is</td>
+        </tr>
+      </tbody>
+    </table>
+    <p th:each="w : ${page.report.warnings}" th:text="${w}">warning</p>
+  </section>
+
+  <section id="restack-report" class="panel" th:if="${page.restack}">
+    <h2>The restack</h2>
+    <p class="muted" th:if="${page.restack.moved.isEmpty()}">No phase had to move.</p>
+    <ul>
+      <li th:each="m : ${page.restack.moved}" th:text="${m}">P2 onto main</li>
+    </ul>
+    <h3 th:if="${!page.restack.retargets.isEmpty()}">Retarget these in ADO</h3>
+    <ul>
+      <li th:each="r : ${page.restack.retargets}" th:text="${r}">Retarget PR 12</li>
+    </ul>
+    <p th:each="n : ${page.restack.notes}" th:text="${n}">note</p>
+  </section>
+
+  <p class="muted" id="no-prs" th:if="${page.rows.isEmpty()}">No pull request is prepared yet. The plan's comes at stage 7, each phase's at stage 10.</p>
+
+  <section class="panel pr" th:each="row, it : ${page.rows}" th:id="${'pr-' + it.index}">
+    <h2>
+      <span th:text="${row.label}">plan</span>
+      <span th:if="${row.number != null}" th:text="${'#' + row.number}">#12</span>
+      <span class="badge" th:classappend="${row.state == 'merged' ? 'ok' : (row.state == 'abandoned' ? 'bad' : 'info')}"
+            th:text="${row.state}">open</span>
+    </h2>
+    <dl class="facts">
+      <dt>Branch</dt>
+      <dd class="mono" th:text="${row.branch}">aisdlc/f/plan</dd>
+      <dt>Target</dt>
+      <dd class="mono" th:text="${row.target}">main</dd>
+      <dt>Prepared</dt>
+      <dd th:text="${row.preparedAt}">time</dd>
+      <th:block th:if="${row.recordedAt}">
+        <dt>Number recorded</dt>
+        <dd th:text="${row.recordedAt}">time</dd>
+      </th:block>
+      <th:block th:if="${row.mergedAt}">
+        <dt>Merged</dt>
+        <dd>
+          <span th:text="${row.mergedAt}">time</span>
+          <span class="mono" th:if="${row.mergeCommit}" th:text="${row.mergeCommit}">abc</span>
+          <span class="muted" th:if="${row.mergedBy}" th:text="${'(found by ' + row.mergedBy + ')'}">(developer)</span>
+        </dd>
+      </th:block>
+      <th:block th:if="${row.outcome}">
+        <dt>Outcome</dt>
+        <dd th:text="${row.outcome}">as-is</dd>
+      </th:block>
+    </dl>
+
+    <div class="prepared" th:if="${row.prepared}">
+      <h3>The prepared pull request</h3>
+      <p th:if="${row.prepared.link}">
+        <a class="button primary" th:href="${row.prepared.link}" href="#" target="_blank" rel="noopener noreferrer">Open in ADO</a>
+      </p>
+      <p th:unless="${row.prepared.link}" class="notice-line" th:text="${row.prepared.byHand}">No link could be built.</p>
+
+      <th:block th:if="${row.prepared.fileMissing}">
+        <p class="muted">The PR file is not there (it is under .aisdlc/local). Run <span class="mono">aisdlc pr open</span> again.</p>
+      </th:block>
+      <th:block th:unless="${row.prepared.fileMissing}">
+        <h4>Title</h4>
+        <pre class="mono block" th:id="${'pr-title-' + it.index}" th:text="${row.prepared.title}">title</pre>
+        <button type="button" th:attr="data-copy=${'#pr-title-' + it.index}">Copy the title</button>
+        <h4>Description</h4>
+        <pre class="mono block" th:id="${'pr-description-' + it.index}" th:text="${row.prepared.description}">description</pre>
+        <button type="button" th:attr="data-copy=${'#pr-description-' + it.index}">Copy the description</button>
+      </th:block>
+
+      <ol class="steps" th:if="${row.number == null}">
+        <li th:each="s : ${row.prepared.steps}" th:text="${s}">step</li>
+      </ol>
+    </div>
+
+    <form method="post" th:if="${row.canRecord}" th:action="@{${base} + '/pr/record'}"
+          data-confirm="Record this number as the PR of this branch?">
+      <input type="hidden" name="branch" th:value="${row.branch}">
+      <input type="hidden" name="confirm" value="">
+      <label th:for="${'number-' + it.index}">The number ADO gave the pull request</label>
+      <input type="number" min="1" required th:id="${'number-' + it.index}" name="number">
+      <div class="actions"><button type="submit" class="primary">Record the number</button></div>
+    </form>
+
+    <div class="panel" th:if="${row.retarget}">
+      <h3>A retarget is prepared</h3>
+      <p th:text="${row.retarget.text}">Retarget PR 12 ...</p>
+      <form method="post" th:action="@{${base} + '/pr/retargeted'}" data-confirm="Record that the retarget was done in ADO?">
+        <input type="hidden" name="branch" th:value="${row.branch}">
+        <input type="hidden" name="confirm" value="">
+        <input type="hidden" name="number" th:value="${row.number}" th:if="${row.number != null}">
+        <label th:for="${'rnumber-' + it.index}" th:if="${row.number == null}">The number ADO gave the pull request</label>
+        <input type="number" min="1" required th:id="${'rnumber-' + it.index}" name="number" th:if="${row.number == null}">
+        <div class="actions"><button type="submit">The retarget is done</button></div>
+      </form>
+    </div>
+
+    <div class="panel" th:if="${row.due}">
+      <h3>A merge below makes a restack due</h3>
+      <p th:text="${row.due.text}">The PR below is merged.</p>
+      <form method="post" th:action="@{${base} + '/pr/restack'}"
+            data-confirm="Rebase the lowest open phase onto this branch and push it with lease?">
+        <input type="hidden" name="onto" th:value="${row.due.onto}">
+        <input type="hidden" name="confirm" value="">
+        <div class="actions"><button type="submit" th:text="${'Restack onto ' + row.due.onto}">Restack onto main</button></div>
+      </form>
+    </div>
+
+    <form method="post" th:if="${row.canMerge}" th:action="@{${base} + '/pr/merged'}"
+          data-confirm="Record this pull request as merged? Only you can say so.">
+      <input type="hidden" name="number" th:value="${row.number}">
+      <input type="hidden" name="confirm" value="">
+      <label th:for="${'outcome-' + it.index}">It was merged, and the reviewers' verdict was</label>
+      <select th:id="${'outcome-' + it.index}" name="outcome">
+        <option value="as-is">as-is (merged as it was)</option>
+        <option value="minor">minor (small changes first)</option>
+        <option value="major">major (large changes first)</option>
+        <option value="abandoned">abandoned (it was not merged)</option>
+      </select>
+      <div class="actions"><button type="submit">Record the merge</button></div>
+    </form>
+  </section>
+</main>
+</body>
+</html>
