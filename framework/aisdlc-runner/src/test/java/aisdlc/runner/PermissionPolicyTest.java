@@ -254,13 +254,39 @@ class PermissionPolicyTest {
     void anAisdlcCallIsOneCommandWithItsCommandWords() {
         assertThat(PermissionPolicy.aisdlcCommand("aisdlc test --task P1-T2")).isEqualTo("test");
         assertThat(PermissionPolicy.aisdlcCommand("aisdlc.cmd questions add --question x")).isEqualTo("questions add");
-        assertThat(PermissionPolicy.aisdlcCommand("C:/u/bin/aisdlc.cmd review record --severity x"))
+        assertThat(PermissionPolicy.aisdlcCommand("aisdlc review record --severity blocking --title \"Long id\""))
                 .isEqualTo("review record");
-        assertThat(PermissionPolicy.aisdlcCommand("java -jar C:/u/bin/aisdlc.jar status")).isEqualTo("status");
         assertThat(PermissionPolicy.aisdlcCommand("aisdlc check clarifications GQ-001")).isEqualTo("check clarifications");
         assertThat(PermissionPolicy.aisdlcCommand("aisdlc test && git push")).isNull();
         assertThat(PermissionPolicy.aisdlcCommand("aisdlc")).isNull();
         assertThat(PermissionPolicy.aisdlcCommand("aisdlcx test")).isNull();
         assertThat(RepoContext.class).isNotNull();
+    }
+
+    /** B-20 (review finding B1): what a remembered "all `aisdlc test` calls" must never cover. */
+    @Test
+    void aScopeNeverCoversASecondCommandAnExpressionARedirectionOrAnotherProgram() {
+        for (String c : List.of("aisdlc test\nRemove-Item -Recurse -Force src", "aisdlc test\r\nRemove-Item x",
+                "aisdlc test $(Remove-Item -Recurse -Force src)", "aisdlc test (python C:\\temp\\x.py)",
+                "aisdlc test > C:\\Users\\dev\\.gitconfig", "aisdlc test < in.txt", "aisdlc test `whoami`",
+                "aisdlc test @(java -version)", "aisdlc test {x}", "aisdlc test; git push", "aisdlc test | Out-File x",
+                ".\\aisdlc.cmd test", "C:\\temp\\evil\\aisdlc.ps1 test", "C:/u/bin/aisdlc.cmd test",
+                "java -jar .\\aisdlc-evil.jar test", "java -jar C:/u/bin/aisdlc.jar test", "aisdlc test \u2028Remove-Item x",
+                "aisdlc test caf\u00e9")) {
+            assertThat(PermissionPolicy.aisdlcCommand(c)).as(c).isNull();
+        }
+    }
+
+    @Test
+    void aCommandOfSeveralLinesIsAllowedOnceOnly() {
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "aisdlc test OrderStatusTest\nRemove-Item -Recurse src"), env.root)).isEmpty();
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "git status\u2028Remove-Item x"), env.root)).isEmpty();
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "git status   --short"), env.root)).singleElement()
+                .satisfies(s -> assertThat(s.key()).isEqualTo("shell:git status --short"));
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "aisdlc test OrderStatusTest"), env.root)).singleElement()
+                .satisfies(s -> assertThat(s.key()).isEqualTo("aisdlc:test"));
+        // a remembered "all aisdlc test calls" does not cover the injected forms
+        assertThat(PermissionPolicy.keys(ask("shell", "fullCommandText", "aisdlc test $(Remove-Item src)"), env.root)).doesNotContain("aisdlc:test");
+        assertThat(PermissionPolicy.keys(ask("shell", "fullCommandText", ".\\aisdlc.cmd test"), env.root)).doesNotContain("aisdlc:test");
     }
 }

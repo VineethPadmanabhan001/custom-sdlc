@@ -60,9 +60,14 @@ public final class PermissionPolicy {
         void permission(String feature, PendingPermission permission);
     }
 
-    private static final Pattern SEGMENTS = Pattern.compile("[;&|\\r\\n]");
-    private static final Pattern AISDLC = Pattern.compile("(?i)^aisdlc(\\.(cmd|bat|exe|ps1))?$");
-    private static final Pattern AISDLC_JAR = Pattern.compile("(?i)^aisdlc[\\w.-]*\\.jar$");
+    /**
+     * B-20: what may not appear in a command an <b>Allow for the rest of this run</b> scope covers: a second command
+     * ({@code ; & |}, a line break), a substitution or expression ({@code $ ` ( ) { } @}), a redirection ({@code < >}).
+     * With these, "aisdlc test ..." could run anything after or inside it.
+     */
+    private static final Pattern UNSAFE = Pattern.compile("[;&|\\r\\n$`(){}@<>]");
+    /** Only the command on PATH itself: {@code aisdlc} or {@code aisdlc.cmd}, with no folder (B-20). */
+    private static final Pattern AISDLC = Pattern.compile("(?i)^aisdlc(\\.cmd)?$");
     private static final Pattern WORD = Pattern.compile("^[a-z][a-z-]*$");
     private static final boolean WINDOWS = File.separatorChar == '\\';
 
@@ -189,11 +194,16 @@ public final class PermissionPolicy {
         List<PermissionOffer.Scope> out = new ArrayList<>();
         switch (kind) {
             case "shell" -> {
-                String command = fold(ask.command());
-                if (command.isEmpty()) {
+                // B-20: a command of several lines (a line break, also U+0085, U+2028, U+2029) is several commands, and
+                // folding it would make "a\nb" look like "a b": it is allowed once only, never remembered. Spaces inside
+                // one line still fold.
+                String given = ask.command() == null ? "" : ask.command();
+                String command = fold(given);
+                if (command.isEmpty() || given.chars().anyMatch(c -> c == 0x0a || c == 0x0d || c == 0x85 || c == 0x2028
+                        || c == 0x2029)) {
                     break;
                 }
-                String aisdlc = aisdlcCommand(command);
+                String aisdlc = aisdlcCommand(given.strip());
                 if (aisdlc != null) {
                     out.add(new PermissionOffer.Scope("aisdlc:" + aisdlc, "all `aisdlc " + aisdlc + "` calls"));
                 } else {
@@ -232,25 +242,20 @@ public final class PermissionPolicy {
 
     /**
      * The {@code aisdlc} command of a shell command line, as its command words ({@code test},
-     * {@code questions add}); null when the line is not one plain {@code aisdlc} call. A line with several commands
-     * (separators {@code ; & |} or a line break) never counts as one.
+     * {@code questions add}); null when the line is not one plain {@code aisdlc} call (B-20): the program is {@code aisdlc}
+     * or {@code aisdlc.cmd} with no folder, and the line has no character of {@link #UNSAFE} and only printable ASCII.
      */
-    static String aisdlcCommand(String folded) {
-        if (SEGMENTS.matcher(folded).find()) {
-            return null;
+    static String aisdlcCommand(String command) {
+        if (command == null || UNSAFE.matcher(command).find()
+                || !command.chars().allMatch(c -> c >= 0x20 && c <= 0x7e)) {
+            return null; // B-20: one plain line of printable ASCII, nothing a shell would treat as code
         }
-        List<String> tokens = new ArrayList<>(List.of(folded.split(" ")));
+        List<String> tokens = new ArrayList<>(List.of(fold(command).split(" ")));
         tokens.replaceAll(PermissionPolicy::unquote);
-        int i;
-        String first = fileName(tokens.get(0));
-        if (AISDLC.matcher(first).matches()) {
-            i = 1;
-        } else if (tokens.size() >= 3 && fileName(tokens.get(0)).toLowerCase(Locale.ROOT).matches("java(w)?(\\.exe)?")
-                && "-jar".equals(tokens.get(1)) && AISDLC_JAR.matcher(fileName(tokens.get(2))).matches()) {
-            i = 3;
-        } else {
+        if (!AISDLC.matcher(tokens.get(0)).matches()) {
             return null;
         }
+        int i = 1;
         List<String> words = new ArrayList<>();
         for (; i < tokens.size() && words.size() < 2; i++) {
             if (!WORD.matcher(tokens.get(i)).matches()) {
@@ -363,11 +368,6 @@ public final class PermissionPolicy {
             return s.substring(1, s.length() - 1);
         }
         return s;
-    }
-
-    private static String fileName(String token) {
-        int cut = Math.max(token.lastIndexOf('/'), token.lastIndexOf('\\'));
-        return cut >= 0 ? token.substring(cut + 1) : token;
     }
 
     private static String cut(String s) {
