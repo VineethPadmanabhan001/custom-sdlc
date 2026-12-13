@@ -1224,3 +1224,12 @@ What the builders found or decided, accepted by the lead. A later package follow
   - Listener callbacks run under `RunActivity`'s lock: a listener hands work to a queue and returns at once.
   - WP32's `RunnerSettings` passes `ui.activity.items` and `ui.activity.outputLines` to the `RunActivity` constructor.
   - WP34's sessions page calls `SessionFinder.scan()` directly.
+- **B-5, the engine interface (WP29).** The API is as built in `aisdlc-copilot`:
+  - `CopilotEngine` has `start`, `status`, `models`, `open`, `resume` and `close`. Calls before `start()` throw `STOPPED`.
+  - `AgentSession` has `id`, `send(prompt, timeout)` (with the outcomes `IDLE`, `ERROR`, `ABORTED`, `TIMEOUT` and `ENGINE_STOPPED`), `abort`, `agents` and `close`.
+  - Plus `SessionSpec`, `ToolGate`/`ToolDecision`, `PermissionGate`/`PermissionAsk`/`PermissionReply`, `EngineFactory`, `EngineLocator`, `ChildEnvironment`, `EngineEvents`, the test-jar's `FakeCopilotEngine`, and the abstract `CopilotEngineContract` that every adapter's test extends.
+  - **Fail closed:** a tool gate that throws or returns null denies. A permission gate that throws, returns null or fails rejects.
+  - `TIMEOUT` aborts the turn inside `send`. After `resume`, the runner sends the hand-off prompt again (no `await`). Laptop check L10 shows whether `session.idle` comes between the continued turn and that prompt.
+  - **MCP tool calls (lead's call):** 1.0.34's `SessionHooks` has a separate `onPreMcpToolCall`. Each adapter routes it through the same `ToolGate` as `onPreToolUse` (or denies it, where the SDK gives no tool details), so no tool call bypasses the guard.
+  - 2.0.12 has no `ToolExecutionPartialResultEvent`, only `ToolExecutionProgressEvent`. WP39 maps what it can. With the current SDK, live partial output (D-060, L8) may not arrive.
+  - The locator searches `PATH` for `copilot.exe` in every folder first, then `copilot.cmd`. WP30 checks whether `forStdio` starts a `.cmd` path directly.
