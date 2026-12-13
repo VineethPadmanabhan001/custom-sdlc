@@ -494,7 +494,12 @@ function Invoke-Web($Web, [string]$Method, [string]$Path, $Fields = $null) {
     }
 }
 
-# A form post as a browser does it: POST, then GET of the redirect. PostStatus is the POST's status (303 on success, 422 on a
+# Any redirect (302 or 303: Spring's "redirect:" answers 302, some screens 303) counts as success after a POST.
+function Test-Redirect([int]$Status) {
+    return ($Status -ge 300) -and ($Status -lt 400)
+}
+
+# A form post as a browser does it: POST, then GET of the redirect. PostStatus is the POST's status (a redirect on success, 422 on a
 # refusal); Status and Body are the page that follows (or the refusal page itself).
 function Send-Form([string]$Path, $Fields) {
     $r = Invoke-Web $script:Web 'POST' $Path $Fields
@@ -554,10 +559,10 @@ function Save-HaltPage([string]$Html, [string]$Name) {
     }
 }
 
-# A form post the policy expects to work: 303 (or 200 for a download). Anything else stops the run.
+# A form post the policy expects to work: a redirect (or 200 for a download). Anything else stops the run.
 function Send-Expected([string]$What, [string]$Path, $Fields) {
     $r = Send-Form $Path $Fields
-    if (($r.PostStatus -ne 303) -and ($r.PostStatus -ne 200)) {
+    if ((-not (Test-Redirect $r.PostStatus)) -and ($r.PostStatus -ne 200)) {
         Save-HaltPage $r.PostBody 'halt-page.html'
         Stop-Run ($What + ' was refused with ' + $r.PostStatus + ': ' + (Get-Refusal $r.PostBody))
     }
@@ -658,7 +663,7 @@ function Start-Ui {
 function Open-Session($Launch) {
     $web = New-Web $Launch.Port
     $r = Invoke-Web $web 'GET' ('/launch?t=' + $Launch.Token)
-    if ($r.Status -ne 303) { Stop-Run ('GET /launch answered ' + $r.Status + ', not 303 (the launch token was refused)') }
+    if (-not (Test-Redirect $r.Status)) { Stop-Run ('GET /launch answered ' + $r.Status + ', not 303 (the launch token was refused)') }
     $m = [regex]::Match($r.SetCookie, 'aisdlc_ui=([0-9A-Fa-f]+)')
     if (-not $m.Success) { Stop-Run 'GET /launch set no aisdlc_ui cookie' }
     $web.Cookie = $m.Groups[1].Value
@@ -851,7 +856,7 @@ function Invoke-Approvals {
         if ($a.Once.Count -eq 0) { continue }
         $form = $a.Once[0]
         $r = Send-Form $form.Action (Get-FormFields $form)
-        if ($r.PostStatus -eq 303) {
+        if (Test-Redirect $r.PostStatus) {
             $allowed++
             $null = $script:Approvals.Add([ordered]@{
                     at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); stage = $script:Stage; requestId = $a.RequestId
@@ -969,7 +974,7 @@ function Invoke-HumanForm($Tl, [string]$Pattern, $Extra, [string]$What) {
         $Extra['path'] = $abs
         $r = Send-Form $f[0].Action (Get-FormFields $f[0] $Extra)
     }
-    if ($r.PostStatus -ne 303) {
+    if (-not (Test-Redirect $r.PostStatus)) {
         Save-HaltPage $r.PostBody 'halt-page.html'
         Stop-Run ($What + ' was refused with ' + $r.PostStatus + ': ' + (Get-Refusal $r.PostBody))
     }
@@ -1076,7 +1081,7 @@ function Send-Next($Tl) {
     Test-Press 'Next'
     $sig0 = Get-Sig $Tl
     $r = Send-Form $Tl.NextForm[0].Action (Get-FormFields $Tl.NextForm[0])
-    if ($r.PostStatus -eq 303) {
+    if (Test-Redirect $r.PostStatus) {
         $script:PendingHuman = ''
         $script:NextPresses++
         Add-Event ('Next from stage ' + $from) $r.Location
@@ -1097,7 +1102,7 @@ function Send-Run($Tl) {
     Test-Press $label
     $sig0 = Get-Sig $Tl
     $r = Send-Form $f.Action (Get-FormFields $f)
-    if ($r.PostStatus -ne 303) {
+    if (-not (Test-Redirect $r.PostStatus)) {
         Save-HaltPage $r.PostBody 'halt-page.html'
         Stop-Run ($label + ' was refused with ' + $r.PostStatus + ': ' + (Get-Refusal $r.PostBody))
     }
@@ -1254,7 +1259,7 @@ function Invoke-ResumeCheck($Tl) {
     $t = Get-Timeline
     if ($t.Resume.Count -eq 0) { Stop-Run 'L10: NEEDS_RESUME shows no Resume button' }
     $r = Send-Form $t.Resume[0].Action (Get-FormFields $t.Resume[0])
-    if ($r.PostStatus -ne 303) {
+    if (-not (Test-Redirect $r.PostStatus)) {
         Save-HaltPage $r.PostBody 'halt-page.html'
         Stop-Run ('L10: Resume was refused with ' + $r.PostStatus + ': ' + (Get-Refusal $r.PostBody))
     }
@@ -1326,7 +1331,7 @@ try {
         $startForm = @(Find-Forms @(Get-Forms $home1) ('/r/' + [regex]::Escape($repoId) + '/features$'))
         if ($startForm.Count -eq 0) { Stop-Run 'the features list has no Start form' }
         $r = Send-Form $startForm[0].Action (Get-FormFields $startForm[0] ([ordered]@{ name = $Feature; mode = 'full' }))
-        if ($r.PostStatus -ne 303) {
+        if (-not (Test-Redirect $r.PostStatus)) {
             Save-HaltPage $r.PostBody 'halt-page.html'
             Stop-Run ('Start was refused with ' + $r.PostStatus + ': ' + (Get-Refusal $r.PostBody))
         }
