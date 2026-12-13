@@ -17,6 +17,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
   - **A-28** (1b spec): stage 9 no longer passes a phase that nobody reviewed. Going on without a review now needs `state skip 9 --reason` or `--override` with a reason. The build eval does the human step `export-questions` for the developer.
   - **B-10** (1c spec): the stage runner's API (WP32).
+  - **B-18** (1c spec): found by the first real SDK run, and fixed. CLI 1.0.96 looks up an agent named in a session's options before it loads the session's plugin folders, so the UI's and the evals' SDK sessions could not start `aisdlc:griller`. The 1.0.34 adapter now selects the agent right after the session opens. Probed and proven on the real CLI with no prompt; the 2.0.12 route already worked.
   - **B-11 to B-15** (1c spec): wave C's calls. Worth a look: every human-only button is confirmed on the server too, so it works without JavaScript; a deny's reason is optional; "Raise as a question" on a locked `clarifications.md`; the eval's allow-list rules; parity's "at most 1 question matching neither" applied to each run (the stricter reading).
   - **D-067 / A-29, your request:** instructions to the models follow plain, controlled English, at least 80% of sentences per file. The rules are our own, after ASD-STE100's published principles, since the ASD dictionary is copyrighted. `lint-kit` enforces them on the plugin at every build and on team kits at `setup`; a build test covers the brief templates and instruction files. Every file already passed (plugin 88.9%), so no prompt was rewritten.
 - Smaller calls made during the build:
@@ -316,3 +317,15 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - GQ-012, from the reviewer: the contract has no 400 response, but an order ID over 12 characters must be refused with 400. This is the reviewer's contract-request check from yesterday's instruction fix, working.
 - **Both raised questions went through the new `export-questions` step** (A-28): the script exported, and the stage ran again (44 and 64 seconds).
 - Slice 1b's done-when for the build eval is met.
+
+### Full build after wave C
+- `mvn -B -o verify` on main (`85207cb` and the WP42 kit): **24 modules, 3,081 tests, 0 failures, 0 errors, 0 skipped**, in 45 minutes. The engine alone takes 21 minutes (git calls in its tests).
+- WP42 (the laptop UI run kit) is merged as `d40cbcf`, after an audit of the driver: HTTP only to `127.0.0.1` with the proxy off, read-only jar calls apart from the final `precheck --force`, and only its own process stopped. Its notes are B-17.
+
+### The first real SDK run found a blocker, now fixed (B-18)
+- **The parity smoke** (sample 1, 1 run per route, 2 premium requests) passed on the CLI route: recall 93.8% (15 of 16). **The SDK route could not start a session:** CLI 1.0.96 answered "Custom agent 'aisdlc:griller' not found".
+- **Why it was not caught before:** the spike never ran this path in isolation. In check 4b the plain name failed and the qualified name was not retried; in 9a the plugin was also installed user-wide. WP37's `--probe` and every UI test use the fake engine.
+- **Probed on the laptop**, with no prompt and so no premium request, six ways (`D:\aisdlc-tmp\lead\agent-probe`): an agent named in the session's options is looked up before the session's plugin folders load. With the folders and no agent, the session lists `aisdlc:griller`, and `selectAgent` then works.
+- **Fixed in the 1.0.34 adapter (`a114631`):** with plugin folders, the agent is selected right after the session opens or resumes, then checked as before; a failed select is `AGENT_NOT_FOUND`, never the default agent. A new live test opens a real session on a temporary plugin folder and passes.
+- **The 2.0.12 route needed nothing:** its bundled engine (1.0.125, protocol 4) loads the agent from the folders at creation (probed the same way).
+- This was the blocker for the laptop UI run and for `doctor --probe` check 9 on the VDI. Both go through the same adapter.
