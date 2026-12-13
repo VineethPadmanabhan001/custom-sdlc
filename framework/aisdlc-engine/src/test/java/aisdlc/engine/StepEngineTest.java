@@ -611,9 +611,9 @@ class StepEngineTest {
     // ---- stage 6 and later ----
 
     @Test
-    void stage6AndLaterStopBecauseTheyAreBuiltInSlice1b() throws IOException {
+    void stage7AndLaterStopBecauseTheyAreBuiltInSlice1b() throws IOException {
         env.start();
-        env.setStage(6);
+        env.setStage(7);
         Answer a = step();
         assertThat(a.kind).isEqualTo("stop");
         assertThat(a.reason).isEqualTo("built in slice 1b");

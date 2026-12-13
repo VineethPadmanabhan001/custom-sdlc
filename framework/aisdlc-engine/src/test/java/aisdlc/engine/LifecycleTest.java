@@ -128,7 +128,11 @@ class LifecycleTest {
         assertThat(m.ok()).isTrue();
         assertThat(m.complete()).isFalse();
         assertThat(env.state().stage).isEqualTo(6);
-        assertExit(3, () -> env.lifecycle.advance(TestEnv.FEATURE, null)).hasMessageContaining("slice 1b");
+        // stage 6 is the plan stage now: its exit check is check plan, and there is no plan.md yet
+        Lifecycle.Moved plan = env.lifecycle.advance(TestEnv.FEATURE, null);
+        assertThat(plan.ok()).isFalse();
+        assertThat(plan.failures()).anyMatch(f -> f.contains("plan.md does not exist"));
+        assertThat(env.state().stage).isEqualTo(6);
     }
 
     @Test
@@ -210,7 +214,9 @@ class LifecycleTest {
         assertThat(Engine.isComplete(env.state())).isFalse();
         assertThat(env.state().stage).isEqualTo(6);
         assertThat(env.root.resolve(".github/copilot/settings.local.json")).exists();
-        assertThat(env.steps.step(TestEnv.FEATURE, "cli", false).kind).isEqualTo("stop");
+        Answer next = env.steps.step(TestEnv.FEATURE, "cli", false);
+        assertThat(next.kind).as("stage 6 is the planner's now").isEqualTo("agent");
+        assertThat(next.agent.name).isEqualTo("aisdlc:planner");
     }
 
     // ---- close ----
