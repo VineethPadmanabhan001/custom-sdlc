@@ -117,14 +117,14 @@ class LateAnswersTest {
         planned();
         answerLate("Until it ships, as we assumed.", "as-assumed");
         Answer a = step();
-        assertThat(a.kind).as("the plan PR stage is a later package").isEqualTo("stop");
+        assertThat(a.kind).as("then stage 7: the plan PR #101 is recorded").isEqualTo("done");
         FeatureState s = env.state();
         assertThat(s.lateAnswers.processed).containsExactly("GQ-001");
         assertThat(s.lateAnswers.pending).isEmpty();
         assertThat(s.plan.pendingRevise).isNull();
         assertThat(s.history).anyMatch(h -> h.event.equals("lateanswers.processed") && "as-assumed".equals(h.detail.get("how")));
-        // processed once: the next step does nothing about it
-        assertThat(step().kind).isEqualTo("stop");
+        // processed once: the next step does nothing about it (stage 7 is done)
+        assertThat(step().kind).isEqualTo("done");
         assertThat(env.state().lateAnswers.processed).containsExactly("GQ-001");
     }
 
@@ -205,7 +205,7 @@ class LateAnswersTest {
         assertThat(env.git.run("log", "-1", "--format=%B").out()).contains("order-status: plan revision REV-001").contains("AI-Task: REV-001");
         JsonNode eff = Json.readYamlTree(env.root.resolve("docs/aisdlc/contract/orders-api.effective.yaml"));
         assertThat(eff.at("/components/schemas/OrderStatus/required").toString()).contains("orderId");
-        assertThat(step().kind).as("nothing is left to do about GQ-001").isEqualTo("stop");
+        assertThat(step().kind).as("nothing is left to do about GQ-001: stage 7, its PR recorded, is done").isEqualTo("done");
     }
 
     @Test
@@ -252,7 +252,7 @@ class LateAnswersTest {
         Answer g = step();
         env.questions().setStatus("GQ-001", "answered", "same", "as-assumed");
         Answer next = after(g);
-        assertThat(next.kind).as("nothing to accept or revise").isEqualTo("stop");
+        assertThat(next.kind).as("nothing to accept or revise: stage 7, its PR recorded, is done").isEqualTo("done");
         FeatureState s = env.state();
         assertThat(s.lateAnswers.processed).containsExactly("GQ-001");
         assertThat(s.plan.pendingRevise).isNull();

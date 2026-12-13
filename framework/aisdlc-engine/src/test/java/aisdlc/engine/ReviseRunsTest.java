@@ -86,7 +86,10 @@ class ReviseRunsTest {
 
         DocsFixture.writePlan(env, DocsFixture.plan(env).replace("## Deviations", NEW_TASK));
         Answer next = after(a);
-        assertThat(next.kind).as("the plan PR stage is a later package").isEqualTo("stop");
+        // then stage 7 prepares the plan PR again (the branch moved before its number was recorded); this repo has no
+        // remote, so the push stops the run, after the audit report commit
+        assertThat(next.kind).isEqualTo("stop");
+        assertThat(next.stop.kind).isEqualTo("infrastructure");
         FeatureState s = env.state();
         assertThat(s.plan.pendingRevise).isNull();
         assertThat(s.plan.revisions).singleElement().satisfies(r -> {
@@ -100,7 +103,7 @@ class ReviseRunsTest {
         assertThat(s.documents.plan.acceptedBlob).isEqualTo(env.git.run("hash-object", "docs/aisdlc/order-status/plan.md").out().trim());
         assertThat(s.history).anyMatch(h -> h.event.equals("plan.revised"));
         // committed with the planner's trailers
-        String msg = env.git.run("log", "-1", "--format=%B").out();
+        String msg = env.git.run("log", "-1", "--format=%B", "--grep=plan revision REV-001").out();
         assertThat(msg).startsWith("order-status: plan revision REV-001\n").contains("AI-Assisted: yes").contains("AI-Agent: aisdlc:planner")
                 .contains("AI-Task: REV-001");
         assertThat(env.git.run("status", "--porcelain", "--", "docs/aisdlc/order-status/plan.md").out()).isBlank();

@@ -45,8 +45,15 @@ public final class CommitService {
      * @param message the first line(s) of the commit message
      * @param trailers the AI trailer block, or null for a commit without one
      * @param trusted the precheck result the caller has just got for this tree, or null to look it up
+     * @param alsoStage files of the feature folder to commit with the code (the phase fix's refreshed audit report, N-23),
+     *                  relative to the repo root; empty for none
      */
-    public record Request(String feature, String message, Trailers trailers, CheckRunner.CheckResult trusted) {
+    public record Request(String feature, String message, Trailers trailers, CheckRunner.CheckResult trusted,
+                          List<String> alsoStage) {
+
+        public Request(String feature, String message, Trailers trailers, CheckRunner.CheckResult trusted) {
+            this(feature, message, trailers, trusted, List.of());
+        }
     }
 
     /** What was committed. */
@@ -89,6 +96,14 @@ public final class CommitService {
             add = new ArrayList<>(List.of("add", "-A", "--", Paths.DOCS_REL));
         }
         git.run(add.toArray(new String[0]));
+        if (code && req.alsoStage() != null) {
+            for (String extra : req.alsoStage()) {
+                if (extra != null && (java.nio.file.Files.exists(engine.root().resolve(extra))
+                        || !git.exec("ls-files", "--", extra).out().isBlank())) {
+                    git.run("add", "-A", "--", extra);
+                }
+            }
+        }
         List<String> staged = new ArrayList<>(List.of(git.run("diff", "--cached", "--name-only").out().split("\n")));
         staged.removeIf(String::isBlank);
         if (staged.isEmpty()) {
@@ -112,7 +127,8 @@ public final class CommitService {
 
     /**
      * {@code aisdlc commit} typed by a person. The message defaults from where the feature stands: in stage 9
-     * {@code P1: review fixes, round 2}; with a phase fix open {@code P1: fixes from PR review}; otherwise
+     * {@code P1: review fixes, round 2}; with a phase fix open {@code P1: fixes from PR review} (on the phase's branch, with
+     * the phase's audit report refreshed in the same commit, N-23; the next {@code step} pushes it); otherwise
      * {@code <feature>: changes}. When agents attempted that fix work, the commit carries {@code AI-Assisted: partial} and the
      * last attempt's agent and model, with the work's task ID (section 11.1: a fix finished by hand); with no agent attempt
      * it carries no trailer. In stage 9 a code commit counts as a fix: the next {@code step} starts a reviewer round.
@@ -124,10 +140,12 @@ public final class CommitService {
         String task = null;
         String text = message;
         boolean reviewFix = false;
+        List<String> also = List.of();
         if (s.fix != null) {
             workId = s.fix.phase + "-fix-" + s.fix.n;
             task = workId;
             text = text != null ? text : s.fix.phase + ": fixes from PR review";
+            also = FixPath.beforePersonsCommit(engine, feature, s);
         } else if (s.stage == 9) {
             int round = Math.max(1, ReviewFindings.read(engine.paths(), feature, pid).rounds.size());
             workId = ReviewStage.workId(pid);
@@ -142,9 +160,12 @@ public final class CommitService {
             FeatureState.Attempt last = w.attempts.get(w.attempts.size() - 1);
             trailers = Trailers.partial(last.agent, last.model, task, version());
         }
-        Committed c = commit(new Request(feature, text, trailers, null));
+        Committed c = commit(new Request(feature, text, trailers, null, also));
         if (reviewFix && c.code()) {
             ReviewStage.noteFixCommitted(engine, feature, pid, c.sha());
+        }
+        if (s.fix != null && c.code()) {
+            FixPath.noteFixCommitted(engine, feature, workId, c.sha(), w != null && !w.attempts.isEmpty());
         }
         return c;
     }

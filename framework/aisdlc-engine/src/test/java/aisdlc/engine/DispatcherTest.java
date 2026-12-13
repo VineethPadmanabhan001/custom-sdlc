@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 class DispatcherTest {
 
     /** Stages whose stub a later package has replaced; each package adds its stage here. */
-    private static final java.util.Set<Integer> BUILT = java.util.Set.of(6, 8, 9);
+    private static final java.util.Set<Integer> BUILT = java.util.Set.of(6, 7, 8, 9, 10, 11);
 
     @TempDir
     Path tmp;
@@ -59,21 +59,26 @@ class DispatcherTest {
     }
 
     @Test
-    void stagesSevenToElevenAreStubsThatStopAndCannotBeLeftOrSkipped() {
-        env.start();
-        for (int stage = 6; stage <= 11; stage++) {
-            if (BUILT.contains(stage)) {
-                continue; // built: 6 PlanStage (WP18), 8 BuildStage (WP19), 9 ReviewStage (WP20)
-            }
-            env.setStage(stage);
-            Answer a = env.steps.step(TestEnv.FEATURE, "cli", false);
-            assertThat(a.kind).isEqualTo("stop");
-            assertThat(a.reason).isEqualTo("built in slice 1b");
-            assertThat(a.message).contains("Stage " + stage).contains("later package");
-            assertThat(new ExitChecks(env.engine).run(TestEnv.FEATURE, env.state(), stage)).singleElement().asString()
-                    .contains("later package");
-            assertExit(3, () -> env.lifecycle.advance(TestEnv.FEATURE, "go")).hasMessageContaining("slice 1b");
+    void everyStageIsBuiltAndAStubStillStopsAndCannotBeLeftOrSkipped() {
+        // since WP21 no stage of the standard registry is a stub (6 PlanStage WP18, 7 PlanPrStage WP21, 8 BuildStage WP19,
+        // 9 ReviewStage WP20, 10 PhasePrStage WP21, 11 FinishStage WP21); a stub's behaviour is kept for later slices
+        StepRegistry std = StepRegistry.standard(env.engine);
+        for (int stage = 0; stage <= 11; stage++) {
+            assertThat(std.isStub(stage)).as("stage " + stage).isFalse();
         }
+        assertThat(std.handler(7)).isInstanceOf(PlanPrStage.class);
+        assertThat(std.handler(10)).isInstanceOf(PhasePrStage.class);
+        assertThat(std.handler(11)).isInstanceOf(FinishStage.class);
+        env.start();
+        StubStage stub = new StubStage(11, "WP-test") { };
+        StepRegistry r = std.with(stub);
+        env.setStage(11);
+        Answer a = new StepEngine(env.engine, r).step(TestEnv.FEATURE, "cli", false);
+        assertThat(a.kind).isEqualTo("stop");
+        assertThat(a.reason).isEqualTo("built in slice 1b");
+        assertThat(a.message).contains("Stage 11").contains("later package");
+        assertThat(new ExitChecks(r).run(TestEnv.FEATURE, env.state(), 11)).singleElement().asString().contains("later package");
+        assertExit(3, () -> new Lifecycle(env.engine, r).advance(TestEnv.FEATURE, "go")).hasMessageContaining("slice 1b");
     }
 
     // ---- handlers ----

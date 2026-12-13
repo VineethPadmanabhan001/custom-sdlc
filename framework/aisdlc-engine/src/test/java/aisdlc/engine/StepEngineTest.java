@@ -611,13 +611,14 @@ class StepEngineTest {
     // ---- stage 6 and later ----
 
     @Test
-    void stage7AndLaterStopBecauseTheyAreBuiltInSlice1b() throws IOException {
+    void stage7PreparesThePlanPrAndStopsOnAFailedPushWhenTheRepoHasNoRemote() throws IOException {
+        // stage 7 is built since WP21 (PlanPrStage); PrStagesTest covers it against a bare remote
         env.start();
         env.setStage(7);
         Answer a = step();
         assertThat(a.kind).isEqualTo("stop");
-        assertThat(a.reason).isEqualTo("built in slice 1b");
-        assertThat(a.message).contains("slice 1b");
+        assertThat(a.stop.kind).isEqualTo("infrastructure");
+        assertThat(a.reason).contains("git push").contains("aisdlc step");
     }
 
     @Test

@@ -27,7 +27,9 @@
  *       {@code LateAnswers}, {@code RaisedQuestions};</li>
  *   <li>WP19: {@code BuildStage}, {@code PrecheckCheckRunner};</li>
  *   <li>WP20: {@code ReviewStage};</li>
- *   <li>WP21: {@code PlanPrStage}, {@code PhasePrStage}, {@code FinishStage}, {@code FixPath}.</li>
+ *   <li>WP21: {@code PlanPrStage}, {@code PhasePrStage}, {@code FinishStage}, {@code FixPath}; the PR steps they share
+ *       ({@link aisdlc.engine.PrSteps}, also behind {@code pr open}).</li>
  * </ul>
+ * No stage is a stub since WP21; {@link aisdlc.engine.StubStage} stays for later slices.
  */
 package aisdlc.engine;

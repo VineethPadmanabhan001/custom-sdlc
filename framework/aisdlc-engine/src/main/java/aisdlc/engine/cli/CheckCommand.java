@@ -2,6 +2,9 @@ package aisdlc.engine.cli;
 
 import aisdlc.core.Feature;
 import aisdlc.core.StateStore;
+import aisdlc.engine.CheckboxCheck;
+import aisdlc.engine.Engine;
+import aisdlc.plan.cli.CheckPlanCommand;
 import aisdlc.questions.cli.CheckClarificationsCommand;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,9 +15,11 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
-/** {@code aisdlc check contract|clarifications|state}. */
-@Command(mixinStandardHelpOptions = true, name = "check", description = "Run a check: contract (stage 3), clarifications (stage 5) or state.",
-        subcommands = {CheckContractCommand.class, CheckClarificationsCommand.class, CheckCommand.State.class})
+/** {@code aisdlc check contract|clarifications|plan|state} (A-11: {@code check plan} is WP10's command). */
+@Command(mixinStandardHelpOptions = true, name = "check", description = "Run a check: contract (stage 3), clarifications "
+        + "(stage 5), plan (stage 6) or state.",
+        subcommands = {CheckContractCommand.class, CheckClarificationsCommand.class, CheckPlanCommand.class,
+            CheckCommand.State.class})
 public class CheckCommand implements Runnable {
 
     @Spec
@@ -22,11 +27,15 @@ public class CheckCommand implements Runnable {
 
     @Override
     public void run() {
-        throw new ParameterException(spec.commandLine(), "check needs a subcommand: contract, clarifications or state");
+        throw new ParameterException(spec.commandLine(), "check needs a subcommand: contract, clarifications, plan or state");
     }
 
-    /** {@code check state}: was a state file changed outside the jar (DD-5). */
-    @Command(name = "state", description = "Report a state file changed outside the jar, or one that cannot be read.")
+    /**
+     * {@code check state}: was a state file changed outside the jar, and do the plan's ticks match the state's work
+     * records ({@link CheckboxCheck}, section 8.9; DD-5).
+     */
+    @Command(name = "state", description = "Report a state file changed outside the jar, one that cannot be read, or a "
+            + "plan.md whose ticks do not match the state (a tick made by hand).")
     public static class State extends EngineCommand {
 
         @Override
@@ -35,17 +44,23 @@ public class CheckCommand implements Runnable {
             List<String> features = feature != null ? List.of(Feature.require(feature)) : store.list();
             List<Map<String, Object>> results = new ArrayList<>();
             boolean ok = true;
+            Engine engine = engine();
             for (String f : features) {
                 StateStore.Check c = store.check(f);
-                ok &= c.ok();
+                List<String> problems = new ArrayList<>(c.problems());
+                if (c.ok()) {
+                    problems.addAll(new CheckboxCheck(engine).problems(f));
+                }
+                boolean fine = problems.isEmpty();
+                ok &= fine;
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("feature", f);
-                m.put("ok", c.ok());
-                m.put("problems", c.problems());
+                m.put("ok", fine);
+                m.put("problems", problems);
                 results.add(m);
                 if (!json) {
-                    println(c.ok() ? "check state " + f + ": passed" : "check state " + f + ": " + c.problems().size() + " problem(s)");
-                    c.problems().forEach(p -> println("  - " + p));
+                    println(fine ? "check state " + f + ": passed" : "check state " + f + ": " + problems.size() + " problem(s)");
+                    problems.forEach(p -> println("  - " + p));
                 }
             }
             if (json) {

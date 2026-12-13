@@ -187,8 +187,17 @@ class LifecycleTest {
         env.setStage(2);
         assertExit(2, () -> env.lifecycle.skip(TestEnv.FEATURE, 2, " "));
         assertExit(2, () -> env.lifecycle.skip(TestEnv.FEATURE, 1, "late"));
-        assertExit(3, () -> env.lifecycle.skip(TestEnv.FEATURE, 7, "later")).hasMessageContaining("slice 1b");
+        // every stage is built since WP21: a stage ahead is skipped when it is reached; a stub could not be skipped
+        StubStage stub = new StubStage(7, "WP-test") { };
+        Lifecycle withStub = new Lifecycle(env.engine, StepRegistry.standard(env.engine).with(stub));
+        assertExit(3, () -> withStub.skip(TestEnv.FEATURE, 7, "later")).hasMessageContaining("slice 1b");
         assertThat(env.state().skipped).isEmpty();
+        env.lifecycle.skip(TestEnv.FEATURE, 7, "the plan PR is opened with the first phase");
+        assertThat(env.state().skipped).singleElement().satisfies(k -> {
+            assertThat(k.stage).isEqualTo(7);
+            assertThat(k.phase).isNull();
+        });
+        assertThat(env.state().stage).isEqualTo(2);
     }
 
     // ---- mode full ----
