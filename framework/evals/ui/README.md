@@ -67,7 +67,7 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 | A typed decision | `accept` for a patch or a files ask; `reject` with the text "skipped tests are not accepted" for a tests ask |
 | Stage 5 done | one comment on `clarifications.md`, sent back; the revise run finishes; then Next |
 | Stage 6 done | one comment on `plan.md`, sent back; the revise run finishes; then Next |
-| `export-questions` | **Export** on the Q&A screen (nobody answers); then Continue |
+| `export-questions` | **Export** on the Q&A screen, then **Answer for** each open BA or API-designer question with its recommended answer and a stand-in name for the role (their replies coming back); then Continue |
 | `open-pr` | records the stub numbers `FirstPrNumber`, then +1, ... on the PR panel (`confirm=yes`); then Continue |
 | A stage is done | **Next** (`confirm=yes`); at stage 12 the run ends |
 | Anything else | the run stops: any `stop`, any 422 the policy did not expect, a run in error, a human action it does not know, more than `-MaxAgentSteps` agent steps, the timeout. A running agent gets **Stop agent**; nothing is abandoned; everything is kept. It never presses **Go on anyway**. |

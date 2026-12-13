@@ -238,7 +238,7 @@ $policy = @(
     'a typed decision: accept for a patch or files ask; reject with the text "skipped tests are not accepted" for a tests ask (POST .../decisions/<step>)',
     'stage 5 done: one review comment on clarifications.md, sent back (POST .../review/clarifications/comments, then send-back, confirm=yes); the revise run finishes',
     'stage 6 done: one review comment on plan.md, sent back (POST .../review/plan/comments, then send-back, confirm=yes); the revise run finishes',
-    'human action export-questions: Export on the Q&A screen (POST .../questions/export); nobody answers',
+    'human action export-questions: Export on the Q&A screen (POST .../questions/export); then each open BA or API-designer question is answered with "Answer for" (POST .../questions/<id>/answer-for: by = "<role> (UI run stand-in)", text = the recommended answer), as their replies coming back',
     ('human action open-pr: record the stub numbers ' + $FirstPrNumber + ', ' + ($FirstPrNumber + 1) + ', ... on the PR panel (POST .../pr/record, confirm=yes)'),
     'a stage done: Next (POST .../next, confirm=yes); at stage 12 (complete) the run ends',
     ('any stop, any 422 the policy did not expect, a run in error, more than ' + $MaxAgentSteps + ' agent steps or ' + $TimeoutMinutes +
@@ -998,7 +998,33 @@ function Invoke-Export {
     Write-TextFile $file $r.Body
     $ids = @([regex]::Matches($r.Body, '(?m)^#+\s*(GQ-\d+)') | ForEach-Object { $_.Groups[1].Value })
     $null = $script:Exports.Add([ordered]@{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); stage = $script:Stage; file = $file; questions = $ids })
-    Add-Event 'exported the open questions (nobody answers)' ($file)
+    Add-Event 'exported the open questions' ($file)
+    Invoke-AnswerExternal
+}
+
+# The replies of the BA and the API designer come back: the developer records each with "Answer for" on the Q&A screen,
+# with the answerer's name (spec 17 item 1: the developer answers on the Q&A screen). The run plays them with the
+# recommended answer and a stand-in name for the role, as the CLI eval's fixtures do. A stage 4 exit check needs the
+# blocking ones answered.
+function Invoke-AnswerExternal {
+    $html = Get-Page ($script:Base + '/questions')
+    $forms = @(Find-Forms @(Get-Forms $html) '/questions/GQ-\d+/answer-for$')
+    foreach ($f in $forms) {
+        $m = [regex]::Match($f.Action, '/questions/(GQ-\d+)/answer-for$')
+        if (-not $m.Success) { continue }
+        $qid = $m.Groups[1].Value
+        $info = Get-QuestionText $html $qid
+        $region = Get-Region $html ('(?is)<article\b[^>]*\bid="' + [regex]::Escape($qid) + '"[^>]*>') '(?is)</article>'
+        $role = 'BA'
+        $b = [regex]::Match($region, '(?is)<span class="badge"[^>]*>\s*for:\s*([a-z-]+)\s*</span>')
+        if ($b.Success -and ($b.Groups[1].Value -eq 'api-designer')) { $role = 'API designer' }
+        $text = $info.Recommended
+        if ($text -eq '') { $text = 'Go with the recommendation.' }
+        $extra = [ordered]@{ by = ($role + ' (UI run stand-in)'); text = $text }
+        $r = Send-Expected ('Answer for ' + $qid) $f.Action (Get-FormFields $f $extra)
+        $null = $script:Answers.Add([ordered]@{ at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); stage = $script:Stage; question = $qid; text = $info.Question; recommended = $info.Recommended; by = $extra['by'] })
+        Add-Event ('answered for the ' + $role) ($qid + ': ' + $info.Question)
+    }
 }
 
 function Invoke-PrRecord {
