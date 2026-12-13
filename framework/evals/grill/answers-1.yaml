@@ -1,0 +1,53 @@
+# Scripted answers of the developer for the several-rounds grilling eval on the first sample (Order Status API,
+# docs/sample-design). Slice 1c, section 12.2. Report-only in 1c (O-84).
+#
+# Used two ways:
+#   - SDK route: aisdlc-evals sdk-run --stage grill --answers answers-1.yaml --key answer-key.yaml ...
+#     A question that finds an entry here gets that answer (recorded as the developer's, in the UI); any other question
+#     gets its recommended answer; typed choices (patches, file lists) get "accept".
+#   - CLI route: the -p prompt tells the model to "answer each question from <this file>; when it has no answer, accept the
+#     recommended one". Invoke-GrillEval.ps1 -Route cli -Answers answers-1.yaml does that.
+#
+# How a question finds its entry (the answer key's rules for the issue):
+#   1. The entry's issue (an id of answer-key.yaml): its match terms hit the question's text (question and why).
+#   2. Else one of the issue's chunks is in the question's refs.chunks, and no other entry shares a chunk with it.
+#   3. Else no entry: the recommended answer is accepted.
+# "issue: N" needs --key. An entry may instead carry its own "match" (term groups, as in the key) and "chunks".
+# "accept: true" in place of "answer" accepts the recommended answer.
+#
+# Keep this file out of the agent's workspace, like the answer key. The answers are plausible decisions of a developer who
+# owns the API; they are not "the right answers", only fixed ones, so a run can be repeated.
+schema: 1
+answers:
+  - issue: 1
+    answer: "OMS never returns D. Step 4 tests only S, as table 5.1 says. Remove the D test from the flow."
+  - issue: 2
+    answer: "Return EXCEPTION when the carrier reports EXCEPTION, RETURNED when it reports RETURNED. When the carrier call fails for an S order, return SHIPPED and mark the shipment data as unavailable (see the partial-data answer)."
+  - issue: 3
+    answer: "C means invoiced, not delivered. The carrier status decides DELIVERED; with no carrier status, C maps to PROCESSING."
+  - issue: 4
+    answer: "Omit customerReference from the response when custRef is empty, and make it optional in the API."
+  - issue: 5
+    answer: "UTC, formatted as ISO-8601 with a trailing Z."
+  - issue: 6
+    answer: "The carrier codes are in the carrier gateway's code list, owned by the logistics team. An unknown code is returned as the code itself."
+  - issue: 7
+    answer: "The Payment Service does not return a currency. Use the order's currency from OMS; if there is none, use EUR, the only currency the shop sells in."
+  - issue: 8
+    answer: "The locale is de-DE with two decimals. If the amount cannot be parsed, omit payment.amount and log a warning; the call does not fail."
+  - issue: 9
+    answer: "An order can have several shipments. Return the newest one in shipment, and add shipments[] later; do not change the contract now."
+  - issue: 10
+    answer: "Yes. Without the orders.payment.read scope, skip the Payment Service call and omit payment from the response."
+  - issue: 11
+    answer: "Add a boolean field shipmentAvailable. It is false when the carrier call failed, so the client can tell that from not shipped yet."
+  - issue: 12
+    answer: "OMS 5xx and Payment Service failures return 502. A time-out returns 504. Neither is retried inside the request."
+  - issue: 13
+    answer: "Time-outs: OMS 200 ms, carrier 150 ms, Payment Service 150 ms. The carrier and payment calls run in parallel after the OMS call."
+  - issue: 14
+    answer: "The audit write must succeed before the response. If it fails, the request fails with 500."
+  - issue: 15
+    answer: "Not needed. Leave lastScan.ts out of the response."
+  - issue: 16
+    answer: "Yes, lines and channel are deliberately left out of the first release. Record it as a deferred item."

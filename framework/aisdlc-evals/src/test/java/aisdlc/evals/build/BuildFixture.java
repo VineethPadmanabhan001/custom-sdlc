@@ -26,17 +26,17 @@ final class BuildFixture {
     record Flaws(boolean missingPr, boolean redPrecheck, boolean missingPatch, boolean badTrailer, boolean unpushed,
                  boolean untickedTask, boolean setupHasTrailer, boolean prWithoutDeviations, boolean prWithoutMarker,
                  boolean lastPrListsOnlyPatched, boolean noContractCalls, boolean violations, boolean notComplete,
-                 boolean stoppedWork) {
+                 boolean stoppedWork, boolean reportedModel) {
 
         static Flaws none() {
-            return new Flaws(false, false, false, false, false, false, false, false, false, false, false, false, false, false);
+            return new Flaws(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false);
         }
     }
 
     /** Small copy-and-change helper for {@link Flaws}. */
     static final class Builder {
         boolean missingPr, redPrecheck, missingPatch, badTrailer, unpushed, untickedTask, setupHasTrailer, prWithoutDeviations,
-                prWithoutMarker, lastPrListsOnlyPatched, noContractCalls, violations, notComplete, stoppedWork;
+                prWithoutMarker, lastPrListsOnlyPatched, noContractCalls, violations, notComplete, stoppedWork, reportedModel;
 
         Builder(Flaws f) {
             missingPr = f.missingPr();
@@ -53,12 +53,13 @@ final class BuildFixture {
             violations = f.violations();
             notComplete = f.notComplete();
             stoppedWork = f.stoppedWork();
+            reportedModel = f.reportedModel();
         }
 
         Flaws build() {
             return new Flaws(missingPr, redPrecheck, missingPatch, badTrailer, unpushed, untickedTask, setupHasTrailer,
                     prWithoutDeviations, prWithoutMarker, lastPrListsOnlyPatched, noContractCalls, violations, notComplete,
-                    stoppedWork);
+                    stoppedWork, reportedModel);
         }
     }
 
@@ -98,7 +99,7 @@ final class BuildFixture {
     private static final Map<String, Path> BASES = new java.util.HashMap<>();
 
     private static synchronized Path base(Flaws f) throws IOException {
-        String key = "" + f.missingPatch() + f.badTrailer() + f.unpushed() + f.untickedTask() + f.setupHasTrailer();
+        String key = "" + f.missingPatch() + f.badTrailer() + f.unpushed() + f.untickedTask() + f.setupHasTrailer() + f.reportedModel();
         Path existing = BASES.get(key);
         if (existing != null) {
             return existing;
@@ -161,7 +162,13 @@ final class BuildFixture {
     // ---- content ----
 
     static String trailers(String agent, String task) {
-        return "\n\nAI-Assisted: yes\nAI-Tool: GitHub Copilot\nAI-Agent: " + agent + "\nAI-Model-Configured: claude-sonnet-5.5\n"
+        return trailers(agent, task, false);
+    }
+
+    /** {@code reported}: the model line of a commit the UI made (O-86). */
+    static String trailers(String agent, String task, boolean reported) {
+        return "\n\nAI-Assisted: yes\nAI-Tool: GitHub Copilot\nAI-Agent: " + agent + "\nAI-Model-"
+                + (reported ? "Reported" : "Configured") + ": claude-sonnet-5.5\n"
                 + "AI-Task: " + task + "\nAI-Framework: aisdlc 0.1.0";
     }
 
@@ -273,10 +280,10 @@ final class BuildFixture {
         git(workspace, "switch", "-q", "-c", PREFIX + "p1");
         write(workspace.resolve("src/test/java/contract/ContractTestBase.java"), "class ContractTestBase {}\n");
         write(feature.resolve("plan.md"), plan(true, false, false));
-        commit("P1-T1: contract-test setup (generated)" + (flaws.setupHasTrailer() ? trailers("aisdlc:builder", "P1-T1") : ""));
+        commit("P1-T1: contract-test setup (generated)" + (flaws.setupHasTrailer() ? trailers("aisdlc:builder", "P1-T1", flaws.reportedModel()) : ""));
         write(workspace.resolve("src/main/java/Status.java"), "class Status {}\n");
         write(feature.resolve("plan.md"), flaws.untickedTask() ? plan(true, false, false) : plan(true, true, false));
-        String t2 = trailers("aisdlc:builder", "P1-T2");
+        String t2 = trailers("aisdlc:builder", "P1-T2", flaws.reportedModel());
         if (flaws.badTrailer()) {
             t2 = t2.replace("AI-Tool: GitHub Copilot\n", "");
         }
@@ -291,7 +298,7 @@ final class BuildFixture {
         git(workspace, "switch", "-q", "-c", PREFIX + "p2");
         write(workspace.resolve("src/main/java/Shipment.java"), "class Shipment {}\n");
         write(feature.resolve("plan.md"), plan(true, !flaws.untickedTask(), true));
-        commit("P2-T1: Shipment and payment details" + trailers("aisdlc:builder-opus", "P2-T1"));
+        commit("P2-T1: Shipment and payment details" + trailers("aisdlc:builder-opus", "P2-T1", flaws.reportedModel()));
         write(feature.resolve("reports/p2.md"), "# Audit report: order-status (p2)\n\nHeader.\n");
         commit("order-status: audit report p2");
         if (!flaws.unpushed()) {

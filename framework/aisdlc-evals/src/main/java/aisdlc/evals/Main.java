@@ -8,8 +8,11 @@ import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
 /** Entry point of {@code aisdlc-evals.jar}. */
-@Command(name = "aisdlc-evals", mixinStandardHelpOptions = true, subcommands = {GradeCommand.class, aisdlc.evals.build.GradeBuildCommand.class},
-        description = "Graders for the evals: grade (batch grilling, slice 1a) and grade-build (build-e2e, slice 1b).")
+@Command(name = "aisdlc-evals", mixinStandardHelpOptions = true, subcommands = {GradeCommand.class, aisdlc.evals.build.GradeBuildCommand.class,
+                aisdlc.evals.sdk.SdkRunCommand.class, aisdlc.evals.sdk.SnapshotCommand.class,
+                aisdlc.evals.parity.ParityCommand.class},
+        description = "Graders and the SDK engine for the evals: grade (batch grilling, slice 1a), grade-build (build-e2e, slice 1b)"
+                + ", sdk-run, snapshot and parity (slice 1c).")
 public final class Main implements Runnable {
 
     @CommandLine.Spec
@@ -44,6 +47,6 @@ public final class Main implements Runnable {
 
     @Override
     public void run() {
-        throw new CommandLine.ParameterException(spec.commandLine(), "a command is required: grade or grade-build");
+        throw new CommandLine.ParameterException(spec.commandLine(), "a command is required: grade, grade-build, sdk-run, snapshot or parity");
     }
 }

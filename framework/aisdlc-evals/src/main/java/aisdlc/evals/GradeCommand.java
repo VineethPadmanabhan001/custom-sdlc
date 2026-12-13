@@ -45,6 +45,15 @@ public final class GradeCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
+        run(workspace, feature, key, out, cliOutput, spec.commandLine().getOut());
+        return 0;
+    }
+
+    /**
+     * Grades a feature's {@code questions.json} and {@code findings.json} and writes {@code report.md} and {@code report.json}
+     * to {@code out}; prints the summary to {@code w}. Used by {@code grade} and by {@code sdk-run}.
+     */
+    public static Grader.Result run(Path workspace, String feature, Path key, Path out, List<Path> cliOutput, PrintWriter w) {
         Feature.require(feature);
         AnswerKey answerKey = AnswerKey.load(key);
         Paths paths = new Paths(workspace);
@@ -70,7 +79,6 @@ public final class GradeCommand implements Callable<Integer> {
         Json.write(out.resolve("report.json"), ReportWriter.toMap(result));
         TextFiles.write(out.resolve("report.md"), ReportWriter.toMarkdown(result));
 
-        PrintWriter w = spec.commandLine().getOut();
         w.print("Recall " + result.raisedCount() + " of " + result.issues().size() + " ("
                 + Math.round(result.recall() * 1000.0) / 10.0 + "%); questions " + result.questions().size()
                 + ", matching no issue " + result.withoutIssue().size() + " (about deviations "
@@ -79,6 +87,6 @@ public final class GradeCommand implements Callable<Integer> {
                 + result.deviationsCovered() + " of " + result.deviations().size() + "\n");
         w.print("Report: " + out.resolve("report.md") + "\n");
         w.flush();
-        return 0;
+        return result;
     }
 }

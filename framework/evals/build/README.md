@@ -131,7 +131,7 @@ It runs read-only git on the workspace and on the bare origin, reads the state, 
 |---|---|
 | `branches` | `aisdlc/order-status/plan` and `p1` to `pN` exist; each is based on the one below and has commits of its own; each is in the bare origin at the same commit; origin holds no other branch than `main` and these. |
 | `tasks-ticked` | Every task of the graded phases is ticked (or superseded), and the state has no contrary status. |
-| `trailers` | Every task commit, found between the branch below and its own branch, has exactly the six trailers of section 11.1 in a block after a blank line: `AI-Assisted: yes`, `AI-Tool: GitHub Copilot`, `AI-Agent: <builder or builder-opus>`, `AI-Model-Configured: <model>`, `AI-Task: <the task>` (`<task>-violations` for a violations commit), `AI-Framework: aisdlc <version>`. |
+| `trailers` | Every task commit, found between the branch below and its own branch, has exactly the six trailers of section 11.1 in a block after a blank line: `AI-Assisted: yes`, `AI-Tool: GitHub Copilot`, `AI-Agent: <builder or builder-opus>`, `AI-Model-Configured: <model>` (a commit the UI made carries `AI-Model-Reported: <model>` instead, and either line passes, O-86), `AI-Task: <the task>` (`<task>-violations` for a violations commit), `AI-Framework: aisdlc <version>`. |
 | `setup-commit` | The `Kind: contract-setup` task has its commit, and it has no `AI-` line. |
 | `reports` | Each branch has `reports/<short>.md`, an audit report. |
 | `prs` | Each branch has a PR record with a number and the right target (`plan` into `main`, `pN` into the branch below), and a PR file with a title, the line `AI-Assisted: yes`, and a non-empty `Contract deviations` section. |

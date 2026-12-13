@@ -285,6 +285,31 @@ class BuildGraderTest {
         assertThat(problemsOf(good.replace("AI-Agent: aisdlc:builder", "AI-Agent: aisdlc:builder-opus"), "P1-T2")).isEmpty();
     }
 
+    @Test
+    void aUiRunWithTheReportedModelTrailerPassesEveryCheck(@TempDir Path dir) throws IOException {
+        BuildFixture f = fixture(dir, b -> b.reportedModel = true);
+        BuildResult r = grade(f, 0);
+        assertThat(failed(r)).as(r.checks().toString()).isEmpty();
+        assertThat(check(r, "trailers").status()).isEqualTo("pass");
+        GitRepo repo = new GitRepo(ProcessRunner.system(), f.workspace);
+        assertThat(repo.log("main.." + BuildFixture.PREFIX + "p1").stream().map(GitRepo.Commit::message))
+                .anyMatch(m -> m.contains("AI-Model-Reported: claude-sonnet-5.5") && !m.contains("AI-Model-Configured"));
+    }
+
+
+    @Test
+    void eitherModelTrailerIsAcceptedButOnlyThose() {
+        String configured = BuildFixture.trailers("aisdlc:builder", "P1-T2");
+        String reported = BuildFixture.trailers("aisdlc:builder", "P1-T2", true);
+        assertThat(problemsOf("P1-T2: x" + configured, "P1-T2")).isEmpty();
+        assertThat(problemsOf("P1-T2: x" + reported, "P1-T2")).isEmpty();
+        List<String> wrong = problemsOf("P1-T2: x" + configured.replace("AI-Model-Configured", "AI-Model-Other"), "P1-T2");
+        assertThat(wrong).anyMatch(p -> p.contains("line 4") && p.contains("AI-Model-Reported"));
+        List<String> blank = problemsOf("P1-T2: x" + configured.replace("AI-Model-Configured: claude-sonnet-5.5",
+                "AI-Model-Reported:"), "P1-T2");
+        assertThat(blank).anyMatch(p -> p.contains("line 4"));
+    }
+
     private static List<String> problemsOf(String message, String task) {
         // the grader's check is an instance method; reach it through a throw-away grader on an empty folder
         BuildKey key = BuildKey.load(BuildFixture.KEY);

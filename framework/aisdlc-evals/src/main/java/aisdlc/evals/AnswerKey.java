@@ -28,7 +28,7 @@ public final class AnswerKey {
     }
 
     /** True when the text hits at least one term of every group (false for no groups at all). */
-    static boolean matchesAll(List<Group> groups, String normalizedText) {
+    public static boolean matchesAll(List<Group> groups, String normalizedText) {
         if (groups.isEmpty()) {
             return false;
         }
@@ -160,6 +160,15 @@ public final class AnswerKey {
 
     private static final String SEP = "[\\s\\-_]+";
 
+    /** One group from its terms, in the key's syntax; {@code where} names the file for a bad term. */
+    public static Group group(List<String> terms, String where) {
+        List<Pattern> patterns = new ArrayList<>();
+        for (String t : terms) {
+            patterns.add(compile(t, where));
+        }
+        return new Group(List.copyOf(terms), patterns);
+    }
+
     /** Compiles one term (see the header of answer-key.yaml for the three forms). */
     static Pattern compile(String term, String where) {
         try {
@@ -183,7 +192,7 @@ public final class AnswerKey {
     }
 
     /** Straightens quotes and dashes and collapses odd spaces, so terms written in ASCII hit. */
-    static String normalize(String s) {
+    public static String normalize(String s) {
         if (s == null) {
             return "";
         }

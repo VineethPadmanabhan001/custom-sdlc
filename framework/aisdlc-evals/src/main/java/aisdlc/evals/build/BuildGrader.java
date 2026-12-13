@@ -48,7 +48,7 @@ public final class BuildGrader {
 
     private static final Pattern PHASE_BRANCH = Pattern.compile("/p(\\d+)$");
     private static final Pattern TRAILER_FRAMEWORK = Pattern.compile("AI-Framework: aisdlc \\S+");
-    private static final Pattern TRAILER_MODEL = Pattern.compile("AI-Model-Configured: \\S.*");
+    private static final Pattern TRAILER_MODEL = Pattern.compile("AI-Model-(Configured|Reported): \\S.*");
 
     private final BuildKey key;
     private final Options o;
@@ -343,7 +343,8 @@ public final class BuildGrader {
             problems.add("line 3 is '" + block.get(2) + "', expected 'AI-Agent: ' and one of " + key.agents);
         }
         if (!TRAILER_MODEL.matcher(block.get(3)).matches()) {
-            problems.add("line 4 is '" + block.get(3) + "', expected 'AI-Model-Configured: <model>'");
+            problems.add("line 4 is '" + block.get(3) + "', expected 'AI-Model-Configured: <model>'"
+                    + " (or 'AI-Model-Reported: <model>' for a commit the UI made, O-86)");
         }
         if (!block.get(4).equals("AI-Task: " + expectedTask)) {
             problems.add("line 5 is '" + block.get(4) + "', expected 'AI-Task: " + expectedTask + "'");

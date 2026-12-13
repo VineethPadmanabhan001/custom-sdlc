@@ -88,3 +88,28 @@ The griller runs on the tier model in `platform.yaml`: Sonnet 5.5 on the laptop 
 ## Tests
 
 `mvn -B -q -pl aisdlc-evals install` in `framework/` runs the unit tests: the key's shape, each issue's rules against a reasonable question of its own and against the questions of the other 15 issues, and good, poor and empty runs through the command line, plus the cost reader.
+
+## Slice 1c: the SDK route, scripted answers and `-DryRun`
+
+`Invoke-GrillEval.ps1` has three additions (slice 1c spec 12.1 to 12.3). Everything above still holds for the default `-Route cli`.
+
+| Parameter | What it does |
+|---|---|
+| `-Route cli\|sdk` | `cli` (the default) runs `copilot -p`. `sdk` runs `aisdlc-evals sdk-run`: the stage runner on the Copilot SDK 1.0.34, which is the UI's route in every part but the screens. Same workspace, same rendered plugin, same key, same grader. |
+| `-Answers <file>` | The developer's scripted answers (`answers-1.yaml`). The run is then not a batch run: on the CLI route the prompt says "You are also the developer: answer each question from `<file>`; when it has no answer, accept the recommended one"; on the SDK route `--answers` is passed. Report-only in 1c (O-84). |
+| `-PluginDir <folder>` | A plugin that was rendered before. The script copies it instead of rendering, so the parity eval renders once and every run loads the same files. |
+| `-DryRun` | Prints every command and starts nothing; changes nothing. |
+
+`-MaxCredits` is `--max-ai-credits` on the CLI route and `--max-cost` on the SDK route. `-MaxSessions` (SDK route) defaults to 2 for a batch run and 8 with `-Answers`. The script refuses a workspace or output folder inside the project: Copilot never runs with its working folder there.
+
+```text
+pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-sdk-001 -DryRun
+pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-sdk-001
+pwsh -File Invoke-GrillEval.ps1 -Route sdk -Answers answers-1.yaml -Workspace <workspace> -CliPath ... -Key answer-key.yaml -Out D:\evals\out-rounds-001
+```
+
+What `sdk-run` leaves in `-Out` besides the grader's `report.md` and `report.json`: `usage.json` (per session: model, tokens, cost), `answers.jsonl` (each reply the scripted developer gave), `permissions.jsonl` (every permission decision, with the raw request, so laptop check L7 can read the field names), `run.json` (the answers the runner met, the final answer, the time), and `run\` (the snapshot the parity check reads). Both routes write `run\`: `questions.json`, `state.json`, `brief.md`, `tools.jsonl`, `workspace.txt`.
+
+### The several-rounds eval
+
+`answers-1.yaml` holds one fixed answer for each of the 16 issues of `answer-key.yaml`. A question finds its entry by the key's rules for the issue: its key terms hit the question's text, or (when exactly one entry has it) one of the issue's chunk IDs is in the question's `refs.chunks`. A question with no entry gets its recommended answer; a typed decision (a patch, a file list) gets `accept`. The run stops at `grill.maxRounds`. After it, advance to stage 5 by hand (`aisdlc state advance`) and run `sdk-run --stage clarify`. This eval is report-only in 1c; it becomes a gate after a baseline.
