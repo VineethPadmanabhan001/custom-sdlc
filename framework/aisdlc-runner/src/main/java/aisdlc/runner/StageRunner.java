@@ -827,7 +827,7 @@ public final class StageRunner implements AutoCloseable {
                     yield AfterReport.NONE;
                 }
                 case ACCEPT_RECOMMENDED -> {
-                    questions(run).acceptRecommended(questionOf(h));
+                    questions(run).acceptRecommended(questionOf(h), aisdlc.questions.Answer.UI);
                     yield AfterReport.NONE;
                 }
                 case CHOOSE -> AfterReport.choice(reply.choice(), reply.text());

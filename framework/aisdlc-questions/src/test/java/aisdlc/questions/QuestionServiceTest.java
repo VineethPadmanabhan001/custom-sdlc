@@ -162,6 +162,16 @@ class QuestionServiceTest {
     }
 
     @Test
+    void anAcceptanceInTheUiCarriesTheUiAsItsSource() {
+        svc.add(List.of(TestRepo.q("one", "ba", false, "medium")));
+        Question q = svc.acceptRecommended("GQ-001", Answer.UI);
+        assertThat(q.status).isEqualTo("assumption");
+        assertThat(q.answer.source).isEqualTo("developer, in the UI");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.acceptRecommended("GQ-001", " "))
+                .isInstanceOf(aisdlc.core.AisdlcException.class).hasMessageContaining("source");
+    }
+
+    @Test
     void setStatusNeedsAnAnswerExceptForDeferredAndNeverTouchesTheAnswer() {
         svc.add(List.of(TestRepo.q("one", "developer", false, "low"), TestRepo.q("two", "developer", false, "low")));
         assertThat(code(() -> svc.setStatus("GQ-001", "answered", null))).isEqualTo(3);

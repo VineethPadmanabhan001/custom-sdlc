@@ -236,6 +236,7 @@ class QuestionsControllerTest {
         assertThat(q.status).isEqualTo(Question.ASSUMPTION);
         assertThat(q.answer.text).isEqualTo(q.recommended);
         assertThat(q.answer.by).isEqualTo("developer");
+        assertThat(q.answer.source).isEqualTo("developer, in the UI");
     }
 
     @Test

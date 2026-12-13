@@ -139,6 +139,7 @@ class StageRunnerTest {
             h.asks.rule(a -> AskReply.acceptRecommended());
             assertThat(h.startAndSettle().answerKind()).isEqualTo("done");
             assertThat(h.env.get("GQ-001").status).isEqualTo("assumption");
+            assertThat(h.env.get("GQ-001").answer.source).isEqualTo("developer, in the UI");
         }
     }
 

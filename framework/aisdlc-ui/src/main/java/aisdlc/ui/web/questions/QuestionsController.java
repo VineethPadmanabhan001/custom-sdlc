@@ -94,7 +94,7 @@ public class QuestionsController {
     public String accept(@PathVariable String repo, @PathVariable String feature, @PathVariable String qid,
                          Model model, HttpServletResponse response) {
         FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
-        return record(t, qid, "accepted", null, model, response, service -> service.acceptRecommended(qid));
+        return record(t, qid, "accepted", null, model, response, service -> service.acceptRecommended(qid, aisdlc.questions.Answer.UI));
     }
 
     /** An answer a BA or an API designer gave, entered for them: it needs their name (DD-5). */

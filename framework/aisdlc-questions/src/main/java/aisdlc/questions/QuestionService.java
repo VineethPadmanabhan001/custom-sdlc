@@ -308,11 +308,22 @@ public final class QuestionService {
         }
     }
 
-    /** Records the recommended answer as the developer's acceptance and sets the status to assumption. */
+    /** Records the recommended answer as the developer's acceptance in chat and sets the status to assumption. */
     public Question acceptRecommended(String id) {
+        return acceptRecommended(id, Answer.CHAT);
+    }
+
+    /**
+     * Records the recommended answer as the developer's acceptance and sets the status to assumption. {@code source} says
+     * where it was given: {@link Answer#CHAT} or {@link Answer#UI} (B-12).
+     */
+    public Question acceptRecommended(String id, String source) {
+        if (source == null || source.isBlank()) {
+            throw AisdlcException.usage("the source of an acceptance must not be empty");
+        }
         return mutate(f -> {
             Question q = require(f, id);
-            q.answer = new Answer(q.recommended, Question.DEVELOPER, Answer.CHAT, clock.iso(), null);
+            q.answer = new Answer(q.recommended, Question.DEVELOPER, source, clock.iso(), null);
             q.status = Question.ASSUMPTION;
             q.statusNote = null;
             return q;
