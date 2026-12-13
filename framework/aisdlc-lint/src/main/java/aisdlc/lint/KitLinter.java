@@ -62,6 +62,7 @@ public final class KitLinter {
         }
         checkDuplicates(units, out);
         checkBudget(units, layout, options, out);
+        checkWriting(layout, options, out);
 
         if (options.team()) {
             checkHooks(layout, pluginJson, out);
@@ -449,6 +450,46 @@ public final class KitLinter {
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------
+
+    // ---- writing (A-29) ----------------------------------------------------------------------------------------
+
+    /**
+     * The kit's instructions to the models: every Markdown file under {@code skills/} and {@code agents/}, and a team
+     * kit's {@code instructions/}. Each must score at least {@link LintOptions#minWritingScore()} percent
+     * ({@link WritingCheck}).
+     */
+    private void checkWriting(KitLayout layout, LintOptions options, List<LintFinding> out) {
+        List<Path> files = new ArrayList<>();
+        for (Path folder : List.of(layout.pluginRoot().resolve("skills"), layout.pluginRoot().resolve("agents"),
+                layout.kitRoot().resolve("instructions"))) {
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            try (Stream<Path> s = Files.walk(folder)) {
+                s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md")).sorted().forEach(files::add);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        for (Path file : files) {
+            WritingCheck.Score score = WritingCheck.score(TextFiles.read(file));
+            if (!score.meets(options.minWritingScore())) {
+                out.add(LintFinding.fail(LintCodes.WRITING, rel(layout.kitRoot(), file), writingMessage(score,
+                        options.minWritingScore())));
+            }
+        }
+    }
+
+    /** The score, then the first three sentences that fail, with their rules. */
+    static String writingMessage(WritingCheck.Score score, double min) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(score.percent()).append("% of its sentences (").append(score.passing()).append(" of ")
+                .append(score.sentences()).append(") follow the writing rules; at least ").append(min)
+                .append("% must (aisdlc lint-writing shows each one)");
+        score.findings().stream().limit(3).forEach(f -> sb.append("; line ").append(f.line()).append(" ")
+                .append(String.join(", ", f.codes())).append(": \"").append(f.text()).append('"'));
+        return sb.toString();
+    }
 
     private static KitLayout layoutOf(Path dir) {
         if (dir == null || !Files.isDirectory(dir)) {

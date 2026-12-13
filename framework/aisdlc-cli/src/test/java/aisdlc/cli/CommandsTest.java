@@ -22,7 +22,7 @@ class CommandsTest {
     /** Every top-level command of the jar after slice 1b (and WP41's {@code mkdir}). */
     static final List<String> COMMANDS = List.of("config", "ingest", "contract", "questions", "guard", "check", "start", "step",
             "status", "state", "mode", "close", "plugin", "watch", "plan", "task", "review", "commit", "precheck", "test",
-            "mkdir", "pr", "restack", "fix", "report", "docs", "lint-kit", "setup", "doctor", "update");
+            "mkdir", "pr", "restack", "fix", "report", "docs", "lint-kit", "lint-writing", "setup", "doctor", "update");
 
     private record Result(int code, String out, String err) {
     }

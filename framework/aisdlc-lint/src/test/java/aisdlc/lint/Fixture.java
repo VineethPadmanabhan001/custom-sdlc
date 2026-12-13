@@ -72,7 +72,8 @@ final class Fixture {
         long have = file.chars().filter(c -> c == '\n').count();
         StringBuilder sb = new StringBuilder(file);
         for (long i = have; i < total; i++) {
-            sb.append("filler\n");
+            // short paragraphs, so the filler breaks only the budget, not the writing rules (A-29)
+            sb.append(i % 2 == 0 ? "Filler.\n" : "\n");
         }
         return sb.toString();
     }

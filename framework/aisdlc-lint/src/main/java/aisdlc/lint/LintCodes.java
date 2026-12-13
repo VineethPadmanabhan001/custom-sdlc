@@ -19,11 +19,13 @@ public final class LintCodes {
     public static final String PLUGIN_HOOKS = "plugin-hooks";
     public static final String PLATFORM_NAME_REUSE = "platform-name-reuse";
     public static final String TEAM_YAML = "team-yaml";
+    /** A-29: an instruction file scores below the minimum of {@link WritingCheck}. */
+    public static final String WRITING = "writing";
 
     /** Every code, in the order of the spec's table. */
     public static final List<String> ALL = List.of(PLUGIN_JSON, FRONTMATTER, NAME_MISMATCH, DUPLICATE_NAME, AGENT_MODEL,
             AGENT_INSTRUCTIONS, AGENT_WEB_TOOL, AGENT_NOT_BRIEF_LIMITED, SKILL_MODEL_INVOCABLE, MISSING_FILE,
-            BODY_BUDGET, PLUGIN_HOOKS, PLATFORM_NAME_REUSE, TEAM_YAML);
+            BODY_BUDGET, PLUGIN_HOOKS, PLATFORM_NAME_REUSE, TEAM_YAML, WRITING);
 
     private LintCodes() {
     }

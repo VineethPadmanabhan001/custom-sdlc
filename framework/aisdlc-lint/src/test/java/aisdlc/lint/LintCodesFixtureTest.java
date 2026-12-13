@@ -47,6 +47,8 @@ class LintCodesFixtureTest {
             Fixture.write(kit.resolve("plugin/skills/plan/references/a.md"), "x\n");
         });
         BREAKS.put(LintCodes.TEAM_YAML, kit -> Fixture.write(kit.resolve("team.yaml"), "branches: [unclosed\n  prefix: x: y\n"));
+        BREAKS.put(LintCodes.WRITING, kit -> Fixture.write(kit.resolve("instructions/team.instructions.md"),
+                "Write every reply in the form that the reviewers of the team have agreed with the architects over the last few months of work.\n"));
     }
 
     static Stream<String> codes() {
@@ -64,7 +66,7 @@ class LintCodesFixtureTest {
     @Test
     void everyCodeInTheSpecHasAFixture() {
         assertThat(BREAKS.keySet()).containsExactlyInAnyOrderElementsOf(LintCodes.ALL);
-        assertThat(LintCodes.ALL).hasSize(14);
+        assertThat(LintCodes.ALL).hasSize(15);
     }
 
     @Test

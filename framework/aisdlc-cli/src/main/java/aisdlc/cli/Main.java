@@ -59,6 +59,8 @@ public final class Main implements Runnable {
                 // slice 1b: documentation and kits (A-12, A-13)
                 new aisdlc.docs.cli.DocsCommand(),
                 new aisdlc.lint.cli.LintKitCommand(),
+                // A-29: the plain-English rules for instructions to the models
+                new aisdlc.lint.cli.LintWritingCommand(),
                 // slice 1b: install (A-17); doctor --probe finds aisdlc-probe through ServiceLoader
                 new aisdlc.install.cli.SetupCommand(),
                 new aisdlc.install.cli.DoctorCommand(),
