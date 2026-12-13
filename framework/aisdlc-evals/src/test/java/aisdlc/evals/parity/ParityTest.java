@@ -249,8 +249,9 @@ class ParityTest {
         Parity.Result p = compare();
         assertThat(shape(p, "sdk", "run-1", "no-guard-refusal").status()).isEqualTo("pass");
         assertThat(shape(p, "sdk", "run-1", "no-guard-refusal").detail()).contains("refused 1 call(s), none of them allowed");
-        assertThat(shape(p, "sdk", "run-1", "no-permission-outside-list").status()).isEqualTo("fail");
-        assertThat(shape(p, "sdk", "run-1", "no-permission-outside-list").detail()).contains("git status");
+        // B-19: report only; the CLI refuses the same requests silently, so failing only the SDK route would be one-sided
+        assertThat(shape(p, "sdk", "run-1", "no-permission-outside-list").status()).isEqualTo("pass");
+        assertThat(shape(p, "sdk", "run-1", "no-permission-outside-list").detail()).contains("git status").contains("report only");
 
         sdkRunWith(r -> r.permissions.add(new String[] {"guard", "shell", "aisdlc questions add --from q.json", "reject"}));
         Parity.Check c = shape(compare(), "sdk", "run-1", "no-guard-refusal");

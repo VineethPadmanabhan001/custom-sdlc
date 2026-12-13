@@ -52,4 +52,19 @@ public final class EngineEvents {
     public static boolean dropped(String type) {
         return ASSISTANT_MESSAGE_DELTA.equals(type);
     }
+
+    /**
+     * The premium requests an {@code assistant.usage} event's data counts (B-19, laptop check L4). Every model call
+     * carries {@code cost}, the model's multiplier, but only a call the user started is billed: the calls the agent makes
+     * in its own tool loop have {@code initiator: "agent"}. Checked on CLI 1.0.96: a batch grilling session made 8 calls,
+     * each with {@code cost} 1.0, one of them {@code initiator: "user"}, and the session's own total was 1 premium request.
+     * An event with no {@code initiator} (an engine that does not say) counts, as before.
+     */
+    public static double billedCost(JsonNode data) {
+        if (data == null) {
+            return 0;
+        }
+        String initiator = data.path("initiator").asText("");
+        return initiator.isEmpty() || "user".equals(initiator) ? data.path("cost").asDouble(0) : 0;
+    }
 }

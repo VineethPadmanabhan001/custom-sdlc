@@ -167,6 +167,11 @@ class InterfaceTypesTest {
         assertThat(EngineEvents.dropped("assistant.message_delta")).isTrue();
         assertThat(EngineEvents.dropped("assistant.message")).isFalse();
         assertThat(EngineEvents.type(Json.parse("{\"type\":\"abort\"}"))).isEqualTo("abort");
+        // B-19: only a call the user started is billed; no initiator counts as before
+        assertThat(EngineEvents.billedCost(Json.parse("{\"cost\":1.0,\"initiator\":\"user\"}"))).isEqualTo(1.0);
+        assertThat(EngineEvents.billedCost(Json.parse("{\"cost\":1.0,\"initiator\":\"agent\"}"))).isEqualTo(0.0);
+        assertThat(EngineEvents.billedCost(Json.parse("{\"cost\":0.33}"))).isEqualTo(0.33);
+        assertThat(EngineEvents.billedCost(null)).isEqualTo(0.0);
         assertThat(EngineEvents.type(null)).isEmpty();
     }
 

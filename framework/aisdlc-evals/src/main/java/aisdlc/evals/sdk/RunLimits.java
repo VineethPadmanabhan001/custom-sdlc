@@ -83,7 +83,7 @@ public final class RunLimits {
         if (!EngineEvents.ASSISTANT_USAGE.equals(EngineEvents.type(event))) {
             return false;
         }
-        cost += event.path("data").path("cost").asDouble(0);
+        cost += EngineEvents.billedCost(event.path("data")); // B-19: premium requests, not every call's multiplier
         if (maxCost > 0 && cost > maxCost) {
             stoppedBy = "max-cost";
             return true;

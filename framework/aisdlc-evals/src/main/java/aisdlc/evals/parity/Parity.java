@@ -21,7 +21,7 @@ import java.util.Map;
  *   <li><b>shape</b>, checked by code for every run: {@code questions.json} validates; one round was recorded, a batch round;
  *       the same agent ({@code aisdlc:griller}) ran; the model reported is the tier model; the brief's text equals the other
  *       route's, after replacing the workspace path; no guard refusal of a command the allow list allows; no permission
- *       request outside the allow list (the SDK route's log; the CLI route cannot show its own).</li>
+ *       request outside the allow list, reported only (B-19: the SDK route's log; the CLI route refuses them silently).</li>
  * </ul>
  * A shape check a route cannot observe is {@code n/a}, which never fails a run.
  */
@@ -299,7 +299,10 @@ public final class Parity {
         }
         List<String> bad = r.listRefusals.stream().map(x -> x.kind() + " " + clip(x.command() != null ? x.command() : String.valueOf(x.path()))
                 + " (" + clip(String.valueOf(x.reason())) + ")").toList();
-        return Check.fail("no-permission-outside-list", r.listRefusals.size() + " request(s) were outside the allow list: " + String.join("; ", bad));
+        // B-19: report only. The eval broker refused these as the CLI's --allow-tool does; the CLI route refuses them without
+        // a request it could log, so failing the SDK route alone on the same model behaviour would be one-sided.
+        return Check.pass("no-permission-outside-list", "report only: " + r.listRefusals.size() + " request(s) outside the "
+                + "allow list were refused, as the CLI route refuses them silently: " + String.join("; ", bad));
     }
 
     // ---- writing ----

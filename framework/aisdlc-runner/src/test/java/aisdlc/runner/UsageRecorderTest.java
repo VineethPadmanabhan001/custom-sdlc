@@ -56,6 +56,22 @@ class UsageRecorderTest {
     }
 
     @Test
+    void onlyTheCallsTheUserStartedArePremiumRequests() {
+        // B-19, as CLI 1.0.96 reported a batch grilling session: 8 calls of cost 1.0, one started by the user; 1 request
+        UsageRecorder.Tally t = new UsageRecorder.Tally();
+        t.event(event("assistant.usage", Map.of("model", "claude-sonnet-5.5", "inputTokens", 100, "cost", 1.0,
+                "initiator", "user")));
+        for (int i = 0; i < 7; i++) {
+            t.event(event("assistant.usage", Map.of("model", "claude-sonnet-5.5", "inputTokens", 100, "cost", 1.0,
+                    "initiator", "agent")));
+        }
+        UsageLine line = t.line("t", "f", 4, "S-1", null, "aisdlc:griller", "s", "configured", 10, "idle");
+        assertThat(line.cost()).isEqualTo(1.0);
+        assertThat(line.inputTokens()).as("tokens still count every call").isEqualTo(800);
+        assertThat(t.events()).isEqualTo(8);
+    }
+
+    @Test
     void aLineIsAppendedInTheOrderOfSection11AndReadBack() throws Exception {
         UsageRecorder r = new UsageRecorder(new Paths(tmp));
         UsageLine a = new UsageLine("2026-12-13T10:00:00Z", "order-status", 4, "S-1", null, "aisdlc:griller", "s-1",

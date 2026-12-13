@@ -116,7 +116,7 @@ public final class UsageRecorder {
             cacheReadTokens += d.path("cacheReadTokens").asLong(0);
             cacheWriteTokens += d.path("cacheWriteTokens").asLong(0);
             reasoningTokens += d.path("reasoningTokens").asLong(0);
-            cost += d.path("cost").asDouble(0);
+            cost += EngineEvents.billedCost(d); // B-19: only the calls the user started are premium requests
             events++;
             JsonNode parent = d.get("parentToolCallId");
             String model = d.path("model").asText("");
