@@ -13,6 +13,9 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
 - D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
 - Q-042 (open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+- **The Copilot account's monthly quota ran out** during the laptop UI run (the CLI answered "You have exceeded your monthly quota"). No more model runs are possible on this account until it resets. The UI run stopped in phase 5 of 5; its workspace (`D:\aisdlc-eval\build-4`) can be finished later with **Resume** in the UI.
+- **Q-044 (new, open, needs you):** in the UI, allow reads inside the repo and the plugin folders without asking, as the CLI does by default? The UI run showed 420 approvals in 29 sessions, 220 of them such reads. Recommended: yes; writes and shell commands stay on screen.
+- **Q-045 (new, open, needs you):** grade the UI run's `effective-contract` and `patches` checks against its own deviations, not the CLI eval's fixture answers, which a real grilling cannot match. Recommended: yes.
 - **Q-043 (new, open, needs you): the parity gate failed narrowly, with the UI's route scoring higher.** Sample 1: CLI 87.5%, SDK 97.9% (both pass; the margin 10.4 is over the 10-point limit). Sample 2, one run each: CLI 78.6%, SDK 85.7%. Recommended: make the margin one-sided (the UI route may not be more than 10 points below the CLI), and average 3 runs on sample 2 too. I did not change the gate after seeing it fail.
 - **New since yesterday:**
   - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
@@ -347,3 +350,29 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Sample 2, 1 run per route:** CLI 78.6% (11 of 14): **FAIL** on its own pass mark; SDK 85.7%; margin 7.1, shape pass.
 - **Reading:** both failures come from the CLI route scoring lower than the UI's SDK route. The SDK route runs the griller as the selected agent; the CLI route runs it as a subagent of a `-p` session. Parity exists to catch the UI route doing worse, and it does not. Sample 2's single CLI run under 80% is the kind of noise D-063 averages over 3 runs for.
 - **Not changed:** the gate stays as defined. Open question **Q-043** asks you whether the margin should be one-sided and sample 2 averaged over 3 runs (recommended: yes to both).
+
+### Full build after WP40, B-18 and B-19
+- `mvn -B -o verify` on main (`46c153a`): **24 modules, 3,091 tests, 0 failures, 0 errors, 0 skipped**, in 40 minutes (while the UI run was running).
+
+### The laptop UI run (section 17 item 1): 4 of 5 phases through the screens, then the account's quota ran out
+- **Workspace** `D:\aisdlc-eval\build-4` (sandbox setup with `-NoFeature`), run by `Invoke-UiRun.ps1` through the UI only: 29 agent sessions in 72 minutes, **29 premium requests** (1 per session, as B-19 says).
+- **What it did through the screens:**
+  - stage 0 to 3: Start on the features list, Run, ingest and pin through the path fields, Next;
+  - stage 4: four grilling rounds (24 questions): developer questions accepted on the Q&A screen, the BA's and API designer's exported, then answered for them;
+  - stage 5: clarifications, with **one review comment sent back** and revised;
+  - stage 6: the plan (5 phases), with **one review comment sent back** and revised;
+  - stage 7: the plan PR recorded (101);
+  - stages 8 to 10 for **phases 1 to 4**: building, reviewing (findings recorded and fixed), and PRs 102 to 105 recorded.
+- **Stopped in phase 5, task P5-T2:** "You have exceeded your monthly quota". The product showed it as an engine problem and stopped the run cleanly; nothing was lost. After the quota resets, **Resume** on the timeline finishes the run.
+- **Laptop checks collected** (`out\ui-run.md`):
+  - **L1:** the CLI child runs `copilot.exe --server --no-auto-update --log-level info --stdio`; the top bar showed CLI 1.0.96, protocol 3, signed in.
+  - **L2:** every session ran a qualified `aisdlc:` agent (griller, planner, builder, reviewer), which is B-18 working.
+  - **L4:** usage names `claude-sonnet-5.5`; 14 builder commits carry `AI-Model-Reported`; 1 premium request per session.
+  - **L5 (part):** the agents loaded with their prefix; a clash cannot be seen on the laptop.
+  - **L6 (part):** all 420 permission requests reached the screen; none was approved by the UI itself.
+  - **L7:** the requests' shown fields are recorded.
+  - **L9 (part):** `events.jsonl` exists for all 29 sessions.
+  - **L11:** 782 `hook.start` lines in the UI sessions: the repo's guard runs there too.
+  - **For you, by hand:** L3 (instructions marker), L6's deny case, L8 (streaming), L9's `aisdlc watch`, L10 (cold resume), L13 (Edge).
+- **Grading:** 1 of 11 checks green, because the run did not finish. Two checks (`effective-contract`, `patches`) can never pass on a real grilling: their key holds the CLI eval's fixture answers (Q-045).
+- **Found, for your decision (Q-044):** 420 approvals in 29 sessions is a lot. 220 were reads inside the repo, which the CLI allows without asking.
