@@ -123,9 +123,41 @@ public final class ClarifyStage implements StageHandler {
                     st.clarify.commentsSha256 = hash;
                 });
         if (comments) {
-            call.reason("Review comments on the clarifications");
+            call.reason(COMMENTS_REASON).data(D_COMMENTS, true);
         }
         return ctx.agent(call);
+    }
+
+    /** The reason of a comments run, in its agent answer. */
+    static final String COMMENTS_REASON = "Review comments on the clarifications";
+    /** The open step's data key that marks a comments run. */
+    static final String D_COMMENTS = "comments";
+
+    /**
+     * An abandoned comments run (or one whose lease ran out) clears {@code clarify.commentsSha256}, so the next
+     * {@code step} issues the comments run again and the UI's <b>Send back</b> works after an abandon (slice 1c B-9,
+     * lead's call; WP41). Adopting keeps the hash: the run's work is kept as if it was reported.
+     */
+    @Override
+    public void onAbandon(StepContext ctx, OpenStepView step, boolean adopt) {
+        if (adopt || !step.isAgent() || !isCommentsRun(step)) {
+            return;
+        }
+        ctx.update(st -> {
+            if (st.clarify.commentsSha256 != null) {
+                st.record(engine.clock(), "comments.hash-cleared", AttemptLoop.detail("document", "clarifications.md",
+                        "step", step.id()));
+                st.clarify.commentsSha256 = null;
+            }
+        });
+    }
+
+    /** Marked when issued; a step issued before the mark existed is known by its reason. */
+    private static boolean isCommentsRun(OpenStepView step) {
+        if ("true".equals(step.dataString(D_COMMENTS))) {
+            return true;
+        }
+        return step.answer().agent != null && COMMENTS_REASON.equals(step.answer().agent.reason);
     }
 
     @Override

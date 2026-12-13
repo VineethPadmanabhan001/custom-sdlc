@@ -109,13 +109,39 @@ public final class PlanStage implements StageHandler {
         String brief = ctx.briefs().write("plan", feature, v);
         String agent = engine.config().getString("agents.plan", "aisdlc:planner");
         int number = comments ? 1 : s.plan.attempts + 1;
-        return ctx.agent(new StepContext.AgentCall(agent, "planner", brief, "Run the " + agent + " agent on the brief: "
-                + (comments ? "answer the review comments in " : "write ") + engine.paths().rel(engine.paths().planMd(feature))
-                + " (run " + number + " of " + attempts() + ").")
+        StepContext.AgentCall call = new StepContext.AgentCall(agent, "planner", brief, "Run the " + agent + " agent on the "
+                + "brief: " + (comments ? "answer the review comments in " : "write ")
+                + engine.paths().rel(engine.paths().planMd(feature)) + " (run " + number + " of " + attempts() + ").")
                 .onIssue((st, a) -> {
                     st.plan.attempts = comments ? 1 : st.plan.attempts + 1;
                     st.plan.commentsSha256 = hash;
-                }));
+                });
+        if (comments) {
+            call.data(D_COMMENTS, true);
+        }
+        return ctx.agent(call);
+    }
+
+    /** The open step's data key that marks a comments run. */
+    static final String D_COMMENTS = "comments";
+
+    /**
+     * An abandoned comments run (or one whose lease ran out) clears {@code plan.commentsSha256}, so the next {@code step}
+     * issues the comments run again and the UI's <b>Send back</b> works after an abandon (slice 1c B-9, lead's call;
+     * WP41). Adopting keeps the hash: the run's work is kept as if it was reported.
+     */
+    @Override
+    public void onAbandon(StepContext ctx, OpenStepView step, boolean adopt) {
+        if (adopt || !step.isAgent() || !"true".equals(step.dataString(D_COMMENTS))) {
+            return;
+        }
+        ctx.update(st -> {
+            if (st.plan.commentsSha256 != null) {
+                st.record(engine.clock(), "comments.hash-cleared", AttemptLoop.detail("document", "plan.md", "step",
+                        step.id()));
+                st.plan.commentsSha256 = null;
+            }
+        });
     }
 
     /** The planner has no check of its own here: {@link #decide} runs {@code check plan} at the next step. */

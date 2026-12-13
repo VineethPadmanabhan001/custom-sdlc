@@ -123,6 +123,54 @@ class PlanStageTest {
     }
 
     @Test
+    void anAbandonedCommentsRunClearsItsHashSoSendBackWorksAgainAndAdoptingKeepsIt() throws IOException {
+        Answer a = step();
+        DocsFixture.writePlan(env, DocsFixture.validPlan(env));
+        assertThat(after(a).kind).isEqualTo("done");
+        Path comments = env.featureDir().resolve("reviews/plan.md");
+        TextFiles.write(comments, "Please split the lookup from the derivation.\n");
+        Answer run = step();
+        assertThat(run.kind).isEqualTo("agent");
+        assertThat(OpenStepView.of(env.state().openStep).dataString("comments")).isEqualTo("true");
+        String hash = env.state().plan.commentsSha256;
+        assertThat(hash).isNotNull();
+
+        // WP41 (B-9): Send back after an abandon works again
+        env.steps.abandon(TestEnv.FEATURE, false);
+        assertThat(env.state().plan.commentsSha256).as("cleared by the abandon").isNull();
+        assertThat(env.state().history).anyMatch(h -> h.event.equals("comments.hash-cleared")
+                && "plan.md".equals(h.detail.get("document")) && run.id.equals(h.detail.get("step")));
+        Answer again = step();
+        assertThat(again.kind).isEqualTo("agent");
+        assertThat(TextFiles.read(env.briefFile(again))).contains("Please split the lookup from the derivation.");
+        assertThat(env.state().plan.commentsSha256).isEqualTo(hash);
+
+        // a lease that runs out counts as abandoned: the run is issued again
+        env.minutes(24 * 60);
+        Answer third = step();
+        assertThat(third.kind).isEqualTo("agent");
+        assertThat(third.id).isNotEqualTo(again.id);
+        assertThat(TextFiles.read(env.briefFile(third))).contains("Please split the lookup from the derivation.");
+
+        // adopting keeps the work and the hash: the same comments do not run the planner again
+        env.steps.abandon(TestEnv.FEATURE, true);
+        assertThat(env.state().plan.commentsSha256).isEqualTo(hash);
+        assertThat(step().kind).isEqualTo("done");
+    }
+
+    @Test
+    void anAbandonedFirstRunKeepsTheHashOfTheCommentsItCarried() throws IOException {
+        TextFiles.write(env.featureDir().resolve("reviews/plan.md"), "Use the carrier event.\n");
+        Answer a = step();
+        assertThat(OpenStepView.of(env.state().openStep).dataString("comments")).as("not a comments run").isNull();
+        String hash = env.state().plan.commentsSha256;
+        assertThat(hash).isNotNull();
+        env.steps.abandon(TestEnv.FEATURE, false);
+        assertThat(env.state().plan.commentsSha256).as("only a comments run clears it").isEqualTo(hash);
+        assertThat(a.kind).isEqualTo("agent");
+    }
+
+    @Test
     void commentsThatExistBeforeTheFirstRunGoIntoItsBriefAndAreNotAskedAgain() throws IOException {
         TextFiles.write(env.featureDir().resolve("reviews/plan.md"), "Use the carrier event.\n");
         Answer a = step();

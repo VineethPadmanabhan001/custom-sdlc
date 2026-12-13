@@ -90,6 +90,58 @@ class ClarifyCommentsTest {
     }
 
     @Test
+    void anAbandonedCommentsRunClearsItsHashSoTheNextStepRunsItAgainAndAdoptingKeepsIt() {
+        assertThat(step().kind).isEqualTo("done");
+        new ReviewComments(env.engine).add(TestEnv.FEATURE, "clarifications.md", "C-001", "Name who owns each finding.");
+        String hash = Ids.sha256(comments);
+        Answer run = step();
+        assertThat(run.agent.reason).isEqualTo("Review comments on the clarifications");
+        assertThat(OpenStepView.of(env.state().openStep).dataString("comments")).isEqualTo("true");
+        assertThat(env.state().clarify.commentsSha256).isEqualTo(hash);
+
+        // WP41 (B-9): Send back after an abandon works again
+        env.steps.abandon(TestEnv.FEATURE, false);
+        assertThat(env.state().clarify.commentsSha256).as("cleared by the abandon").isNull();
+        assertThat(env.state().history).anyMatch(h -> h.event.equals("comments.hash-cleared")
+                && "clarifications.md".equals(h.detail.get("document")) && run.id.equals(h.detail.get("step")));
+        Answer again = step();
+        assertThat(again.kind).isEqualTo("agent");
+        assertThat(again.agent.reason).isEqualTo("Review comments on the clarifications");
+        assertThat(brief(again)).contains("Name who owns each finding.");
+        assertThat(env.state().clarify.commentsSha256).isEqualTo(hash);
+
+        // a lease that runs out counts as abandoned: the run is issued again
+        env.minutes(24 * 60);
+        Answer third = step();
+        assertThat(third.kind).isEqualTo("agent");
+        assertThat(third.id).isNotEqualTo(again.id);
+        assertThat(third.agent.reason).isEqualTo("Review comments on the clarifications");
+
+        // adopting keeps the work and the hash: the same comments do not run the griller again
+        env.steps.abandon(TestEnv.FEATURE, true);
+        assertThat(env.state().clarify.commentsSha256).isEqualTo(hash);
+        assertThat(step().kind).isEqualTo("done");
+        assertThat(grillerRuns()).isEqualTo(3);
+        assertThat(env.state().clarify.attempts).as("comments runs are not counted").isZero();
+    }
+
+    @Test
+    void anAbandonedCountedRunKeepsTheHashOfTheCommentsItCarried() throws IOException {
+        java.nio.file.Files.delete(env.featureDir().resolve("clarifications.md"));
+        TextFiles.write(comments, "Hand-written: keep the requirement IDs of the design.\n");
+        Answer run = step();
+        Answer attempt1 = after(run);
+        assertThat(attempt1.agent.reason).isNull();
+        String hash = env.state().clarify.commentsSha256;
+        assertThat(hash).isNotNull();
+        env.steps.abandon(TestEnv.FEATURE, false);
+        assertThat(env.state().clarify.commentsSha256).as("only a comments run clears it").isEqualTo(hash);
+        Answer attempt2 = step();
+        assertThat(attempt2.agent.reason).isNull();
+        assertThat(attempt2.message).contains("attempt 2 of 2");
+    }
+
+    @Test
     void anEmptyCommentsFileIsNoCommentAndALockedRecordTakesNone() {
         TextFiles.write(comments, "\n  \n");
         assertThat(step().kind).isEqualTo("done");
