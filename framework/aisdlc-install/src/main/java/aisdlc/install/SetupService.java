@@ -59,10 +59,18 @@ public final class SetupService {
             env.say("OK    team kit " + o.team() + " at " + kit.tag() + " (" + shortSha(kit.commit()) + "), lint-kit passed");
         }
 
+        // 1b. the engine JAR, with ui.runtime.source: mirror (14.2); nothing with cli. Before the machine changes.
+        UiRuntime.fetchIfMirror(env, config, src.platformHome());
+
         // 2. the command on the PATH
         new BinFolder(env.userHome()).activate(src, teamDir);
         env.say("OK    " + env.userHome().binDir().resolve(CmdFiles.AISDLC_CMD) + " and aisdlc-ui.cmd written; stable jar "
                 + env.userHome().stableJar());
+        env.say(Files.isRegularFile(env.userHome().uiJar())
+                ? "OK    stable UI jar " + env.userHome().uiJar() + "; folders " + env.userHome().runtimeDir() + " and "
+                        + env.userHome().uiDir()
+                : "WARN  this version has no aisdlc-ui-<version>.jar, so there is no UI jar in " + env.userHome().binDir()
+                        + "; folders " + env.userHome().runtimeDir() + " and " + env.userHome().uiDir() + " were made");
         if (UserPath.add(env.userEnv(), env.userHome().binDir())) {
             env.say("OK    " + env.userHome().binDir() + " added to the user Path (" + env.userEnv().describe()
                     + "); open a new terminal to use `aisdlc`");

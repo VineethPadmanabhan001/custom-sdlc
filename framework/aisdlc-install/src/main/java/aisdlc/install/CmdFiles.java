@@ -20,12 +20,27 @@ public final class CmdFiles {
         return cmd(platformHome, teamDir, "aisdlc.jar");
     }
 
-    /** {@code aisdlc-ui.cmd}: the same, for the UI jar. */
+    /**
+     * {@code aisdlc-ui.cmd} (1c spec 14.3): the same two variables, then the two the UI's Copilot CLI child needs
+     * (telemetry off, no auto-update; each covers the other, 5.3), then {@code java} with {@code -Dloader.path} always
+     * pointing at {@code <user home>\runtime} (O-81). That folder is empty unless {@code ui.runtime.source} is
+     * {@code mirror}. The jar sits in {@code <user home>\bin}, so the folder is {@code %~dp0..\runtime}.
+     */
     public static String uiCmd(Path platformHome, Path teamDir) {
-        return cmd(platformHome, teamDir, "aisdlc-ui.jar");
+        StringBuilder sb = header(platformHome, teamDir);
+        sb.append("set \"COPILOT_TELEMETRY_DISABLED=true\"\n");
+        sb.append("set \"COPILOT_AUTO_UPDATE=false\"\n");
+        sb.append("java -Dloader.path=\"%~dp0..\\runtime\" -jar \"%~dp0aisdlc-ui.jar\" %*\n");
+        return sb.toString();
     }
 
     private static String cmd(Path platformHome, Path teamDir, String jar) {
+        StringBuilder sb = header(platformHome, teamDir);
+        sb.append("java -jar \"%~dp0").append(jar).append("\" %*\n");
+        return sb.toString();
+    }
+
+    private static StringBuilder header(Path platformHome, Path teamDir) {
         StringBuilder sb = new StringBuilder();
         sb.append("@echo off\n");
         sb.append("setlocal\n");
@@ -33,8 +48,7 @@ public final class CmdFiles {
         if (teamDir != null) {
             sb.append("set \"AISDLC_TEAM_DIR=").append(escape(teamDir)).append("\"\n");
         }
-        sb.append("java -jar \"%~dp0").append(jar).append("\" %*\n");
-        return sb.toString();
+        return sb;
     }
 
     /** A {@code %} in a path would start a variable reference in a batch file. */

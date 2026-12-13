@@ -22,7 +22,7 @@ public final class Checks {
                 ManualProbe.hooksScoped(),
                 new GuardFormProbe(),
                 new CliSettingsProbe(),
-                ManualProbe.uiLater(),
+                new UiJarProbe(),
                 new IngestProbe(),
                 ManualProbe.evalOnly(),
                 ManualProbe.adoHandSteps(),

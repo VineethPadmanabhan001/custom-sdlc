@@ -22,10 +22,14 @@ final class BinFolder {
      * (no team kit).
      */
     void activate(VersionSource source, Path teamDir) {
-        try {
-            Files.createDirectories(home.binDir());
-        } catch (IOException e) {
-            throw AisdlcException.internal("cannot create " + home.binDir() + ": " + e.getMessage(), e);
+        // the UI's folders (14.3): runtime\ is what aisdlc-ui.cmd passes as loader.path (empty unless ui.runtime.source is
+        // mirror), ui\ holds instance.json, the launch files and the log. Nothing else user-wide changes (DD-23).
+        for (Path dir : new Path[] {home.binDir(), home.runtimeDir(), home.uiDir()}) {
+            try {
+                Files.createDirectories(dir);
+            } catch (IOException e) {
+                throw AisdlcException.internal("cannot create " + dir + ": " + e.getMessage(), e);
+            }
         }
         removeLeftovers();
         replace(source.jar(), home.stableJar());

@@ -36,14 +36,11 @@ class SmallPartsTest {
     }
 
     @Test
-    void theUiAndInfoProbesSayWhatTheyAreAbout(@TempDir Path tmp) {
+    void theInfoProbeSaysWhatItIsAbout(@TempDir Path tmp) {
         Fx fx = new Fx(tmp);
 
-        Outcome ui = ManualProbe.uiLater().run(fx.ctx());
         Outcome info = ManualProbe.evalOnly().run(fx.ctx());
 
-        assertThat(ui.status()).isEqualTo(Status.INFO);
-        assertThat(ui.evidence()).contains("slice 1c");
         assertThat(info.status()).isEqualTo(Status.INFO);
         assertThat(info.evidence()).contains("CLI evals");
         assertThat(fx.runner.calls).isEmpty();
@@ -51,7 +48,7 @@ class SmallPartsTest {
 
     @Test
     void theStepsHoldNoUrlsAndNoHostNames() {
-        for (ManualProbe p : List.of(ManualProbe.hooksScoped(), ManualProbe.permissionPrompts(), ManualProbe.adoHandSteps(), ManualProbe.uiLater(),
+        for (ManualProbe p : List.of(ManualProbe.hooksScoped(), ManualProbe.permissionPrompts(), ManualProbe.adoHandSteps(),
                 ManualProbe.evalOnly())) {
             ProbeText.of(p).forEach(s -> assertThat(s).doesNotContain("http").doesNotContainPattern("[a-z0-9-]+\\.(com|org|net|io|test|internal)\\b"));
         }

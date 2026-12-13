@@ -1,5 +1,7 @@
 package aisdlc.install;
 
+import aisdlc.copilot.EngineException;
+import aisdlc.copilot.EngineLocator;
 import aisdlc.core.Config;
 import aisdlc.core.Git;
 import aisdlc.core.InstallInfo;
@@ -103,7 +105,129 @@ public final class Doctor {
         checks.add(mirrorCheck(mavenHome[0]));
         checks.add(configCheck());
         checks.add(guardsCheck());
+        checks.addAll(uiChecks());
         return new DoctorReport(checks);
+    }
+
+    // ---- the UI (1c spec 14.4) -----------------------------------------------------------------------------------
+
+    /** The raw ping's answer, kept for the UI's SDK check: null when no ping ran (no CLI). */
+    private ProtocolPing.Result ping;
+
+    private List<DoctorCheck> uiChecks() {
+        List<DoctorCheck> out = new ArrayList<>();
+        out.add(uiJarCheck());
+        out.add(uiSdkCheck());
+        out.add(uiEngineCheck());
+        out.add(uiRunningCheck());
+        return out;
+    }
+
+    /** {@code <user home>\bin\aisdlc-ui.jar} exists and has the tool jar's version (the version of this install). */
+    private DoctorCheck uiJarCheck() {
+        String title = "The UI jar is present and has the tool jar's version";
+        Path jar = env.userHome().uiJar();
+        if (!Files.isRegularFile(jar)) {
+            return DoctorCheck.fail("ui-jar", title, jar + " is missing; run: aisdlc setup --team <name>");
+        }
+        String want = record != null && record.version != null ? record.version : compat == null ? null : compat.path("release").asText(null);
+        String have = JarVersion.of(jar);
+        if (have == null) {
+            return DoctorCheck.warn("ui-jar", title, jar + " is there, but its manifest names no version (is it a jar of aisdlc-ui?)");
+        }
+        if (want == null) {
+            return DoctorCheck.ok("ui-jar", title, "version " + have + " (no install.json or compatibility.yaml to compare with)");
+        }
+        return have.equals(want) ? DoctorCheck.ok("ui-jar", title, "version " + have)
+                : DoctorCheck.fail("ui-jar", title, jar + " is version " + have + ", but " + want + " is installed; run: aisdlc update");
+    }
+
+    /** {@code ui.sdk}'s protocol range (compatibility.yaml) holds the protocol of the raw ping. */
+    private DoctorCheck uiSdkCheck() {
+        String title = "ui.sdk accepts the Copilot CLI's protocol";
+        String sdk = config == null ? "legacy" : config.getString("ui.sdk", "legacy").strip().toLowerCase(java.util.Locale.ROOT);
+        if (ping == null || !ping.ok() || ping.protocolVersion() == null) {
+            return DoctorCheck.info("ui-sdk", title, "not checked: the raw ping gave no protocol");
+        }
+        int v = ping.protocolVersion();
+        if (compat == null) {
+            return DoctorCheck.info("ui-sdk", title, "ui.sdk is " + sdk + ", the CLI speaks protocol " + v + "; no compatibility.yaml to compare with");
+        }
+        JsonNode range = compat.path("protocols").path(sdk);
+        if (!range.isArray()) {
+            return DoctorCheck.warn("ui-sdk", title, "ui.sdk is '" + sdk + "', which is neither legacy nor current; run: aisdlc doctor --probe");
+        }
+        return contains(range, v)
+                ? DoctorCheck.ok("ui-sdk", title, "ui.sdk is " + sdk + ", which accepts protocols " + range + "; the CLI speaks " + v)
+                : DoctorCheck.warn("ui-sdk", title, "ui.sdk is " + sdk + ", which accepts protocols " + range + ", but the CLI speaks "
+                        + v + ": the UI cannot drive it. Run: aisdlc doctor --probe (check 1 writes ui.sdk), or set ui.sdk and"
+                        + " ui.runtime.source in platform.local.yaml");
+    }
+
+    /** {@code cli}: the UI's locator finds the CLI. {@code mirror}: ui.sdk is current and runtime\ holds the matching engine JAR. */
+    private DoctorCheck uiEngineCheck() {
+        String title = "The UI's engine source";
+        String sdk = config == null ? "legacy" : config.getString("ui.sdk", "legacy").strip();
+        String source = config == null ? "cli" : config.getString("ui.runtime.source", "cli").strip();
+        String cliPath = config == null ? "" : config.getString("ui.runtime.cliPath", "").strip();
+        String mode = config == null ? "in-process" : config.getString("ui.runtime.mode", "in-process").strip();
+        java.util.Map<String, String> pathOnly = new java.util.LinkedHashMap<>();
+        String path = env.env().apply("PATH") != null ? env.env().apply("PATH") : env.env().apply("Path");
+        if (path != null) {
+            pathOnly.put("PATH", path);
+        }
+        EngineLocator locator = new EngineLocator(env.runner(), pathOnly);
+        EngineLocator.Located found;
+        try {
+            found = locator.locate(new EngineLocator.Settings(sdk, source, cliPath, mode), record,
+                    compat == null ? List.of() : testedVersions());
+        } catch (EngineException e) {
+            return DoctorCheck.fail("ui-engine", title, "ui.runtime.source " + source + ": " + e.getMessage());
+        }
+        if (!found.connection().isMirror()) {
+            String text = "ui.runtime.source cli: the Copilot CLI is found by " + found.foundBy()
+                    + (found.cliVersion() == null ? "" : " (version " + found.cliVersion() + ")");
+            return found.warnings().isEmpty() ? DoctorCheck.ok("ui-engine", title, text)
+                    : DoctorCheck.warn("ui-engine", title, text + "; " + String.join(" ", found.warnings()));
+        }
+        String version = UiRuntime.currentSdkVersion(compat);
+        Path runtime = env.userHome().runtimeDir();
+        if (version == null) {
+            return DoctorCheck.fail("ui-engine", title, "ui.runtime.source mirror: compatibility.yaml names no current SDK (sdk.current),"
+                    + " so the engine JAR to look for is not known");
+        }
+        Path jar = runtime.resolve(UiRuntime.engineJarName(version));
+        if (!Files.isRegularFile(jar)) {
+            List<Path> others = UiRuntime.engineJars(runtime);
+            return DoctorCheck.fail("ui-engine", title, "ui.runtime.source mirror: " + runtime + " has no " + jar.getFileName()
+                    + (others.isEmpty() ? "" : " (it holds " + others.stream().map(p -> p.getFileName().toString()).toList() + ")")
+                    + "; run: aisdlc update");
+        }
+        List<Path> jars = UiRuntime.engineJars(runtime);
+        return jars.size() == 1
+                ? DoctorCheck.ok("ui-engine", title, "ui.runtime.source mirror, ui.sdk current: " + jar.getFileName() + " is in " + runtime)
+                : DoctorCheck.warn("ui-engine", title, runtime + " holds more than one engine JAR "
+                        + jars.stream().map(p -> p.getFileName().toString()).toList() + "; keep " + jar.getFileName());
+    }
+
+    private List<String> testedVersions() {
+        List<String> out = new ArrayList<>();
+        for (JsonNode v : compat.path("copilotCli")) {
+            out.add(v.asText());
+        }
+        return out;
+    }
+
+    /** {@code info}: the port and process when {@code instance.json} names a live process. */
+    private DoctorCheck uiRunningCheck() {
+        String title = "The UI is running";
+        UiInstance i = UiInstance.running(env);
+        if (i != null) {
+            return DoctorCheck.info("ui-running", title, "yes: process " + i.pid() + ", port " + i.port()
+                    + (i.version().isBlank() ? "" : ", version " + i.version()));
+        }
+        return DoctorCheck.info("ui-running", title, UiInstance.read(env.userHome().uiInstanceFile()) == null ? "no"
+                : "no (instance.json names a process that is gone; the UI removes it at its next start)");
     }
 
     // ---- Java ---------------------------------------------------------------------------------------------------
@@ -171,6 +295,7 @@ public final class Doctor {
     private DoctorCheck protocolCheck(CopilotCli cli) {
         String title = "Copilot CLI protocol (raw ping, no model call)";
         ProtocolPing.Result p = env.ping().ping(cli.launchCommand());
+        this.ping = p;
         if (!p.ok() || p.protocolVersion() == null) {
             return DoctorCheck.warn("copilot-protocol", title, p.message());
         }

@@ -6,6 +6,8 @@ import aisdlc.core.Git;
 import aisdlc.core.InstallInfo;
 import aisdlc.core.Locations;
 import aisdlc.core.UserHome;
+import aisdlc.ui.probe.LoaderPathCheck;
+import aisdlc.ui.probe.UiProbe;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -41,12 +43,23 @@ import org.springframework.context.ConfigurableApplicationContext;
 public final class UiLauncher {
 
     public static final String USAGE = "usage: aisdlc-ui [--repo <dir>] [--port <n>] [--no-browser]\n"
-            + "       aisdlc-ui --version";
+            + "       aisdlc-ui --version\n"
+            + "       aisdlc-ui --probe [--allow-model-calls]   (doctor --probe check 9: no server; prints one JSON object)\n"
+            + "       aisdlc-ui --check-loader-path             (laptop check L14: is -Dloader.path honoured?)";
     /** The profile that sends the log to {@code <user home>/ui/ui.log} ({@code logback-spring.xml}). */
     public static final String LOG_PROFILE = "aisdlc-ui-file";
 
-    /** The parsed arguments. */
-    public record Options(Path repo, Integer port, boolean noBrowser, boolean version, boolean help) {
+    /**
+     * The parsed arguments. {@code probe}, {@code allowModelCalls} and {@code checkLoaderPath} are the two headless modes
+     * of slice 1c section 14.5 and laptop check L14 (WP37, B-7); they start no server.
+     */
+    public record Options(Path repo, Integer port, boolean noBrowser, boolean version, boolean help, boolean probe,
+                          boolean allowModelCalls, boolean checkLoaderPath) {
+
+        /** The arguments of the web UI: none of the headless modes. */
+        public Options(Path repo, Integer port, boolean noBrowser, boolean version, boolean help) {
+            this(repo, port, noBrowser, version, help, false, false, false);
+        }
 
         /** Parses the arguments; a usage error (exit 2) for anything else. */
         public static Options parse(String[] args) {
@@ -55,6 +68,9 @@ public final class UiLauncher {
             boolean noBrowser = false;
             boolean version = false;
             boolean help = false;
+            boolean probe = false;
+            boolean allowModelCalls = false;
+            boolean checkLoaderPath = false;
             for (int i = 0; i < args.length; i++) {
                 String a = args[i];
                 String value = null;
@@ -81,11 +97,24 @@ public final class UiLauncher {
                     }
                     case "--no-browser" -> noBrowser = flag(a, value);
                     case "--version" -> version = flag(a, value);
+                    case "--probe" -> probe = flag(a, value);
+                    case "--allow-model-calls" -> allowModelCalls = flag(a, value);
+                    case "--check-loader-path" -> checkLoaderPath = flag(a, value);
                     case "--help", "-h" -> help = flag(a, value);
                     default -> throw AisdlcException.usage("unknown argument: " + args[i] + "\n" + USAGE);
                 }
             }
-            return new Options(repo, port, noBrowser, version, help);
+            if (allowModelCalls && !probe) {
+                throw AisdlcException.usage("--allow-model-calls goes with --probe\n" + USAGE);
+            }
+            if (probe && checkLoaderPath) {
+                throw AisdlcException.usage("--probe and --check-loader-path are separate modes\n" + USAGE);
+            }
+            if ((probe || checkLoaderPath) && (repo != null || port != null || noBrowser)) {
+                throw AisdlcException.usage("--repo, --port and --no-browser are for the web UI, not for "
+                        + (probe ? "--probe" : "--check-loader-path") + "\n" + USAGE);
+            }
+            return new Options(repo, port, noBrowser, version, help, probe, allowModelCalls, checkLoaderPath);
         }
 
         private static String next(String[] args, int i, String name) {
@@ -134,6 +163,7 @@ public final class UiLauncher {
     private final InstanceFile.Liveness liveness;
     private final UiContext.UiExit exit;
     private final List<ApplicationContextInitializer<ConfigurableApplicationContext>> initializers = new ArrayList<>();
+    private UiProbe.EngineSource probeEngines = UiProbe.system();
 
     /**
      * @param env      the environment lookup ({@code AISDLC_USER_HOME}, {@code AISDLC_HOME}, {@code AISDLC_TEAM_DIR})
@@ -184,8 +214,18 @@ public final class UiLauncher {
                 out.flush();
                 return new Exited(0);
             }
+            if (o.checkLoaderPath()) {
+                // L14 (WP37): no settings, no home, no server
+                LoaderPathCheck.Result r = LoaderPathCheck.run();
+                out.println(r.text());
+                out.flush();
+                return new Exited(r.ok() ? 0 : 1);
+            }
             UserHome home = userHome();
             Locations locations = locations(home, InstallInfo.read(home));
+            if (o.probe()) {
+                return probe(home, locations, o.allowModelCalls());
+            }
             UiSettings settings = UiSettings.load(locations).requireValid();
             Path repo = launchRepo(o.repo());
             boolean printUrl = o.noBrowser() || !settings.openBrowser();
@@ -213,6 +253,28 @@ public final class UiLauncher {
             err.flush();
             return new Exited(AisdlcException.INTERNAL);
         }
+    }
+
+    /**
+     * {@code --probe} (14.5, WP37): one JSON line on the console, exit 0 when every step passed and 1 when not. No server
+     * starts. The session's folder is the current folder, which {@code doctor --probe} makes an empty scratch folder.
+     */
+    private Outcome probe(UserHome home, Locations locations, boolean allowModelCalls) {
+        UiProbe.Result r;
+        try {
+            r = new UiProbe(probeEngines).run(UiProbe.load(locations, InstallInfo.read(home), cwd, allowModelCalls));
+        } catch (RuntimeException e) {
+            r = UiProbe.settingsFailure("the settings could not be read: " + firstLine(e));
+        }
+        out.println(r.text());
+        out.flush();
+        return new Exited(r.ok() ? 0 : 1);
+    }
+
+    /** Where {@code --probe} gets its engine; for tests, which pass the fake engine. The default locates the real CLI. */
+    public UiLauncher withProbeEngines(UiProbe.EngineSource engines) {
+        this.probeEngines = engines;
+        return this;
     }
 
     /** Second launch (8.5): a launch file for the running UI, the browser at its address, exit 0. */

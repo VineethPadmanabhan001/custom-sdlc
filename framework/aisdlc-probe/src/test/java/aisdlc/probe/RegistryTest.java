@@ -78,11 +78,11 @@ class RegistryTest {
     }
 
     @Test
-    void onlyTheModelCallProbesCostPremiumRequests(@TempDir java.nio.file.Path tmp) {
+    void onlyTheModelCallProbesAndCheck9CostPremiumRequests(@TempDir java.nio.file.Path tmp) {
         ProbeContext ctx = new Fx(tmp).ctx();
 
         for (Probe p : Checks.all()) {
-            if (p.mode() == Mode.MODEL_CALLS) {
+            if (p.mode() == Mode.MODEL_CALLS || p.id().equals("9")) { // check 9: one request, only with --allow-model-calls
                 assertThat(p.modelRuns(ctx)).as("check " + p.id()).isPositive();
             } else {
                 assertThat(p.modelRuns(ctx)).as("check " + p.id()).isZero();

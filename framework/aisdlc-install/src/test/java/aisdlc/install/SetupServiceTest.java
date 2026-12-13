@@ -38,8 +38,16 @@ class SetupServiceTest {
         String cmd = new String(raw, java.nio.charset.StandardCharsets.UTF_8);
         assertThat(cmd).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir
                 + "\"\r\njava -jar \"%~dp0aisdlc.jar\" %*\r\n");
+        // aisdlc-ui.cmd (14.3): the two variables, the two the UI's CLI child needs, and loader.path always the runtime folder
         assertThat(Files.readString(bin.resolve("aisdlc-ui.cmd"))).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home
-                + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir + "\"\r\njava -jar \"%~dp0aisdlc-ui.jar\" %*\r\n");
+                + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir + "\"\r\nset \"COPILOT_TELEMETRY_DISABLED=true\"\r\n"
+                + "set \"COPILOT_AUTO_UPDATE=false\"\r\n"
+                + "java -Dloader.path=\"%~dp0..\\runtime\" -jar \"%~dp0aisdlc-ui.jar\" %*\r\n");
+        // the runtime and ui folders exist; nothing is fetched with ui.runtime.source cli (the default)
+        assertThat(sb.userHomeDir.resolve("runtime")).isDirectory();
+        assertThat(sb.userHomeDir.resolve("ui")).isDirectory();
+        assertThat(sb.userHomeDir.resolve("runtime")).isEmptyDirectory();
+        assertThat(sb.runner.mvnCalls).isEmpty();
         // the stable jars
         assertThat(Files.readString(bin.resolve("aisdlc.jar"))).isEqualTo("tool-jar-9.9.9");
         assertThat(Files.readString(bin.resolve("aisdlc-ui.jar"))).isEqualTo("ui-jar-9.9.9");
@@ -274,6 +282,7 @@ class SetupServiceTest {
         Path image = tmp.resolve("ProgramData").resolve("aisdlc").resolve("7.7.7");
         VersionSource.unzip(sb.dist("7.7.7").resolve("aisdlc-platform-7.7.7.zip"), image);
         FakeRunner.touch(image.resolve("bin").resolve("aisdlc.jar"), "image-jar");
+        FakeRunner.touch(image.resolve("bin").resolve("aisdlc-ui.jar"), "image-ui-jar");
         sb.envMap.put("AISDLC_HOME", image.toString());
 
         int exit = new SetupService(sb.env()).run(options(null, kit.url()));

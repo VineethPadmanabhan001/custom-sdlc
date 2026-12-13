@@ -40,7 +40,7 @@ final class FakeRunner implements ProcessRunner {
     public Result run(Request r) {
         List<String> c = r.command();
         String first = c.get(0);
-        if (first.equals("copilot")) {
+        if (first.equals("copilot") || java.nio.file.Path.of(first).getFileName().toString().matches("copilot(\\.exe|\\.cmd)?")) {
             synchronized (copilotCalls) {
                 copilotCalls.add(c);
             }

@@ -51,6 +51,10 @@ class FullRunTest {
         String leak = "user " + Fx.USER + " on " + Fx.HOST + " at https://" + Fx.MIRROR_HOST + "/x of " + Fx.COMPANY + " in "
                 + fx.profile.resolve(".copilot");
         fx.ping = l -> ProtocolPing.Result.failed("cannot talk to " + leak);
+        // check 9 (WP37): the UI jar is installed, and its --probe says things that name the machine
+        TextFiles.write(fx.userHome().uiJar(), "ui jar\n");
+        fx.runner.on(c -> c.contains("--probe"), ProcessRunner.Result.of(1, Json.compact(java.util.Map.of("schema", 1, "ok", false,
+                "failure", java.util.Map.of("step", "start", "kind", "START_FAILED", "message", leak), "problems", List.of()))));
         fx.runner.onArgs(ProcessRunner.Result.of(1, "boom: " + leak), "plugin", "list");
         fx.runner.onArgs(ProcessRunner.Result.of(0, "GitHub Copilot CLI 1.0.96.\n"), "--version");
         fx.runner.onArgs(ProcessRunner.Result.of(1, "Disabled tools: web_fetch, " + leak), "--available-tools");
@@ -123,7 +127,8 @@ class FullRunTest {
                     .doesNotContain("the probe stopped with").doesNotContain("IllegalArgumentException");
         }
         assertThat(checks.get(5).get("status").asText()).isEqualTo("manual");
-        assertThat(checks.get(8).get("status").asText()).isEqualTo("info");
+        assertThat(checks.get(8).get("mode").asText()).isEqualTo("ui");
+        assertThat(checks.get(8).get("status").asText()).isEqualTo("fail"); // the fake UI jar said START_FAILED, with names
         assertThat(checks.get(9).get("status").asText()).isEqualTo("skipped");
         assertThat(checks.get(10).get("status").asText()).isEqualTo("info");
         assertThat(checks.get(11).get("status").asText()).isEqualTo("manual");

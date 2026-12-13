@@ -13,6 +13,14 @@ public interface ProcessLister {
     /** The running processes whose program is {@code copilot} (any extension). */
     List<Proc> copilotProcesses();
 
+    /**
+     * Whether the process with this ID is running ({@code update} and {@code doctor} ask it of the UI's process named in
+     * {@code instance.json}). A test overrides it.
+     */
+    default boolean isAlive(long pid) {
+        return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+    }
+
     static ProcessLister system() {
         return () -> {
             long self = ProcessHandle.current().pid();

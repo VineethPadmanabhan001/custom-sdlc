@@ -192,8 +192,9 @@ public final class ProbeRunner {
         List<String> parts = new ArrayList<>();
         int total = 0;
         for (Probe p : probes) {
-            if (p.mode() == Mode.MODEL_CALLS) {
-                int n = p.modelRuns(ctx);
+            int n = p.modelRuns(ctx);
+            // check 9 (mode ui) costs one request, but only with --allow-model-calls: it then counts here too
+            if (p.mode() == Mode.MODEL_CALLS || (p.mode() == Mode.UI && n > 0)) {
                 total += n;
                 parts.add("check " + p.id() + ": " + n);
             }

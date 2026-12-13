@@ -58,6 +58,20 @@ public final class MavenFeed {
         copy(String.format(UI, version), target);
     }
 
+    /**
+     * Copies the Copilot engine JAR ({@code com.microsoft:copilot-sdk-runtime:<v>:jar:win32-x64}, 1c spec 14.2) unchanged
+     * from the mirror into {@code runtimeDir}, which {@code aisdlc-ui.cmd} passes as {@code loader.path}. Only for
+     * {@code ui.runtime.source: mirror}. It is never repackaged (R-16).
+     */
+    public void fetchRuntime(String sdkVersion, Path runtimeDir) {
+        try {
+            Files.createDirectories(runtimeDir);
+        } catch (IOException e) {
+            throw AisdlcException.internal("cannot create " + runtimeDir + ": " + e.getMessage(), e);
+        }
+        copy(UiRuntime.artifact(sdkVersion), runtimeDir);
+    }
+
     private void copy(String artifact, Path target) {
         List<String> cmd = new ArrayList<>(mvn);
         cmd.addAll(List.of("-B", "-q", "dependency:copy", "-Dartifact=" + artifact,

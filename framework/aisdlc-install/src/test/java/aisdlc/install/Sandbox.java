@@ -40,6 +40,8 @@ final class Sandbox {
     final StringWriter output = new StringWriter();
     ProtocolPing ping = launch -> ProtocolPing.Result.ok(3);
     ProcessLister processes = List::of;
+    /** The process IDs that are alive, as the UI's {@code instance.json} sees them. */
+    final java.util.Set<Long> alive = new java.util.HashSet<>();
     int javaFeature = 21;
     Clock clock = Clock.fixed(NOW);
 
@@ -57,6 +59,8 @@ final class Sandbox {
         }
         FakeRunner.touch(binDirOnPath.resolve("java.exe"), "");
         FakeRunner.touch(binDirOnPath.resolve("java"), "");
+        // the UI's locator (14.4, 5.2) finds the CLI on the PATH: a file of the right name; the fake runner answers for it
+        FakeRunner.touch(binDirOnPath.resolve("copilot.exe"), "");
         envMap.put("PATH", binDirOnPath.toString());
         envMap.put("COPILOT_HOME", profile.resolve(".copilot").toString());
         envMap.put("USERPROFILE", profile.toString());
@@ -68,7 +72,44 @@ final class Sandbox {
 
     InstallEnvironment env() {
         return new InstallEnvironment(userHome(), profile, runner, userEnv, clock, envMap::get, List.of("copilot"),
-                launch -> ping.ping(launch), () -> processes.copilotProcesses(), javaFeature, work, new PrintWriter(output, true));
+                launch -> ping.ping(launch), lister(), javaFeature, work, new PrintWriter(output, true));
+    }
+
+    private ProcessLister lister() {
+        return new ProcessLister() {
+            @Override
+            public List<Proc> copilotProcesses() {
+                return processes.copilotProcesses();
+            }
+
+            @Override
+            public boolean isAlive(long pid) {
+                return alive.contains(pid);
+            }
+        };
+    }
+
+    /** A UI that is running: {@code ui/instance.json} names this process, and the fake process list says it is alive. */
+    void runningUi(long pid, int port) {
+        FakeRunner.touch(userHome().uiInstanceFile(), "{ \"pid\": " + pid + ", \"port\": " + port
+                + ", \"version\": \"0.1.0\", \"startedAt\": \"2026-12-13T09:00:00Z\" }\n");
+        alive.add(pid);
+    }
+
+    /** A jar of aisdlc-ui whose manifest names this version, as the Spring Boot repackage writes it. */
+    static void uiJar(Path file, String version) {
+        try {
+            Files.createDirectories(file.getParent());
+            java.util.jar.Manifest mf = new java.util.jar.Manifest();
+            mf.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+            mf.getMainAttributes().putValue("Implementation-Title", "aisdlc-ui");
+            mf.getMainAttributes().putValue("Implementation-Version", version);
+            try (java.util.jar.JarOutputStream out = new java.util.jar.JarOutputStream(Files.newOutputStream(file), mf)) {
+                out.flush();
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     String said() {
@@ -83,6 +124,7 @@ final class Sandbox {
         FakeRunner.touch(teamDir.resolve("team.yaml"), "branches:\n  prefix: team\n");
         FakeRunner.touch(userHomeDir.resolve("bin").resolve("aisdlc.jar"), "jar");
         FakeRunner.touch(userHomeDir.resolve("bin").resolve("aisdlc.cmd"), "cmd");
+        uiJar(userHomeDir.resolve("bin").resolve("aisdlc-ui.jar"), "0.1.0");
         userEnv.set("Path", "C:\\Windows;" + userHomeDir.resolve("bin"));
         userEnv.set("COPILOT_AUTO_UPDATE", "false");
         runner.installed.add("aisdlc");

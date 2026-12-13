@@ -6,8 +6,8 @@ import aisdlc.probe.ProbeContext;
 import java.util.List;
 
 /**
- * A probe that does nothing but say what a person has to do (checks 6, 12 and 15 are {@code manual}; check 9 is
- * {@code ui}; check 11 is {@code info}). The runner prints the steps and writes {@code notes.md} for the answers.
+ * A probe that does nothing but say what a person has to do (checks 6, 12 and 15 are {@code manual}; check 11 is
+ * {@code info}; check 9, the {@code ui} one, runs the UI jar and is {@link UiJarProbe}). The runner prints the steps and writes {@code notes.md} for the answers.
  */
 final class ManualProbe extends BaseProbe {
 
@@ -65,17 +65,6 @@ final class ManualProbe extends BaseProbe {
                         "Merge a PR with the default merge message. Does the message begin \"Merged PR <id>:\"?",
                         "Stack a second PR on the first, merge the first and delete its source branch. What happens to the PR above it?",
                         "Squash-merge a PR whose description holds the AI marker. Does the squash commit keep the description and the marker?"));
-    }
-
-    static ManualProbe uiLater() {
-        return new ManualProbe("9", "The SDK loads the same folders as the CLI (slice 1c)", Mode.UI,
-                "the UI is slice 1c; its probes will check these, nothing runs now",
-                List.of(
-                        "Does the SDK load the same plugin, skill, agent and instruction folders as the CLI, and behave the same on a test skill?",
-                        "Do its events carry the model and the tokens per session?",
-                        "Does a cold resume need the options supplied again?",
-                        "Check 1 on the SDK side: does it reuse the CLI's sign-in and work through the proxy and the custom CA?"
-                                + " (Check 1 here shows only the protocol.)"));
     }
 
     static ManualProbe evalOnly() {

@@ -42,6 +42,13 @@ public final class UpdateService {
             throw AisdlcException.refused("Copilot is running (process " + running.stream().map(p -> String.valueOf(p.pid())).toList()
                     + "). The installed plugin folder cannot be replaced while it runs: close every Copilot session and run update again.");
         }
+        // 1b. no UI (1c 14.3, O-94): its jar is in use, and a run of its own may be open
+        UiInstance ui = UiInstance.running(env);
+        if (ui != null) {
+            throw AisdlcException.refused("the aisdlc UI is running (process " + ui.pid() + ", port " + ui.port()
+                    + "). Its jar cannot be replaced while it runs: close the console window it runs in (or press Stop the UI)"
+                    + " and run update again. If no UI is running, delete " + env.userHome().uiInstanceFile() + ".");
+        }
         // 2. no open run
         List<String> notes = new ArrayList<>();
         RepoRegistry registry = new RepoRegistry(env.userHome(), env.clock());
@@ -74,6 +81,9 @@ public final class UpdateService {
         env.say("OK    version " + src.version() + " (" + src.source() + ") unpacked to " + src.platformHome()
                 + (old.version == null ? "" : "; was " + old.version));
         Config config = Config.load(env.userHome().root(), new Locations(src.platformHome(), null, env.userHome().root()));
+
+        // 3b. the engine JAR, with ui.runtime.source: mirror (14.2); nothing with cli
+        UiRuntime.fetchIfMirror(env, config, src.platformHome());
 
         // 4. state files
         RepoRegistry.Migration m = registry.migrate();
