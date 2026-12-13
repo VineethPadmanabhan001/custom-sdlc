@@ -289,7 +289,7 @@ public final class LegacySdkEngine implements CopilotEngine {
         } catch (RuntimeException e) {
             throw sessionFailure(e, spec.agent(), null, goneReason(r.generation));
         }
-        return register(s, sdk, r.generation, spec.agent());
+        return register(s, sdk, r.generation, spec.agent(), selectsAfterOpen(spec));
     }
 
     @Override
@@ -308,7 +308,7 @@ public final class LegacySdkEngine implements CopilotEngine {
         } catch (RuntimeException e) {
             throw sessionFailure(e, spec.agent(), sessionId, goneReason(r.generation));
         }
-        return register(s, sdk, r.generation, spec.agent());
+        return register(s, sdk, r.generation, spec.agent(), selectsAfterOpen(spec));
     }
 
     @Override
@@ -381,13 +381,28 @@ public final class LegacySdkEngine implements CopilotEngine {
      * Makes the opened or resumed SDK session the caller's, once the engine has selected the agent asked for (as WP39's
      * adapter does, B-6): an engine that does not know the agent must not fall back to its default.
      */
-    private AgentSession register(LegacySession s, CopilotSession sdk, int gen, String agent) {
+    private AgentSession register(LegacySession s, CopilotSession sdk, int gen, String agent, boolean select) {
         s.attach(remote(sdk), sdk.getSessionId());
         EngineException wrongAgent;
-        try {
-            wrongAgent = agentCheck(agent, await(sdk.getCurrentAgent(), CALL_TIMEOUT));
-        } catch (RuntimeException e) {
-            wrongAgent = null; // a safety net: an engine that cannot say is not a reason to fail
+        if (select) {
+            // B-18: the CLI resolves a session's agent before it loads the session's plugin folders, so an agent from
+            // those folders is selected now, once the session has loaded them (laptop probe, CLI 1.0.96)
+            AgentInfo chosen;
+            try {
+                chosen = await(sdk.selectAgent(agent), CALL_TIMEOUT);
+            } catch (RuntimeException e) {
+                s.close();
+                throw new EngineException(EngineException.Kind.AGENT_NOT_FOUND, "the agent `" + agent + "` could not be "
+                        + "selected (" + firstLine(e) + "); run `aisdlc setup` or check `agents.<stage>` and the plugin "
+                        + "folders in install.json.", e);
+            }
+            wrongAgent = agentCheck(agent, chosen);
+        } else {
+            try {
+                wrongAgent = agentCheck(agent, await(sdk.getCurrentAgent(), CALL_TIMEOUT));
+            } catch (RuntimeException e) {
+                wrongAgent = null; // a safety net: an engine that cannot say is not a reason to fail
+            }
         }
         if (wrongAgent != null) {
             s.close();
@@ -505,12 +520,23 @@ public final class LegacySdkEngine implements CopilotEngine {
     // Session options (sections 5.4, 5.6)
     // =================================================================================================================
 
+    /**
+     * True when the session's agent is selected after the session opens, not in its options: when the spec names
+     * plugin folders (B-18). The CLI looks up an agent named in the options before it loads those folders, so
+     * {@code aisdlc:griller} from a plugin folder is "not found" at creation; {@code selectAgent} after it works.
+     */
+    static boolean selectsAfterOpen(SessionSpec spec) {
+        return !spec.pluginDirs().isEmpty();
+    }
+
     /** The options of a new session: every field of the spec, and what is the same for every session (5.4). */
     static SessionConfig toSessionConfig(SessionSpec spec, Consumer<SessionEvent> onEvent) {
         Objects.requireNonNull(spec, "spec");
         SessionConfig c = new SessionConfig();
         c.setWorkingDirectory(spec.workingDirectory().toString());
-        c.setAgent(spec.agent());
+        if (!selectsAfterOpen(spec)) {
+            c.setAgent(spec.agent());
+        }
         if (spec.model() != null && !spec.model().isBlank()) {
             c.setModel(spec.model());
         }
@@ -561,7 +587,9 @@ public final class LegacySdkEngine implements CopilotEngine {
         Objects.requireNonNull(spec, "spec");
         ResumeSessionConfig c = new ResumeSessionConfig();
         c.setWorkingDirectory(spec.workingDirectory().toString());
-        c.setAgent(spec.agent());
+        if (!selectsAfterOpen(spec)) {
+            c.setAgent(spec.agent());
+        }
         if (spec.model() != null && !spec.model().isBlank()) {
             c.setModel(spec.model());
         }

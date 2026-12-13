@@ -98,7 +98,7 @@ class LegacySdkEngineContractTest extends CopilotEngineContract {
         SessionConfig c = LegacySdkEngine.toSessionConfig(spec, listener);
         SessionOptions o = new SessionOptions();
         o.workingDirectory = c.getWorkingDirectory();
-        o.agent = c.getAgent();
+        o.agent = c.getAgent() != null ? c.getAgent() : LegacySdkEngine.selectsAfterOpen(spec) ? spec.agent() : null;
         o.model = c.getModel();
         o.pluginDirs = c.getPluginDirectories();
         o.skillDirs = c.getSkillDirectories();
@@ -130,7 +130,7 @@ class LegacySdkEngineContractTest extends CopilotEngineContract {
         ResumeSessionConfig c = LegacySdkEngine.toResumeConfig(spec, listener, continuePendingWork);
         SessionOptions o = new SessionOptions();
         o.workingDirectory = c.getWorkingDirectory();
-        o.agent = c.getAgent();
+        o.agent = c.getAgent() != null ? c.getAgent() : LegacySdkEngine.selectsAfterOpen(spec) ? spec.agent() : null;
         o.model = c.getModel();
         o.pluginDirs = c.getPluginDirectories();
         o.skillDirs = c.getSkillDirectories();

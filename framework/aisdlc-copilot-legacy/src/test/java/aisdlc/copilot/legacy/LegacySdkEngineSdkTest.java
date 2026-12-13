@@ -87,6 +87,49 @@ class LegacySdkEngineSdkTest {
         }
     }
 
+    /**
+     * B-18, on the real CLI with no prompt: a session whose agent comes from a plugin folder opens with that agent, and an
+     * agent the folder does not have is {@code AGENT_NOT_FOUND}, with no fallback to the default agent. Before the fix,
+     * the CLI refused the first session ("Custom agent ... not found"), because it looks up an agent named in the
+     * options before it loads the session's plugin folders.
+     */
+    @Test
+    @Timeout(240)
+    void aSessionSelectsAnAgentFromItsPluginFolderWithoutAPrompt() throws IOException {
+        Path project = projectRoot();
+        Path work = Files.createTempDirectory("aisdlc-legacy-sdk-agent-").toRealPath();
+        try {
+            assertThat(work.startsWith(project)).as("the CLI's folder must be outside the project").isFalse();
+            Path plugin = work.resolve("plugin");
+            Files.createDirectories(plugin.resolve("agents"));
+            Files.writeString(plugin.resolve("plugin.json"), "{ \"name\": \"aisdlcprobe\", \"version\": \"0.0.1\" }\n");
+            Files.writeString(plugin.resolve("agents/probe.agent.md"), "---\nname: probe\ndescription: Live test agent of the"
+                    + " aisdlc SDK test. Never pick it.\ntools: [\"view\"]\n---\nYou are a test agent. Do nothing.\n");
+            Path repo = Files.createDirectories(work.resolve("repo"));
+            LegacySdkEngine engine = new LegacySdkEngine(EngineConnection.cli(cliPath(), ChildEnvironment.current()), work);
+            try {
+                engine.start();
+                aisdlc.copilot.AgentSession s = engine.open(spec(repo, "aisdlcprobe:probe", plugin), (id, event) -> { });
+                System.out.println("[sdk] a session with the plugin folder's agent aisdlcprobe:probe opened");
+                s.close();
+                assertThatThrownBy(() -> engine.open(spec(repo, "aisdlcprobe:missing", plugin), (id, event) -> { }))
+                        .isInstanceOfSatisfying(EngineException.class,
+                                e -> assertThat(e.kind()).isEqualTo(EngineException.Kind.AGENT_NOT_FOUND));
+            } finally {
+                engine.close();
+            }
+        } finally {
+            deleteQuietly(work);
+        }
+    }
+
+    private static aisdlc.copilot.SessionSpec spec(Path repo, String agent, Path plugin) {
+        return new aisdlc.copilot.SessionSpec(repo, agent, null, List.of(plugin), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), aisdlc.copilot.SessionSpec.CLIENT_NAME,
+                call -> aisdlc.copilot.ToolDecision.deny("live test: no tool"),
+                ask -> java.util.concurrent.CompletableFuture.completedFuture(aisdlc.copilot.PermissionReply.reject("live test")));
+    }
+
     /** The folder holding {@code .git} above the module, else the module's grandparent (the repository root). */
     private static Path projectRoot() throws IOException {
         Path module = LegacySdkEngineTest.moduleDir().toRealPath();

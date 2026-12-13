@@ -83,6 +83,24 @@ class LegacySdkEngineTest {
     // ---- the provider (section 5.1) ----
 
     @Test
+    void anAgentFromPluginFoldersIsSelectedAfterTheSessionOpensNotInItsOptions() {
+        // B-18: CLI 1.0.96 looks up an agent named in the options before it loads the session's plugin folders
+        SessionSpec withPlugins = new SessionSpec(REPO, "aisdlc:griller", "model-tier-1", List.of(REPO.resolve("plugin")),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), SessionSpec.CLIENT_NAME,
+                call -> ToolDecision.noDecision(), ask -> new CompletableFuture<>());
+        assertThat(LegacySdkEngine.selectsAfterOpen(withPlugins)).isTrue();
+        assertThat(LegacySdkEngine.toSessionConfig(withPlugins, (EngineListener) null).getAgent()).isNull();
+        assertThat(LegacySdkEngine.toResumeConfig(withPlugins, (EngineListener) null, false).getAgent()).isNull();
+        assertThat(LegacySdkEngine.toSessionConfig(withPlugins, (EngineListener) null).getPluginDirectories())
+                .containsExactly(REPO.resolve("plugin").toString());
+        // with no plugin folder the agent comes from an installed plugin and is named in the options
+        SessionSpec installed = spec(call -> ToolDecision.noDecision());
+        assertThat(LegacySdkEngine.selectsAfterOpen(installed)).isFalse();
+        assertThat(LegacySdkEngine.toSessionConfig(installed, (EngineListener) null).getAgent()).isEqualTo("aisdlc:griller");
+        assertThat(LegacySdkEngine.toResumeConfig(installed, (EngineListener) null, true).getAgent()).isEqualTo("aisdlc:griller");
+    }
+
+    @Test
     void theProviderAnswersToLegacyAndIsInTheServicesFile() throws IOException {
         LegacySdkEngineProvider p = new LegacySdkEngineProvider();
         assertThat(p.sdk()).isEqualTo(CopilotEngineProvider.LEGACY).isEqualTo(LegacySdkEngine.SDK);
