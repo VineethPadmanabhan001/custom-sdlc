@@ -106,7 +106,7 @@ class DistArtefactsTest {
     }
 
     @Test
-    void theUiJarPrintsItsMessageAndExitsZero() throws Exception {
+    void theUiJarPrintsItsVersionAndExitsZero() throws Exception {
         assumeTrue(VERSION != null, "run through Maven");
         Path jar = artefact("aisdlc-ui-" + VERSION + ".jar");
         try (JarFile jf = new JarFile(jar.toFile())) {
@@ -115,10 +115,11 @@ class DistArtefactsTest {
                     .isEqualTo("org.springframework.boot.loader.launch.PropertiesLauncher");
             assertThat(jf.getManifest().getMainAttributes().getValue("Start-Class")).isEqualTo("aisdlc.ui.UiApplication");
         }
+        // B-2 (WP33): --version prints the version and exits 0 without starting the server
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Path log = Files.createTempFile("aisdlc-ui-run", ".log");
         try {
-            Process p = new ProcessBuilder(java, "-jar", jar.toString()).redirectErrorStream(true)
+            Process p = new ProcessBuilder(java, "-jar", jar.toString(), "--version").redirectErrorStream(true)
                     .redirectOutput(log.toFile()).start();
             boolean ended = p.waitFor(60, TimeUnit.SECONDS);
             if (!ended) {
@@ -127,7 +128,7 @@ class DistArtefactsTest {
             String out = Files.readString(log, StandardCharsets.UTF_8).replace("\r\n", "\n");
             assertThat(ended).as("the UI jar ended within 60 s; output: %s", out).isTrue();
             assertThat(p.exitValue()).isZero();
-            assertThat(out).isEqualTo("The aisdlc UI comes in a later version.\n");
+            assertThat(out).isEqualTo("aisdlc-ui " + VERSION + "\n");
         } finally {
             Files.deleteIfExists(log);
         }
