@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import aisdlc.core.FeatureState;
 import aisdlc.core.Git;
 import aisdlc.core.Json;
-import aisdlc.core.ProcessRunner;
 import aisdlc.core.TextFiles;
 import aisdlc.core.Trailers;
 import aisdlc.plan.PlanDoc;
@@ -31,7 +30,8 @@ import picocli.CommandLine.Command;
  * The engine end to end for slice 1b (WP21's proof, spec section 18; A-24): the sample design and contract in a temp
  * repo with a bare {@code origin}, the real stage handlers, fake agents (griller, planner, builder, reviewer) that write
  * what the real ones write through the same commands, and a fake Maven behind the real precheck
- * ({@code StepRegistry.standard(engine).withCheckRunner(new PrecheckCheckRunner(engine, fakeMaven))}).
+ * ({@code StepRegistry.standard(engine).withCheckRunner(new PrecheckCheckRunner(engine, fakeMaven))}). The service, the
+ * agents' documents and the fake Maven are in {@link SampleStory} and {@link FakeMaven}, for other packages' tests.
  *
  * <ul>
  *   <li><b>Full mode, stages 0 to 11:</b> stacked branches {@code plan}, {@code p1}, {@code p2} pushed to {@code origin};
@@ -43,12 +43,12 @@ import picocli.CommandLine.Command;
  */
 class EndToEndSlice1bTest {
 
-    static final String PLAN_BRANCH = "aisdlc/order-status/plan";
-    static final String P1 = "aisdlc/order-status/p1";
-    static final String P2 = "aisdlc/order-status/p2";
-    static final String STATUS = "src/main/java/com/example/status/OrderStatusService.java";
-    static final String STATUS_TEST = "src/test/java/com/example/status/OrderStatusContractTest.java";
-    static final String SEARCH = "src/main/java/com/example/search/OrderSearch.java";
+    static final String PLAN_BRANCH = SampleStory.PLAN_BRANCH;
+    static final String P1 = SampleStory.P1;
+    static final String P2 = SampleStory.P2;
+    static final String STATUS = SampleStory.STATUS;
+    static final String STATUS_TEST = SampleStory.STATUS_TEST;
+    static final String SEARCH = SampleStory.SEARCH;
 
     /** The commands the developer and the fake agents run, as the jar runs them. */
     @Command(name = "aisdlc", subcommands = {aisdlc.questions.cli.QuestionsCommand.class, aisdlc.engine.cli.CheckCommand.class,
@@ -67,34 +67,16 @@ class EndToEndSlice1bTest {
     final List<Answer> answers = new ArrayList<>();
     String out;
     String err;
-    int mavenRuns;
-    int redNext;
+    FakeMaven maven;
 
     @BeforeEach
     void setUp() throws IOException {
         env = new TestEnv(tmp, true); // real time: Surefire reports count only when newer than the run's start
         System.setProperty("AISDLC_HOME", env.platformHome.toString());
         // the service: a Spring Boot skeleton with its wrapper, and a bare origin (no network)
-        TextFiles.write(env.root.resolve(".gitignore"), "target/\n");
-        TextFiles.write(env.root.resolve("mvnw.cmd"), "@echo off\n");
-        TextFiles.write(env.root.resolve("mvnw"), "#!/bin/sh\n");
-        TextFiles.write(env.root.resolve("pom.xml"), """
-                <project xmlns="http://maven.apache.org/POM/4.0.0">
-                  <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId><artifactId>orders</artifactId><version>1</version>
-                  <dependencies>
-                  </dependencies>
-                </project>
-                """);
-        TextFiles.write(env.root.resolve("src/main/java/com/example/App.java"),
-                "package com.example;\n\n@SpringBootApplication\npublic class App { }\n");
-        env.git.run("add", "-A");
-        env.git.commit("service skeleton");
-        origin = tmp.resolve("origin.git");
-        new Git(tmp).run("init", "-q", "--bare", origin.toString());
-        env.git.run("remote", "add", "origin", origin.toString());
-        env.git.run("push", "-q", "origin", "main");
-        PrecheckCheckRunner precheck = new PrecheckCheckRunner(env.engine, this::maven);
+        origin = SampleStory.service(env, tmp);
+        maven = new FakeMaven(env.root);
+        PrecheckCheckRunner precheck = new PrecheckCheckRunner(env.engine, maven);
         ReviewStage review = new ReviewStage(env.engine, (feature, selector, work, step) -> {
             throw new AssertionError("no finding is proven by a test in this story");
         });
@@ -104,41 +86,6 @@ class EndToEndSlice1bTest {
     @AfterEach
     void tearDown() {
         System.clearProperty("AISDLC_HOME");
-    }
-
-    // ---- the fake Maven ----
-
-    static final String LOG_GREEN = "[INFO] --- compiler:3.14.0:compile (default-compile) @ orders ---\n"
-            + "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n";
-    static final String LOG_COMPILE = "[INFO] --- maven-compiler-plugin:3.14.0:compile (default-compile) @ orders ---\n"
-            + "[ERROR] COMPILATION ERROR :\n[ERROR] /x/src/main/java/com/example/search/OrderSearch.java:[3,9] cannot find symbol\n"
-            + "[INFO] BUILD FAILURE\n";
-
-    /** The fake Maven of the precheck: the log, the Surefire report of every test the plan names, and the contract calls. */
-    ProcessRunner.Result maven(ProcessRunner.Request req) {
-        mavenRuns++;
-        if (redNext > 0) {
-            redNext--;
-            TextFiles.write(req.logFile(), LOG_COMPILE);
-            return ProcessRunner.Result.of(1, LOG_COMPILE);
-        }
-        TextFiles.write(req.logFile(), LOG_GREEN);
-        StringBuilder x = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"all\" tests=\"4\">\n");
-        for (String[] c : new String[][] {{"com.example.status.OrderStatusContractTest", "knownOrder"},
-            {"com.example.status.OrderStatusContractTest", "unknownOrder"}, {"com.example.status.StatusDerivationTest",
-                "shippedAndDelivered"}, {"com.example.search.SearchTest", "byCustomer"}}) {
-            x.append("  <testcase name=\"").append(c[1]).append("\" classname=\"").append(c[0]).append("\" time=\"0.01\"/>\n");
-        }
-        x.append("</testsuite>\n");
-        TextFiles.write(env.root.resolve("target/surefire-reports/TEST-com.example.AllTests.xml"), x.toString());
-        if (Files.exists(env.root.resolve("src/test/resources/aisdlc-contract.properties"))) {
-            TextFiles.write(env.root.resolve("target/aisdlc/contract-calls.jsonl"),
-                    "{\"method\":\"GET\",\"path\":\"/v1/orders/A-1001/status\",\"status\":200,\"valid\":true,\"violations\":[],"
-                    + "\"test\":\"com.example.status.OrderStatusContractTest#knownOrder\"}\n"
-                    + "{\"method\":\"GET\",\"path\":\"/v1/orders/Z-9/status\",\"status\":404,\"valid\":true,\"violations\":[],"
-                    + "\"test\":\"com.example.status.OrderStatusContractTest#unknownOrder\"}\n");
-        }
-        return ProcessRunner.Result.of(0, LOG_GREEN);
     }
 
     // ---- driving ----
@@ -234,112 +181,6 @@ class EndToEndSlice1bTest {
 
     // ---- the documents the fake agents write ----
 
-    static final String PATCH_C5 = """
-              - deviation: D-005
-                locations:
-                  - /components/schemas/OrderStatus/required
-                ops:
-                  - { op: add, path: /components/schemas/OrderStatus/required/-, value: customerReference }
-            """;
-
-    /** C1 to C5 of the sample (spec section 19): D-001 and D-005 are design side and patched, D-002 to D-004 contract side. */
-    String clarifications() throws IOException {
-        String base = Support.validClarifications(env);
-        String devs = """
-                ## Deviations from the contract
-
-                ### D-001: Field orderId; the contract has orderNumber
-                - Findings: F-001
-                - Questions: GQ-001
-                - Owner: API designers
-                - Side: design
-                - Build: orderId
-                - Contract says: orderNumber
-
-                ### D-002: Status NEW is in the contract, not in the design
-                - Owner: API designers
-                - Side: contract
-                - Build: keep NEW
-
-                ### D-003: carrierCode as the contract names it
-                - Owner: API designers
-                - Side: contract
-                - Build: carrierCode
-
-                ### D-004: The amount as the contract types it
-                - Owner: BA
-                - Side: contract
-                - Build: a decimal string
-
-                ### D-005: customerReference is mandatory
-                - Owner: API designers
-                - Side: design
-                - Build: required
-
-                """;
-        return base.replace("## Deviations from the contract\n\nNone.\n\n", devs);
-    }
-
-    String plan() throws IOException {
-        String reqs = String.join(", ", Support.requirementIds(env));
-        return """
-                # Plan: order-status
-
-                ## Approach
-
-                - Option A: one mapper class.
-                - Option B: a rules engine.
-                - Chosen: A, because it is the smallest thing that works.
-
-                ## Phases
-
-                ### P1: Contract tests and the order lookup
-
-                - [ ] P1-T1: Generate the contract-test setup
-                  - Kind: contract-setup
-                  - Files: pom.xml, src/test/**
-                  - Requirements: none
-                  - Relies on: none
-                  - Tests: none
-                - [ ] P1-T2: Status of a known order
-                  - Files: src/main/java/**/status/**, src/test/java/**/status/**
-                  - Requirements: %s
-                  - Relies on: C-001, D-001, D-002, D-005
-                  - Operations: getOrderStatus
-                  - Tests: OrderStatusContractTest, StatusDerivationTest#shippedAndDelivered
-
-                ### P2: Search and amounts
-
-                - [ ] P2-T1: Search orders by customer
-                  - Files: src/main/java/**/search/**, src/test/java/**/search/**
-                  - Requirements: none
-                  - Relies on: D-003, D-004
-                  - Tests: SearchTest#byCustomer
-
-                ## Deviations
-
-                | Deviation | Side | Handling | Tasks |
-                |---|---|---|---|
-                | D-001 | design | Build orderId; contract tests validate against the effective contract | P1-T2 |
-                | D-002 | contract | Keep NEW as the contract has it | P1-T2 |
-                | D-003 | contract | carrierCode as the contract names it | P2-T1 |
-                | D-004 | contract | The amount as a decimal string | P2-T1 |
-                | D-005 | design | customerReference is required | P1-T2 |
-
-                ## Risks
-
-                - The carrier event may arrive late.
-
-                ## Deferred and waived
-
-                None.
-
-                ## Revision log
-
-                None.
-                """.formatted(reqs);
-    }
-
     // ---- full mode ----
 
     @Test
@@ -382,8 +223,8 @@ class EndToEndSlice1bTest {
         // ---- stage 5: clarifications with C1 to C5, and the two design-side patches accepted ----
         Answer clarify = step();
         assertThat(clarify.kind).isEqualTo("agent");
-        TextFiles.write(env.featureDir().resolve("clarifications.md"), clarifications());
-        TextFiles.write(env.featureDir().resolve("deviation-patches.yaml"), DocsFixture.PATCH_C1 + PATCH_C5);
+        TextFiles.write(env.featureDir().resolve("clarifications.md"), SampleStory.clarifications(env));
+        TextFiles.write(env.featureDir().resolve("deviation-patches.yaml"), DocsFixture.PATCH_C1 + SampleStory.PATCH_C5);
         Answer patch1 = after(clarify);
         assertThat(patch1.ask.type).isEqualTo("patch");
         assertThat(patch1.ask.prompt).contains("D-001");
@@ -396,7 +237,7 @@ class EndToEndSlice1bTest {
         Answer planner = step();
         assertThat(planner.agent.name).isEqualTo("aisdlc:planner");
         assertThat(env.featureDir().resolve("plan.md")).exists();
-        TextFiles.write(env.featureDir().resolve("plan.md"), plan());
+        TextFiles.write(env.featureDir().resolve("plan.md"), SampleStory.plan(env));
         assertThat(after(planner).kind).isEqualTo("done");
         assertThat(aisdlc.plan.PlanCheck.check(env.root, TestEnv.FEATURE).messages()).isEmpty();
         advance();
@@ -445,7 +286,7 @@ class EndToEndSlice1bTest {
         assertThat(env.state().phase).isEqualTo(2);
 
         // ---- stage 8, P2: one red attempt (counted, restored), then green ----
-        redNext = 1;
+        maven.redNext(1);
         Answer build2 = step();
         assertThat(env.git.currentBranch()).isEqualTo(P2);
         assertThat(build2.agent.work).isEqualTo("P2-T1");

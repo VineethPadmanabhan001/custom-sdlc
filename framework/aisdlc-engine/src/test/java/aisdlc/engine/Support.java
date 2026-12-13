@@ -18,18 +18,18 @@ import java.util.stream.Stream;
 import org.assertj.core.api.AbstractThrowableAssert;
 
 /** Small helpers shared by the engine's tests. */
-final class Support {
+public final class Support {
 
     private Support() {
     }
 
     /** Asserts that the call fails with an {@link AisdlcException} of the given exit code, and returns the assertion. */
-    static AbstractThrowableAssert<?, ? extends Throwable> assertExit(int code, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+    public static AbstractThrowableAssert<?, ? extends Throwable> assertExit(int code, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         return assertThatThrownBy(call).isInstanceOfSatisfying(AisdlcException.class,
                 e -> org.assertj.core.api.Assertions.assertThat(e.exitCode()).as(e.getMessage()).isEqualTo(code));
     }
 
-    static List<String> openFindingIds(TestEnv env) {
+    public static List<String> openFindingIds(TestEnv env) {
         List<String> ids = new ArrayList<>();
         JsonNode root = Json.readTree(env.root.resolve("docs/aisdlc").resolve(TestEnv.FEATURE).resolve("findings.json"));
         for (JsonNode f : root.path("findings")) {
@@ -40,7 +40,7 @@ final class Support {
         return ids;
     }
 
-    static List<String> requirementIds(TestEnv env) throws IOException {
+    public static List<String> requirementIds(TestEnv env) throws IOException {
         TreeSet<String> ids = new TreeSet<>();
         Pattern fr = Pattern.compile("FR-\\d+");
         try (Stream<Path> s = Files.list(env.featureDir().resolve("design/chunks"))) {
@@ -55,7 +55,7 @@ final class Support {
     }
 
     /** The text of a clarifications.md that passes the check: every open finding named, every requirement listed. */
-    static String validClarifications(TestEnv env) throws IOException {
+    public static String validClarifications(TestEnv env) throws IOException {
         StringBuilder sb = new StringBuilder();
         sb.append("# Clarifications: ").append(TestEnv.FEATURE).append("\n\n## Clarifications\n\n");
         sb.append("### C-001: Findings recorded\n- Findings: ").append(String.join(", ", openFindingIds(env))).append("\n");

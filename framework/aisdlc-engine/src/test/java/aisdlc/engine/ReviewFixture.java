@@ -18,12 +18,12 @@ import java.util.List;
  * a clarifications file, a fake precheck, a fake {@code aisdlc test}, and an engine whose stage 9 is the real
  * {@link ReviewStage}.
  */
-final class ReviewFixture {
+public final class ReviewFixture {
 
-    static final String P1 = "aisdlc/order-status/p1";
-    static final String APP = "src/main/java/App.java";
+    public static final String P1 = "aisdlc/order-status/p1";
+    public static final String APP = "src/main/java/App.java";
 
-    static final String PLAN = """
+    public static final String PLAN = """
             # Plan: order-status
 
             ## Approach
@@ -66,7 +66,7 @@ final class ReviewFixture {
             None.
             """;
 
-    static final String CLARIFICATIONS = """
+    public static final String CLARIFICATIONS = """
             # Clarifications: order-status
 
             ## Clarifications
@@ -98,17 +98,17 @@ final class ReviewFixture {
             """;
 
     /** A fake {@code aisdlc test} for the jar's re-runs: answers from a queue and keeps the calls. */
-    static final class FakeTests implements ReviewStage.TestRunner {
-        final Deque<String> results = new ArrayDeque<>();
-        final List<String> calls = new ArrayList<>();
-        int next = 100;
+    public static final class FakeTests implements ReviewStage.TestRunner {
+        public final Deque<String> results = new ArrayDeque<>();
+        public final List<String> calls = new ArrayList<>();
+        public int next = 100;
 
-        FakeTests green() {
+        public FakeTests green() {
             results.add("green");
             return this;
         }
 
-        FakeTests red() {
+        public FakeTests red() {
             results.add("red");
             return this;
         }
@@ -126,18 +126,18 @@ final class ReviewFixture {
         }
     }
 
-    final TestEnv env;
-    final Fakes.Checks checks = new Fakes.Checks();
-    final FakeTests tests = new FakeTests();
-    final StepEngine steps;
-    final ReviewRecorder recorder;
-    final String baseCommit;
+    public final TestEnv env;
+    public final Fakes.Checks checks = new Fakes.Checks();
+    public final FakeTests tests = new FakeTests();
+    public final StepEngine steps;
+    public final ReviewRecorder recorder;
+    public final String baseCommit;
 
-    ReviewFixture(Path tmp) throws IOException {
+    public ReviewFixture(Path tmp) throws IOException {
         this(tmp, "");
     }
 
-    ReviewFixture(Path tmp, String configYaml) throws IOException {
+    public ReviewFixture(Path tmp, String configYaml) throws IOException {
         env = new TestEnv(tmp);
         env.start();
         if (!configYaml.isBlank()) {
@@ -167,45 +167,45 @@ final class ReviewFixture {
         recorder = new ReviewRecorder(env.engine);
     }
 
-    Answer step() {
+    public Answer step() {
         return steps.step(TestEnv.FEATURE, "cli", false);
     }
 
-    Answer after(Answer a) {
+    public Answer after(Answer a) {
         return steps.after(TestEnv.FEATURE, a.id, a.token, null, false);
     }
 
-    FeatureState state() {
+    public FeatureState state() {
         return env.state();
     }
 
-    ReviewFindings findings() {
+    public ReviewFindings findings() {
         return ReviewFindings.read(env.engine.paths(), TestEnv.FEATURE, "P1");
     }
 
-    String brief(Answer a) {
+    public String brief(Answer a) {
         return TextFiles.read(env.briefFile(a));
     }
 
     /** Records a finding the way the reviewer does, proven by a reference. */
-    ReviewRecorder.Recorded ref(String severity, String title, String task) {
+    public ReviewRecorder.Recorded ref(String severity, String title, String task) {
         return recorder.record(TestEnv.FEATURE, new ReviewRecorder.NewFinding(severity, title, "detail of " + title, task, null,
                 APP + ":1", "FR-01"));
     }
 
     /** Records a finding proven by a red test run on the current tree. */
-    ReviewRecorder.Recorded proven(String severity, String title, String selector) {
+    public ReviewRecorder.Recorded proven(String severity, String title, String selector) {
         String run = redRun(selector);
         return recorder.record(TestEnv.FEATURE, new ReviewRecorder.NewFinding(severity, title, "detail of " + title, "P1-T2", run,
                 null, null));
     }
 
     /** Writes the result file of a red {@code aisdlc test} run on the tree as it is now; returns its ID. */
-    String redRun(String selector) {
+    public String redRun(String selector) {
         return run(selector, "red");
     }
 
-    String run(String selector, String result) {
+    public String run(String selector, String result) {
         BuildStore store = new BuildStore(env.engine.paths());
         TestRunResult r = new TestRunResult();
         r.id = store.nextTestId(TestEnv.FEATURE);
@@ -219,7 +219,7 @@ final class ReviewFixture {
     }
 
     /** Writes the result file of a precheck on the tree as it is now. */
-    PrecheckResult precheck(String result) {
+    public PrecheckResult precheck(String result) {
         BuildStore store = new BuildStore(env.engine.paths());
         PrecheckResult r = new PrecheckResult();
         r.id = store.nextPrecheckId(TestEnv.FEATURE);
@@ -232,11 +232,11 @@ final class ReviewFixture {
     }
 
     /** The builder's change for a fix. */
-    void fixCode(String text) {
+    public void fixCode(String text) {
         TextFiles.write(env.root.resolve(APP), text);
     }
 
-    String lastCommitMessage() {
+    public String lastCommitMessage() {
         return env.git.run("log", "-1", "--format=%B").out().strip();
     }
 }

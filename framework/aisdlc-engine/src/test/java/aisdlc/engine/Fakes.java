@@ -12,44 +12,44 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /** Fake handlers, interceptors and check runners for the dispatcher and the attempt loop. */
-final class Fakes {
+public final class Fakes {
 
     private Fakes() {
     }
 
     /** A precheck that answers from a queue, records what it was asked, and sees the mechanical marker. */
-    static final class Checks implements CheckRunner {
-        final Deque<Function<CheckRequest, CheckResult>> queue = new ArrayDeque<>();
-        final List<CheckRequest> requests = new ArrayList<>();
-        final Map<String, CheckResult> results = new LinkedHashMap<>();
-        final List<Boolean> markerSeen = new ArrayList<>();
-        Engine engine;
-        String feature;
-        int next = 1;
+    public static final class Checks implements CheckRunner {
+        public final Deque<Function<CheckRequest, CheckResult>> queue = new ArrayDeque<>();
+        public final List<CheckRequest> requests = new ArrayList<>();
+        public final Map<String, CheckResult> results = new LinkedHashMap<>();
+        public final List<Boolean> markerSeen = new ArrayList<>();
+        public Engine engine;
+        public String feature;
+        public int next = 1;
 
-        Checks then(Function<CheckRequest, CheckResult> f) {
+        public Checks then(Function<CheckRequest, CheckResult> f) {
             queue.add(f);
             return this;
         }
 
-        Checks green() {
+        public Checks green() {
             return then(r -> CheckResult.green(id(), r.treeHash()));
         }
 
-        Checks red(String summary) {
+        public Checks red(String summary) {
             return then(r -> CheckResult.red(id(), r.treeHash(), "test", summary, "[ERROR] " + summary + "\nexpected 200"));
         }
 
-        Checks infrastructure() {
+        public Checks infrastructure() {
             return then(r -> CheckResult.infrastructure(id(), r.treeHash(), "dependency", "Could not resolve dependencies"));
         }
 
-        Checks unaccepted(String... tests) {
+        public Checks unaccepted(String... tests) {
             return then(r -> CheckResult.unaccepted(id(), r.treeHash(),
                     java.util.Arrays.stream(tests).map(t -> new Unaccepted("skipped", t)).toList()));
         }
 
-        Checks pending() {
+        public Checks pending() {
             return then(r -> CheckResult.pending());
         }
 
@@ -80,15 +80,15 @@ final class Fakes {
     }
 
     /** A stage handler that answers what the test says and records the calls it gets. */
-    static class Handler implements StageHandler {
-        final int stage;
-        Function<StepContext, Answer> decide;
-        final List<String> calls = new ArrayList<>();
-        final List<AfterReport> reports = new ArrayList<>();
-        String problem;
-        List<String> exitFailures = List.of();
+    public static class Handler implements StageHandler {
+        public final int stage;
+        public Function<StepContext, Answer> decide;
+        public final List<String> calls = new ArrayList<>();
+        public final List<AfterReport> reports = new ArrayList<>();
+        public String problem;
+        public List<String> exitFailures = List.of();
 
-        Handler(int stage) {
+        public Handler(int stage) {
             this.stage = stage;
             this.decide = ctx -> ctx.done("fake stage " + stage + " is done");
         }
@@ -134,12 +134,12 @@ final class Fakes {
     }
 
     /** An interceptor that answers when told to. */
-    static final class Interceptor implements StepInterceptor {
-        final String key;
-        Function<StepContext, Optional<Answer>> before = ctx -> Optional.empty();
-        int calls;
+    public static final class Interceptor implements StepInterceptor {
+        public final String key;
+        public Function<StepContext, Optional<Answer>> before = ctx -> Optional.empty();
+        public int calls;
 
-        Interceptor(String key) {
+        public Interceptor(String key) {
             this.key = key;
         }
 
@@ -159,17 +159,17 @@ final class Fakes {
      * Stage 8 with one task, {@code P1-T1}, built through the attempt loop. Its green commit does what {@code task done}
      * does in short: commit everything and mark the work done.
      */
-    static final class Build extends Handler implements AttemptOwner {
-        String workId = "P1-T1";
-        String kind = "task";
-        List<String> files = List.of("src/main/**");
-        boolean counted = true;
-        final List<AttemptLoop.Outcome> greens = new ArrayList<>();
-        final List<AttemptLoop.Outcome> reds = new ArrayList<>();
-        final List<AttemptLoop.AttemptInfo> infos = new ArrayList<>();
-        final Engine engine;
+    public static final class Build extends Handler implements AttemptOwner {
+        public String workId = "P1-T1";
+        public String kind = "task";
+        public List<String> files = List.of("src/main/**");
+        public boolean counted = true;
+        public final List<AttemptLoop.Outcome> greens = new ArrayList<>();
+        public final List<AttemptLoop.Outcome> reds = new ArrayList<>();
+        public final List<AttemptLoop.AttemptInfo> infos = new ArrayList<>();
+        public final Engine engine;
 
-        Build(Engine engine) {
+        public Build(Engine engine) {
             super(8);
             this.engine = engine;
             this.decide = ctx -> {
@@ -186,7 +186,7 @@ final class Fakes {
             return spec();
         }
 
-        AttemptLoop.WorkSpec spec() {
+        public AttemptLoop.WorkSpec spec() {
             Build self = this;
             return new AttemptLoop.WorkSpec() {
                 @Override
@@ -259,10 +259,10 @@ final class Fakes {
     }
 
     /** The brief template the fake build uses, at the repo level of the templates. */
-    static final String TASK_TEMPLATE = "{{instructions}}\n\n# Task {{task}} of {{feature}} in {{featureDir}}\n\n"
+    public static final String TASK_TEMPLATE = "{{instructions}}\n\n# Task {{task}} of {{feature}} in {{featureDir}}\n\n"
             + "Attempt {{attempt}} of {{maxAttempts}}.\n\n## Previous attempt\n\n{{previousAttempt}}\n";
 
-    static void writeTaskTemplate(TestEnv env) {
+    public static void writeTaskTemplate(TestEnv env) {
         TextFiles.write(env.root.resolve(".aisdlc/templates/briefs/fake-task.md"), TASK_TEMPLATE);
         env.git.add(".aisdlc/templates/briefs/fake-task.md");
         env.git.commit("fake task template");

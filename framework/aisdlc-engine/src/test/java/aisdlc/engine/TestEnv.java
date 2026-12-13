@@ -23,27 +23,27 @@ import java.time.Instant;
 import java.util.List;
 
 /** A temp git repo, the real platform home, a manual clock and the engine, for the engine's tests. */
-final class TestEnv {
+public final class TestEnv {
 
-    static final String FEATURE = "order-status";
+    public static final String FEATURE = "order-status";
 
-    final Path root;
-    final Path outside;
-    final Path platformHome;
-    final Path jar;
-    final Clock.Manual manual;
-    final Clock clock;
-    final Engine engine;
-    final StepEngine steps;
-    final Lifecycle lifecycle;
-    final Git git;
+    public final Path root;
+    public final Path outside;
+    public final Path platformHome;
+    public final Path jar;
+    public final Clock.Manual manual;
+    public final Clock clock;
+    public final Engine engine;
+    public final StepEngine steps;
+    public final Lifecycle lifecycle;
+    public final Git git;
 
-    TestEnv(Path tmp) throws IOException {
+    public TestEnv(Path tmp) throws IOException {
         this(tmp, false);
     }
 
     /** With {@code realClock} the engine uses the system clock (for tests that call commands which do). */
-    TestEnv(Path tmp, boolean realClock) throws IOException {
+    public TestEnv(Path tmp, boolean realClock) throws IOException {
         this.manual = realClock ? null : Clock.manual(Instant.parse("2026-12-13T10:00:00Z"));
         this.clock = realClock ? Clock.system() : manual;
         this.root = tmp.resolve("repo");
@@ -65,28 +65,28 @@ final class TestEnv {
         this.lifecycle = new Lifecycle(engine);
     }
 
-    Engine engineWithTeam(Path team) {
+    public Engine engineWithTeam(Path team) {
         return new Engine(root, Locations.of(platformHome, team), clock, jar);
     }
 
     // ---- setup helpers ----
 
-    void start(String mode) {
+    public void start(String mode) {
         new StartService(engine).start(FEATURE, mode);
     }
 
-    void start() {
+    public void start() {
         start("full");
     }
 
     /** Writes the repo config and commits it, so the tree stays clean. */
-    void config(String yaml) {
+    public void config(String yaml) {
         TextFiles.write(root.resolve(".aisdlc/config.yaml"), yaml);
         git.add(".aisdlc/config.yaml");
         git.commit("config");
     }
 
-    Path resource(String name) throws IOException {
+    public Path resource(String name) throws IOException {
         Path target = outside.resolve(name);
         try (InputStream in = TestEnv.class.getResourceAsStream("/" + name)) {
             Files.copy(in, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -94,24 +94,24 @@ final class TestEnv {
         return target;
     }
 
-    void ingest() throws IOException {
+    public void ingest() throws IOException {
         new IngestService(root, clock).ingest(resource("order-status-api-design.docx"), FEATURE);
     }
 
-    void ingest(Path docx) {
+    public void ingest(Path docx) {
         new IngestService(root, clock).ingest(docx, FEATURE);
     }
 
-    void pin() throws IOException {
+    public void pin() throws IOException {
         new ContractPin(root, clock).pin(resource("orders-api.yaml"), null, FEATURE);
     }
 
-    void checkContract() {
+    public void checkContract() {
         new ContractCheck(root, clock).run(FEATURE);
     }
 
     /** Start, ingest, pin and check the contract: ready for stage 4 (the stage is set to 4). */
-    void readyForGrill() throws IOException {
+    public void readyForGrill() throws IOException {
         start();
         ingest();
         pin();
@@ -119,47 +119,47 @@ final class TestEnv {
         setStage(4);
     }
 
-    void setStage(int stage) {
+    public void setStage(int stage) {
         engine.store().update(FEATURE, s -> s.stage = stage);
     }
 
-    FeatureState state() {
+    public FeatureState state() {
         return engine.store().read(FEATURE);
     }
 
-    void minutes(long m) {
+    public void minutes(long m) {
         manual.advance(Duration.ofMinutes(m));
     }
 
-    QuestionService questions() {
+    public QuestionService questions() {
         return engine.questions(FEATURE);
     }
 
-    static NewQuestion q(String text, String answerer, boolean blocking, String stakes) {
+    public static NewQuestion q(String text, String answerer, boolean blocking, String stakes) {
         return new NewQuestion(text, "why " + text, "recommended " + text, answerer, blocking, stakes, null, null);
     }
 
-    static NewQuestion q(String text, String answerer, boolean blocking, String stakes, String chunk) {
+    public static NewQuestion q(String text, String answerer, boolean blocking, String stakes, String chunk) {
         return new NewQuestion(text, "why " + text, "recommended " + text, answerer, blocking, stakes, List.of(chunk), null);
     }
 
-    Question get(String id) {
+    public Question get(String id) {
         return questions().get(id).orElseThrow();
     }
 
-    JsonNode guardJson() {
+    public JsonNode guardJson() {
         return Json.readTree(root.resolve(".aisdlc/local/guard.json"));
     }
 
-    Path featureDir() {
+    public Path featureDir() {
         return root.resolve("docs/aisdlc").resolve(FEATURE);
     }
 
-    Path briefFile(Answer a) {
+    public Path briefFile(Answer a) {
         return root.resolve(a.agent.brief);
     }
 
-    String configString(String key) {
+    public String configString(String key) {
         return Config.load(root, engine.locations()).getString(key);
     }
 }

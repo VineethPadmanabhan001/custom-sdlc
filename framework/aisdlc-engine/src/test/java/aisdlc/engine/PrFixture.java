@@ -17,27 +17,27 @@ import picocli.CommandLine.Command;
  * What the PR-stage and fix-path tests share: a started feature with a bare {@code origin}, the two-phase plan of
  * {@link BuildFakes}, a fake precheck, and the commands of the PR steps run as the jar runs them.
  */
-final class PrFixture {
+public final class PrFixture {
 
-    static final String PLAN_BRANCH = BuildFakes.PLAN_BRANCH;
-    static final String P1 = BuildFakes.P1;
-    static final String P2 = BuildFakes.P2;
+    public static final String PLAN_BRANCH = BuildFakes.PLAN_BRANCH;
+    public static final String P1 = BuildFakes.P1;
+    public static final String P2 = BuildFakes.P2;
 
     /** The commands these tests run. */
     @Command(name = "aisdlc", subcommands = {aisdlc.vcs.cli.PrCommand.class, aisdlc.vcs.cli.RestackCommand.class,
         aisdlc.engine.cli.FixCommand.class, aisdlc.engine.cli.CommitCommand.class, aisdlc.engine.cli.CheckCommand.class,
         aisdlc.report.cli.ReportCommand.class})
-    static class Root {
+    public static class Root {
     }
 
-    final TestEnv env;
-    final Path remote;
-    final BuildFakes.Checks checks = new BuildFakes.Checks();
-    final StepEngine steps;
-    String out;
-    String err;
+    public final TestEnv env;
+    public final Path remote;
+    public final BuildFakes.Checks checks = new BuildFakes.Checks();
+    public final StepEngine steps;
+    public String out;
+    public String err;
 
-    PrFixture(Path tmp) throws IOException {
+    public PrFixture(Path tmp) throws IOException {
         env = new TestEnv(tmp);
         env.start();
         remote = tmp.resolve("origin.git");
@@ -47,24 +47,24 @@ final class PrFixture {
         System.setProperty("AISDLC_HOME", env.platformHome.toString());
     }
 
-    void close() {
+    public void close() {
         System.clearProperty("AISDLC_HOME");
     }
 
-    Answer step() {
+    public Answer step() {
         return steps.step(TestEnv.FEATURE, "cli", false);
     }
 
-    Answer after(Answer a) {
+    public Answer after(Answer a) {
         return steps.after(TestEnv.FEATURE, a.id, a.token, null, false);
     }
 
-    FeatureState state() {
+    public FeatureState state() {
         return env.state();
     }
 
     /** The plan and the clarifications written by the agents and not committed yet: the feature at stage 7. */
-    void atStage7() {
+    public void atStage7() {
         TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false));
         TextFiles.write(env.featureDir().resolve("clarifications.md"), BuildFakes.CLARIFICATIONS);
         env.engine.store().update(TestEnv.FEATURE, s -> {
@@ -83,7 +83,7 @@ final class PrFixture {
      * The plan PR recorded as {@code #101}; the branch of phase {@code n} made, with one code commit of its own; the
      * feature at stage 10 of that phase.
      */
-    void phaseBuilt(int n) {
+    public void phaseBuilt(int n) {
         if (n == 1) {
             atStage7();
             env.git.run("add", "-A", "--", "docs");
@@ -122,17 +122,17 @@ final class PrFixture {
     }
 
     /** The tip of a branch in the bare remote, or null when it is not there. */
-    String remoteTip(String branch) {
+    public String remoteTip(String branch) {
         Git.Result r = new Git(remote).exec("rev-parse", "--verify", "-q", "refs/heads/" + branch);
         return r.exitCode() == 0 ? r.out().trim() : null;
     }
 
-    String tip(String branch) {
+    public String tip(String branch) {
         return env.git.run("rev-parse", branch).out().trim();
     }
 
     /** Runs a command as the jar runs it; returns its exit code and keeps its output. */
-    int cmd(String... args) {
+    public int cmd(String... args) {
         List<String> all = new ArrayList<>(List.of(args));
         all.add("--repo");
         all.add(env.root.toString());
@@ -153,15 +153,15 @@ final class PrFixture {
     }
 
     /** The subjects of the commits on HEAD that are not on {@code base}, oldest first. */
-    List<String> subjects(String base) {
+    public List<String> subjects(String base) {
         return BuildFakes.subjects(env, base);
     }
 
-    String message(String rev) {
+    public String message(String rev) {
         return BuildFakes.message(env, rev);
     }
 
-    List<String> files(String rev) {
+    public List<String> files(String rev) {
         return BuildFakes.files(env, rev);
     }
 }

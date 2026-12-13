@@ -15,20 +15,20 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /** The build stage's test doubles: a plan, a fake precheck with violations, and a fake builder that edits files. */
-final class BuildFakes {
+public final class BuildFakes {
 
     private BuildFakes() {
     }
 
-    static final String P1 = "aisdlc/order-status/p1";
-    static final String P2 = "aisdlc/order-status/p2";
-    static final String PLAN_BRANCH = "aisdlc/order-status/plan";
-    static final String STATUS = "src/main/java/com/example/status/Status.java";
-    static final String UNKNOWN = "src/main/java/com/example/status/Unknown.java";
-    static final String SEARCH = "src/main/java/com/example/search/Search.java";
+    public static final String P1 = "aisdlc/order-status/p1";
+    public static final String P2 = "aisdlc/order-status/p2";
+    public static final String PLAN_BRANCH = "aisdlc/order-status/plan";
+    public static final String STATUS = "src/main/java/com/example/status/Status.java";
+    public static final String UNKNOWN = "src/main/java/com/example/status/Unknown.java";
+    public static final String SEARCH = "src/main/java/com/example/search/Search.java";
 
     /** A two-phase plan: P1 has two code tasks (or a contract-setup task first), P2 one. */
-    static String plan(boolean setupFirst) {
+    public static String plan(boolean setupFirst) {
         String setup = setupFirst ? """
                 - [ ] P1-T0: Generate the contract-test setup
                   - Kind: contract-setup
@@ -91,7 +91,7 @@ final class BuildFakes {
                 """;
     }
 
-    static final String CLARIFICATIONS = """
+    public static final String CLARIFICATIONS = """
             # Clarifications: order-status
 
             ## Clarifications
@@ -128,7 +128,7 @@ final class BuildFakes {
      * Writes plan.md and clarifications.md and commits them on the plan branch (as the plan PR stage does), then puts
      * the feature at stage 8, phase 1. The feature must be started.
      */
-    static void readyForBuild(TestEnv env, boolean setupFirst) {
+    public static void readyForBuild(TestEnv env, boolean setupFirst) {
         TextFiles.write(env.featureDir().resolve("plan.md"), plan(setupFirst));
         TextFiles.write(env.featureDir().resolve("clarifications.md"), CLARIFICATIONS);
         env.git.run("add", "-A", "--", "docs");
@@ -143,7 +143,7 @@ final class BuildFakes {
      * An engine on the same repo whose platform home is a copy of the real one with {@code contract.tests} set to
      * {@code mode}: the key is platform-only, so a repo config cannot change it.
      */
-    static Engine withContractTests(TestEnv env, java.nio.file.Path tmp, String mode) throws java.io.IOException {
+    public static Engine withContractTests(TestEnv env, java.nio.file.Path tmp, String mode) throws java.io.IOException {
         java.nio.file.Path copy = tmp.resolve("platform-" + mode);
         try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(env.platformHome)) {
             for (java.nio.file.Path p : files.filter(java.nio.file.Files::isRegularFile).toList()) {
@@ -163,7 +163,7 @@ final class BuildFakes {
     }
 
     /** The fake builder's work: writes a file of the repo. */
-    static void write(TestEnv env, String rel, String text) {
+    public static void write(TestEnv env, String rel, String text) {
         TextFiles.write(env.root.resolve(rel), text);
     }
 
@@ -171,24 +171,24 @@ final class BuildFakes {
      * A precheck that answers from a queue and keeps its results; it also answers {@link TaskCommits.Prechecks} (the
      * newest result on a tree, and violations per result).
      */
-    static final class Checks implements CheckRunner, TaskCommits.Prechecks {
-        final Deque<Function<CheckRequest, CheckResult>> queue = new ArrayDeque<>();
-        final List<CheckRequest> requests = new ArrayList<>();
-        final Map<String, CheckResult> results = new LinkedHashMap<>();
-        final Map<String, List<TaskCommits.Violation>> violations = new HashMap<>();
-        int next = 1;
+    public static final class Checks implements CheckRunner, TaskCommits.Prechecks {
+        public final Deque<Function<CheckRequest, CheckResult>> queue = new ArrayDeque<>();
+        public final List<CheckRequest> requests = new ArrayList<>();
+        public final Map<String, CheckResult> results = new LinkedHashMap<>();
+        public final Map<String, List<TaskCommits.Violation>> violations = new HashMap<>();
+        public int next = 1;
 
-        Checks then(Function<CheckRequest, CheckResult> f) {
+        public Checks then(Function<CheckRequest, CheckResult> f) {
             queue.add(f);
             return this;
         }
 
-        Checks green() {
+        public Checks green() {
             return then(r -> CheckResult.green(id(), r.treeHash()));
         }
 
         /** Green, with these contract violations recorded (report mode). */
-        Checks green(TaskCommits.Violation... v) {
+        public Checks green(TaskCommits.Violation... v) {
             return then(r -> {
                 CheckResult c = CheckResult.green(id(), r.treeHash());
                 violations.put(c.id(), Arrays.asList(v));
@@ -196,21 +196,21 @@ final class BuildFakes {
             });
         }
 
-        Checks red(String summary) {
+        public Checks red(String summary) {
             return then(r -> CheckResult.red(id(), r.treeHash(), "test", summary, "[ERROR] " + summary));
         }
 
-        Checks infrastructure() {
+        public Checks infrastructure() {
             return then(r -> CheckResult.infrastructure(id(), r.treeHash(), "dependency", "Could not resolve dependencies"));
         }
 
-        Checks unaccepted(String... tests) {
+        public Checks unaccepted(String... tests) {
             return then(r -> CheckResult.unaccepted(id(), r.treeHash(),
                     Arrays.stream(tests).map(t -> new Unaccepted("skipped", t)).toList()));
         }
 
         /** The developer's own precheck of the tree as it is now: green. */
-        CheckResult greenNow(TestEnv env) {
+        public CheckResult greenNow(TestEnv env) {
             CheckResult c = CheckResult.green(id(), new TreeState(env.root).hash(TestEnv.FEATURE));
             results.put(c.id(), c);
             return c;
@@ -256,23 +256,23 @@ final class BuildFakes {
     }
 
     /** The work of a task in the state. */
-    static FeatureState.Work work(TestEnv env, String id) {
+    public static FeatureState.Work work(TestEnv env, String id) {
         return env.state().work.get(id);
     }
 
     /** The full message of a commit. */
-    static String message(TestEnv env, String rev) {
+    public static String message(TestEnv env, String rev) {
         return env.git.run("log", "-1", "--format=%B", rev).out().strip();
     }
 
     /** The subjects of the commits on HEAD that are not on {@code base}, oldest first. */
-    static List<String> subjects(TestEnv env, String base) {
+    public static List<String> subjects(TestEnv env, String base) {
         String out = env.git.run("log", "--reverse", "--format=%s", base + "..HEAD").out().strip();
         return out.isEmpty() ? List.of() : List.of(out.split("\n"));
     }
 
     /** The files a commit changed. */
-    static List<String> files(TestEnv env, String rev) {
+    public static List<String> files(TestEnv env, String rev) {
         String out = env.git.run("show", "--name-only", "--format=", rev).out().strip();
         return out.isEmpty() ? List.of() : List.of(out.split("\n"));
     }

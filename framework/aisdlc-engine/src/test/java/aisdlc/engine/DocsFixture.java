@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /** What the document tests (WP18) share: a feature at stage 5 or 6 on the sample design and contract, and plan texts. */
-final class DocsFixture {
+public final class DocsFixture {
 
-    static final String PATCH_C1 = """
+    public static final String PATCH_C1 = """
             patches:
               - deviation: D-001
                 locations:
@@ -26,7 +26,7 @@ final class DocsFixture {
                   - { op: move, from: "/paths/~1v1~1orders~1{orderNumber}~1status", path: "/paths/~1v1~1orders~1{orderId}~1status" }
             """;
 
-    static final String PATCH_C5 = """
+    public static final String PATCH_C5 = """
               - deviation: D-002
                 locations:
                   - /components/schemas/OrderStatus/required
@@ -38,7 +38,7 @@ final class DocsFixture {
     }
 
     /** A clarifications.md that passes its check, with design deviations D-001 (orderId) and D-002 (customerReference). */
-    static String clarificationsWithDeviations(TestEnv env) throws IOException {
+    public static String clarificationsWithDeviations(TestEnv env) throws IOException {
         String base = Support.validClarifications(env);
         String devs = """
                 ## Deviations from the contract
@@ -64,11 +64,11 @@ final class DocsFixture {
 
     /** The feature at stage 5: ingested, pinned, checked, with the given clarifications.md and no question. */
     /** What makes the text of a document once the feature has been ingested, pinned and checked. */
-    interface Text {
+    public interface Text {
         String of(TestEnv env) throws IOException;
     }
 
-    static void toStage5(TestEnv env, Text clarifications) throws IOException {
+    public static void toStage5(TestEnv env, Text clarifications) throws IOException {
         env.start();
         env.ingest();
         env.pin();
@@ -78,23 +78,23 @@ final class DocsFixture {
     }
 
     /** The feature at stage 6 with a valid clarifications.md (no deviations), committed so the tree is clean. */
-    static void toStage6(TestEnv env) throws IOException {
+    public static void toStage6(TestEnv env) throws IOException {
         toStage5(env, Support::validClarifications);
         env.lifecycle.advance(TestEnv.FEATURE, null);
         commitDocs(env, "docs");
     }
 
-    static void commitDocs(TestEnv env, String message) {
+    public static void commitDocs(TestEnv env, String message) {
         env.git.run("add", "-A");
         env.git.commit(message);
     }
 
     /** A plan that passes check plan on the sample: a contract-test setup task, then one task for every requirement. */
-    static String validPlan(TestEnv env) throws IOException {
+    public static String validPlan(TestEnv env) throws IOException {
         return validPlan(env, "Status of a known order");
     }
 
-    static String validPlan(TestEnv env, String title) throws IOException {
+    public static String validPlan(TestEnv env, String title) throws IOException {
         String reqs = Support.requirementIds(env).stream().collect(Collectors.joining(", "));
         return """
                 # Plan: order-status
@@ -141,7 +141,7 @@ final class DocsFixture {
     }
 
     /** The same plan with a second phase of one task. */
-    static String twoPhasePlan(TestEnv env) throws IOException {
+    public static String twoPhasePlan(TestEnv env) throws IOException {
         return validPlan(env).replace("## Deviations", """
                 ### P2: Hardening
 
@@ -154,23 +154,23 @@ final class DocsFixture {
                 ## Deviations""");
     }
 
-    static void writePlan(TestEnv env, String text) {
+    public static void writePlan(TestEnv env, String text) {
         TextFiles.write(env.featureDir().resolve("plan.md"), text);
     }
 
-    static String plan(TestEnv env) {
+    public static String plan(TestEnv env) {
         return TextFiles.read(env.featureDir().resolve("plan.md"));
     }
 
     /** Adds a line after the first line of a task (a key line), used to change a plan by hand. */
-    static String replaceFirst(String text, String from, String to) {
+    public static String replaceFirst(String text, String from, String to) {
         if (!text.contains(from)) {
             throw new IllegalArgumentException("no '" + from + "' in the text");
         }
         return text.replace(from, to);
     }
 
-    static List<String> lines(Path file) throws IOException {
+    public static List<String> lines(Path file) throws IOException {
         return Files.readAllLines(file);
     }
 }
