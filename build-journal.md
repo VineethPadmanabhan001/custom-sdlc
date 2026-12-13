@@ -13,11 +13,21 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
 - D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
 - Q-042 (new, open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+- Smaller calls made during the build:
+  - in the specs: agreements A-21 to A-26 (1b spec, section 22) and B-1 to B-9 (1c spec, section 20);
+  - the reviewer's instruction fix (`1bdb712`);
+  - the patch question showing each patch's own change (`f91a38c`).
 
 **Where things stand:**
 - Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built. Full build 699 tests.
-- Slice 1b: all eighteen packages (WP9–WP26) built and committed. Full build of 20 modules green, about 2,280 tests (31 minutes). The end-to-end test runs a feature from stage 0 to stage 11 with fake agents. The eval with real agents is next.
-- Slice 1c: WP27 (foundation) being built.
+- Slice 1b: all eighteen packages (WP9–WP26) built and committed. Full build of 20 modules green, about 2,280 tests (31 minutes). The end-to-end test runs a feature from stage 0 to stage 11 with fake agents.
+- Slice 1b eval with real agents:
+  - **the smoke run is green** (11 of 11 checks);
+  - **the full run found two product bugs**: a task ticked without its named tests, and builders unable to create a folder. Both are being fixed (WP41), then the full run is repeated, at 100 AI credits per run (your choice).
+- Slice 1c: the foundation and wave A are done:
+  - the engine interface, both SDK adapters, the activity feed, the UI shell and security, and the engine additions;
+  - the live SDK check passed on the laptop.
+  - The stage runner (WP32) is being built.
 
 ## How the work runs
 
@@ -183,3 +193,36 @@ What was built, what the lead decided on the user's behalf, and what is still op
      - `New-Item` or `mkdir` in the shell needs the developer's approval. In `-p` mode nobody can give it, so it was refused.
      - The builder needed a new `oms` package.
      - Planned fix: a jar command that creates folders only inside the task's `Files` globs.
+- The user chose a cap of 100 AI credits per run for the rerun.
+- Fix package WP41 is being built:
+  1. the tests check;
+  2. `aisdlc mkdir`, with its guard rule and instruction lines;
+  3. an abandoned review-comments run clears its stored hash (a 1c finding).
+- The full run is repeated after WP41.
+- The grader fix is committed (`bfb79dd`). Re-grading the smoke run gives 3 premium requests and 987,105 input tokens, the true figures.
+
+### Slice 1c: foundation and wave A
+| WP | What | Tests | Commit |
+|---|---|---|---|
+| WP27 | New modules, Jackson 2.23.0, SDK and Boot versions, the UI jar (`PropertiesLauncher`), `ui.*` settings platform-only, `InstallInfo` moved to core, `HandOff` (the CLI and UI hand agents the same sentence) | full build 2,298 | `4ca2647`, `4ff1ee6`, `dba92af` |
+| WP31 | Live activity: output and usage items, token totals, `RunActivity` (ring, replay, one sequence), terminal and build feeds | watch 64, runner 25 | `91ae33c`, `a5a0190` |
+| WP29 | Copilot engine interface, locator, child environment, fake engine, shared adapter contract | 99 | `b9799b8` |
+| WP39 | Adapter for SDK 2.0.12 (the `mirror` fallback) | 48 | `cd72da5` |
+| WP33 | UI shell and security: launch token, cookie, Host and Origin checks, headers, second launch, shutdown, no secret in any log | 87 + 3 on the jar | `21036a3`, `c613943`, `2630354` |
+| WP30 | Adapter for SDK 1.0.34 (the default route) | 61 | `e31cbd9` |
+| WP28 | Re-issue and attach session, human actions, review comments and document blocks, UI answer sources, the guard's `reviews/` rule, public engine test helpers | core 170, questions 53, guard 748, engine 326 | `df13bff` to `1115374` |
+
+- **The UI's engine route works on this laptop.**
+  - WP30's live check started CLI 1.0.96 through SDK 1.0.34, from a temp folder outside the project, with no prompt.
+  - It read protocol 3, signed in, and 16 models including `claude-sonnet-5.5`.
+- **Every builder's notes are recorded as agreements B-1 to B-9** in section 20 of the 1c spec. Lead's calls worth a look (for review):
+  - **MCP tool calls go through the same guard** as other tool calls, in both adapters. Neither SDK's MCP hook can deny, so a deny fails the hook. The permission handler and the disabled MCP servers are the backstops.
+  - **`Referrer-Policy: same-origin` instead of the spec's `no-referrer`.** With `no-referrer`, browsers send `Origin: null` on the UI's own forms, and the Origin check would refuse them all.
+  - **The UI reads its Spring settings only from inside its jar,** so files in a repo cannot reconfigure it.
+  - **Both adapters check, after a session opens, that the selected agent is the one running,** so an unknown agent never falls back to the default agent.
+  - **Abandoning a review-comments run clears its hash,** so **Send back** works again.
+- On the `mirror` route only, the 2.0.12 SDK unpacks its engine under `%USERPROFILE%\.copilot\runtime-cache\`. VDI note G3 now asks the desktop team about it.
+- Now running: WP32 (stage runner, Opus) and WP41 (the 1b fixes).
+- Next:
+  - wave C (WP34 to WP38: screens, install, evals);
+  - then WP40 (end-to-end and parity), and the laptop UI run.
