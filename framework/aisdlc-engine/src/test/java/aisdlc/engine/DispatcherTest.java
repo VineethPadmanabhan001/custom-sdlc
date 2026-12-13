@@ -44,7 +44,7 @@ class DispatcherTest {
         for (int stage = 0; stage <= 11; stage++) {
             assertThat(r.handler(stage)).as("stage " + stage).isNotNull();
             assertThat(r.handler(stage).stage()).isEqualTo(stage);
-            assertThat(r.isStub(stage)).as("stage " + stage).isEqualTo(stage >= 6);
+            assertThat(r.isStub(stage)).as("stage " + stage).isEqualTo(stage >= 6 && stage != 8); // 8: BuildStage (WP19)
         }
         assertThat(r.handler(12)).isNull();
         assertThat(r.interceptors()).extracting(StepInterceptor::key).containsExactly("MechanicalStep", "PendingChecks",
@@ -59,6 +59,9 @@ class DispatcherTest {
     void stagesSixToElevenAreStubsThatStopAndCannotBeLeftOrSkipped() {
         env.start();
         for (int stage = 6; stage <= 11; stage++) {
+            if (stage == 8) {
+                continue; // built: BuildStage (WP19)
+            }
             env.setStage(stage);
             Answer a = env.steps.step(TestEnv.FEATURE, "cli", false);
             assertThat(a.kind).isEqualTo("stop");
