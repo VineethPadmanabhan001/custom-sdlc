@@ -56,6 +56,12 @@ aisdlc test <Class>
 aisdlc test
 ```
 
+The file tools do not create folders, so run `aisdlc mkdir <folder>` (a path from the repo root) before you write the first file in a new folder:
+
+```text
+aisdlc mkdir <folder>
+```
+
 Raise a mismatch between the code, the clarifications and the contract. Do not fix either side:
 
 ```text

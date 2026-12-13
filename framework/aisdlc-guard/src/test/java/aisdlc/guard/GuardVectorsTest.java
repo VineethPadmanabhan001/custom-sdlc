@@ -42,7 +42,9 @@ class GuardVectorsTest {
                 "1b-reviewer-allow-read-", "1b-planner-deny-edit-reviews-", "1b-lock-planner-", "1b-lock-griller-",
                 "1b-lock-shell-", "1b-jarowned-",
                 // slice 1c (O-95)
-                "1c-griller-deny-edit-reviews-", "1c-griller-allow-edit-")) {
+                "1c-griller-deny-edit-reviews-", "1c-griller-allow-edit-",
+                // WP41: the builder's aisdlc mkdir
+                "1b-mkdir-builder-allow", "1b-mkdir-planner-deny", "1b-mkdir-reviewer-deny", "1b-mkdir-griller-deny")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }

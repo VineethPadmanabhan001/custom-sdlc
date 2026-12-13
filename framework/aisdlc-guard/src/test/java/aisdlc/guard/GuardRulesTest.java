@@ -104,13 +104,14 @@ class GuardRulesTest {
         String[][] allowed = {
             {"griller", "questions add", "questions set-status", "status", "config get", "docs api", "step --after S-1"},
             {"planner", "questions add", "status", "config get", "docs web", "check plan --json", "step"},
-            {"builder", "test --expect-fail", "docs api", "questions add", "status", "config get", "step"},
+            {"builder", "test --expect-fail", "docs api", "questions add", "status", "config get", "step",
+                "mkdir src/main/java/x", "mkdir a b"},
             {"reviewer", "test", "docs api", "review record --finding RF-1", "status", "config get", "step"}};
         String[][] refused = {
-            {"griller", "test", "review record", "check plan", "commit"},
-            {"planner", "test", "review record", "questions set-status GQ-1 x", "check contract", "commit"},
+            {"griller", "test", "review record", "check plan", "commit", "mkdir src/x"},
+            {"planner", "test", "review record", "questions set-status GQ-1 x", "check contract", "commit", "mkdir src/x"},
             {"builder", "questions set-status GQ-1 x", "review record", "check plan", "commit", "precheck"},
-            {"reviewer", "questions add", "questions set-status GQ-1 x", "check plan", "commit"}};
+            {"reviewer", "questions add", "questions set-status GQ-1 x", "check plan", "commit", "mkdir src/x"}};
         for (String[] row : allowed) {
             for (int i = 1; i < row.length; i++) {
                 assertThat(GuardRules.agentMayRun(row[0], List.of(row[i].split(" ")))).as(row[0] + ": " + row[i]).isTrue();
@@ -122,5 +123,6 @@ class GuardRulesTest {
             }
         }
         assertThat(GuardRules.agentMayRun("", List.of("review", "record"))).as("1a list").isTrue();
+        assertThat(GuardRules.agentMayRun("", List.of("mkdir", "x"))).as("mkdir is the builder role's only (WP41)").isFalse();
     }
 }

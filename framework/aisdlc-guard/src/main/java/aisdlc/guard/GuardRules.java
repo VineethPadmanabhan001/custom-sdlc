@@ -24,6 +24,9 @@ import java.util.regex.Pattern;
  * <p>Slice 1c (O-95) extends the ban on {@code reviews/} to the griller: {@code reviews/clarifications.md} lies inside the
  * feature folder, and only the developer writes review comments.
  *
+ * <p>WP41 lets the builder run {@code aisdlc mkdir}: Copilot CLI's {@code create} tool refuses a file whose folder is
+ * missing, and a shell {@code mkdir} needs an approval nobody can give in batch mode.
+ *
  * <p>Two decisions beyond the written rules, both fail-safe: an unreadable guard file counts as a run in progress, and
  * the restriction on {@code aisdlc} commands applies only while an agent step is open (the main session must be able
  * to run {@code questions answer} and {@code step} between agent steps).
@@ -328,8 +331,9 @@ public final class GuardRules {
                 return a.isEmpty() || isHelpOrStep(c0) || questionsAdd || status || configGet || docs
                         || (c0.equals("check") && c1.equals("plan"));
             case "builder":
-                return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs || questionsAdd || status
-                        || configGet;
+                // mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
+                return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || c0.equals("mkdir") || docs || questionsAdd
+                        || status || configGet;
             case "reviewer":
                 return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs
                         || (c0.equals("review") && c1.equals("record")) || status || configGet;
@@ -349,7 +353,7 @@ public final class GuardRules {
             case "planner":
                 return "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`";
             case "builder":
-                return "`test`, `docs`, `questions add`, `status`, `config get` and `step`";
+                return "`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`";
             case "reviewer":
                 return "`test`, `docs`, `review record`, `status`, `config get` and `step`";
             default:

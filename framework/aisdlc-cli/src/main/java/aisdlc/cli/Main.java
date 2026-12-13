@@ -49,6 +49,8 @@ public final class Main implements Runnable {
                 new aisdlc.engine.cli.CommitCommand(),
                 new aisdlc.build.cli.PrecheckCommand(),
                 new aisdlc.build.cli.TestCommand(),
+                // WP41: folders for agents during a build (the file tools do not create them)
+                new aisdlc.engine.cli.MkdirCommand(),
                 // slice 1b: PRs, the stack, the fix path, reports (A-14, A-18; DD-10, DD-18, N-2, N-3)
                 new aisdlc.vcs.cli.PrCommand(),
                 new aisdlc.vcs.cli.RestackCommand(),

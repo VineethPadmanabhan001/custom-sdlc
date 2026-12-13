@@ -392,7 +392,8 @@ function Test-RoleMayRun([string]$Role, $A) {
     $docs = ($c0 -eq 'docs')
     if ($Role -eq 'griller') { return ($questionsAdd -or (($c0 -eq 'questions') -and ($c1 -eq 'set-status')) -or $status -or $configGet -or $docs) }
     if ($Role -eq 'planner') { return ($questionsAdd -or $status -or $configGet -or $docs -or (($c0 -eq 'check') -and ($c1 -eq 'plan'))) }
-    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or $docs -or $questionsAdd -or $status -or $configGet) }
+    # mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
+    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or ($c0 -eq 'mkdir') -or $docs -or $questionsAdd -or $status -or $configGet) }
     if ($Role -eq 'reviewer') { return (($c0 -eq 'test') -or $docs -or (($c0 -eq 'review') -and ($c1 -eq 'record')) -or $status -or $configGet) }
     return (Test-AgentMayRun $A)
 }
@@ -400,7 +401,7 @@ function Test-RoleMayRun([string]$Role, $A) {
 function Get-MayRunText([string]$Role) {
     if ($Role -eq 'griller') { return '`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`' }
     if ($Role -eq 'planner') { return '`questions add`, `status`, `config get`, `docs`, `check plan` and `step`' }
-    if ($Role -eq 'builder') { return '`test`, `docs`, `questions add`, `status`, `config get` and `step`' }
+    if ($Role -eq 'builder') { return '`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`' }
     if ($Role -eq 'reviewer') { return '`test`, `docs`, `review record`, `status`, `config get` and `step`' }
     return '`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`'
 }
