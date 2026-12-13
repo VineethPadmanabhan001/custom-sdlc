@@ -122,7 +122,7 @@ class UiRunScriptTest {
                 .contains("Accept the recommended answer on the Q&A screen")
                 .contains("reject with the text \"skipped tests are not accepted\" for a tests ask")
                 .contains("one review comment on clarifications.md, sent back").contains("stage 6 done: one review comment on plan.md")
-                .contains("export-questions: Export on the Q&A screen").contains("nobody answers")
+                .contains("export-questions: Export on the Q&A screen").contains("Answer for").contains("(UI run stand-in)")
                 .contains("record the stub numbers 101, 102, ...")
                 .contains("a stage done: Next").contains("at stage 12 (complete) the run ends")
                 .contains("more than 40 agent steps").contains("Go on anyway is never pressed")
