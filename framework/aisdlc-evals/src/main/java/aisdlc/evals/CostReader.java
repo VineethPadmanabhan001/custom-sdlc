@@ -213,6 +213,11 @@ public final class CostReader {
     private static void walk(JsonNode node, String key, Acc acc) {
         if (node.isObject()) {
             String k = key == null ? "" : norm(key);
+            if (k.equals("agentmetrics")) {
+                // 1.0.96's usage file splits the session's modelMetrics by agent here (main, and each subagent).
+                // The top-level modelMetrics already holds the totals, so reading these too would count every token twice.
+                return;
+            }
             if (k.equals("modelmetrics")) {
                 acc.metricsSeen = true;
                 var it = node.fields();
@@ -246,7 +251,8 @@ public final class CostReader {
                 String nk = norm(e.getKey());
                 JsonNode v = e.getValue();
                 switch (nk) {
-                    case "premiumrequests", "totalpremiumrequests" -> acc.premium = max(acc.premium, v);
+                    case "premiumrequests", "totalpremiumrequests", "premiumrequestcost", "totalpremiumrequestcost" ->
+                            acc.premium = max(acc.premium, v);
                     case "aicredits", "totalaicredits" -> acc.credits = max(acc.credits, v);
                     case "totalapidurationms", "apidurationms" -> acc.apiMs = maxLong(acc.apiMs, v);
                     case "sessiondurationms" -> acc.sessionMs = maxLong(acc.sessionMs, v);

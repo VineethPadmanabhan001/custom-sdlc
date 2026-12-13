@@ -227,6 +227,29 @@ class GraderTest {
     }
 
     @Test
+    void theUsageFileOf1096IsReadOnceWithItsPremiumRequestCost() {
+        // The shape --usage-output-file writes on CLI 1.0.96: session totals, then the same figures split by agent.
+        List<String> notes = new java.util.ArrayList<>();
+        String text = "{\"totalPremiumRequestCost\":1,\"totalUserRequests\":1,"
+                + "\"modelMetrics\":{\"claude-sonnet-5.5\":{\"requests\":{\"count\":15,\"cost\":1},"
+                + "\"usage\":{\"inputTokens\":335060,\"outputTokens\":6331,\"cacheReadTokens\":274119}}},"
+                + "\"agentMetrics\":{"
+                + "\"main\":{\"modelMetrics\":{\"claude-sonnet-5.5\":{\"requests\":{\"count\":7,\"cost\":1},"
+                + "\"usage\":{\"inputTokens\":195286,\"outputTokens\":1154,\"cacheReadTokens\":163903}}}},"
+                + "\"8ba5dd3e\":{\"agentName\":\"aisdlc:planner\",\"modelMetrics\":{\"claude-sonnet-5.5\":"
+                + "{\"requests\":{\"count\":8,\"cost\":0},\"usage\":{\"inputTokens\":139774,\"outputTokens\":5177,"
+                + "\"cacheReadTokens\":110216}}}}},"
+                + "\"currentModel\":\"claude-sonnet-5.5\"}\n";
+        CostReader.Cost c = CostReader.extract(List.of("u"), CostReader.parse(text, "u", notes), notes);
+        assertThat(c.premiumRequests()).isEqualTo(1.0);
+        assertThat(c.tokenSource()).isEqualTo("modelMetrics");
+        assertThat(c.inputTokens()).isEqualTo(335060);
+        assertThat(c.outputTokens()).isEqualTo(6331);
+        assertThat(c.cacheReadTokens()).isEqualTo(274119);
+        assertThat(c.models()).containsExactly("claude-sonnet-5.5");
+    }
+
+    @Test
     void aPrettyPrintedUsageFileIsRead() {
         List<String> notes = new java.util.ArrayList<>();
         String text = "{\n  \"premiumRequests\": 2,\n  \"model\": \"gpt-5.4\",\n  \"totalApiDurationMs\": 10\n}\n";
