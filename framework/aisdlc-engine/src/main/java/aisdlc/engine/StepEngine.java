@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.LongPredicate;
 
 /**
  * {@code aisdlc step} (DD-19): the next single step, for every stage. The engine holds the order of steps; a front end
@@ -25,6 +26,11 @@ import java.util.function.BiConsumer;
  * runs and the guard file, then runs the {@link StepInterceptor}s of the {@link StepRegistry} in section 8.3's order,
  * then the {@link StageHandler} of the feature's stage. Reports, choices, abandons and expired leases go back to the
  * owner of the step ({@link StepOwner}).
+ *
+ * <p>Slice 1c adds what the UI's stage runner needs, in-process only (spec 6.3, 6.4, 6.6): a step issued to front end
+ * {@code ui} records the UI's process ({@code openStep.pid}, N-5); {@link #attachSession} keeps the SDK session the step
+ * runs in (DD-9, O-63); {@link #reissue} gives an open UI step a new token after the UI restarted (O-62). No command
+ * calls these two, so an agent cannot reach them.
  */
 public final class StepEngine {
 
@@ -38,6 +44,8 @@ public final class StepEngine {
     private final StepRegistry registry;
     private final Briefs briefs;
     private final Guards guards;
+    /** Whether a process lives (the holder of a UI step); tests replace it with {@link #processCheck}. */
+    private LongPredicate alive = StepEngine::processAlive;
 
     public StepEngine(Engine engine) {
         this(engine, StepRegistry.standard(engine));
@@ -52,6 +60,16 @@ public final class StepEngine {
 
     Engine engine() {
         return engine;
+    }
+
+    /** For tests: how this engine tells whether the process that holds a UI step still runs. */
+    StepEngine processCheck(LongPredicate check) {
+        this.alive = check;
+        return this;
+    }
+
+    static boolean processAlive(long pid) {
+        return ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
     }
 
     public StepRegistry registry() {
@@ -344,6 +362,128 @@ public final class StepEngine {
         return registry.attempts().saveAndRestoreOutside(feature, "refs/aisdlc/attempts/" + view.id() + "/1-abandoned");
     }
 
+    // ---- the UI's session and resume (slice 1c: 6.4, 6.6; O-62, O-63) ----
+
+    /**
+     * Gives the open step a new token after the UI restarted (DD-17 "Resuming", O-62): the old token stops working, the
+     * step's and the run's lease start again, the step is leased to process {@code pid}, and {@code step.reissued} is
+     * recorded (never the token). The answer comes back as it was issued, with the new token.
+     *
+     * <p>Refused (exit 3) when no step is open (an expired lease ends the step first, as {@link #step} does), when the
+     * step is held by the CLI, or when another UI process that is still running holds it. {@code frontEnd} must be
+     * {@code ui}: only the UI's Resume button calls this, in-process. No command does, so an agent cannot get a token from
+     * it (N-4).
+     *
+     * @param pid the process of the UI that resumes (its own: {@code ProcessHandle.current().pid()})
+     */
+    public Answer reissue(String feature, String frontEnd, long pid) {
+        String front = front(frontEnd);
+        if (!FRONT_UI.equals(front)) {
+            throw AisdlcException.refused("only the UI re-issues an open step (its Resume button); the " + front
+                    + " front end shows the open step again with `aisdlc step`");
+        }
+        FeatureState s = prepare(feature);
+        String id = requireUiHolder(feature, s.openStep, null, pid, "resumed").id;
+        String token = Ids.token();
+        String lease = engine.clock().isoPlusMinutes(leaseMinutes());
+        FeatureState written = engine.store().update(feature, st -> {
+            FeatureState.OpenStep os = requireUiHolder(feature, st.openStep, id, pid, "resumed");
+            Long before = os.pid;
+            os.tokenSha256 = Ids.sha256(token);
+            os.leaseUntil = lease;
+            os.pid = pid;
+            if (st.run != null) {
+                st.run.leaseUntil = lease;
+            }
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("id", os.id);
+            d.put("kind", os.kind);
+            d.put("frontEnd", os.frontEnd);
+            d.put("pid", pid);
+            if (before != null && before != pid) {
+                d.put("previousPid", before);
+            }
+            st.record(engine.clock(), "step.reissued", d);
+        });
+        if (written.run != null) {
+            guards.write(written.run, guardStepOf(written));
+        }
+        Answer a = OpenStepView.of(written.openStep).answer();
+        a.token = token;
+        a.feature = feature;
+        return a;
+    }
+
+    /**
+     * Keeps the SDK session the UI runs an agent step in (DD-9, O-63): sets {@code openStep.sdkSessionId} and
+     * {@code openStep.pid}, and records {@code step.session}, so the state holds every session of the step. Called once
+     * the session is created, and again when a resume fails and a new session opens (6.4).
+     *
+     * <p>Refused (exit 3) unless {@code stepId} is the open step, an agent step leased to front end {@code ui}, and no
+     * other UI process that is still running holds it. An empty session ID is a usage error (exit 2).
+     */
+    public void attachSession(String feature, String stepId, String sdkSessionId, long pid) {
+        if (sdkSessionId == null || sdkSessionId.isBlank()) {
+            throw AisdlcException.usage("attachSession needs the SDK session's ID");
+        }
+        engine.store().update(feature, st -> {
+            FeatureState.OpenStep os = requireUiHolder(feature, st.openStep, stepId == null ? "" : stepId, pid,
+                    "given a session");
+            if (!Answer.AGENT.equals(os.kind)) {
+                throw AisdlcException.refused("step " + os.id + " is an " + os.kind + " step; only an agent step runs in an "
+                        + "SDK session");
+            }
+            os.sdkSessionId = sdkSessionId;
+            os.pid = pid;
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("id", os.id);
+            d.put("sdkSessionId", sdkSessionId);
+            d.put("pid", pid);
+            st.record(engine.clock(), "step.session", d);
+        });
+    }
+
+    /**
+     * The open step when the UI process {@code pid} may take it: it is open ({@code id} null: any; else that one), leased
+     * to front end {@code ui}, and not held by another UI process that still runs. Otherwise exit 3, with what holds it.
+     */
+    private FeatureState.OpenStep requireUiHolder(String feature, FeatureState.OpenStep os, String id, long pid,
+                                                  String verb) {
+        if (os == null || (id != null && !id.equals(os.id))) {
+            throw AisdlcException.refused("no open step " + (id == null || id.isEmpty() ? "" : id + " ") + "for feature "
+                    + feature + " to be " + verb + "; `step` gives the next one");
+        }
+        if (!FRONT_UI.equals(os.frontEnd)) {
+            throw AisdlcException.refused("step " + os.id + " is running elsewhere: on the " + os.frontEnd + " front end since "
+                    + os.issuedAt + " (lease until " + os.leaseUntil + "); the UI cannot take it over. If it is dead, a "
+                    + "human can abandon it.");
+        }
+        if (os.pid != null && os.pid != pid && alive.test(os.pid)) {
+            throw AisdlcException.refused("step " + os.id + " is held by another UI process (" + os.pid + ") that is still "
+                    + "running, since " + os.issuedAt + "; close that UI, or abandon the step");
+        }
+        return os;
+    }
+
+    /**
+     * The agent step {@code guard.json} keeps for the open step: the one it holds for the same run, else one built from
+     * the open step (with no document unlocked: the stricter view). Null for an ask.
+     */
+    private GuardState.AgentStep guardStepOf(FeatureState s) {
+        OpenStepView view = OpenStepView.of(s.openStep);
+        if (view == null || !view.isAgent()) {
+            return null;
+        }
+        GuardState current = GuardState.read(engine.root());
+        if (current.present() && current.run() != null && s.run != null && s.run.id.equals(current.run().id())
+                && current.agentStep() != null) {
+            return current.agentStep();
+        }
+        Answer a = view.answer();
+        return new GuardState.AgentStep(a.agent == null ? null : a.agent.name, view.role(), view.stage(), s.feature,
+                view.work(), StepContext.lockedDocuments(s), List.of());
+    }
+
     // ---- shared preparation ----
 
     private FeatureState prepare(String feature) {
@@ -515,6 +655,9 @@ public final class StepEngine {
             os.issuedAt = engine.clock().iso();
             os.leaseUntil = lease;
             os.frontEnd = front;
+            if (FRONT_UI.equals(front)) {
+                os.pid = ProcessHandle.current().pid(); // the UI runs the engine in its own process (N-5)
+            }
             os.answer = shown;
             st.openStep = os;
             Map<String, Object> d = new LinkedHashMap<>();

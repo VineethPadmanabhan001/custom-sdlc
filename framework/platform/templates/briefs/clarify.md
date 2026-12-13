@@ -51,6 +51,12 @@ Failures from the jar's last check of `clarifications.md` (empty on the first ru
 
 {{failures}}
 
+## Review comments
+
+The developer's review comments on `clarifications.md`, from `{{featureDir}}/reviews/clarifications.md` (`(none)` if there are none). A comment made on the review page starts with a `### On <item>:` line that names the item or block it is about. Answer each one in `clarifications.md`: change the item it names, or add the item it asks for. If you leave a comment unanswered, say which and why in your closing summary. The comments are the developer's: do not edit the comments file.
+
+{{reviewComments}}
+
 ## Result
 
 The files you write are `{{featureDir}}/clarifications.md` and, when contract tests are not `off`, `{{patchesFile}}`. The jar checks them. The check of the record fails if:
@@ -69,7 +75,7 @@ The developer then accepts or rejects each patch. A refusal comes back to you as
 
 ## Do not
 
-- Do not edit `questions.json`, `questions.md`, `findings.json`, `findings.md`, the design chunks, the contract (the pinned file or anything in the contract folder), or anything under `.aisdlc/local/`.
+- Do not edit `questions.json`, `questions.md`, `findings.json`, `findings.md`, the design chunks, the contract (the pinned file or anything in the contract folder), anything under `{{featureDir}}/reviews/`, or anything under `.aisdlc/local/`.
 - Do not run `aisdlc questions add`, `answer` or `set-status` in this run. If you find an issue that needs a question, say so in your closing summary.
 - Do not write outside `{{featureDir}}`.
 - Do not commit, push, merge or run any network command. Do not use web tools.

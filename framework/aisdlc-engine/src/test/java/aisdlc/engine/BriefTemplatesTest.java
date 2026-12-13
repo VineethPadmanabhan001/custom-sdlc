@@ -41,7 +41,8 @@ class BriefTemplatesTest {
     private static Map<String, Set<String>> sections() {
         Map<String, Set<String>> m = new TreeMap<>();
         m.put("grill-round", ONE_A);
-        m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures")));
+        // slice 1c (O-78; WP28) adds reviewComments to clarify
+        m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures", "reviewComments")));
         m.put("quick-clarify", Set.of("description", "contractFile", "patchesFile", "contractTests", "failures"));
         m.put("late-answer", Set.of("questions", "affectedTasks", "clarifications", "patchesFile", "reason"));
         m.put("plan", Set.of("mode", "description", "clarifications", "requirements", "deviations", "assumptions", "operations",

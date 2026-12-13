@@ -1,6 +1,7 @@
 package aisdlc.engine;
 
 import aisdlc.core.FeatureState;
+import aisdlc.core.Ids;
 import aisdlc.core.TextFiles;
 import aisdlc.questions.ClarificationsCheck;
 import java.nio.file.Files;
@@ -14,6 +15,13 @@ import java.util.Optional;
  * Stage 5, clarify: the griller writes {@code clarifications.md} while its check fails, at most
  * {@value #ATTEMPTS} times, then {@code stop}; then the deviation patches ({@link ClarifyPatches}, WP18). In quick mode
  * the stage is the patches only ({@link ClarifyPatches#decideQuick}).
+ *
+ * <p><b>Review comments</b> (slice 1c, O-78; spec 6.6). Before that loop: when {@code reviews/clarifications.md} holds
+ * comments whose SHA-256 differs from {@code clarify.commentsSha256}, the griller runs again on brief {@code clarify}
+ * with the comments in {@code {{reviewComments}}}, and the hash is stored when the step is issued. The comments run is
+ * not counted in {@code clarify.attempts}, like 1b's plan comments (O-39). Every other clarify run carries the comments
+ * too and stores their hash, so comments a run already had do not run the griller again. An empty comments file counts
+ * as none, as for the plan.
  */
 public final class ClarifyStage implements StageHandler {
 
@@ -42,6 +50,9 @@ public final class ClarifyStage implements StageHandler {
         }
         ClarificationsCheck.Result check = ClarificationsCheck.check(engine.root(), feature);
         List<String> patchFailures = patches.failures(feature, s);
+        if (s.documents.clarifications.lockedAt == null && commentsChanged(feature, s)) {
+            return run(ctx, s, check, patchFailures, true);
+        }
         if (check.ok() && patchFailures.isEmpty()) {
             Optional<Answer> next = patches.decide(ctx);
             if (next.isPresent()) {
@@ -56,6 +67,25 @@ public final class ClarifyStage implements StageHandler {
                     "after " + ATTEMPTS + " attempts these failures remain: " + String.join("; ", all) + ". Fix "
                             + ctx.featureRel() + "clarifications.md by hand, then run `aisdlc step` again.", null, List.of());
         }
+        return run(ctx, s, check, patchFailures, false);
+    }
+
+    /** True when {@code reviews/clarifications.md} holds comments the griller was not given yet (O-78). */
+    private boolean commentsChanged(String feature, FeatureState s) {
+        Path c = engine.paths().clarificationsReviewComments(feature);
+        if (!Files.isRegularFile(c) || TextFiles.read(c).isBlank()) {
+            return false;
+        }
+        return !Ids.sha256(c).equals(s.clarify.commentsSha256);
+    }
+
+    /**
+     * A griller run on brief {@code clarify}: an attempt of 1a's loop, or ({@code comments}) the run for changed review
+     * comments, which is not counted. Both carry the comments and store their hash when issued.
+     */
+    private Answer run(StepContext ctx, FeatureState s, ClarificationsCheck.Result check, List<String> patchFailures,
+                       boolean comments) {
+        String feature = ctx.feature();
         Optional<Answer> pre = ctx.checkBeforeAgent();
         if (pre.isPresent()) {
             return pre.get();
@@ -66,16 +96,36 @@ public final class ClarifyStage implements StageHandler {
             TextFiles.write(clar, template.replace("# Clarifications: <feature>", "# Clarifications: " + feature));
         }
         String agent = engine.config().getString("agents.clarify", "aisdlc:griller");
-        List<String> failures = s.clarify.attempts == 0 ? List.of() : check.messages();
+        // the check's failures go to a griller that wrote the record before: after an attempt, or after a comments run
+        boolean ranBefore = s.clarify.attempts > 0 || s.clarify.commentsSha256 != null;
+        List<String> failures = ranBefore ? check.messages() : List.of();
         Map<String, String> extra = patches.briefValues(feature, s);
-        if (s.clarify.attempts > 0 && !patchFailures.isEmpty()) {
+        if (ranBefore && !patchFailures.isEmpty()) {
             extra.put("patchFailures", Briefs.bullets(patchFailures));
         }
+        Path commentsFile = engine.paths().clarificationsReviewComments(feature);
+        boolean hasComments = Files.isRegularFile(commentsFile) && !TextFiles.read(commentsFile).isBlank();
+        String hash = hasComments ? Ids.sha256(commentsFile) : null;
+        extra.put("reviewComments", hasComments ? TextFiles.read(commentsFile).strip() : "(none)");
         String brief = ctx.briefs().write1a("clarify", feature, s.grill.round, failures, extra);
-        return ctx.agent(new StepContext.AgentCall(agent, "griller", brief, "Run the " + agent + " agent on the brief: write "
-                + ctx.featureRel() + "clarifications.md (attempt " + (s.clarify.attempts + 1) + " of " + ATTEMPTS + ").")
+        String message = comments
+                ? "Run the " + agent + " agent on the brief: answer the review comments in "
+                        + engine.paths().rel(commentsFile) + " by editing " + ctx.featureRel()
+                        + "clarifications.md (not counted as an attempt)."
+                : "Run the " + agent + " agent on the brief: write " + ctx.featureRel() + "clarifications.md (attempt "
+                        + (s.clarify.attempts + 1) + " of " + ATTEMPTS + ").";
+        StepContext.AgentCall call = new StepContext.AgentCall(agent, "griller", brief, message)
                 .hideRole()
-                .onIssue((st, a) -> st.clarify.attempts++));
+                .onIssue((st, a) -> {
+                    if (!comments) {
+                        st.clarify.attempts++;
+                    }
+                    st.clarify.commentsSha256 = hash;
+                });
+        if (comments) {
+            call.reason("Review comments on the clarifications");
+        }
+        return ctx.agent(call);
     }
 
     @Override
