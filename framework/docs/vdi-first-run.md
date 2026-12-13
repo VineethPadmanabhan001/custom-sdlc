@@ -1,0 +1,81 @@
+# First run on the company VDI
+
+The finished solution reaches the VDI once (D-054). This page lists what to do there, in order. Read `spike/vdi-notes.md` first: those hand-taken notes come before the build. Nothing here assumes the VDI behaves like the laptop (D-013, D-056).
+
+## 1. Build the three artefacts
+
+From `framework\`, with the company Maven mirror (`mirrorOf *`) in Maven's settings:
+
+```
+mvn -B install
+```
+
+- The jar runs on Java 17 or later; the services need JDK 25 for their Maven wrapper.
+- The full build runs about 3,100 tests and takes about 45 minutes. `-DskipTests` makes the artefacts in a few minutes.
+- The artefacts are in `aisdlc-dist\target\dist\`, all with one version (DD-16):
+  - `aisdlc-<v>.jar` (the tool);
+  - `aisdlc-ui-<v>.jar` (the UI; no Copilot engine inside);
+  - `aisdlc-platform-<v>.zip` (the plugin, agents, skills, guards, templates).
+
+## 2. Set up, once per developer
+
+```
+java -jar aisdlc-dist\target\dist\aisdlc-<v>.jar setup --team <team> --kit-url <the team kit's ADO repo URL> --from aisdlc-dist\target\dist
+```
+
+What it changes (design section 6, DD-23):
+- `aisdlc.cmd` and `aisdlc-ui.cmd` go in `%LOCALAPPDATA%\aisdlc\bin`, which is added to the user Path.
+- The platform plugin and the team kit are registered with `copilot plugin install <folder>`. The kit is taken at its latest release tag, and only after it passes `lint-kit`.
+- `COPILOT_AUTO_UPDATE=false` is set for the user.
+- `doctor` runs at the end.
+
+Expect one warning on CLI 1.0.96: "Direct plugin installs ... are deprecated" (Q-042).
+
+## 3. Run the self-test before any real work
+
+```
+aisdlc doctor --probe
+```
+
+It repeats the checks only the VDI can settle and writes the paths it picks to `%LOCALAPPDATA%\aisdlc\platform.local.yaml`, the user home (DD-25, O-10): the SDK adapter (`ui.sdk`), the guards' route, the network route, the activity feed. It sends no prompt.
+
+Then, once, with model calls. The command prints their cost in premium requests before it starts:
+
+```
+aisdlc doctor --probe --allow-model-calls
+```
+
+**Check 9** starts the UI jar as `java -Dloader.path=%LOCALAPPDATA%\aisdlc\runtime -jar aisdlc-ui-<v>.jar --probe --allow-model-calls`. It shows on the VDI what the laptop showed (laptop checks L1, L2, L4):
+- the CLI child's version, protocol and sign-in;
+- that a session with `aisdlc:griller` opens from the plugin folders. CLI 1.0.96 needed the agent selected after the session opens (B-18); the adapter does that now;
+- that the reported model is the tier model.
+
+Check 9 fails with "clash" if the aisdlc plugin is also installed in a way that loads `aisdlc:griller` twice (L5).
+
+## 4. Start work
+
+- **From the CLI:** in a service repo, `/aisdlc:start <feature>`, then `/aisdlc:next` between stages.
+- **From the UI:** `aisdlc-ui` in a terminal opens the browser on `http://127.0.0.1:<port>/`. Close the terminal to stop it.
+
+## 5. Checks left for a person
+
+The laptop could not settle these; do them once on the VDI, by hand:
+- **L3:** a selected agent sees the repo's `copilot-instructions.md`.
+- **L6:** the guard callback denies a guarded call in a UI session.
+- **L8:** a long `aisdlc test` streams its output to the live panel.
+- **L9:** `aisdlc watch` in a terminal follows a UI session.
+- **L10:** stop the UI during an agent step, start it again, press **Resume**.
+- **L13:** in Edge, check four things:
+  - launch and the cookie;
+  - a second launch;
+  - the copy buttons;
+  - the live panel reconnecting after the machine sleeps.
+
+## 6. Open points to decide
+
+All are in `decisions.md`.
+- **Q-031:** the ADO stub. PRs are recorded by hand until the PAT step is built.
+- **Q-042:** local plugin installs are deprecated in a future CLI.
+- **Q-043:** the parity gate's margin rule.
+- **Q-044:** whether the UI may allow reads inside the repo without asking, as the CLI does.
+- **Q-045:** how to grade a UI run whose grilling runs for real.
