@@ -34,7 +34,7 @@ pwsh -File New-BuildEvalWorkspace.ps1 -Root C:\aisdlc-eval -CliPath D:\Install\c
 It prints the run folder as its last line (for example `C:\aisdlc-eval\build-1`). Then:
 
 ```text
-pwsh -File Invoke-BuildEval.ps1 -RunDir C:\aisdlc-eval\build-1 -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Jdk25Home D:\Install\Java\25 -MaxPhases 1 -MaxCredits 30
+pwsh -File Invoke-BuildEval.ps1 -RunDir C:\aisdlc-eval\build-1 -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Jdk25Home D:\Install\Java\25 -MaxPhases 1 -MaxCredits 100
 ```
 
 It runs the planner, then the builder and the reviewer for phase 1 only, records the stub PRs 101 and 102, runs `aisdlc precheck --force` on `p1`, and grades only the plan branch and `p1`. Add `-DryRun` first to see the exact command lines without starting anything.
@@ -52,7 +52,9 @@ Premium requests, on the laptop (a `-p` run with subagents cost 1 request, lapto
 | Smoke, `-MaxPhases 1` | plan, build-p1, review-p1 | 3 |
 | Full, P phases | plan, then build-pN and review-pN for each phase | 1 + 2 x P (for 3 phases: 7) |
 
-Stages 0 to 5 are seeded, and stages 7, 10 and 11 run in the jar with no model, so they cost nothing. The agents run on the tier models the plugin carries (Sonnet 5.5 on the laptop, D-058); the script passes no `--model`. `-MaxCredits` passes `--max-ai-credits` to each run, so it caps one run, not the eval. There is no rerun: a stop ends the eval and is graded. The grader sums the premium requests of all runs from the CLI's usage files and shows them in the report; check that figure against the plan above after the first run (the field names of the usage file on 1.0.96 are read tolerantly, as in the grilling eval).
+Stages 0 to 5 are seeded, and stages 7, 10 and 11 run in the jar with no model, so they cost nothing. The agents run on the tier models the plugin carries (Sonnet 5.5 on the laptop, D-058); the script passes no `--model`. `-MaxCredits` passes `--max-ai-credits` to each run, so it caps one run, not the eval. There is no rerun: a stop ends the eval and is graded. The grader sums the premium requests of all runs from the CLI's usage files (`totalPremiumRequestCost` on 1.0.96) and shows them in the report.
+
+**AI credits.** Measured on the laptop (2026-12-13), each run cost 1 premium request but 16 to 35 AI credits: about 25 for the planner, 29 to 35 for a phase's build, about 16 for a review. A build with retries and escalation costs more. Use `-MaxCredits 100` (the user's choice). With 30, the full run stopped in phase 1: after the cap, every new builder subagent ended at once and the jar counted those as failed attempts. A full run of 3 phases is about 150 to 250 AI credits.
 
 ## What `New-BuildEvalWorkspace.ps1` does
 
