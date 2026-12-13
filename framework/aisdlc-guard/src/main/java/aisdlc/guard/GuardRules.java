@@ -21,6 +21,9 @@ import java.util.regex.Pattern;
  * {@code reviews/}, the locks ({@code locked} minus {@code unlocked}), more jar-owned files, and the human-only
  * {@code state accept-edit}.
  *
+ * <p>Slice 1c (O-95) extends the ban on {@code reviews/} to the griller: {@code reviews/clarifications.md} lies inside the
+ * feature folder, and only the developer writes review comments.
+ *
  * <p>Two decisions beyond the written rules, both fail-safe: an unreadable guard file counts as a run in progress, and
  * the restriction on {@code aisdlc} commands applies only while an agent step is open (the main session must be able
  * to run {@code questions answer} and {@code step} between agent steps).
@@ -67,6 +70,27 @@ public final class GuardRules {
                     + "|reviews/p[0-9]+\\.(json|md)|reports/.+)$");
     private static final Pattern SETTINGS_PATH = Pattern.compile("(^|/)\\.github/copilot/settings\\.local\\.json$");
     private static final Pattern ROOTED = Pattern.compile("^([a-z]:)?/.*");
+
+    /**
+     * One command line for each human-only form {@link #humanOnly} knows (DD-5; 1b section 7), with placeholders in angle
+     * brackets. Each is answered {@code ask}, always; the UI runs each through a button ({@code HumanActions}, slice 1c
+     * O-87), whose test maps every entry to a method. A new human-only form is added here and in {@link #humanOnly}.
+     */
+    public static final List<String> HUMAN_ONLY_COMMANDS = List.of(
+            "state advance",
+            "state advance --override <reason>",
+            "state skip <stage> --reason <reason>",
+            "state accept-edit <file> --reason <reason>",
+            "questions import <file>",
+            "mode full",
+            "step --abandon",
+            "step --abandon --adopt",
+            "precheck --force",
+            "task done <task> --by-hand",
+            "plan revise --reason <reason>",
+            "plan revise --split <task> --reason <reason>",
+            "pr record <n>",
+            "pr merged <n> --outcome <outcome>");
 
     private GuardRules() {
     }
@@ -489,8 +513,9 @@ public final class GuardRules {
                     return deny("a " + role + " step may edit files only inside its feature folder `" + folder + "` (" + rel
                             + ").");
                 }
-                if (role.equals("planner") && rel.startsWith(folder + "reviews/")) {
-                    return deny("a planner step may not edit the review files (" + rel + ").");
+                if (rel.startsWith(folder + "reviews/")) {
+                    // the planner since 1b; the griller since 1c (O-95): reviews/clarifications.md is the developer's
+                    return deny("a " + role + " step may not edit the review files (" + rel + ").");
                 }
             } else if (role.equals("builder") && inFeature) {
                 return deny("a builder step may not edit the feature's documents (" + rel + ").");

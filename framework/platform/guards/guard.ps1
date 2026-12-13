@@ -556,8 +556,9 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
             if (-not $inFeature) {
                 return (New-Deny ('a ' + $role + ' step may edit files only inside its feature folder `' + $folder + '` (' + $rel + ').'))
             }
-            if (($role -eq 'planner') -and $rel.StartsWith($folder + 'reviews/')) {
-                return (New-Deny ('a planner step may not edit the review files (' + $rel + ').'))
+            # the planner since 1b; the griller since 1c (O-95): reviews/clarifications.md is the developer's
+            if ($rel.StartsWith($folder + 'reviews/')) {
+                return (New-Deny ('a ' + $role + ' step may not edit the review files (' + $rel + ').'))
             }
         } elseif (($role -eq 'builder') -and $inFeature) {
             return (New-Deny ('a builder step may not edit the feature''s documents (' + $rel + ').'))

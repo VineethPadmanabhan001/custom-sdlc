@@ -351,6 +351,22 @@
       },
       "configurable": {}
     },
+    "c1-griller-clarify": {
+      "schema": 1,
+      "run": {
+        "id": "R-10",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:griller",
+          "role": "griller",
+          "stage": 5,
+          "feature": "order-status",
+          "locked": [],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
     "b1-griller-late": {
       "schema": 1,
       "run": {
@@ -7685,7 +7701,22 @@
       "note": "no path under a planner step: refused"
     },
     {
-      "id": "1b-griller-allow-edit-reviews",
+      "id": "1c-griller-deny-edit-reviews-clarifications",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "a griller step may not edit the review files",
+      "note": "O-95: the developer's review comments on clarifications.md"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-plan",
       "guard": "b1-griller",
       "input": {
         "toolName": "edit",
@@ -7695,8 +7726,228 @@
           "new_str": "b"
         }
       },
+      "expect": "deny",
+      "reasonContains": "review files",
+      "note": "O-95 reverses 1b's '1b-griller-allow-edit-reviews': the reviews/ rule is the planner's and the griller's"
+    },
+    {
+      "id": "1c-griller-deny-create-reviews-new",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-1a-name",
+      "guard": "griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files",
+      "note": "no role field: the name match gives griller"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-team",
+      "guard": "b1-griller-team",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-backslash",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs\\aisdlc\\order-status\\reviews\\clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-mixed-case",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/Reviews/Clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-dotdot",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/../reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-edit-reviews-relative",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-deny-apply-patch-reviews",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/clarifications.md\n@@\n-a\n+b\n*** Update File: docs/aisdlc/order-status/reviews/clarifications.md\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "review files"
+    },
+    {
+      "id": "1c-griller-allow-edit-clarifications",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
       "expect": "allow",
-      "note": "the reviews/ rule is the planner's"
+      "note": "the griller still writes its record"
+    },
+    {
+      "id": "1c-griller-allow-apply-patch-clarifications",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: docs/aisdlc/order-status/clarifications.md\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "1c-griller-allow-edit-reviewslike",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews-notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "only the reviews/ folder"
+    },
+    {
+      "id": "1c-griller-deny-edit-other-feature-reviews",
+      "guard": "c1-griller-clarify",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/other/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "only inside its feature folder"
+    },
+    {
+      "id": "1c-griller-expired-allow-edit-reviews",
+      "guard": "expired",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "the lease ran out: no run"
+    },
+    {
+      "id": "1c-idle-allow-edit-reviews",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "no run: the developer writes review comments"
+    },
+    {
+      "id": "1c-run-allow-edit-reviews-between-steps",
+      "guard": "run",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "a run with no agent step open: the main session may write the comments"
+    },
+    {
+      "id": "1c-builder-deny-edit-reviews",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/reviews/clarifications.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
     },
     {
       "id": "1b-lock-planner-deny-plan",

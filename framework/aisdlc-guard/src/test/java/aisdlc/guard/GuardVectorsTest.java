@@ -40,7 +40,9 @@ class GuardVectorsTest {
                 // slice 1b
                 "1b-humanonly-", "1b-cmd-", "1b-git-readonly-", "1b-reviewer-deny-edit-", "1b-reviewer-deny-write-",
                 "1b-reviewer-allow-read-", "1b-planner-deny-edit-reviews-", "1b-lock-planner-", "1b-lock-griller-",
-                "1b-lock-shell-", "1b-jarowned-")) {
+                "1b-lock-shell-", "1b-jarowned-",
+                // slice 1c (O-95)
+                "1c-griller-deny-edit-reviews-", "1c-griller-allow-edit-")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }
