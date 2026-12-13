@@ -111,3 +111,19 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Two new VDI notes: C6 (the PowerShell route of `docs web`, only if the network team agrees) and C7 (Constrained Language mode, which may block `setup`'s two user-variable writes).
 - Lead's calls worth a look (for review): setup writes only `Path` (appends `<user home>\bin`) and `COPILOT_AUTO_UPDATE=false`; a POM that adds Maven repositories makes `precheck` red without starting Maven; the reviewer may not edit any file; a shell write to a locked document is denied, as well as an edit.
 - Running: WP17 (engine foundation, Opus), WP25 (`doctor --probe`). Next: WP18, WP19, WP20 after WP17; then WP21 (wiring and the end-to-end test); then WP26 (the 1b eval).
+
+### Slice 1b wave 2
+| WP | What | Tests | Commit |
+|---|---|---|---|
+| WP25 | `doctor --probe`: 18 checks (auto, model-call only with a flag, manual), settings to `platform.local.yaml`, every result redacted (no host or user names) | 142 | `f69f917` |
+| WP26 | Build eval scripts and `grade-build` grader (11 checks); no model run yet | 28 | `c6a15ab` |
+| WP17 | Engine foundation (Opus): stage dispatcher, attempt loop, choice asks, phases, quick start | 61 new (147) | `1aaaf27` |
+| WP19 | Build loop and task commands (Opus, own worktree) | 18 new | merged `ae14999` |
+| WP20 | Review loop, `review record`, `commit` (own worktree) | 46 new | merged |
+| WP18 | Plan stage, document locks, revise runs, late answers, stage-5 patches (own worktree) | 59 new | merged |
+
+- WP18–WP20 ran in separate git worktrees because all three write the engine module; the lead merged them. The only conflicts were the stub-stage lines of one test, now a shared set of finished stages.
+- Engine after the WP19 and WP20 merges: 211 tests, 0 failed (13 minutes; git is slow on this machine, so tests that use real repos are slow).
+- Lead's calls worth a look (for review): a PR's "Contract deviations" section lists every deviation with its side and owner, and which are patched (A-21); agents never run the Maven wrapper themselves, only through `aisdlc test` and `precheck` (A-22); `precheck.inStep` becomes a probe setting (A-23).
+- Found by WP17: `TreeState.restore` in core could delete an untracked parent folder of the feature folder; the engine restores file by file instead, and core gets the same fix in WP21's integration pass.
+- Next: WP21 (PR stages, finish, fix path, wiring of every command, the full end-to-end test with fake agents, and the integration items A-20, A-21, A-23), then the 1b eval with real agents.
