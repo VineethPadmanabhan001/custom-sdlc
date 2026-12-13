@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- Any 5xx. No message and no stack trace on the page (section 8.2); the details are in the UI's log. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Something went wrong - aisdlc</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
+</head>
+<body class="error-page">
+<main class="screen">
+  <h1>Something went wrong</h1>
+  <p>The aisdlc UI could not finish this request. The details are in its log, <code>ui\ui.log</code> in the aisdlc
+    user folder.</p>
+  <p><a href="/" th:href="@{/}">Go to the features list.</a></p>
+</main>
+</body>
+</html>

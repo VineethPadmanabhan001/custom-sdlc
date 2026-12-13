@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=${title}, content=~{::main})}">
+<body>
+<main class="screen" data-refresh-on-run>
+  <h1 th:text="${title}">title</h1>
+  <p id="message" th:text="${message}">message</p>
+  <pre id="question" th:text="${question}">question</pre>
+</main>
+</body>
+</html>

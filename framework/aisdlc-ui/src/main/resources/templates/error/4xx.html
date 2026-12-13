@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- Any other 4xx. Status and reason phrase only: no message, no path, no stack trace (section 8.2). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title th:text="${'Request refused (' + status + ') - aisdlc'}">Request refused - aisdlc</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
+</head>
+<body class="error-page">
+<main class="screen">
+  <h1 th:text="${status + ' ' + error}">400 Bad Request</h1>
+  <p>The aisdlc UI could not take this request. <a href="/" th:href="@{/}">Go to the features list.</a></p>
+</main>
+</body>
+</html>

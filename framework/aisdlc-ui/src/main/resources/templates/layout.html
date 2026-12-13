@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!--
+  The layout of every screen (slice 1c, section 9.1; WP33). A screen's template replaces its own <html> with this
+  fragment and hands over its <main>:
+
+    <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=${feature} + ' timeline', content=~{::main})}">
+    <body><main class="screen" data-refresh-on-run> ... </main></body>
+    </html>
+
+  The model attribute 'shell' (LayoutAdvice) gives the repo and feature of the URL, the engine status and the waiting
+  approvals. Text goes out with th:text only (section 1). No inline script or style: the CSP allows neither. A screen's
+  own script goes inside its <main>, as <script th:src="@{/live.js}" defer></script>.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${(shell != null and shell.waitingApprovals > 0 ? '(!) ' : '') + title + ' - aisdlc'}">aisdlc</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
+  <script src="/app.js" th:src="@{/app.js}" defer></script>
+</head>
+<body th:data-repo="${shell?.repoId}" th:data-feature="${shell?.feature}">
+<header class="topbar">
+  <a class="brand" href="/" th:href="@{/}">aisdlc</a>
+  <span class="where">
+    <span class="repo" th:if="${shell?.repoPath}" th:text="${shell.repoPath}">repo</span>
+    <span class="feature" th:if="${shell?.feature}" th:text="${shell.feature}">feature</span>
+  </span>
+  <span class="engine" th:text="${shell != null ? shell.engine.text() : ''}">engine</span>
+  <form class="stop" method="post" action="/shutdown" th:action="@{/shutdown}"
+        data-confirm="Stop the aisdlc UI? Waiting approvals are answered 'not available'. An open agent step stays open, and can be resumed after the next start.">
+    <input type="hidden" name="confirm" value="">
+    <button type="submit">Stop the UI</button>
+  </form>
+</header>
+<div id="approval-banner" class="banner" role="alert" th:hidden="${shell == null or shell.waitingApprovals == 0}">
+  <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1 15 14H1Z M8 6v4 M8 11.5v1"/></svg>
+  <a id="approval-link" href="/"
+     th:href="${shell != null and shell.hasApprovalLink()} ? @{/r/{repo}/f/{feature}/live(repo=${shell.approvalRepoId},feature=${shell.approvalFeature})} : @{/}">An agent is waiting for your approval</a>
+</div>
+<nav class="screens" th:if="${shell != null and shell.hasFeature()}" th:with="r=${shell.repoId},f=${shell.feature}">
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r},feature=${f})}">Timeline</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${r},feature=${f})}">Live</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/questions(repo=${r},feature=${f})}">Q&amp;A</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/progress(repo=${r},feature=${f})}">Progress</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/pr(repo=${r},feature=${f})}">PR</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/review/clarifications(repo=${r},feature=${f})}">Review clarifications</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/review/plan(repo=${r},feature=${f})}">Review plan</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/usage(repo=${r},feature=${f})}">Usage</a>
+</nav>
+<p id="run-changed" class="notice" hidden>The run changed. <a href="">Refresh</a> to see it.</p>
+<div th:replace="${content}">the screen</div>
+<footer class="foot" th:if="${shell?.version}" th:text="${'aisdlc UI ' + shell.version}">aisdlc UI</footer>
+</body>
+</html>

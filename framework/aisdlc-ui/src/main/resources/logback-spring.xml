@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The UI's logging (slice 1c, section 3; WP33).
+  - The launcher turns on the profile aisdlc-ui-file and sets aisdlc.ui.log to <user home>/ui/ui.log. Then every line
+    goes to that file, rolled at 5 MB with 3 old files kept, and none to the console, which shows only the launch lines
+    (8.2, step 6).
+  - Without that profile (tests), lines go to the console, as Spring Boot's default does.
+  - SecretLogFilter drops any line that would carry a launch token or a cookie value (section 1).
+-->
+<configuration>
+  <turboFilter class="aisdlc.ui.security.SecretLogFilter"/>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+  <springProfile name="aisdlc-ui-file">
+    <springProperty scope="context" name="AISDLC_UI_LOG" source="aisdlc.ui.log"/>
+    <appender name="UI_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+      <file>${AISDLC_UI_LOG}</file>
+      <encoder>
+        <pattern>${FILE_LOG_PATTERN}</pattern>
+        <charset>UTF-8</charset>
+      </encoder>
+      <rollingPolicy class="ch.qos.logback.core.rolling.FixedWindowRollingPolicy">
+        <fileNamePattern>${AISDLC_UI_LOG}.%i</fileNamePattern>
+        <minIndex>1</minIndex>
+        <maxIndex>3</maxIndex>
+      </rollingPolicy>
+      <triggeringPolicy class="ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy">
+        <maxFileSize>5MB</maxFileSize>
+      </triggeringPolicy>
+    </appender>
+    <root level="INFO">
+      <appender-ref ref="UI_FILE"/>
+    </root>
+  </springProfile>
+
+  <springProfile name="!aisdlc-ui-file">
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+      <appender-ref ref="CONSOLE"/>
+    </root>
+  </springProfile>
+</configuration>

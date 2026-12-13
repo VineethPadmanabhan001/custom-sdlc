@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!-- 401 (section 8.3): no valid cookie, or a used, unknown or expired launch token. Standalone: it shows nothing of the UI. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <title>Start the aisdlc UI again</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
+</head>
+<body class="error-page">
+<main class="screen">
+  <h1>Not signed in to this aisdlc UI</h1>
+  <p>Start the UI with <code>aisdlc-ui</code>. It opens this page with a fresh one-time link.</p>
+  <p>A link from an earlier start, or one already used, does not work again.</p>
+</main>
+</body>
+</html>

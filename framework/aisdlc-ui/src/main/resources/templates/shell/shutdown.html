@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- POST /shutdown (section 8.6). Without confirm=yes it asks, so the form works without JavaScript; with it, the UI stops. -->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${stopped ? 'The UI has stopped' : 'Stop the UI'}, content=~{::main})}">
+<body>
+<main class="screen" th:attr="data-ui-stopped=${stopped ? 'true' : null}">
+  <th:block th:if="${stopped}">
+    <h1>The aisdlc UI has stopped</h1>
+    <p>Close this tab. Start the UI again with <code>aisdlc-ui</code>; an open agent step can be resumed then.</p>
+  </th:block>
+  <th:block th:unless="${stopped}">
+    <h1>Stop the aisdlc UI?</h1>
+    <p>Permission requests that wait are answered "not available". Agents that are running are left; an open agent
+      step stays open, and can be resumed after the next start.</p>
+    <form method="post" action="/shutdown" th:action="@{/shutdown}">
+      <input type="hidden" name="confirm" value="yes">
+      <button type="submit" class="danger">Stop the UI</button>
+      <a href="/" th:href="@{/}">Cancel</a>
+    </form>
+  </th:block>
+</main>
+</body>
+</html>
