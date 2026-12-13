@@ -44,8 +44,9 @@ import java.util.Set;
  *       infrastructure: {@code stop}; the generated files stay in the tree, so the developer can fix them and run
  *       {@code step} again (the generation is repeatable), or drop them with {@code task reset}.</li>
  *   <li><b>Any other task:</b> the {@link AttemptLoop} with this stage as the work's owner (section 8.5). A green attempt
- *       is committed by {@link TaskCommits#agentDone} ({@code task done}: check, tick, {@code Finished by}, commit with
- *       the trailers of the green attempt's agent and model).</li>
+ *       whose precheck ran every test the task names (WP41, {@link TaskTests}; else red {@code task-tests}) is committed
+ *       by {@link TaskCommits#agentDone} ({@code task done}: check, tick, {@code Finished by}, commit with the trailers
+ *       of the green attempt's agent and model).</li>
  * </ol>
  *
  * <p><b>Report mode</b> (N-22, O-28): when a task's green precheck recorded contract violations on the task's own
@@ -388,6 +389,12 @@ public final class BuildStage implements StageHandler, AttemptOwner {
         @Override
         public List<String> files() {
             return task.files();
+        }
+
+        /** The task's {@code Tests} (WP41); none for the violations attempt, which the task's commit already checked. */
+        @Override
+        public List<String> tests() {
+            return violations || task.isContractSetup() ? List.of() : task.tests();
         }
 
         @Override

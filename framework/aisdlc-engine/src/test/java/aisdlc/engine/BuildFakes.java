@@ -183,8 +183,20 @@ public final class BuildFakes {
             return this;
         }
 
+        /** Green, with no passed tests reported: the task-tests check (WP41) is skipped, as for any runner that cannot tell. */
         public Checks green() {
             return then(r -> CheckResult.green(id(), r.treeHash()));
+        }
+
+        /** Green, with these passed test IDs ({@code classname#name}), as the real precheck reports them (WP41). */
+        public Checks greenPassing(String... passed) {
+            return then(r -> CheckResult.green(id(), r.treeHash()).withPassed(Arrays.asList(passed)));
+        }
+
+        /** Red only for these skipped tests (an {@code ask} of type {@code tests}), with these passed test IDs (WP41). */
+        public Checks unacceptedPassing(List<String> passed, String... skipped) {
+            return then(r -> CheckResult.unaccepted(id(), r.treeHash(),
+                    Arrays.stream(skipped).map(t -> new Unaccepted("skipped", t)).toList()).withPassed(passed));
         }
 
         /** Green, with these contract violations recorded (report mode). */

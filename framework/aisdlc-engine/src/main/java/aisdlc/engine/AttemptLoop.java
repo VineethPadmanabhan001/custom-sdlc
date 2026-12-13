@@ -33,7 +33,10 @@ import java.util.regex.Pattern;
  *       skipped or missing tests or test-config changes: an {@code ask} of type {@code tests}; accept (with a reason)
  *       records {@code acceptedSkips} and counts as green; reject counts as red. Other red: counted, saved under
  *       {@code refs/aisdlc/attempts/<work>/<n>} and the tree restored to {@code startCommit}.</li>
- *   <li>{@code green}: {@link WorkSpec#onGreen} ({@code task done}: tick, {@code Finished by}, commit with trailers; or
+ *   <li>{@code green}: first the task-tests check (WP41): every test the work names ({@link WorkSpec#tests()}, a task's
+ *       {@code Tests}) must have passed in the precheck ({@link TaskTests}); one that did not makes the attempt red,
+ *       kind {@code task-tests}, counted, saved and restored, and the next brief names the tests. Then
+ *       {@link WorkSpec#onGreen} ({@code task done}: tick, {@code Finished by}, commit with trailers; or
  *       {@code commit}). It stays pending until that callback returns, so a failed commit is tried again.</li>
  * </ol>
  * After a failure {@link WorkSpec#onRed} is called and resume returns empty, so the owner's {@code decide} runs and
@@ -68,6 +71,8 @@ public final class AttemptLoop implements StepOwner {
     public static final String PC_SINCE = "since";
     /** The tree hash when the attempt was issued: HEAD plus the contract folder's uncommitted changes, if any. */
     public static final String PC_START_TREE = "startTree";
+    /** The tests the task names that did not pass in its green precheck (a red attempt of kind {@code task-tests}). */
+    public static final String PC_TASK_TESTS = "taskTestsMissing";
 
     /** Values of {@code pendingCheck.at}: where the checks of an attempt stand. */
     public static final String AT_CHECK = "check";
@@ -80,6 +85,9 @@ public final class AttemptLoop implements StepOwner {
 
     /** Lines of the failed attempt's diff a brief carries. */
     public static final int DIFF_LINES = 200;
+
+    /** How the summary of a red attempt of kind {@code task-tests} starts (the audit report shows the summary). */
+    public static final String TASK_TESTS_PREFIX = "red (" + TaskTests.KIND + "): ";
 
     /**
      * One work item, as its owner describes it. The loop asks for it again on every call (see
@@ -116,6 +124,15 @@ public final class AttemptLoop implements StepOwner {
 
         /** The task's {@code Files} globs; empty means no outside-files check (fixes). */
         default List<String> files() {
+            return List.of();
+        }
+
+        /**
+         * The tests the work names (a task's {@code Tests}, WP41). After a green precheck each must have passed in it
+         * ({@link TaskTests}); otherwise the attempt is red, kind {@value TaskTests#KIND}. Empty: no check (fixes,
+         * report-mode violations, {@code Tests: none}).
+         */
+        default List<String> tests() {
             return List.of();
         }
 
@@ -594,10 +611,24 @@ public final class AttemptLoop implements StepOwner {
         return null;
     }
 
-    /** Step 3: green. The owner commits; the check stays pending until it returns. */
+    /**
+     * Step 3: green. First the task-tests check (WP41): every test the work names must have passed in the precheck, or
+     * the attempt is red, kind {@value TaskTests#KIND} (counted, saved and restored). Then the owner commits; the check
+     * stays pending until it returns. An accepted {@code tests} ask arrives here too, so a named test that was only
+     * skipped still fails the check: it did not run.
+     */
     private Optional<Answer> green(StepContext ctx, WorkSpec spec, FeatureState.Work w, int n) {
         Map<String, Object> pc = w.pendingCheck;
         String precheckId = pc.get(PC_PRECHECK) == null ? null : String.valueOf(pc.get(PC_PRECHECK));
+        List<String> named = spec.tests();
+        if (named != null && !named.isEmpty() && precheckId != null) {
+            CheckRunner.CheckResult ran = registry.checkRunner().find(ctx.feature(), precheckId).orElse(null);
+            List<String> missing = ran == null ? List.of() : TaskTests.missing(named, ran.passed());
+            if (!missing.isEmpty()) {
+                moveTo(ctx, spec.id(), AT_RED, p -> p.put(PC_TASK_TESTS, new ArrayList<>(missing)));
+                return failed(ctx, spec, ctx.state().work.get(spec.id()), n, "red");
+            }
+        }
         FeatureState.Attempt a = attempt(w, n);
         ctx.update(st -> {
             FeatureState.Attempt x = attempt(st.work.get(spec.id()), n);
@@ -634,10 +665,16 @@ public final class AttemptLoop implements StepOwner {
         String savedRef = ref;
         CheckRunner.CheckResult check = precheckId == null ? null
                 : registry.checkRunner().find(ctx.feature(), precheckId).orElse(null);
+        List<String> taskTests = stringList(pc.get(PC_TASK_TESTS));
+        boolean testsMissing = "red".equals(result) && !taskTests.isEmpty();
+        String kind = !"red".equals(result) ? null : testsMissing ? TaskTests.KIND : check == null ? null : check.failureKind();
         String summary = switch (result) {
             case "unchanged" -> "changed nothing outside the feature folder";
             case "outside-files" -> "changed only files outside the task's Files: " + String.join(", ", stringList(pc.get(PC_FILES)));
-            default -> "red" + (check == null ? "" : " (" + check.failureKind() + "): " + check.summary());
+            default -> testsMissing
+                    ? TASK_TESTS_PREFIX + "the precheck" + (precheckId == null ? "" : " " + precheckId) + " was green, but "
+                            + "these tests the task names did not run: " + String.join(", ", taskTests)
+                    : "red" + (check == null ? "" : " (" + check.failureKind() + "): " + check.summary());
         };
         FeatureState done = ctx.update(st -> {
             FeatureState.Work x = st.work.get(spec.id());
@@ -652,8 +689,16 @@ public final class AttemptLoop implements StepOwner {
                 x.failed++;
             }
             x.pendingCheck = null;
-            st.record(engine.clock(), "attempt.failed", detail("work", spec.id(), "attempt", n, "result", result,
-                    "counted", spec.counted(), "failed", x.failed, "ref", savedRef));
+            Map<String, Object> d = detail("work", spec.id(), "attempt", n, "result", result, "counted", spec.counted(),
+                    "failed", x.failed, "ref", savedRef);
+            if (kind != null) {
+                d.put("kind", kind);
+            }
+            if (testsMissing) {
+                d.put("precheck", precheckId);
+                d.put("missingTests", taskTests);
+            }
+            st.record(engine.clock(), "attempt.failed", d);
         });
         FeatureState.Work x = done.work.get(spec.id());
         FeatureState.Attempt a = attempt(x, n);
@@ -916,6 +961,12 @@ public final class AttemptLoop implements StepOwner {
         }
         if (last.summary != null) {
             sb.append("\n\nSummary: ").append(last.summary);
+        }
+        if ("red".equals(last.result) && last.summary != null && last.summary.startsWith(TASK_TESTS_PREFIX)) {
+            String names = last.summary.substring(last.summary.indexOf("did not run: ") + "did not run: ".length());
+            sb.append("\n\nThe precheck was green, but the task is not done: these tests the task names did not run: ")
+                    .append(names).append(". Write them as the plan says (the task's Tests), with those class and method "
+                    + "names, so that they run and pass in the precheck.");
         }
         TreeState trees = new TreeState(engine.root());
         if (last.ref != null && trees.refExists(last.ref)) {

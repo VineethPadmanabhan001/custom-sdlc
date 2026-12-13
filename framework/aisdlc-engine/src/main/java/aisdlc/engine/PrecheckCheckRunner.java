@@ -135,6 +135,8 @@ public final class PrecheckCheckRunner implements CheckRunner, TaskCommits.Prech
                     r.failure == null ? (r.green() ? "green" : r.result) : r.failure.summary,
                     r.failure == null ? null : r.failure.excerpt, List.of(), false);
         }
+        // the task-tests check (WP41) reads them: a result file always has the list, possibly empty
+        c = c.withPassed(r.tests == null || r.tests.passed == null ? List.of() : r.tests.passed);
         return reused ? c.asReused() : c;
     }
 

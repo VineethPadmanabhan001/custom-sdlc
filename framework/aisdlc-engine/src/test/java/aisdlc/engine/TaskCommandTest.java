@@ -78,9 +78,20 @@ class TaskCommandTest {
         return code;
     }
 
-    /** A precheck result file for the tree as it is now, as `aisdlc precheck` writes it. */
+    /**
+     * A precheck result file for the tree as it is now, as `aisdlc precheck` writes it. A green one reports the tests
+     * P1-T1 names as passed (WP41's task-tests check reads them).
+     */
     String precheck(String result) {
+        return precheck(result, PrecheckResult.GREEN.equals(result)
+                ? new String[] {"com.example.status.OrderStatusContractTest#knownOrder", "com.example.status.StatusDerivationTest#shipped"}
+                : new String[0]);
+    }
+
+    /** The same, with these passed test IDs. */
+    String precheck(String result, String... passed) {
         PrecheckResult r = new PrecheckResult();
+        r.tests.passed = new ArrayList<>(List.of(passed));
         r.id = String.format("PC-%04d", ++pc);
         r.at = "2026-12-13T10:00:00Z";
         r.feature = TestEnv.FEATURE;
@@ -157,6 +168,10 @@ class TaskCommandTest {
         write(env, STATUS, "class Status { }\n");
         assertThat(cmd("task", "done", "P1-T1")).isEqualTo(3);
         assertThat(lastErr).contains("no precheck has run on the current tree");
+        // WP41: green, but a test the task names did not run
+        precheck(PrecheckResult.GREEN, "com.example.status.OrderStatusContractTest#knownOrder");
+        assertThat(cmd("task", "done", "P1-T1")).isEqualTo(3);
+        assertThat(lastErr).contains("did not run: StatusDerivationTest#shipped").contains("--by-hand");
         String green = precheck(PrecheckResult.GREEN);
         assertThat(cmd("task", "done", "P1-T1")).as(lastErr).isZero();
         assertThat(lastOut).contains("Committed P1-T1").contains("AI-Assisted: yes");

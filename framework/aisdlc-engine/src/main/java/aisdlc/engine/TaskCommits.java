@@ -215,7 +215,8 @@ public final class TaskCommits {
     /**
      * {@code aisdlc task done <task>}: the same commit for a reported agent attempt whose tree is still in place (its check
      * is pending, for example after a precheck run by hand). Refused unless the tree changed since the task started,
-     * touching a file the task lists (N-1), and the last precheck on the tree is green. The attempt is recorded green.
+     * touching a file the task lists (N-1), the last precheck on the tree is green, and every test the task names passed
+     * in it (WP41, {@link TaskTests}). The attempt is recorded green. {@code --by-hand} is the human's call: not checked.
      */
     public Done done(String feature, String taskId) {
         FeatureState s = engine.store().read(feature);
@@ -246,6 +247,13 @@ public final class TaskCommits {
                     + "); task done needs a change to a file the task lists (N-1). Changed: " + String.join(", ", changed));
         }
         CheckRunner.CheckResult green = requireGreen(feature, s, null);
+        List<String> missing = t.isContractSetup() ? List.of() : TaskTests.missing(t.tests(), green.passed());
+        if (!missing.isEmpty()) {
+            throw AisdlcException.refused("the precheck " + green.id() + " passes, but these tests " + taskId
+                    + " names did not run: " + String.join(", ", missing) + ". A task is not done until the tests it "
+                    + "names have run; the next `aisdlc step` counts the attempt as red (task-tests). If the plan "
+                    + "names a wrong test, a human can finish the task with: aisdlc task done " + taskId + " --by-hand");
+        }
         Trailers trailers = yes(a.agent, a.model, AttemptLoop.reportedModel(a, w.pendingCheck), taskId);
         Done d = commitTask(feature, t, w, taskId, green, trailers, a.agent, "done", false);
         engine.store().update(feature, st -> {

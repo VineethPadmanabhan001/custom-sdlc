@@ -80,6 +80,7 @@ aisdlc docs web <url>
 After you end, the jar runs the full build, the unit tests and the contract tests on the tree. It never trusts a result you report. The attempt fails if:
 - you changed nothing, or only files the task does not list (the developer may accept those);
 - the build does not compile, or a test fails, or a contract test fails;
+- a test the task must have (listed above) did not run and pass, even when the rest is green;
 - a test is skipped, missing, or its setting was changed in a POM;
 - a POM gained a repository.
 

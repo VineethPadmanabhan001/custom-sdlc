@@ -77,12 +77,22 @@ public interface CheckRunner {
      * @param excerpt        at most 80 relevant lines of the log, or null
      * @param unaccepted     skipped tests, missing tests and test-configuration changes not accepted yet
      * @param onlyUnaccepted true when the run is red only because of {@code unaccepted}
+     * @param passed         the IDs of the tests that passed ({@code classname#name}, section 9.4), or null when the
+     *                       runner does not report them; the task-tests check (WP41) is then skipped. The precheck
+     *                       ({@link PrecheckCheckRunner}) always reports them.
      */
     record CheckResult(String id, String result, String treeHash, boolean reused, String failureKind, String summary,
-                       String excerpt, List<Unaccepted> unaccepted, boolean onlyUnaccepted) {
+                       String excerpt, List<Unaccepted> unaccepted, boolean onlyUnaccepted, List<String> passed) {
 
         public CheckResult {
             unaccepted = unaccepted == null ? List.of() : List.copyOf(unaccepted);
+            passed = passed == null ? null : List.copyOf(passed);
+        }
+
+        /** A result whose runner does not report the passed tests. */
+        public CheckResult(String id, String result, String treeHash, boolean reused, String failureKind, String summary,
+                           String excerpt, List<Unaccepted> unaccepted, boolean onlyUnaccepted) {
+            this(id, result, treeHash, reused, failureKind, summary, excerpt, unaccepted, onlyUnaccepted, null);
         }
 
         public static CheckResult green(String id, String treeHash) {
@@ -131,7 +141,14 @@ public interface CheckRunner {
 
         /** The same result marked as reused. */
         public CheckResult asReused() {
-            return new CheckResult(id, result, treeHash, true, failureKind, summary, excerpt, unaccepted, onlyUnaccepted);
+            return new CheckResult(id, result, treeHash, true, failureKind, summary, excerpt, unaccepted, onlyUnaccepted,
+                    passed);
+        }
+
+        /** The same result with the IDs of the tests that passed. */
+        public CheckResult withPassed(List<String> passedTests) {
+            return new CheckResult(id, result, treeHash, reused, failureKind, summary, excerpt, unaccepted, onlyUnaccepted,
+                    passedTests);
         }
     }
 }
