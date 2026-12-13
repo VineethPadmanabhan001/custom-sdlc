@@ -344,6 +344,22 @@ class ReviewLoopTest {
     }
 
     @Test
+    void theExitCheckRefusesAPhaseNoReviewerRoundRanOn() {
+        ReviewStage stage = new ReviewStage(fx.env.engine);
+        assertThat(stage.exitCheck(TestEnv.FEATURE, fx.state())).singleElement().asString()
+                .contains("P1 has not been reviewed").contains("state skip 9");
+        // so a plain advance is refused: going on without a review needs a recorded reason
+        Lifecycle.Moved m = new Lifecycle(fx.env.engine).advance(TestEnv.FEATURE, null);
+        assertThat(m.status()).isEqualTo("failed");
+        assertThat(fx.state().stage).isEqualTo(9);
+        // an open reviewer step is not a round yet
+        Answer r1 = fx.step();
+        assertThat(stage.exitCheck(TestEnv.FEATURE, fx.state())).singleElement().asString().contains("not been reviewed");
+        fx.after(r1);
+        assertThat(stage.exitCheck(TestEnv.FEATURE, fx.state())).isEmpty();
+    }
+
+    @Test
     void theExitCheckNamesOpenBlockingFindingsOnly() {
         Answer r1 = fx.step();
         fx.ref("non-blocking", "Small", "P1-T1");

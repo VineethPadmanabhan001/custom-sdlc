@@ -626,7 +626,7 @@ Before every `agent` answer, 1a's two checks still run (N-10): the tree is clean
 | 6 plan | 1. No `plan.md`: copy `templates/plan.md`, then `agent` planner (brief `plan`). 2. `check plan` fails and `plan.attempts` < 2: `agent` planner with the failures. 3. It still fails after 2 attempts: `stop` `check-failed`. 4. Before the plan is locked, if `reviews/plan.md` changed since the last planner run (its hash, O-39): `agent` planner with the comments. 5. Otherwise `done`. **Exit check:** `check plan`. |
 | 7 plan-pr | 1. Not prepared: the mechanical PR steps (section 8.7) on the plan branch; lock `plan.md`; `human` `open-pr`. 2. Prepared, not recorded: the same `human` answer again. 3. Recorded: `done`. **Exit check:** PR number recorded. |
 | 8 build (phase N) | 1. The phase branch is missing: create it from the tip of the branch below and switch to it (tree clean), recording `baseCommit`. 2. The next task of the phase, in plan order, that is not ticked or superseded; none left: `done`. 3. `Kind: contract-setup`: run `contract setup` (section 10.5), then a precheck that is not counted. Green: tick and commit. Red or infrastructure: `stop`. 4. Otherwise the attempt loop (section 8.5). **Exit check:** every task of the phase ticked or superseded; contract coverage of the phase's operations, or of all operations in the last phase (N-17). Coverage failures are listed but block only with `checks.coverage.blocking: true`. |
-| 9 review (phase N) | The review loop (section 8.6). **Exit check:** no open blocking finding. |
+| 9 review (phase N) | The review loop (section 8.6). **Exit check:** at least one reviewer round has run on the phase, and no blocking finding is open (A-28). |
 | 10 phase-pr | Like stage 7, on the phase branch, targeting the branch below (quick mode: `branches.base`). **Exit check:** PR number recorded. |
 | 11 finish | Prints the audit summary (`report`). `done` when the plan (in full mode) and every phase have a PR number; the message names `aisdlc report --measures`. **Exit check:** every phase has a PR. |
 
@@ -1175,6 +1175,7 @@ When a probe changes `models.*`, the runner renders and installs the plugin agai
 | `plugin-hooks` (team) | `hooks` in `plugin.json`, or a `hooks/` folder (N-16) |
 | `platform-name-reuse` (team) | a skill or agent name the platform plugin uses (DD-13) |
 | `team-yaml` (team) | `team.yaml` does not parse; platform-only keys only warn |
+| `writing` | a Markdown file under `skills/`, `agents/` or a team kit's `instructions/` scores below 80% on the writing rules (A-29) |
 
 A JUnit test in `aisdlc-lint` lints `../platform/plugin` on every build.
 
@@ -1563,3 +1564,13 @@ The design wins in each case; the resolution is the open point named.
     - The builder agents and the `build-task`, `review-fix` and `phase-fix` briefs say: "The file tools do not create folders, so run `aisdlc mkdir <folder>` (a path from the repo root) before you write the first file in a new folder."
   - **An abandoned review-comments run** (clarifications or plan) clears its stored hash, so **Send back** works again. Comments runs are marked in the step's data.
   - **The eval's cost cap** is 100 AI credits per run (the user's choice). With 30, the full run stopped when the CLI ended every later subagent at the cap.
+- **A-28, a phase nobody reviewed cannot pass stage 9 silently (the lead, from the third eval run; lead's call, for review).**
+  - In the run, a builder raised a question for the API designer (the contract's 404 has no body; the standards ask for problem details). At stage 9 the jar's first answer was therefore the human step `export-questions` (8.3 item 7), and the model rightly stopped. `state advance` then passed stage 9: its exit check asked only for no open blocking finding, and a phase with no review has none.
+  - **Stage 9's exit check also fails when no reviewer round has run on the phase.** A developer who means to go on without a review says so, with `aisdlc state skip 9 --reason` or `--override` with a reason; both are recorded.
+  - **The build eval does the human step `export-questions`** as the developer would: it exports the questions, nobody answers them, and it runs the model stage the jar ended that way once more (one more premium request; at most twice a stage). After each model run it runs `aisdlc step` once and needs `done` before it advances, so a model run that ended early ends the eval with the jar's reason.
+- **A-29, plain English for instructions to the models (D-067; the user's request, lead's calls on the rules).**
+  - `aisdlc.lint.WritingCheck` scores Markdown: the share of sentences that pass every rule. Front matter, fenced code, comments, tables and headings are skipped. Inline code, a link, a URL or a placeholder is one word. Each list item is a paragraph.
+  - Rules: `long-instruction` (an instruction over 20 words: a sentence that starts with a verb, or whose main clause does after "If ...,"), `long-sentence` (any other over 25), `passive` (in an instruction's main clause), `two-instructions` ("and" or "then" joining a second action), `long-paragraph` (the 7th sentence on), `avoid-word` (our own list, such as "in order to" and "utilize").
+  - `lint-kit` gains the code `writing`. Every `.md` file under `skills/`, `agents/` and a team kit's `instructions/` must score at least 80%. `LintOptions` carries the minimum; the old constructor keeps 80.
+  - `PlatformWritingTest` holds the brief templates and `platform/instructions` to the same minimum on every build.
+  - `aisdlc lint-writing <file|folder>... [--min <percent>] [--json]` lists each failing sentence. Agents cannot run it: it is on no role's list.

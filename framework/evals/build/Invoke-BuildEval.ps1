@@ -17,9 +17,13 @@ The run, in order (the script is "the developer" for everything that is not an a
   stage 10  jar only: step, pr record 101+N            -> state advance
   stage 11  jar only: step                             -> state advance (complete)
   then      aisdlc precheck --force on the top branch (as the human), and the grader.
-Between model runs the script runs "aisdlc state advance" without --override: a stage whose exit check fails ends the eval.
-Nothing is run again after a failure: a stop, a model run that fails or times out, or a refused advance ends the eval at once,
-and what exists is graded.
+After each model run the script runs "aisdlc step" once, as the developer would, and needs "done" before it advances.
+Between stages it runs "aisdlc state advance" without --override: a stage whose exit check fails ends the eval.
+One human step is done for the developer: "export-questions" (a builder or the reviewer raised a question for a BA or an
+API designer after the clarifications were locked; 1b spec 8.3 item 7). The script exports the questions, nobody answers
+them, and a model run the jar ended with that step is run once more (one more premium request; at most twice a stage).
+Nothing else is run again after a failure: a stop, a model run that fails or times out, any other human step, or a refused
+advance ends the eval at once, and what exists is graded.
 
 Each model run is one CLI -p call:
   copilot --no-auto-update -p "<prompt>" --output-format json --plugin-dir=<copy> --add-dir=<copy> --no-ask-user
@@ -163,6 +167,7 @@ New-Item -ItemType Directory -Force -Path $outFull | Out-Null
 $runsFile = Join-Path $outFull 'runs.json'
 $runs = New-Object System.Collections.ArrayList
 $script:Halted = $null
+$script:Exports = 0
 
 function Save-RunLog {
     $o = [ordered]@{ schema = 1; runs = @($runs.ToArray()); halted = $script:Halted }
@@ -236,6 +241,11 @@ function Invoke-JarStage([int]$PrIndex) {
         if ($kind -eq 'human') {
             $human = Get-Prop $answer 'human'
             $action = [string](Get-Prop $human 'action')
+            if ($action -eq 'export-questions') {
+                Invoke-QuestionExport
+                $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--front-end', 'cli', '--feature', $Feature))
+                continue
+            }
             if ($action -ne 'open-pr') { throw ('The jar asked the human for "' + $action + '"; the eval stops here.') }
             $number = $FirstPrNumber + $PrIndex
             Invoke-Aisdlc @('pr', 'record', [string]$number, '--feature', $Feature) | Out-Null
@@ -246,6 +256,40 @@ function Invoke-JarStage([int]$PrIndex) {
             throw ('The jar stopped: ' + [string](Get-Prop $answer 'reason'))
         }
         throw ('A jar-only stage answered "' + $kind + '": ' + [string](Get-Prop $answer 'message') + [string](Get-Prop $answer 'reason'))
+    }
+}
+
+# The human step "export-questions", as the developer does it: export the raised questions for the BA or the API designer.
+# Nobody answers them during the eval.
+function Invoke-QuestionExport {
+    Invoke-Aisdlc @('questions', 'export', '--format', 'md', '--to', ('docs/aisdlc/' + $Feature + '/questions-export.md'),
+        '--feature', $Feature) | Out-Null
+    $script:Exports++
+}
+
+# A model stage: the run, then one "step" as the developer, which must answer "done". A run the jar ended with the human
+# step "export-questions" is run once more after the export (at most twice).
+function Invoke-ModelStage([string]$Name, [string]$Skill) {
+    Invoke-ModelRun $Name $Skill
+    $again = 0
+    while ($true) {
+        $answer = ConvertFrom-AnswerLines (Invoke-Aisdlc @('step', '--front-end', 'cli', '--feature', $Feature))
+        $kind = [string](Get-Prop $answer 'kind')
+        if ($kind -eq 'done') { return }
+        if ($kind -eq 'human') {
+            $action = [string](Get-Prop (Get-Prop $answer 'human') 'action')
+            if (($action -eq 'export-questions') -and ($again -lt 2)) {
+                Invoke-QuestionExport
+                $again++
+                Invoke-ModelRun ($Name + '-again' + $again) $Skill
+                continue
+            }
+            throw ('After the model run ' + $Name + ' the jar asked the human for "' + $action + '"; the eval stops here.')
+        }
+        if ($kind -eq 'stop') {
+            throw ('The jar stopped after the model run ' + $Name + ': ' + [string](Get-Prop $answer 'reason'))
+        }
+        throw ('After the model run ' + $Name + ' the jar answered "' + $kind + '", not done: ' + [string](Get-Prop $answer 'message'))
     }
 }
 
@@ -271,7 +315,7 @@ try {
         Write-Step ('expected cost: 1 + 2 x phases premium requests' + $(if ($MaxPhases -gt 0) { '; ' + (1 + 2 * $MaxPhases) + ' with -MaxPhases ' + $MaxPhases } else { '' }))
 
         # stage 6: the plan
-        Invoke-ModelRun 'plan' 'plan'
+        Invoke-ModelStage 'plan' 'plan'
         Step-Advance $Feature
         $planPhases = Get-PlanPhaseCount
         if ($planPhases -lt 1) { throw 'The plan has no phase.' }
@@ -284,9 +328,9 @@ try {
         Step-Advance $Feature
 
         for ($p = 1; $p -le $toRun; $p++) {
-            Invoke-ModelRun ('build-p' + $p) 'build'      # stage 8
+            Invoke-ModelStage ('build-p' + $p) 'build'    # stage 8
             Step-Advance $Feature
-            Invoke-ModelRun ('review-p' + $p) 'review'    # stage 9
+            Invoke-ModelStage ('review-p' + $p) 'review'  # stage 9
             Step-Advance $Feature
             Invoke-JarStage $p                            # stage 10: the phase PR
             if ($p -lt $planPhases) {

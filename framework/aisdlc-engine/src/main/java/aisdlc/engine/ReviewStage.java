@@ -341,11 +341,21 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
 
     // ---- the exit check ----
 
+    /**
+     * No open blocking finding, and at least one reviewer round has run on the phase (A-28): a phase nobody reviewed has no
+     * findings either, so without the second rule {@code state advance} would pass it. A developer who means to skip the
+     * review says so: {@code state skip 9 --reason}, or {@code --override} with a reason.
+     */
     @Override
     public List<String> exitCheck(String feature, FeatureState s) {
         String pid = phaseId(s);
         List<String> out = new ArrayList<>();
-        for (ReviewFindings.Finding x : ReviewFindings.read(engine.paths(), feature, pid).openBlocking()) {
+        ReviewFindings f = ReviewFindings.read(engine.paths(), feature, pid);
+        if (rounds(s, pid, f) == 0) {
+            out.add("phase " + pid + " has not been reviewed: no reviewer round has run (run the review, or skip it with "
+                    + "`aisdlc state skip 9 --reason \"<why>\"`)");
+        }
+        for (ReviewFindings.Finding x : f.openBlocking()) {
             out.add("phase " + pid + " has an open blocking finding: " + x.id + " " + Briefs.oneLine(x.title));
         }
         return out;
