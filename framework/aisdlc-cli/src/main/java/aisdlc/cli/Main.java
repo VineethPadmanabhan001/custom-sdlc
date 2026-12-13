@@ -21,13 +21,14 @@ public final class Main implements Runnable {
     CommandLine.Model.CommandSpec spec;
 
     /**
-     * The one place where commands are registered. Each entry is an object of a class annotated with
-     * {@code @Command}. Other modules add their command classes here (one line each).
+     * The one place where commands are registered (WP21; spec section 7, A-11 to A-25). Each entry is an object of a class
+     * annotated with {@code @Command}. {@link #commandLine} then adds {@code pr open} under {@code pr} (A-14) and wraps
+     * {@code questions answer|import} with {@code QuestionsImpact} (section 7).
      */
     static List<Object> commands() {
         return List.of(
                 new ConfigCommand(),
-                // stage 1: the ingest module's command, followed by marking stale items after a re-ingest
+                // slice 1a: stages 0 to 5
                 new aisdlc.engine.cli.IngestCommand(),
                 new aisdlc.contract.cli.ContractCommand(),
                 new aisdlc.questions.cli.QuestionsCommand(),
@@ -40,7 +41,26 @@ public final class Main implements Runnable {
                 new aisdlc.engine.cli.ModeCommand(),
                 new aisdlc.engine.cli.CloseCommand(),
                 new aisdlc.engine.cli.PluginCommand(),
-                new aisdlc.watch.cli.WatchCommand()
+                new aisdlc.watch.cli.WatchCommand(),
+                // slice 1b: plan, build, review (A-18, A-24, A-25; DD-20)
+                new aisdlc.engine.cli.PlanCommand(),
+                new aisdlc.engine.cli.TaskCommand(),
+                new aisdlc.engine.cli.ReviewCommand(),
+                new aisdlc.engine.cli.CommitCommand(),
+                new aisdlc.build.cli.PrecheckCommand(),
+                new aisdlc.build.cli.TestCommand(),
+                // slice 1b: PRs, the stack, the fix path, reports (A-14, A-18; DD-10, DD-18, N-2, N-3)
+                new aisdlc.vcs.cli.PrCommand(),
+                new aisdlc.vcs.cli.RestackCommand(),
+                new aisdlc.engine.cli.FixCommand(),
+                new aisdlc.report.cli.ReportCommand(),
+                // slice 1b: documentation and kits (A-12, A-13)
+                new aisdlc.docs.cli.DocsCommand(),
+                new aisdlc.lint.cli.LintKitCommand(),
+                // slice 1b: install (A-17); doctor --probe finds aisdlc-probe through ServiceLoader
+                new aisdlc.install.cli.SetupCommand(),
+                new aisdlc.install.cli.DoctorCommand(),
+                new aisdlc.install.cli.UpdateCommand()
         );
     }
 
@@ -63,6 +83,8 @@ public final class Main implements Runnable {
         for (Object c : commands()) {
             cmd.addSubcommand(c);
         }
+        cmd.getSubcommands().get("pr").addSubcommand(new aisdlc.engine.cli.PrOpenCommand());
+        aisdlc.engine.cli.QuestionsImpact.install(cmd.getSubcommands().get("questions"));
         cmd.setOut(out);
         cmd.setErr(err);
         cmd.setExecutionExceptionHandler((ex, c, parseResult) -> {
