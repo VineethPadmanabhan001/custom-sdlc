@@ -13,7 +13,7 @@ Every stage skill uses this loop. The `aisdlc` jar decides the order of steps. Y
 
 **agent.** The jar wants an agent to do a piece of work.
 - The answer names the agent (`agent.name`), its model (`agent.model`) and a brief file (`agent.brief`).
-- Start that agent as a subagent. Give it one instruction: read the brief file at that path and follow it. Wait until it finishes.
+- Start that agent as a subagent. Give it exactly this one instruction, with the brief's path from `agent.brief` (as given) in place of the placeholder: `Read the brief file at <brief> and follow it.` Wait until it finishes.
 - If the answer has `progress`, say it in a few words (for example "phase P1, 1 of 4 tasks done"). If it has `agent.attempt`, `agent.of` or `agent.escalated`, say which attempt this is and whether it is the stronger builder. If it has `agent.reason`, say it.
 - Before you start it, tell the developer in one line which agent is starting, and that `aisdlc watch --agent <short name>` (for example `--agent griller`), run in a second terminal in the repo folder, shows what it is doing. It only reads, and Ctrl+C stops it.
 - Do not do the agent's work yourself. Do not paste the token into the prompt. Do not open the brief and add to it.
