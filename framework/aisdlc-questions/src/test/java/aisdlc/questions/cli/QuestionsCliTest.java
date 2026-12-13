@@ -225,6 +225,36 @@ class QuestionsCliTest {
     }
 
     @Test
+    void setStatusDiffersAndAsAssumedWriteTheMarkOnlyWhenItIsEmpty() {
+        add("First", "developer", "true", "high");
+        add("Second", "developer", "false", "low");
+        add("Third", "developer", "false", "low");
+        // no answer: nothing to compare
+        assertThat(run("questions", "set-status", "GQ-001", "deferred", "--differs").code()).isEqualTo(3);
+        run("questions", "answer", "GQ-001", "--text", "ok");
+        Result r = run("questions", "set-status", "GQ-001", "answered", "--differs", "--note", "not the same");
+        assertThat(r.code()).isZero();
+        assertThat(r.out()).contains("GQ-001 is now answered").contains("differs from the assumption");
+        assertThat(questions().get(0).get("answer").get("vsAssumption").asText()).isEqualTo("different");
+        // a mark that is there stays, and the command says so
+        Result again = run("questions", "set-status", "GQ-001", "answered", "--as-assumed");
+        assertThat(again.code()).isZero();
+        assertThat(again.out()).contains("already marked different");
+        assertThat(questions().get(0).get("answer").get("vsAssumption").asText()).isEqualTo("different");
+        // the developer's own mark from the answer command also stays
+        run("questions", "answer", "GQ-002", "--text", "yes", "--vs-assumption", "as-assumed");
+        run("questions", "set-status", "GQ-002", "answered", "--differs");
+        assertThat(questions().get(1).get("answer").get("vsAssumption").asText()).isEqualTo("as-assumed");
+        // as-assumed on a fresh answer; json output
+        run("questions", "answer", "GQ-003", "--text", "fine");
+        Result j = run("questions", "set-status", "GQ-003", "answered", "--as-assumed", "--json");
+        assertThat(Json.parse(j.out()).get("vsAssumption").asText()).isEqualTo("as-assumed");
+        assertThat(Json.parse(j.out()).get("vsAssumptionKept").asBoolean()).isFalse();
+        // both flags together are a usage error
+        assertThat(run("questions", "set-status", "GQ-003", "answered", "--differs", "--as-assumed").code()).isEqualTo(2);
+    }
+
+    @Test
     void listInAskingOrderWithOpenFilterAndJson() {
         add("low one", "developer", "false", "low");
         add("block one", "developer", "true", "high");

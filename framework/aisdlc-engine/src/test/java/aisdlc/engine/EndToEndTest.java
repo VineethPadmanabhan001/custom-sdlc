@@ -294,10 +294,17 @@ class EndToEndTest {
         advance();
         assertThat(env.state().stage).isEqualTo(6);
 
-        // stage 6 and later are built in slice 1b
-        Answer stop = step();
-        assertThat(stop.kind).isEqualTo("stop");
-        assertThat(stop.reason).isEqualTo("built in slice 1b");
+        // stage 6: the planner writes plan.md from the template the jar copied; check plan passes; the stage is done
+        Answer planner = step();
+        assertThat(planner.kind).isEqualTo("agent");
+        assertThat(planner.agent.name).isEqualTo("aisdlc:planner");
+        assertThat(env.featureDir().resolve("plan.md")).exists();
+        assertThat(TextFiles.read(env.briefFile(planner))).contains("plan for order-status").doesNotContain("{{");
+        assertThat(env.guardJson().path("run").path("agentStep").path("role").asText()).isEqualTo("planner");
+        TextFiles.write(env.featureDir().resolve("plan.md"), DocsFixture.validPlan(env));
+        assertThat(after(planner).kind).isEqualTo("done");
+        assertRunClosed();
+        assertThat(aisdlc.plan.PlanCheck.check(env.root, TestEnv.FEATURE).messages()).isEmpty();
 
         // the state is intact, and status tells the story
         ok("check", "state");

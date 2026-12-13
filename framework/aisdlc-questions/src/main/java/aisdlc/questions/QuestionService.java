@@ -213,14 +213,35 @@ public final class QuestionService {
 
     /** Sets a status the griller may set. Does not touch the answer. */
     public Question setStatus(String id, String status, String note) {
+        return setStatus(id, status, note, null);
+    }
+
+    /**
+     * Sets a status the griller may set, and for a late answer how it compares with the assumption
+     * ({@code as-assumed} or {@code different}, slice 1b section 7). The comparison is written to
+     * {@code answer.vsAssumption} only when that is still empty: a mark the developer or an earlier run recorded stays
+     * as it is. It needs a recorded answer. {@code vsAssumption} null leaves the answer alone.
+     */
+    public Question setStatus(String id, String status, String note, String vsAssumption) {
         if (!Question.SETTABLE.contains(status)) {
             throw AisdlcException.usage("status must be one of " + Question.SETTABLE + ", not '" + status + "'");
+        }
+        if (vsAssumption != null && !Answer.AS_ASSUMED.equals(vsAssumption) && !Answer.DIFFERENT.equals(vsAssumption)) {
+            throw AisdlcException.usage("the comparison must be as-assumed or different, not '" + vsAssumption + "'");
         }
         return mutate(f -> {
             Question q = require(f, id);
             if (q.answer == null && !Question.DEFERRED.equals(status)) {
                 throw AisdlcException.refused(id + " has no recorded answer, so it cannot be set to '" + status
                         + "'. Only 'deferred' can be set without an answer.");
+            }
+            if (vsAssumption != null) {
+                if (q.answer == null) {
+                    throw AisdlcException.refused(id + " has no recorded answer, so there is nothing to compare with the assumption");
+                }
+                if (q.answer.vsAssumption == null) {
+                    q.answer.vsAssumption = vsAssumption;
+                }
             }
             q.status = status;
             q.statusNote = note == null || note.isBlank() ? null : note.strip();

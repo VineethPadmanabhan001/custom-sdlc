@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 class DispatcherTest {
 
     /** Stages whose stub a later package has replaced; each package adds its stage here. */
-    private static final java.util.Set<Integer> BUILT = java.util.Set.of(8, 9);
+    private static final java.util.Set<Integer> BUILT = java.util.Set.of(6, 8, 9);
 
     @TempDir
     Path tmp;
@@ -59,11 +59,11 @@ class DispatcherTest {
     }
 
     @Test
-    void stagesSixToElevenAreStubsThatStopAndCannotBeLeftOrSkipped() {
+    void stagesSevenToElevenAreStubsThatStopAndCannotBeLeftOrSkipped() {
         env.start();
         for (int stage = 6; stage <= 11; stage++) {
             if (BUILT.contains(stage)) {
-                continue; // built: 8 BuildStage (WP19), 9 ReviewStage (WP20)
+                continue; // built: 6 PlanStage (WP18), 8 BuildStage (WP19), 9 ReviewStage (WP20)
             }
             env.setStage(stage);
             Answer a = env.steps.step(TestEnv.FEATURE, "cli", false);
