@@ -1263,3 +1263,19 @@ What the builders found or decided, accepted by the lead. A later package follow
   - **WP37** adds the `--probe` and `--check-loader-path` branches to `UiLauncher.Options.parse` and `launch`, which are WP33's files (lead's call).
   - **Accepted risk (DD-17):** a local process that can write `<user home>\ui\launch\` and make a local HTTP request can get a cookie. The guards refuse network commands during runs.
   - **Lead's fix:** `UiStackTest.StackApp` is now a plain `@Configuration`, so screen tests do not see two `@SpringBootConfiguration` classes.
+- **B-8, the legacy SDK adapter (WP30; accepted).**
+  - **Client:** `forStdio(path)`, `COPILOT_CLI`, the full `ChildEnvironment` map, and `autoRestart` and `autoStart` both off, so a crashed CLI is never restarted silently.
+  - **Session:**
+    - every `SessionSpec` field is set on `SessionConfig`, and again on `ResumeSessionConfig`;
+    - `setEnableSessionTelemetry(false)`, `setStreaming(true)` and `setIncludeSubAgentStreamingEvents(true)` are always set;
+    - `onPreToolUse` and `onPreMcpToolCall` both go through the `ToolGate`. As in B-6, a deny fails the MCP hook.
+  - **Never `allow()`:** the 1.0.34 bytecode shows the permission handler is skipped when a hook has resolved the request (O-60).
+  - **Agent check after open and resume**, as in B-6. If CLI 1.0.96 reported no current agent even when one is selected, every session would fail; L2 shows that at once.
+  - **`AgentSession.close()`** detaches the SDK session, so it can be resumed.
+  - **Timeouts:**
+    - start 60 s; sign-in, status, models and agents 30 s each; create and resume 60 s;
+    - close is a 10 s clean stop, then a 5 s forced one;
+    - `abort()` returns at once, and the turn ends at the CLI's `abort` event, or as `ABORTED` after 10 s;
+    - a CLI that exits mid-turn gives `ENGINE_STOPPED` within 250 ms.
+  - **`forStdio(<absolute path>)`** starts the file directly, `.cmd` included (from the bytecode; L1 confirms it).
+  - **The `-Psdk` check ran on the laptop, 2026-12-13** (`mvn -B -o -Psdk -pl aisdlc-copilot-legacy verify -Daisdlc.sdk.cliPath=<copilot.exe>`). The CLI ran in a temp folder outside the project, and no prompt was sent. Result: engine 1.0.96, protocol 3, signed in (user type), 16 models including `claude-sonnet-5.5`. So start, status, sign-in and models work through SDK 1.0.34.
