@@ -22,6 +22,9 @@ import java.util.Map;
  */
 public final class ActivityModel {
 
+    /** Output lines are cut to this many characters (spec 10.1). */
+    public static final int OUTPUT_LINE = 400;
+
     private record Call(String tool, String summary, Agent agent, Instant startedAt) {
     }
 
@@ -35,6 +38,8 @@ public final class ActivityModel {
     private Instant firstTime;
     private Instant lastTime;
     private boolean ended;
+    private boolean idle;
+    private int turns;
 
     /** @param cwd the session's working folder (from {@code workspace.yaml}), for relative paths; may be null */
     public ActivityModel(String cwd) {
@@ -76,7 +81,14 @@ public final class ActivityModel {
             case "user.message" -> userMessage(time, data, out);
             case "assistant.message" -> assistantMessage(time, data, out);
             case "tool.execution_start" -> toolStart(time, data, out);
+            case "tool.execution_partial_result" -> partialResult(time, data, out);
             case "tool.execution_complete" -> toolComplete(time, data, out);
+            case "assistant.usage" -> usage(time, data, out);
+            case "session.idle" -> {
+                // the turn ended; nothing to show
+                idle = true;
+                turns++;
+            }
             case "subagent.started" -> subagentStarted(time, data, out);
             case "subagent.completed" -> subagentCompleted(time, data, out);
             case "subagent.failed" -> subagentFailed(time, data, out);
@@ -121,6 +133,7 @@ public final class ActivityModel {
     }
 
     private void userMessage(Instant time, JsonNode data, List<Item> out) {
+        idle = false;
         String source = text(data, "source");
         if (text(data, "parentToolCallId") != null
                 || source != null && source.toLowerCase(java.util.Locale.ROOT).startsWith("agent")) {
@@ -133,6 +146,7 @@ public final class ActivityModel {
     }
 
     private void assistantMessage(Instant time, JsonNode data, List<Item> out) {
+        idle = false;
         String content = text(data, "content", "text");
         if (content != null) {
             out.add(new Item(time, agentOf(data, time), Item.Kind.MESSAGE, null, Summaries.message(content), null,
@@ -141,6 +155,7 @@ public final class ActivityModel {
     }
 
     private void toolStart(Instant time, JsonNode data, List<Item> out) {
+        idle = false;
         String id = text(data, "toolCallId");
         String tool = orElse(text(data, "toolName", "name"), "tool");
         String summary = Summaries.tool(tool, data.get("arguments"), cwd);
@@ -150,6 +165,45 @@ public final class ActivityModel {
             calls.put(id, new Call(tool, summary, agent, time));
         }
         out.add(new Item(time, agent, Item.Kind.TOOL, tool, summary, null, null, null));
+    }
+
+    /** One {@code OUTPUT} item for each line of a running call's output; blank lines and a final line break are dropped. */
+    private void partialResult(Instant time, JsonNode data, List<Item> out) {
+        String id = text(data, "toolCallId");
+        String chunk = text(data, "partialOutput", "output", "content", "text");
+        if (chunk == null) {
+            return;
+        }
+        Call call = id == null ? null : calls.get(id);
+        Agent agent = call != null ? call.agent() : agentOf(data, time);
+        String tool = call != null ? call.tool() : null;
+        for (String line : chunk.split("\r?\n", -1)) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String t = line.stripTrailing();
+            out.add(new Item(time, agent, Item.Kind.OUTPUT, tool,
+                    t.length() > OUTPUT_LINE ? t.substring(0, OUTPUT_LINE) : t, null, id, null));
+        }
+    }
+
+    private void usage(Instant time, JsonNode data, List<Item> out) {
+        Agent agent = agentOf(data, time);
+        long in = number(data, "inputTokens", "input_tokens");
+        long outTokens = number(data, "outputTokens", "output_tokens");
+        long cacheRead = number(data, "cacheReadTokens", "cache_read_tokens");
+        long cacheWrite = number(data, "cacheWriteTokens", "cache_write_tokens");
+        long reasoning = number(data, "reasoningTokens", "reasoning_tokens");
+        String model = text(data, "model");
+        agent.addUsage(in, outTokens, cacheRead, cacheWrite, reasoning);
+        if (agent.model() == null) {
+            agent.model(model);
+        }
+        String summary = "in " + in + ", out " + outTokens
+                + (cacheRead > 0 ? ", cache read " + cacheRead : "")
+                + (cacheWrite > 0 ? ", cache write " + cacheWrite : "")
+                + (reasoning > 0 ? ", reasoning " + reasoning : "");
+        out.add(new Item(time, agent, Item.Kind.USAGE, null, summary, null, model, null));
     }
 
     private void toolComplete(Instant time, JsonNode data, List<Item> out) {
@@ -312,6 +366,16 @@ public final class ActivityModel {
         return main;
     }
 
+    /** True after {@code session.idle} (the turn ended) until the next message, tool call or prompt. */
+    public boolean idle() {
+        return idle;
+    }
+
+    /** How many turns have ended ({@code session.idle} events read). */
+    public int turns() {
+        return turns;
+    }
+
     /** True once {@code session.shutdown} has been read (and no later start). */
     public boolean ended() {
         return ended;
@@ -366,6 +430,16 @@ public final class ActivityModel {
             }
         }
         return null;
+    }
+
+    private static long number(JsonNode o, String... keys) {
+        for (String k : keys) {
+            JsonNode v = o.get(k);
+            if (v != null && v.isNumber()) {
+                return Math.max(0, v.asLong());
+            }
+        }
+        return 0;
     }
 
     private static JsonNode firstNode(JsonNode o, String... keys) {

@@ -34,7 +34,18 @@ public record Item(Instant time, Agent agent, Kind kind, String tool, String sum
         SESSION_ABORTED("session.aborted"),
         SESSION_ENDED("session.ended"),
         /** A line of a precheck or test build (D-060); {@code summary} is the line. */
-        BUILD("build.line");
+        BUILD("build.line"),
+        /**
+         * One line of a running tool call's output, from {@code tool.execution_partial_result} (D-060): {@code summary}
+         * is the line, cut to {@link ActivityModel#OUTPUT_LINE} characters, {@code detail} is the tool call's ID, and
+         * {@code tool} is the tool's name when the call is known.
+         */
+        OUTPUT("tool.output"),
+        /**
+         * One model call's token use, from {@code assistant.usage}: {@code summary} is the counts, {@code detail} is the
+         * model. The tokens are also added to the agent's totals.
+         */
+        USAGE("usage");
 
         private final String word;
 

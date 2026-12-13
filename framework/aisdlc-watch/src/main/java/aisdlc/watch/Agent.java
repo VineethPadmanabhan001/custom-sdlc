@@ -35,6 +35,12 @@ public final class Agent {
     private Integer reportedToolCalls;
     private Long reportedMillis;
     private String failure;
+    private long inputTokens;
+    private long outputTokens;
+    private long cacheReadTokens;
+    private long cacheWriteTokens;
+    private long reasoningTokens;
+    private int usageEvents;
 
     Agent(String key, String label, String parentKey, Instant startedAt) {
         this.key = key;
@@ -101,6 +107,37 @@ public final class Agent {
 
     public String failure() {
         return failure;
+    }
+
+    /** Input tokens of every {@code assistant.usage} event seen for this agent. */
+    public long inputTokens() {
+        return inputTokens;
+    }
+
+    public long outputTokens() {
+        return outputTokens;
+    }
+
+    public long cacheReadTokens() {
+        return cacheReadTokens;
+    }
+
+    public long cacheWriteTokens() {
+        return cacheWriteTokens;
+    }
+
+    public long reasoningTokens() {
+        return reasoningTokens;
+    }
+
+    /** Input plus output tokens (cache and reasoning counts are kept apart). */
+    public long totalTokens() {
+        return inputTokens + outputTokens;
+    }
+
+    /** How many {@code assistant.usage} events were added. */
+    public int usageEvents() {
+        return usageEvents;
     }
 
     /**
@@ -173,6 +210,15 @@ public final class Agent {
         if (startedAt == null) {
             startedAt = at;
         }
+    }
+
+    void addUsage(long input, long output, long cacheRead, long cacheWrite, long reasoning) {
+        inputTokens += Math.max(0, input);
+        outputTokens += Math.max(0, output);
+        cacheReadTokens += Math.max(0, cacheRead);
+        cacheWriteTokens += Math.max(0, cacheWrite);
+        reasoningTokens += Math.max(0, reasoning);
+        usageEvents++;
     }
 
     void countToolCall() {

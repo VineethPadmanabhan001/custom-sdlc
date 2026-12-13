@@ -24,9 +24,16 @@ public final class TextRenderer {
         this.verbose = verbose;
     }
 
-    /** True when the item is shown: a tool's successful completion only with {@code --verbose}. */
+    /**
+     * True when the item is shown: a tool's successful completion and a usage line only with {@code --verbose}; a
+     * tool's partial output never (the UI shows it; a terminal does not).
+     */
     public boolean shows(Item item) {
-        return verbose || item.kind() != Item.Kind.TOOL_DONE;
+        return switch (item.kind()) {
+            case TOOL_DONE, USAGE -> verbose;
+            case OUTPUT -> false;
+            default -> true;
+        };
     }
 
     /** The whole line: time, label, text. */
@@ -63,6 +70,8 @@ public final class TextRenderer {
             case SESSION_ABORTED -> "-- aborted" + (blank(item.detail()) ? "" : ": " + item.detail());
             case SESSION_ENDED -> "-- session ended";
             case BUILD -> item.summary();
+            case OUTPUT -> item.summary();
+            case USAGE -> "usage: " + item.summary() + (blank(item.detail()) ? "" : " (" + item.detail() + ")");
         };
     }
 
