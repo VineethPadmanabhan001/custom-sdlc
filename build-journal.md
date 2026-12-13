@@ -29,7 +29,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Slice 1b: built and committed (WP9–WP26, plus the eval fixes WP41 and A-28).
 - Slice 1b eval with real agents:
   - the smoke run is green (11 of 11 checks);
-  - in the third full run, phase 1 was built cleanly: all four tasks, with their trailers and tests, so the WP41 fixes work. The run stopped at the phase 1 review, on a real question for the API designer, and showed the A-28 gap (fixed). The run is repeated next.
+  - **the full run is GREEN: 11 of 11 checks** (fourth run, 2026-12-14). All 3 phases and 9 tasks were done; the final precheck passed with 44 tests and 0 contract violations; 9 premium requests. The third run had found the A-28 gap, fixed before this one.
 - Slice 1c: the foundation, wave A, the stage runner and **wave C (all five screens, install, probe check 9, dist, the SDK evals and parity) are merged**. WP40 (the end-to-end and front-end parity tests) is being built; then the laptop UI run and the parity gate.
 - Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in `C:\ProgramData\McAfee\wps\log`. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to `D:\aisdlc-eval` (your permission).
 ## How the work runs
@@ -297,3 +297,22 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Still open (noted in B-14):** stop options reach the screen as the engine's option strings, and the timeline turns the known ones into buttons. Structured options from the engine would be sturdier.
 - The full PowerShell guard suite was green after WP28 and WP41: 698 of 698 cases (24.7 minutes).
 - Two builders kept re-sending their final report while their harness counted a background task they no longer had. Both were stopped after merging.
+
+### The full 1b eval is green (`D:\aisdlc-eval\build-1`)
+- **Build eval GREEN: 11 of 11 checks**, 3 of 3 phases graded:
+  - branches plan to p3, stacked and pushed;
+  - 9 tasks, all ticked;
+  - 8 commits with exactly the six trailers, and the setup commit with none;
+  - 4 audit reports and 4 PR records with their files;
+  - the final forced precheck: green, 44 tests, 3 contract calls, 0 violations;
+  - the effective contract holds C1 and C5 and leaves C2 to C4 alone;
+  - only the design-side patches merged (D-001, D-005);
+  - the last PR lists all 5 deviations with side and owner;
+  - no stop, no failed run, the feature complete.
+- **Cost:** 9 premium requests (7 stage runs, plus 2 reruns after an export), about 4.4 million input tokens, 45 minutes of model time.
+- **The reviewer reviewed every phase:** P1 2 rounds (1 blocking finding, fixed), P2 1 round (none), P3 2 rounds (1 blocking finding, fixed).
+- **Two real questions for the API designer were raised, exported and left open (non-blocking), as a developer would:**
+  - GQ-011, from a builder: the contract's 404 has no body, but the standards ask for RFC 9457 problem details.
+  - GQ-012, from the reviewer: the contract has no 400 response, but an order ID over 12 characters must be refused with 400. This is the reviewer's contract-request check from yesterday's instruction fix, working.
+- **Both raised questions went through the new `export-questions` step** (A-28): the script exported, and the stage ran again (44 and 64 seconds).
+- Slice 1b's done-when for the build eval is met.
