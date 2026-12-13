@@ -13,6 +13,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
 - D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
 - Q-042 (open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
+- **Q-043 (new, open, needs you): the parity gate failed narrowly, with the UI's route scoring higher.** Sample 1: CLI 87.5%, SDK 97.9% (both pass; the margin 10.4 is over the 10-point limit). Sample 2, one run each: CLI 78.6%, SDK 85.7%. Recommended: make the margin one-sided (the UI route may not be more than 10 points below the CLI), and average 3 runs on sample 2 too. I did not change the gate after seeing it fail.
 - **New since yesterday:**
   - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
   - **A-28** (1b spec): stage 9 no longer passes a phase that nobody reviewed. Going on without a review now needs `state skip 9 --reason` or `--override` with a reason. The build eval does the human step `export-questions` for the developer.
@@ -329,3 +330,20 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Fixed in the 1.0.34 adapter (`a114631`):** with plugin folders, the agent is selected right after the session opens or resumes, then checked as before; a failed select is `AGENT_NOT_FOUND`, never the default agent. A new live test opens a real session on a temporary plugin folder and passes.
 - **The 2.0.12 route needed nothing:** its bundled engine (1.0.125, protocol 4) loads the agent from the folders at creation (probed the same way).
 - This was the blocker for the laptop UI run and for `doctor --probe` check 9 on the VDI. Both go through the same adapter.
+
+### Parity smoke, then the laptop UI run: what the first real runs taught
+- **Parity smoke** (sample 1, one run per route), after B-18: the SDK route found 16 of 16 issues in one session (68 seconds), the CLI route 13 of 16. It still failed:
+  - on the margin between routes, which one run per route cannot settle;
+  - on a shape rule that could only ever fail the SDK route. It is now report-only (B-19).
+- **L4 is settled (B-19):** one batch grilling session through the SDK costs one premium request; the CLI's own session log says so. The usage figures had summed every model call's multiplier (8 for that session); now only calls the user started count.
+- **The laptop UI run's driver needed two fixes from its first real runs**, neither of them a product bug:
+  - Start answered 302 (Spring's redirect) and the driver expected 303 (`ac9bcdb`);
+  - at stage 4 the exit check rightly refused Next while blocking questions for the BA and the API designer were open. The driver now records their replies with **Answer for** on the Q&A screen, with the recommended answer and a stand-in name, as the CLI eval's fixtures do (`cbddc98`, `07b9aaa`).
+- The second attempt got through stages 0 to 3 and four grilling rounds through the screens: the features list, the timeline's ingest and pin fields, Run, the live panel's approvals, the Q&A screen's Accept and Export.
+
+### The parity gate (section 17 item 2): failed narrowly, the UI's route scoring higher
+- Run with the fixed jars (`450431d`), 8 premium requests, workspaces under `D:\aisdlc-eval\parity`.
+- **Sample 1, 3 runs per route:** CLI mean recall 87.5%, at most 1 question matching neither per run; SDK 97.9%, none. Both meet D-063's pass mark. **Margin 10.4 points: FAIL** (limit 10). Shape: all 6 runs pass. Each SDK session cost 1 premium request.
+- **Sample 2, 1 run per route:** CLI 78.6% (11 of 14): **FAIL** on its own pass mark; SDK 85.7%; margin 7.1, shape pass.
+- **Reading:** both failures come from the CLI route scoring lower than the UI's SDK route. The SDK route runs the griller as the selected agent; the CLI route runs it as a subagent of a `-p` session. Parity exists to catch the UI route doing worse, and it does not. Sample 2's single CLI run under 80% is the kind of noise D-063 averages over 3 runs for.
+- **Not changed:** the gate stays as defined. Open question **Q-043** asks you whether the margin should be one-sided and sample 2 averaged over 3 runs (recommended: yes to both).
