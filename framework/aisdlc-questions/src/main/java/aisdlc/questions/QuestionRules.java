@@ -143,11 +143,14 @@ public final class QuestionRules {
         if (blank(a.by)) {
             out.add(p + "answer has no 'by'");
         }
-        if (!Answer.CHAT.equals(a.source) && !Answer.IMPORT.equals(a.source)) {
+        if (!Answer.CHAT.equals(a.source) && !Answer.IMPORT.equals(a.source) && !Answer.UI.equals(a.source)
+                && !Answer.UI_ENTRY.equals(a.source)) {
             out.add(p + "answer source '" + a.source + "' is not one the jar writes; answers are recorded only with "
-                    + "'aisdlc questions answer' or 'aisdlc questions import'");
+                    + "'aisdlc questions answer', 'aisdlc questions import' or the UI's Q&A screen");
         } else if (Answer.CHAT.equals(a.source) && !Question.DEVELOPER.equals(a.by)) {
             out.add(p + "an answer from chat must be by 'developer', not '" + a.by + "'");
+        } else if (Answer.UI.equals(a.source) && !Question.DEVELOPER.equals(a.by)) {
+            out.add(p + "an answer typed in the UI must be by 'developer', not '" + a.by + "'");
         }
         if (!isIso(a.at)) {
             out.add(p + "answer has no valid time");

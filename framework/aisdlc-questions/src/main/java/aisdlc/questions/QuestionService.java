@@ -251,17 +251,61 @@ public final class QuestionService {
 
     /** Records the developer's answer from chat, as given. The status stays as it is. */
     public Question answer(String id, String text, String vsAssumption) {
+        return answer(id, text, vsAssumption, Answer.CHAT);
+    }
+
+    /**
+     * Records the developer's own answer, as given, with the place it was given: {@link Answer#CHAT} (the CLI's
+     * {@code questions answer}) or {@link Answer#UI} (the UI's Q&A screen, slice 1c, O-76). {@code by} is
+     * {@code developer}. The status stays as it is. Any other source is refused: an answer for someone else goes
+     * through {@link #answerFor}, a returned file through {@link #importAnswers}.
+     */
+    public Question answer(String id, String text, String vsAssumption, String source) {
+        if (!Answer.CHAT.equals(source) && !Answer.UI.equals(source)) {
+            throw AisdlcException.usage("the developer's own answer is recorded with source '" + Answer.CHAT + "' or '"
+                    + Answer.UI + "', not '" + source + "'");
+        }
+        requireText(text);
+        requireComparison(vsAssumption, "--vs-assumption");
+        return mutate(f -> {
+            Question q = require(f, id);
+            q.answer = new Answer(text, Question.DEVELOPER, source, clock.iso(), vsAssumption);
+            return q;
+        });
+    }
+
+    /**
+     * Records an answer someone else gave (a BA or an API designer), entered for them on the UI's Q&A screen (slice 1c,
+     * DD-5, O-76): {@code by} is their name, as given (it must not be empty), and the source is
+     * {@link Answer#UI_ENTRY}. The words are kept as given; the status stays as it is. It is the UI's form of
+     * {@code questions import}, so it is human-only: only a person on the Q&A screen calls it.
+     *
+     * @param vsAssumption for a late answer, {@code as-assumed} or {@code different}; null when nobody said
+     */
+    public Question answerFor(String id, String text, String by, String vsAssumption) {
+        requireText(text);
+        if (by == null || by.isBlank()) {
+            throw AisdlcException.usage("an answer entered for someone else needs the name of the person who gave it");
+        }
+        requireComparison(vsAssumption, "the comparison with the assumption");
+        String name = by.strip();
+        return mutate(f -> {
+            Question q = require(f, id);
+            q.answer = new Answer(text, name, Answer.UI_ENTRY, clock.iso(), vsAssumption);
+            return q;
+        });
+    }
+
+    private static void requireText(String text) {
         if (text == null || text.isBlank()) {
             throw AisdlcException.usage("the answer text must not be empty");
         }
+    }
+
+    private static void requireComparison(String vsAssumption, String what) {
         if (vsAssumption != null && !Answer.AS_ASSUMED.equals(vsAssumption) && !Answer.DIFFERENT.equals(vsAssumption)) {
-            throw AisdlcException.usage("--vs-assumption must be as-assumed or different");
+            throw AisdlcException.usage(what + " must be as-assumed or different");
         }
-        return mutate(f -> {
-            Question q = require(f, id);
-            q.answer = new Answer(text, Question.DEVELOPER, Answer.CHAT, clock.iso(), vsAssumption);
-            return q;
-        });
     }
 
     /** Records the recommended answer as the developer's acceptance and sets the status to assumption. */
