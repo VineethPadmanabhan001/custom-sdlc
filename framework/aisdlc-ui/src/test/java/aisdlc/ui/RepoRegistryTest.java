@@ -89,6 +89,7 @@ class RepoRegistryTest {
         assertThat(r.find("000000000000")).isEmpty();
         assertThat(r.find("../../etc")).isEmpty();
         assertThat(r.find(null)).isEmpty();
-        assertThatThrownBy(() -> r.require("000000000000")).hasMessageContaining("no repo with ID");
+        assertThatThrownBy(() -> r.require("000000000000")).isInstanceOf(NotFoundException.class)
+                .hasMessageContaining("no repo with ID");
     }
 }

@@ -345,6 +345,11 @@ class SecurityTest {
         assertThat(notFound.body()).contains("Not found");
         assertHeaders(notFound.headers());
 
+        // a repo ID the UI does not show: 404, the same page
+        RawHttp.Response unknownRepo = RawHttp.get(port(), "/r/000000000000/test-repo", host(), cookie);
+        assertThat(unknownRepo.status()).isEqualTo(404);
+        assertThat(unknownRepo.body()).contains("Not found").doesNotContain("no repo with ID");
+
         RawHttp.Response failure = RawHttp.get(port(), "/test-failure", host(), cookie);
         assertThat(failure.status()).isEqualTo(500);
         assertThat(failure.body()).contains("Something went wrong").doesNotContain(TestPages.FAILURE)

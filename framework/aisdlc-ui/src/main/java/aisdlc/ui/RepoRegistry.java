@@ -1,6 +1,5 @@
 package aisdlc.ui;
 
-import aisdlc.core.AisdlcException;
 import aisdlc.core.Ids;
 import aisdlc.core.Json;
 import aisdlc.core.UserHome;
@@ -84,9 +83,9 @@ public final class RepoRegistry {
         return repos().stream().filter(r -> r.id().equals(id)).findFirst();
     }
 
-    /** The repo with this ID; a usage error (exit 2, shown as not found) when the UI does not show it. */
+    /** The repo with this ID; {@link NotFoundException} (404) when the UI does not show it. */
     public Repo require(String id) {
-        return find(id).orElseThrow(() -> AisdlcException.usage("no repo with ID '" + id + "' is open in this UI"));
+        return find(id).orElseThrow(() -> new NotFoundException("no repo with ID '" + id + "' is open in this UI"));
     }
 
     private List<Path> listed() {

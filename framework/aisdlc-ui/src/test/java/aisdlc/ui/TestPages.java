@@ -22,9 +22,11 @@ public class TestPages {
     public static final String FAILURE = "internal detail that must not be shown";
 
     private final SseChannel stream;
+    private final RepoRegistry repos;
 
-    public TestPages(SseChannels channels) {
+    public TestPages(SseChannels channels, RepoRegistry repos) {
         this.stream = channels.create("test");
+        this.repos = repos;
     }
 
     /** The test stream's channel. */
@@ -37,6 +39,15 @@ public class TestPages {
         model.addAttribute("title", TITLE);
         model.addAttribute("message", AGENT_MESSAGE);
         model.addAttribute("question", QUESTION);
+        return "test/page";
+    }
+
+    /** A page of one repo: an unknown repo ID is a 404. */
+    @GetMapping("/r/{repo}/test-repo")
+    public String repoPage(@PathVariable String repo, Model model) {
+        model.addAttribute("title", repos.require(repo).path());
+        model.addAttribute("message", "");
+        model.addAttribute("question", "");
         return "test/page";
     }
 
