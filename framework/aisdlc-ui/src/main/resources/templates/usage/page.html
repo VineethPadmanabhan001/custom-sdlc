@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!--
+  The usage page (slice 1c, section 9.10; WP36): per stage and per agent step, from usage.jsonl (section 11), then
+  the terminal runs from the CLI's session log. It writes nothing. Text goes out with th:text only.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title='Usage', content=~{::main})}">
+<body>
+<main class="screen usage">
+  <h1>Usage</h1>
+  <p class="muted">
+    What each agent step used, from the usage lines the UI records when a step's session ends. Tokens and cost are what
+    Copilot reports. Steps run in a terminal are not here; they are below, when the CLI's session log has them.
+  </p>
+
+  <p th:if="${table.empty()}" id="no-usage">No agent step has been run from the UI for this feature yet.</p>
+
+  <section class="panel" id="feature-total" th:unless="${table.empty()}">
+    <h2>Feature total</h2>
+    <table class="totals">
+      <thead>
+        <tr><th>Steps</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>Cost</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td th:text="${table.total.steps}">0</td>
+          <td th:text="${table.total.input}">0</td>
+          <td th:text="${table.total.output}">0</td>
+          <td th:text="${table.total.cacheRead}">0</td>
+          <td th:text="${table.total.cacheWrite}">0</td>
+          <td th:text="${table.total.reasoning}">0</td>
+          <td th:text="${table.total.costText()}">0.0</td>
+          <td th:text="${table.total.time()}">0s</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel stage" th:each="g : ${table.stages}" th:id="${'stage-' + g.stage}">
+    <h2>Stage <span th:text="${g.stage}">8</span>: <span th:text="${g.name}">build</span></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Step</th><th>Work</th><th>Agent</th><th>Model</th>
+          <th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th>
+          <th>Cost</th><th>Time</th><th>Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="step" th:each="r : ${g.rows}">
+          <td class="mono" th:text="${r.line.step}">S-1</td>
+          <td th:text="${r.line.work}">P1-T2</td>
+          <td th:text="${r.line.agent}">aisdlc:builder</td>
+          <td th:text="${r.line.model}">model</td>
+          <td th:text="${r.line.inputTokens}">0</td>
+          <td th:text="${r.line.outputTokens}">0</td>
+          <td th:text="${r.line.cacheReadTokens}">0</td>
+          <td th:text="${r.line.cacheWriteTokens}">0</td>
+          <td th:text="${r.line.reasoningTokens}">0</td>
+          <td th:text="${r.cost}">0.0</td>
+          <td th:text="${r.time}">0s</td>
+          <td th:text="${r.line.outcome}">idle</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="stage-total">
+          <th colspan="4">Stage total (<span th:text="${g.totals.steps}">1</span> steps)</th>
+          <th th:text="${g.totals.input}">0</th>
+          <th th:text="${g.totals.output}">0</th>
+          <th th:text="${g.totals.cacheRead}">0</th>
+          <th th:text="${g.totals.cacheWrite}">0</th>
+          <th th:text="${g.totals.reasoning}">0</th>
+          <th th:text="${g.totals.costText()}">0.0</th>
+          <th th:text="${g.totals.time()}">0s</th>
+          <th></th>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+
+  <section class="panel" id="terminal-runs">
+    <h2>Terminal runs</h2>
+    <p class="muted">From the CLI's session log: the repo's Copilot sessions that the UI did not run, whatever their feature. Best effort.</p>
+    <p th:if="${terminal.empty()}" id="no-terminal">No terminal session of this repo has usage lines in its log.</p>
+    <table th:unless="${terminal.empty()}">
+      <thead>
+        <tr><th>Session</th><th>Last change</th><th>Usage lines</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th></tr>
+      </thead>
+      <tbody>
+        <tr class="terminal" th:each="s : ${terminal.sessions}">
+          <td class="mono" th:text="${s.id}">id</td>
+          <td th:text="${s.modified}">time</td>
+          <td th:text="${s.events}">0</td>
+          <td th:text="${s.input}">0</td>
+          <td th:text="${s.output}">0</td>
+          <td th:text="${s.cacheRead}">0</td>
+          <td th:text="${s.cacheWrite}">0</td>
+          <td th:text="${s.reasoning}">0</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr class="terminal-total">
+          <th colspan="3">Total of <span th:text="${terminal.count}">1</span> sessions (from the CLI's session log)</th>
+          <th th:text="${terminal.input}">0</th>
+          <th th:text="${terminal.output}">0</th>
+          <th th:text="${terminal.cacheRead}">0</th>
+          <th th:text="${terminal.cacheWrite}">0</th>
+          <th th:text="${terminal.reasoning}">0</th>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+</main>
+</body>
+</html>

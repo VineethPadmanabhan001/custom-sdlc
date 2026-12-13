@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!--
+  A review page (slice 1c, section 9.8; WP36): clarifications.md or plan.md as blocks of escaped text, with the
+  comments beside them, and Send back. Text goes out with th:text only. No Markdown is turned into HTML (O-77).
+  Every form works without JavaScript; review.js only opens a block's comment form when the block is clicked.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${'Review ' + page.file}, content=~{::main})}">
+<body>
+<main class="screen review">
+  <h1>Review <span class="mono" th:text="${page.file}">plan.md</span></h1>
+  <p class="muted">
+    Stage <span th:text="${page.stage}">6</span> (<span th:text="${page.stageName}">plan</span>).
+    Other document:
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/review/{doc}(repo=${page.repo},feature=${page.feature},doc=${page.other})}"
+       th:text="${page.other + '.md'}">plan.md</a>
+  </p>
+
+  <!-- the result of the last POST: a fixed sentence for each code this page knows; any other code shows nothing -->
+  <p class="notice result" th:if="${result == 'commented'}">Your comment was added.</p>
+  <p class="notice result" th:if="${result == 'sent-back'}">
+    The comments were sent back and the run started. Follow it on the
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${page.repo},feature=${page.feature})}">timeline</a> or the
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${page.repo},feature=${page.feature})}">live panel</a>.
+  </p>
+  <p class="notice result" th:if="${result == 'plan-revised'}">
+    A plan revision was opened for the comments and the run started. Follow it on the
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${page.repo},feature=${page.feature})}">timeline</a> or the
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${page.repo},feature=${page.feature})}">live panel</a>.
+  </p>
+  <p class="notice result" th:if="${result == 'raised'}">
+    Your comment became a question for the developer. Answer it on the
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/questions(repo=${page.repo},feature=${page.feature})}">Q&amp;A screen</a>.
+  </p>
+
+  <!-- a refusal (status 422): its one line, and the text that was typed -->
+  <div class="panel refusal" role="alert" th:if="${error != null}">
+    <p><strong>Not done.</strong> <span id="refusal" th:text="${error}">the refusal</span></p>
+    <th:block th:if="${draft != null}">
+      <p class="muted">What you typed:</p>
+      <pre id="draft" th:text="${draft}">the typed text</pre>
+    </th:block>
+  </div>
+
+  <!-- the confirmation of a Send back posted without confirm=yes (a browser with no JavaScript) -->
+  <div class="panel confirm" th:if="${confirming != null}">
+    <p th:if="${page.revise()}">Send the comments back? This runs <code>aisdlc plan revise</code> for them, then the planner.</p>
+    <p th:if="${page.step() and page.doc == 'plan'}">Send the comments back? The planner runs again on them.</p>
+    <p th:if="${page.step() and page.doc == 'clarifications'}">Send the comments back? The griller runs again on them.</p>
+    <form method="post" action="#" th:action="@{${page.path} + '/send-back'}">
+      <input type="hidden" name="confirm" value="yes">
+      <button type="submit">Yes, send them back</button>
+      <a href="#" th:href="@{${page.path}}">Cancel</a>
+    </form>
+  </div>
+
+  <section class="panel sendback" id="send-back" th:if="${page.exists()}">
+    <h2>Send back</h2>
+    <p th:if="${page.notYet()}">This document is not at its review stage yet. You can read it, but it takes no comments to send back.</p>
+    <p th:if="${page.step() and page.doc == 'plan'}">
+      The plan is before its lock. Send back runs the next step, and the planner answers your comments.
+    </p>
+    <p th:if="${page.step() and page.doc == 'clarifications'}">
+      Stage 5 is open. Send back runs the next step, and the griller answers your comments in the clarifications.
+      This run is not counted as an attempt.
+    </p>
+    <p th:if="${page.revise()}">
+      The plan is locked. Send back opens a plan revision for your comments (<code>aisdlc plan revise</code>, the first
+      reason DD-20 allows), then runs the planner.
+    </p>
+    <p th:if="${page.locked()}">
+      <span class="mono">clarifications.md</span> is locked since stage 6, so it cannot be sent back. Use
+      <strong>Raise as a question</strong> on a block: your comment becomes a question for the developer. If the answer
+      changes a locked fact, DD-20 allows a griller run for it.
+    </p>
+    <p class="muted" th:if="${(page.step() or page.revise()) and not page.hasComments()}">There are no comments yet. Comment on a block first.</p>
+    <p class="muted" th:if="${(page.step() or page.revise()) and page.alreadySent()}">These comments were sent back already. Add a new comment to send them again.</p>
+    <form th:if="${page.canSendBack() and confirming == null}" method="post" action="#"
+          th:action="@{${page.path} + '/send-back'}"
+          data-confirm="Send the comments back to the agent? It runs on them at once.">
+      <input type="hidden" name="confirm" value="">
+      <button type="submit">Send back</button>
+    </form>
+  </section>
+
+  <p th:unless="${page.exists()}">
+    <span class="mono" th:text="${page.file}">plan.md</span> does not exist yet for this feature.
+  </p>
+
+  <ol class="blocks" th:if="${page.exists()}">
+    <li th:each="b : ${page.blocks}" th:id="${'b-' + b.index}"
+        th:classappend="${b.heading() ? 'heading level-' + b.level : ''}"
+        class="rblock" th:attr="data-kind=${b.kind},data-anchor=${b.anchor}">
+      <div class="block-head">
+        <code class="anchor" th:text="${b.anchor}">P1-T2</code>
+        <span class="muted">line <span th:text="${b.line}">1</span></span>
+        <span class="badge" th:if="${b.checked != null}" th:text="${b.checked}">[ ]</span>
+        <span class="badge info" th:if="${not #lists.isEmpty(b.comments)}"
+              th:text="${#lists.size(b.comments) + (#lists.size(b.comments) == 1 ? ' comment' : ' comments')}">1 comment</span>
+      </div>
+      <div class="block-text" th:text="${b.shown}">the block's text</div>
+
+      <div class="comment" th:each="c : ${b.comments}">
+        <div class="muted">Comment at <span th:text="${c.at}">2026-12-13T10:00:00Z</span></div>
+        <pre th:text="${c.text}">the comment</pre>
+      </div>
+
+      <details class="comment-box" th:if="${page.canComment()}">
+        <summary>Comment</summary>
+        <form method="post" action="#" th:action="@{${page.path} + '/comments'}">
+          <input type="hidden" name="anchor" th:value="${b.anchor}">
+          <label th:for="${'t-' + b.index}">Your comment on <span th:text="${b.anchor}">P1-T2</span></label>
+          <textarea name="text" th:id="${'t-' + b.index}" rows="4" required></textarea>
+          <button type="submit">Add comment</button>
+        </form>
+      </details>
+
+      <details class="comment-box" th:if="${page.canRaise()}">
+        <summary>Raise as a question</summary>
+        <form method="post" action="#" th:action="@{${page.path} + '/raise'}">
+          <input type="hidden" name="anchor" th:value="${b.anchor}">
+          <label th:for="${'t-' + b.index}">Your question on <span th:text="${b.anchor}">C-001</span></label>
+          <textarea name="text" th:id="${'t-' + b.index}" rows="4" required></textarea>
+          <button type="submit">Raise as a question</button>
+        </form>
+      </details>
+    </li>
+  </ol>
+
+  <section class="panel unmatched" id="unmatched" th:if="${page.exists() and not #lists.isEmpty(page.unmatched)}">
+    <h2>Comments with no block</h2>
+    <p class="muted">Written by hand, or on a block the document no longer has.</p>
+    <div class="comment" th:each="c : ${page.unmatched}">
+      <div class="muted">
+        <span th:if="${c.anchor != null}">On <span class="mono" th:text="${c.anchor}">P9</span></span>
+        <span th:if="${c.anchor == null}">Written by hand</span>
+        <span th:if="${c.at != null}">at <span th:text="${c.at}">2026-12-13T10:00:00Z</span></span>
+      </div>
+      <pre th:text="${c.text}">the comment</pre>
+    </div>
+  </section>
+
+  <script th:src="@{/review.js}" defer></script>
+</main>
+</body>
+</html>

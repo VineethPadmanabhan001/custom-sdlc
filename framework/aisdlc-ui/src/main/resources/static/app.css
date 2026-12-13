@@ -154,3 +154,22 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 
 /* error pages */
 .error-page .screen { max-width: 40rem; margin: 2rem auto; }
+
+/* WP36 begin */
+.review .blocks { list-style: none; margin: 0.75rem 0; padding: 0; }
+.review .rblock { border: 1px solid var(--line); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.review .rblock.heading { background: var(--bar); }
+.review .rblock.heading .block-text { font-weight: 700; }
+.review .rblock.level-1 .block-text { font-size: 1.25rem; }
+.review .rblock.level-2 .block-text { font-size: 1.12rem; }
+.review .block-head { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; font-size: 0.88em; }
+.review .anchor { font-weight: 600; }
+.review .block-text { white-space: pre-wrap; word-break: break-word; margin: 0.3rem 0; cursor: pointer; }
+.review .comment { border-left: 3px solid var(--info); padding: 0.2rem 0.6rem; margin: 0.4rem 0; background: #f0f7ff; }
+.review .comment pre { margin: 0.2rem 0; background: transparent; border: 0; padding: 0; }
+.review .comment-box summary { cursor: pointer; color: var(--link); }
+.review .refusal { border-color: var(--bad); }
+.review .confirm { border-color: var(--warn); }
+.usage table th, .usage table td { white-space: nowrap; }
+.usage tfoot th, .usage .terminal-total th { background: var(--bar); }
+/* WP36 end */
