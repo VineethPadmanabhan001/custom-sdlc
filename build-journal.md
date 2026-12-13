@@ -154,3 +154,32 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - `fix` needs the phase PR to be prepared first;
   - a fix always ends by asking for a restack.
 - `restack` stays a command people run: no stage runs it, so a conflict during a restack is the developer's to resolve, as DD-10 says.
+
+### Slice 1b eval with real agents
+**Smoke run** (`C:\aisdlc-eval\build-1`, phase 1 of 2): **GREEN, 11 of 11 checks.**
+- The planner chose to build the thin path first, with contract tests from the start. It made 2 phases and handled every deviation.
+- The builder did P1 in one attempt. The final precheck against the effective contract was green: 19 tests, 4 contract calls, 0 violations.
+- Cost: 3 premium requests, about 8 minutes.
+- Found:
+  - **The reviewer kept two real gaps as observations instead of findings:**
+    - the contract's `maxLength: 12` on the order ID is not enforced;
+    - an unexpected OMS status gives a 500.
+    One line of its instructions ("only raise what the requirements ask for") contradicted the rule for non-blocking findings. Fixed (`1bdb712`, lead's call, for review).
+  - **The grader counted tokens twice and could not read premium requests.** The CLI's field is `totalPremiumRequestCost`. Fixed in `CostReader`.
+  - **A patch question showed every change at its location**, so D-005's question also showed D-001's rename. It now shows the contract just before and just after that one patch (`f91a38c`).
+
+**Full run** (`C:\aisdlc-eval\build-2`; the planner made 3 phases): **stopped in phase 1.**
+- **The cause was the eval's own cost cap.**
+  - The script capped each Copilot run at 30 AI credits. The build run used 35.
+  - After the cap, every new builder subagent ended at once, so the jar counted 3 more failed attempts and stopped task P1-T3.
+  - Measured per run: 1 premium request, but 16 to 35 AI credits (plan 24–26, build 29–35, review 16).
+- **Two real product findings**, both to fix before the full run is repeated:
+  1. **A task was ticked although it was not done.**
+     - The P1-T2 builder said it could not finish, and its commit holds only `application.yml`.
+     - The plan named `OmsClientTest` for that task, but the test was never written. The precheck was green because the old tests still passed.
+     - The done-check must also require that every test the task names exists and ran.
+  2. **Builders cannot create a new folder.**
+     - Copilot 1.0.96's `create` tool refuses a file whose parent folder is missing.
+     - `New-Item` or `mkdir` in the shell needs the developer's approval. In `-p` mode nobody can give it, so it was refused.
+     - The builder needed a new `oms` package.
+     - Planned fix: a jar command that creates folders only inside the task's `Files` globs.
