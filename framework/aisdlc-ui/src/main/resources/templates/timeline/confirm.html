@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!--
+  The confirmation of a human-only button posted without JavaScript (slice 1c, 6.7; B-7). The same fields are posted
+  again with confirm=yes. The question is the controller's fixed text; fields go out with th:value.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature} + ' - confirm', content=~{::main})}">
+<body>
+<main class="screen confirm" th:with="base=${'/r/' + repoId + '/f/' + feature}">
+  <h1>Please confirm</h1>
+  <p class="question" th:text="${question}">Move to the next stage?</p>
+  <form method="post" action="#" th:action="@{${base + '/' + action}}" class="confirm-form">
+    <input type="hidden" th:each="f : ${fields}" th:name="${f[0]}" th:value="${f[1]}">
+    <input type="hidden" name="confirm" value="yes">
+    <div class="actions">
+      <button type="submit" class="primary">Yes, go on</button>
+      <a href="#" th:href="@{${base + '/'}}">Cancel</a>
+    </div>
+  </form>
+</main>
+</body>
+</html>

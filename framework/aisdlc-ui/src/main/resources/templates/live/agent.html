@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!--
+  One agent of the live run panel (slice 1c, D-060, section 9.5; WP34): its items, and a shell command's output as it
+  arrives, grouped under its tool call. live.js follows .../live/agents/{key}/stream. Text goes out with th:text only.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${agent.label} + ' - ' + ${feature} + ' live', content=~{::main})}">
+<body>
+<main class="screen live-agent" id="live-agent" th:with="base=${'/r/' + repoId + '/f/' + feature}"
+      th:data-stream="@{/r/{repo}/f/{feature}/live/agents/{key}/stream(repo=${repoId},feature=${feature},key=${agent.key})}"
+      th:data-last-seq="${lastSeq}" th:data-agent-key="${agent.key}">
+  <h1>Agent <span th:text="${agent.label}">griller</span></h1>
+  <p><a href="#" th:href="@{${base + '/live'}}">Back to the live panel</a>
+    <a href="#" class="refresh" th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${agent.key})}">Refresh</a></p>
+
+  <table class="agent-summary">
+    <thead><tr><th>Name</th><th>Model</th><th>State</th><th>Tool calls</th><th>Time taken</th><th>Tokens in / out</th></tr></thead>
+    <tbody id="agent-summary">
+    <tr>
+      <td class="name" th:text="${agent.name != null ? agent.name : agent.label}">aisdlc:griller</td>
+      <td class="model" th:text="${agent.model}">model</td>
+      <td class="state" th:text="${agent.state}">running</td>
+      <td class="tool-calls" th:text="${agent.toolCalls}">0</td>
+      <td class="took" th:text="${agent.tookMs == null ? '' : (agent.tookMs / 1000) + ' s'}">1 s</td>
+      <td class="tokens" th:text="${agent.inputTokens + ' / ' + agent.outputTokens}">0 / 0</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <h2>Activity</h2>
+  <ol class="items agent-items" id="agent-items">
+    <li class="item" th:each="c : ${calls}" th:data-call="${c.callId}"
+        th:classappend="${c.item == null ? 'output-only' : 'kind-' + c.item.kind}"
+        th:data-seq="${c.item == null ? null : c.item.seq}" th:data-tool="${c.item == null ? null : c.item.tool}">
+      <th:block th:if="${c.item}">
+        <span class="time" th:text="${c.item.time}">time</span>
+        <span class="tool" th:text="${c.item.tool}">powershell</span>
+        <span class="summary" th:text="${c.item.summary}">summary</span>
+      </th:block>
+      <div class="output mono block" th:unless="${#lists.isEmpty(c.output)}" th:data-call="${c.callId}">
+        <span class="line" th:each="o : ${c.output}" th:data-seq="${o.seq}" th:text="${o.summary}">output line</span>
+      </div>
+    </li>
+  </ol>
+  <script src="/live.js" th:src="@{/live.js}" defer></script>
+</main>
+</body>
+</html>

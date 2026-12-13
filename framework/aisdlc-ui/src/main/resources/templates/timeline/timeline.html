@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<!--
+  The timeline (slice 1c, section 9.4; WP34): one row per stage of the feature's mode, and the current stage's box with
+  the run's view (6.2, 6.3, 6.5, 6.7). Every form works without JavaScript; the human-only buttons carry data-confirm and
+  a hidden confirm field (B-7). Text from agents and documents goes out with th:text only.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature} + ' timeline', content=~{::main})}">
+<body>
+<main class="screen timeline" id="timeline" data-refresh-on-run
+      th:with="base=${'/r/' + repoId + '/f/' + feature}">
+  <h1><span th:text="${feature}">feature</span> <span class="badge info" th:text="${'mode ' + mode}">mode full</span></h1>
+  <p class="muted quick-description" th:if="${quick}" th:text="${'Quick change: ' + quick}">Quick change</p>
+
+  <th:block th:switch="${result}">
+    <p class="result ok" th:case="'started'">The run started.</p>
+    <p class="result ok" th:case="'checking'">Checking again.</p>
+    <p class="result ok" th:case="'retried'">The step runs again, in a new session.</p>
+    <p class="result ok" th:case="'resumed'">The open step was resumed.</p>
+    <p class="result ok" th:case="'stopping'">The agent is being stopped. The step stays open.</p>
+    <p class="result ok" th:case="'advanced'">Moved to the next stage. Its run started.</p>
+    <p class="result ok" th:case="'overridden'">Moved to the next stage past the failing checks. The override is recorded.</p>
+    <p class="result ok" th:case="'complete'">The feature is complete.</p>
+    <p class="result ok" th:case="'skipped'">The stage was skipped. The reason is recorded.</p>
+    <p class="result ok" th:case="'abandoned'">The open run was abandoned.</p>
+    <p class="result ok" th:case="'adopted'">The open run was abandoned, and its work kept.</p>
+    <p class="result ok" th:case="'mode-full'">The feature is now in mode full.</p>
+    <p class="result ok" th:case="'ingested'">The design was ingested.</p>
+    <p class="result ok" th:case="'pinned'">The contract was pinned.</p>
+    <p class="result ok" th:case="'restacked'">The phases were restacked.</p>
+    <p class="result ok" th:case="'precheck-started'">The precheck started. Its build lines show in the live panel.</p>
+    <p class="result ok" th:case="'task-done'">The task was marked done by hand.</p>
+    <p class="result ok" th:case="'split'">The planner will split the task at the next step.</p>
+    <p class="result ok" th:case="'edit-accepted'">The hand edit was accepted. A plan revision is recorded.</p>
+    <p class="result ok" th:case="'decided'">Your decision was recorded.</p>
+  </th:block>
+  <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
+
+  <section class="panel next-failures" id="next-failures" th:if="${moved != null}">
+    <h2 th:text="${moved.status() == 'blocked' ? 'A blocking exit check fails' : 'The exit checks fail'}">The exit checks fail</h2>
+    <ul>
+      <li class="failure" th:each="f : ${moved.failures()}" th:text="${f}">failure</li>
+    </ul>
+    <form method="post" action="#" th:action="@{${base + '/next'}}" th:if="${moved.status() == 'failed'}"
+          class="override-form" data-confirm="Go on to the next stage although its exit checks fail? The override is recorded with your reason.">
+      <input type="hidden" name="override" value="yes">
+      <input type="hidden" name="confirm" value="">
+      <label for="override-reason">Why go on anyway?</label>
+      <textarea id="override-reason" name="reason" required th:text="${overrideReason}"></textarea>
+      <div class="actions"><button type="submit" class="danger">Go on anyway</button></div>
+    </form>
+  </section>
+
+  <section class="panel current-box" id="current" th:attr="data-status=${box.status}">
+    <h2 th:text="${box.complete ? 'Complete' : 'Stage ' + stage + ': ' + stageName}">Stage 4: grill</h2>
+
+    <th:block th:switch="${box.status}">
+      <p class="status" th:case="'STEPPING'">The runner is working on the next step.</p>
+      <p class="status" th:case="'AGENT_RUNNING'"><strong th:text="${box.agentLabel}">griller</strong> is working.</p>
+      <p class="status" th:case="'WAITING_FOR_APPROVAL'"><strong th:text="${box.agentLabel}">griller</strong> is waiting
+        for your approval.</p>
+      <p class="status" th:case="'WAITING_FOR_DEVELOPER'">The workflow is waiting for you.</p>
+      <p class="status banner-held" th:case="'HELD_ELSEWHERE'">A terminal holds this run.</p>
+      <p class="status banner-problem" th:case="'ENGINE_PROBLEM'">The agent step did not finish.</p>
+      <p class="status banner-resume" th:case="'NEEDS_RESUME'">An open step waits to be resumed.</p>
+      <th:block th:case="*">
+        <p class="status" th:if="${box.answerKind == null and !box.complete}">Nothing runs.</p>
+      </th:block>
+    </th:block>
+    <p class="reason" th:if="${box.reason}" th:text="${box.reason}">reason</p>
+    <p class="other-feature" th:if="${box.otherFeature}">Another feature's run is open in this repo:
+      <a href="#" th:href="@{/r/{repo}/f/{f}/(repo=${repoId},f=${box.otherFeature})}" th:text="${box.otherFeature}">other</a>.</p>
+
+    <!-- an agent at work -->
+    <th:block th:if="${box.agentWorking()}">
+      <p><a class="live-link" href="#" th:href="@{${base + '/live'}}">Open the live panel</a> to follow it.</p>
+      <form method="post" action="#" th:action="@{${base + '/stop-agent'}}" class="stop-agent">
+        <button type="submit" class="danger">Stop agent</button>
+      </form>
+    </th:block>
+
+    <!-- held by the CLI (6.3) -->
+    <th:block th:if="${box.status == 'HELD_ELSEWHERE'}">
+      <div class="actions held">
+        <a class="button watch-it" href="#" th:if="${watchSession}"
+           th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${watchSession})}">Watch it</a>
+        <a class="button watch-it" href="#" th:unless="${watchSession}"
+           th:href="@{/r/{repo}/sessions(repo=${repoId})}">Watch it</a>
+        <a href="#" th:href="@{${base + '/live'}}">Build lines in the live panel</a>
+      </div>
+      <form method="post" action="#" th:action="@{${base + '/abandon'}}" class="abandon-it"
+            data-confirm="Abandon the run the terminal holds? Do this only once that terminal session has ended.">
+        <input type="hidden" name="confirm" value="">
+        <label class="inline"><input type="checkbox" name="adopt" value="yes"> Keep its work</label>
+        <button type="submit" class="danger">Abandon it</button>
+      </form>
+    </th:block>
+
+    <!-- a question the run waits for (6.2) -->
+    <div class="question" th:if="${box.question}">
+      <p>The workflow is waiting for your answer to <strong th:text="${box.question.questionId}">GQ-001</strong>:</p>
+      <blockquote th:text="${box.question.question}">question</blockquote>
+      <p><a class="qa-link" href="#" th:href="@{${base + '/questions'}}">Answer it on the Q&amp;A screen</a></p>
+    </div>
+
+    <!-- a decision (6.2, typed asks); posted to WP35's decisions endpoint -->
+    <div class="decision" id="decision" th:if="${box.decision}">
+      <p class="prompt" th:text="${box.decision.prompt}">prompt</p>
+      <pre class="mono block detail" th:if="${box.decision.detail}" th:text="${box.decision.detail}">detail</pre>
+      <div class="choices">
+        <form method="post" action="#" class="choice" th:each="c, i : ${box.decision.choices}"
+              th:action="@{/r/{repo}/f/{feature}/decisions/{step}(repo=${repoId},feature=${feature},step=${box.decision.stepId})}">
+          <input type="hidden" name="choice" th:value="${c.value}">
+          <th:block th:if="${c.needsText}">
+            <label th:for="${'choice-text-' + i.index}">Your reason</label>
+            <textarea name="text" required th:id="${'choice-text-' + i.index}"></textarea>
+          </th:block>
+          <button type="submit" th:text="${c.label}">choice</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- what the last answer says -->
+    <p class="message" th:if="${box.message}" th:text="${box.message}">message</p>
+    <pre class="mono block stop-reason" th:if="${box.answerReason}" th:text="${box.answerReason}">reason</pre>
+
+    <!-- a human action (6.7) -->
+    <div class="human" th:if="${box.human}" th:attr="data-action=${box.human.action}"
+         th:with="k=${box.human.kind.name()}">
+      <th:block th:if="${k == 'COMMAND' or k == 'CHECK_AGAIN'}">
+        <pre class="mono block" id="human-command" th:text="${box.human.command}">command</pre>
+        <button type="button" data-copy="#human-command">Copy</button>
+      </th:block>
+      <form method="post" action="#" th:if="${k == 'INGEST'}" th:action="@{${base + '/human/ingest'}}" class="human-ingest"
+            data-confirm="Ingest this design into the feature?">
+        <input type="hidden" name="confirm" value="">
+        <label for="ingest-path">Path of the design (.docx) on this machine</label>
+        <input type="text" id="ingest-path" name="path" required>
+        <button type="submit">Ingest</button>
+      </form>
+      <form method="post" action="#" th:if="${k == 'PIN'}" th:action="@{${base + '/human/pin'}}" class="human-pin"
+            data-confirm="Pin this contract?">
+        <input type="hidden" name="confirm" value="">
+        <label for="pin-path">Path of the contract (.yaml) on this machine</label>
+        <input type="text" id="pin-path" name="path" required>
+        <label for="pin-name">Name (optional)</label>
+        <input type="text" id="pin-name" name="name">
+        <button type="submit">Pin</button>
+      </form>
+      <p th:if="${k == 'EXPORT'}"><a class="qa-link" href="#" th:href="@{${base + '/questions'}}">Export the questions on
+        the Q&amp;A screen</a>, and send the file.</p>
+      <p th:if="${k == 'PR'}"><a class="pr-link" href="#" th:href="@{${base + '/pr'}}">Open the PR panel</a>.</p>
+      <form method="post" action="#" th:if="${k == 'RESTACK'}" th:action="@{${base + '/human/restack'}}"
+            class="human-restack" data-confirm="Restack the phases? The jar pushes with lease.">
+        <input type="hidden" name="confirm" value="">
+        <input type="hidden" name="onto" th:if="${box.human.onto}" th:value="${box.human.onto}">
+        <button type="submit" th:text="${box.human.onto == null ? 'Restack' : 'Restack onto ' + box.human.onto}">Restack</button>
+      </form>
+      <form method="post" action="#" th:if="${k == 'PRECHECK'}" th:action="@{${base + '/human/precheck'}}"
+            class="human-precheck" data-confirm="Run the precheck now? It can take many minutes.">
+        <input type="hidden" name="confirm" value="">
+        <button type="submit">Run the precheck</button>
+        <a href="#" th:href="@{${base + '/live'}}">Build lines in the live panel</a>
+      </form>
+    </div>
+
+    <!-- a stop's options (6.7) -->
+    <div class="stop" th:if="${box.stopKind != null or !#lists.isEmpty(box.stopOptions)}">
+      <p class="muted" th:if="${box.stopKind}"
+         th:text="${'Stop: ' + box.stopKind + (box.stopWork == null ? '' : ', ' + box.stopWork)}">Stop</p>
+      <ul class="options">
+        <li th:each="o, i : ${box.stopOptions}" th:with="ok=${o.kind().name()}" th:attr="data-option=${ok}">
+          <form method="post" action="#" th:if="${ok == 'SPLIT'}" th:action="@{${base + '/human/split'}}"
+                class="option-split" data-confirm="Ask the planner to split this task?">
+            <input type="hidden" name="confirm" value="">
+            <input type="hidden" name="task" th:value="${o.task()}">
+            <label th:for="${'split-reason-' + i.index}">Why split it?</label>
+            <input type="text" name="reason" required th:id="${'split-reason-' + i.index}">
+            <button type="submit" th:text="${'Split ' + o.task()}">Split</button>
+          </form>
+          <form method="post" action="#" th:if="${ok == 'TASK_DONE'}" th:action="@{${base + '/human/task-done'}}"
+                class="option-task-done" data-confirm="Mark this task as done by hand? It needs a green precheck of the tree.">
+            <input type="hidden" name="confirm" value="">
+            <input type="hidden" name="task" th:value="${o.task()}">
+            <button type="submit" th:text="${'Mark ' + o.task() + ' done by hand'}">Done by hand</button>
+          </form>
+          <form method="post" action="#" th:if="${ok == 'ACCEPT_EDIT'}" th:action="@{${base + '/human/accept-edit'}}"
+                class="option-accept-edit" data-confirm="Accept this hand edit? A plan revision is recorded.">
+            <input type="hidden" name="confirm" value="">
+            <input type="hidden" name="file" th:value="${o.file()}">
+            <label th:for="${'accept-reason-' + i.index}">Why keep the edit?</label>
+            <input type="text" name="reason" required th:id="${'accept-reason-' + i.index}">
+            <button type="submit" th:text="${'Accept the edit of ' + o.file()}">Accept</button>
+          </form>
+          <form method="post" action="#" th:if="${ok == 'OVERRIDE'}" th:action="@{${base + '/next'}}"
+                class="option-override" data-confirm="Go on to the next stage although its exit checks fail? The override is recorded with your reason.">
+            <input type="hidden" name="confirm" value="">
+            <input type="hidden" name="override" value="yes">
+            <label th:for="${'override-' + i.index}">Why go on anyway?</label>
+            <input type="text" name="reason" required th:id="${'override-' + i.index}">
+            <button type="submit" class="danger">Go on anyway</button>
+          </form>
+          <th:block th:if="${ok == 'COMMAND'}">
+            <pre class="mono block" th:id="${'option-' + i.index}" th:text="${o.text()}">command</pre>
+            <button type="button" th:attr="data-copy=${'#option-' + i.index}">Copy</button>
+          </th:block>
+          <span th:if="${ok == 'TEXT'}" th:text="${o.text()}">text</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- the last forced precheck -->
+    <p class="precheck-status" th:if="${precheck}" th:text="${precheck.line()}">The precheck is running.</p>
+
+    <!-- the main button (9.4) -->
+    <div class="actions main" th:with="m=${box.main == null ? '' : box.main.name()}">
+      <form method="post" action="#" th:if="${m == 'RUN' or m == 'CONTINUE'}" th:action="@{${base + '/run'}}" class="main-run">
+        <button type="submit" class="primary" th:text="${m == 'RUN' ? 'Run' : 'Continue'}">Run</button>
+      </form>
+      <form method="post" action="#" th:if="${m == 'CHECK_AGAIN'}" th:action="@{${base + '/check-again'}}" class="main-check-again">
+        <button type="submit" class="primary">Check again</button>
+      </form>
+      <form method="post" action="#" th:if="${m == 'RESUME'}" th:action="@{${base + '/resume'}}" class="main-resume">
+        <button type="submit" class="primary">Resume</button>
+      </form>
+      <form method="post" action="#" th:if="${m == 'RETRY'}" th:action="@{${base + '/retry'}}" class="main-retry">
+        <button type="submit" class="primary">Retry</button>
+      </form>
+      <form method="post" action="#" th:if="${box.showNext}" th:action="@{${base + '/next'}}" class="main-next"
+            data-confirm="Move to the next stage? Its exit checks run first.">
+        <input type="hidden" name="confirm" value="">
+        <button type="submit" th:class="${box.nextHighlighted() ? 'primary next highlighted' : 'next'}">Next</button>
+      </form>
+      <form method="post" action="#" th:if="${box.continueIntoFull}" th:action="@{${base + '/human/mode-full'}}"
+            class="main-mode-full" data-confirm="Continue this feature into mode full? Its plan stage comes next.">
+        <input type="hidden" name="confirm" value="">
+        <button type="submit" class="primary">Continue into full</button>
+      </form>
+    </div>
+
+    <!-- abandon an open run (6.5, N-20); held elsewhere has its own form above -->
+    <form method="post" action="#" th:if="${box.canAbandon and box.status != 'HELD_ELSEWHERE'}"
+          th:action="@{${base + '/abandon'}}" class="abandon"
+          data-confirm="Abandon the open run? The step is closed and its run ends.">
+      <input type="hidden" name="confirm" value="">
+      <label class="inline"><input type="checkbox" name="adopt" value="yes"> Keep its work</label>
+      <button type="submit" class="danger">Abandon</button>
+    </form>
+  </section>
+
+  <h2>Stages</h2>
+  <ol class="stages" start="0">
+    <li th:each="r : ${rows}" class="stage" th:classappend="${r.status}" th:attr="data-stage=${r.stage}">
+      <span class="stage-name" th:text="${r.stage + ' ' + r.name}">0 start</span>
+      <span class="badge status" th:classappend="${r.status == 'done' ? 'ok' : (r.current() ? 'info' : '')}"
+            th:text="${r.status == 'not-reached' ? 'not reached' : r.status}">done</span>
+      <span class="badge" th:if="${r.phase}" th:text="${r.phase}">P1</span>
+      <span th:each="b : ${r.badges}" class="badge" th:classappend="${b.css + ' badge-' + b.kind}" th:text="${b.text}">badge</span>
+      <details class="skip" th:if="${r.skippable}">
+        <summary>Skip</summary>
+        <form method="post" action="#" th:action="@{${base + '/skip'}}" class="skip-form"
+              data-confirm="Skip this stage? The reason is recorded.">
+          <input type="hidden" name="confirm" value="">
+          <input type="hidden" name="stage" th:value="${r.stage}">
+          <label th:for="${'skip-reason-' + r.stage}">Why skip it?</label>
+          <input type="text" name="reason" required th:id="${'skip-reason-' + r.stage}">
+          <button type="submit">Skip stage</button>
+        </form>
+      </details>
+    </li>
+  </ol>
+</main>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!--
+  The features list (slice 1c, section 9.3; WP34). GET /; the start form posts to /r/{repo}/features.
+  Repos are shown by path; URLs carry only their IDs. Text goes out with th:text only.
+-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title='Features', content=~{::main})}">
+<body>
+<main class="screen features" id="features">
+  <h1>Features</h1>
+
+  <th:block th:switch="${result}">
+    <p class="result ok" th:case="'started'">The feature was started. Open its timeline to run its first stage.</p>
+  </th:block>
+  <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
+  <p class="notice-inline" th:unless="${installed}">aisdlc is not set up on this machine (no install.json): Start is
+    refused until you run <code>aisdlc setup</code>.</p>
+
+  <p th:if="${#lists.isEmpty(repos)}" class="muted">No repo is open in this UI. Start the UI from a repo, or start a
+    feature with <code>aisdlc start</code> in a repo; it is listed here then.</p>
+
+  <section class="repo panel" th:each="r : ${repos}" th:attr="data-repo-id=${r.id}">
+    <h2><span class="mono" th:text="${r.path}">D:\repo</span>
+      <span class="badge info" th:if="${r.launch}">launch repo</span></h2>
+
+    <table class="features-table" th:unless="${#lists.isEmpty(r.features)}">
+      <thead>
+      <tr><th>Feature</th><th>Mode</th><th>Stage</th><th>Open run</th><th>Approvals</th><th>Last change</th></tr>
+      </thead>
+      <tbody>
+      <tr th:each="f : ${r.features}" class="feature-row" th:attr="data-feature=${f.name}">
+        <td><a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r.id},feature=${f.name})}" th:text="${f.name}">feature</a>
+          <span class="muted" th:if="${f.problem}" th:text="${f.problem}">problem</span></td>
+        <td th:text="${f.mode}">full</td>
+        <td><span th:if="${f.stage >= 0 and !f.complete}" th:text="${f.stage + ' ' + f.stageName}">4 grill</span>
+          <span th:if="${f.phase}" class="badge" th:text="${f.phase}">P1</span>
+          <span th:if="${f.complete}" class="badge ok">complete</span></td>
+        <td><th:block th:if="${f.hasRun()}">
+            <span class="run-front" th:text="${f.runFrontEnd}">cli</span>
+            <span class="muted" th:text="${'since ' + f.runSince}">since</span>
+            <span th:class="${f.runExpired ? 'badge warn' : 'muted'}"
+                  th:text="${(f.runExpired ? 'lease ran out at ' : 'lease until ') + f.runLeaseUntil}">lease</span>
+          </th:block>
+          <span th:unless="${f.hasRun()}" class="muted">none</span></td>
+        <td><a th:if="${f.waitingApprovals > 0}" class="badge warn" href="#"
+               th:href="@{/r/{repo}/f/{feature}/live(repo=${r.id},feature=${f.name})}"
+               th:text="${f.waitingApprovals + ' waiting'}">1 waiting</a>
+          <span th:unless="${f.waitingApprovals > 0}" class="muted">none</span></td>
+        <td class="muted" th:text="${f.lastChange}">2026-12-13T10:00:00Z</td>
+      </tr>
+      </tbody>
+    </table>
+    <p th:if="${#lists.isEmpty(r.features)}" class="muted">No feature is started in this repo.</p>
+    <p><a href="#" th:href="@{/r/{repo}/sessions(repo=${r.id})}">Terminal sessions of this repo</a></p>
+
+    <details class="start" th:open="${form.repo == r.id}">
+      <summary>Start a feature</summary>
+      <form method="post" action="#" th:action="@{/r/{repo}/features(repo=${r.id})}" class="start-form">
+        <label th:for="${'name-' + r.id}">Name</label>
+        <input type="text" name="name" th:id="${'name-' + r.id}" required pattern="[a-z][a-z0-9-]{1,39}"
+               th:value="${form.repo == r.id ? form.name : ''}" placeholder="order-status">
+        <fieldset class="modes">
+          <legend>Mode</legend>
+          <label class="inline"><input type="radio" name="mode" value="full"
+                 th:checked="${form.repo != r.id or form.mode == 'full' or form.mode == ''}"> full</label>
+          <label class="inline"><input type="radio" name="mode" value="understand"
+                 th:checked="${form.repo == r.id and form.mode == 'understand'}"> understand</label>
+          <label class="inline"><input type="radio" name="mode" value="quick"
+                 th:checked="${form.repo == r.id and form.mode == 'quick'}"> quick</label>
+        </fieldset>
+        <fieldset class="quick">
+          <legend>Quick mode only</legend>
+          <label th:for="${'description-' + r.id}">The change, in one line</label>
+          <input type="text" name="description" th:id="${'description-' + r.id}" maxlength="500"
+                 th:value="${form.repo == r.id ? form.description : ''}">
+          <span class="label">Does this change the API?</span>
+          <label class="inline"><input type="radio" name="apiChange" value="yes"
+                 th:checked="${form.repo == r.id and form.apiChange == 'yes'}"> yes</label>
+          <label class="inline"><input type="radio" name="apiChange" value="no"
+                 th:checked="${form.repo == r.id and form.apiChange == 'no'}"> no</label>
+        </fieldset>
+        <div class="actions"><button type="submit" class="primary">Start</button></div>
+      </form>
+    </details>
+  </section>
+</main>
+</body>
+</html>

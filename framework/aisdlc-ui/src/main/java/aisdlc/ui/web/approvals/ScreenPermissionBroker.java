@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,18 +25,63 @@ import org.springframework.stereotype.Component;
  *
  * <p>{@code decide} returns an incomplete future at once (no blocking on SDK threads, section 1) and registers it in
  * {@link WaitingApprovals}, which the banner, the notifications stream and shutdown use. The developer's click completes
- * it through {@link #reply}. When a feature's run ends, its requests still waiting are rejected (B-10).
+ * it through {@link #answer} ({@code POST /approvals/{requestId}}, {@link ApprovalsController}): <b>Allow once</b>,
+ * <b>Allow for the rest of this run</b> with one of the offered scopes ({@code offer.allowForRun(scopeKey)}, which the
+ * runner remembers and which answers {@code ALLOW_ONCE}), or <b>Deny</b> with the reason the agent sees. Nothing is
+ * approved automatically and there is no timeout (O-66). When a feature's run ends, its requests still waiting are
+ * rejected (B-10).
  *
- * <p><b>Lead's seam for wave C.</b> WP34 owns this class and completes it: the approvals controller
- * ({@code POST /approvals/{requestId}} with {@code once}, {@code run} or {@code deny}), <b>Allow for the run</b> through
- * {@code offer.allowForRun(scopeKey)}, and the deny reason.
+ * <p>Requests the guards refuse, and those a choice for the run allows, never come here: the runner's
+ * {@code PermissionPolicy} decides them before the broker (7.2, steps 2 and 3).
  */
 @Component
 public final class ScreenPermissionBroker {
 
+    /** The reason the agent sees when the developer denies without one. */
+    public static final String DENIED = "denied by the developer";
+    /** The reason the agent sees when its run ended while a request waited. */
+    public static final String RUN_ENDED = "the run ended before the developer answered";
+    /** The longest deny reason kept; the rest is cut. */
+    public static final int MAX_REASON = 500;
+
     /** A request waiting for the developer. */
     public record Pending(String requestId, String repoId, String feature, PermissionAsk ask, PermissionOffer offer,
                           Instant since, CompletableFuture<PermissionReply> reply) {
+    }
+
+    /** The developer's three buttons (7.2, step 4). */
+    public enum Decision {
+        /** <b>Allow once</b>. */
+        ONCE,
+        /** <b>Allow for the rest of this run</b>, with a scope. */
+        RUN,
+        /** <b>Deny</b>, with a reason. */
+        DENY;
+
+        /** {@code once}, {@code run} or {@code deny}; null for anything else. */
+        public static Decision parse(String word) {
+            if (word == null) {
+                return null;
+            }
+            return switch (word.strip().toLowerCase(Locale.ROOT)) {
+                case "once" -> ONCE;
+                case "run" -> RUN;
+                case "deny" -> DENY;
+                default -> null;
+            };
+        }
+    }
+
+    /** What a click did. */
+    public enum Outcome {
+        /** The request was allowed once. */
+        ALLOWED_ONCE,
+        /** The request was allowed, and its scope is kept for the rest of the run. */
+        ALLOWED_FOR_RUN,
+        /** The request was denied. */
+        DENIED,
+        /** The request no longer waits: answered already, or its run ended. */
+        GONE
     }
 
     private final WaitingApprovals approvals;
@@ -90,6 +136,46 @@ public final class ScreenPermissionBroker {
         return p != null && p.reply().complete(Objects.requireNonNull(reply, "reply"));
     }
 
+    /**
+     * The developer's click on one of the three buttons.
+     *
+     * @param scopeKey for {@link Decision#RUN}: the key of one of the offered scopes
+     * @param reason   for {@link Decision#DENY}: what the agent is told; blank gives {@value #DENIED}
+     * @return what happened; {@link Outcome#GONE} when the request no longer waits
+     * @throws IllegalArgumentException for {@link Decision#RUN} on a request that offers no scope, or a scope it does
+     *                                  not offer; nothing is answered then
+     */
+    public Outcome answer(String requestId, Decision decision, String scopeKey, String reason) {
+        Objects.requireNonNull(decision, "decision");
+        Pending p = find(requestId).orElse(null);
+        if (p == null || p.reply().isDone()) {
+            return Outcome.GONE;
+        }
+        return switch (decision) {
+            case ONCE -> p.reply().complete(PermissionReply.allowOnce()) ? Outcome.ALLOWED_ONCE : Outcome.GONE;
+            case RUN -> {
+                if (!p.offer().offersRun()) {
+                    throw new IllegalArgumentException("this request can be allowed once only");
+                }
+                if (scopeKey == null || p.offer().scopes().stream().noneMatch(s -> s.key().equals(scopeKey))) {
+                    throw new IllegalArgumentException("choose one of the scopes offered for this request");
+                }
+                PermissionReply r = p.offer().allowForRun(scopeKey);
+                yield p.reply().complete(r) ? Outcome.ALLOWED_FOR_RUN : Outcome.GONE;
+            }
+            case DENY -> p.reply().complete(PermissionReply.reject(reason(reason))) ? Outcome.DENIED : Outcome.GONE;
+        };
+    }
+
+    /** The deny reason as the agent gets it: one line, at most {@value #MAX_REASON} characters. */
+    static String reason(String typed) {
+        if (typed == null || typed.isBlank()) {
+            return DENIED;
+        }
+        String one = typed.strip().replaceAll("\\s*\\R\\s*", " ");
+        return one.length() <= MAX_REASON ? one : one.substring(0, MAX_REASON);
+    }
+
     private CompletionStage<PermissionReply> decide(String repoId, String feature, PermissionAsk ask,
                                                     PermissionOffer offer) {
         CompletableFuture<PermissionReply> reply = new CompletableFuture<>();
@@ -102,7 +188,7 @@ public final class ScreenPermissionBroker {
 
     private void runEnded(String repoId, String feature) {
         for (Pending p : pending(repoId, feature)) {
-            p.reply().complete(PermissionReply.reject("the run ended before the developer answered"));
+            p.reply().complete(PermissionReply.reject(RUN_ENDED));
         }
     }
 }

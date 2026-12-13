@@ -189,6 +189,27 @@ dl.facts dt { color: var(--muted); font-weight: 600; }
 dl.facts dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
 .answer pre { margin: 0.4rem 0; }
 table.tasks td, table.tasks th { font-size: 0.92em; }
+/* WP34 begin */
+/* features list, timeline, live run panel, approvals, terminal sessions (slice 1c, 9.3 to 9.5, 10.3) */
+.result { margin: 0.5rem 0; padding: 0.4rem 0.75rem; border-radius: 4px; border: 1px solid var(--line); }
+.result.ok { border-color: var(--ok); color: var(--ok); }
+.result.refusal { border-color: var(--bad); color: var(--bad); font-weight: 600; }
+.notice-inline { padding: 0.4rem 0.75rem; background: var(--banner); border-radius: 4px; }
+label.inline, .label { display: inline-block; font-weight: normal; margin-right: 0.75rem; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0.5rem 0; }
+details.start summary, details.skip summary { cursor: pointer; color: var(--link); }
+.repo h2 .mono { font-weight: 600; }
+
+/* timeline */
+.current-box { border-width: 2px; }
+.current-box .reason { color: var(--muted); }
+.current-box .banner-held, .current-box .banner-problem, .current-box .banner-resume { font-weight: 600; color: var(--warn); }
+.decision .choices { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; }
+.decision form.choice { border: 1px solid var(--line); border-radius: 4px; padding: 0.4rem 0.6rem; }
+.stop ul.options { list-style: none; padding-left: 0; }
+.stop ul.options li { margin: 0.4rem 0; }
+.actions.main { margin-top: 0.75rem; }
+button.next.highlighted { font-weight: 700; }
 a.button {
   display: inline-block;
   padding: 0.3rem 0.8rem;
@@ -202,3 +223,27 @@ a.button.primary { background: var(--link); border-color: var(--link); color: #f
 ol.steps { margin: 0.5rem 0; padding-left: 1.4rem; }
 .prepared h4 { margin: 0.6rem 0 0.2rem; }
 /* WP35 end */
+  text-decoration: none;
+}
+ol.stages { list-style: none; padding-left: 0; }
+ol.stages li.stage { padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+ol.stages li.stage.current { font-weight: 600; }
+ol.stages li.stage.not-reached .stage-name { color: var(--muted); }
+ol.stages li.stage.skipped .stage-name { text-decoration: line-through; color: var(--muted); }
+ol.stages .stage-name { display: inline-block; min-width: 9rem; }
+ol.stages details.skip { display: inline-block; margin-left: 0.5rem; font-weight: normal; }
+
+/* live panel, agent page, terminal session */
+.approval .what { margin: 0 0 0.3rem; }
+.approval .actions form { margin: 0.2rem 0; }
+ol.items, ol.builds { list-style: none; padding-left: 0; font-size: 0.92em; }
+ol.items li, ol.builds li { padding: 0.15rem 0; border-bottom: 1px solid var(--bar); }
+ol.items .time { color: var(--muted); font-size: 0.85em; }
+ol.items .agent { font-weight: 600; }
+ol.items .tool { color: var(--info); }
+ol.items li.kind-tool-failed .summary, ol.items li.kind-session-error .summary { color: var(--bad); }
+ol.builds li .label { color: var(--muted); font-size: 0.85em; }
+ol.builds li.detail { color: var(--muted); }
+.output .line { display: block; white-space: pre-wrap; }
+.run-status span { margin-right: 0.5rem; }
+/* WP34 end */

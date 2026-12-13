@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!--
+  The live run panel (slice 1c, D-060, section 9.5; WP34). Without JavaScript: the waiting approvals with their three
+  buttons, the agents, the last 200 items and the build lines, with Refresh. With it, live.js follows the stream
+  (.../live/stream) and keeps each list up to date. Text goes in with th:text here and textContent in live.js.
+-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature} + ' live', content=~{::main})}">
+<body>
+<main class="screen live" id="live" th:with="base=${'/r/' + repoId + '/f/' + feature}"
+      th:data-stream="@{${base + '/live/stream'}}" th:data-agent-base="@{${base + '/live/agents/'}}"
+      th:data-last-seq="${lastSeq}" th:data-repo-id="${repoId}" th:data-feature-name="${feature}"
+      th:data-all-builds="${allBuilds ? 'yes' : 'no'}">
+  <h1>Live run: <span th:text="${feature}">feature</span></h1>
+
+  <th:block th:switch="${result}">
+    <p class="result ok" th:case="'allowed'">The request was allowed once.</p>
+    <p class="result ok" th:case="'allowed-for-run'">The request was allowed, and so will be the ones like it for the rest of
+      this run.</p>
+    <p class="result ok" th:case="'denied'">The request was denied. The agent sees your reason.</p>
+  </th:block>
+  <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
+
+  <p class="run-status">
+    <span class="muted">Run:</span> <span id="run-status" th:text="${view.status().name()}">IDLE</span>
+    <span id="run-agent" th:text="${agentLabel}">griller</span>
+    <span id="run-reason" class="muted" th:text="${view.reason()}">reason</span>
+    <a href="#" th:href="@{${base + '/'}}">Timeline</a>
+    <a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a>
+  </p>
+
+  <section class="approvals" id="approvals" aria-live="polite">
+    <h2>Waiting approvals</h2>
+    <p id="no-approvals" class="muted" th:hidden="${!#lists.isEmpty(approvals)}">No request waits.</p>
+    <div class="approval panel" th:each="a : ${approvals}" th:data-request="${a.requestId}">
+      <p class="what"><span class="badge warn" th:text="${a.kind}">shell</span>
+        <code class="target" th:text="${a.command != null ? a.command : (a.path != null ? a.path : (a.url != null ? a.url : a.toolName))}">aisdlc test</code></p>
+      <p class="muted intention" th:if="${a.intention}" th:text="${a.intention}">why</p>
+      <div class="actions">
+        <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="approve-once">
+          <input type="hidden" name="decision" value="once">
+          <input type="hidden" name="repo" th:value="${repoId}">
+          <input type="hidden" name="feature" th:value="${feature}">
+          <button type="submit" class="primary">Allow once</button>
+        </form>
+        <form method="post" action="#" th:each="s : ${a.scopes}" th:action="@{/approvals/{id}(id=${a.requestId})}"
+              class="approve-run">
+          <input type="hidden" name="decision" value="run">
+          <input type="hidden" name="scope" th:value="${s.key}">
+          <input type="hidden" name="repo" th:value="${repoId}">
+          <input type="hidden" name="feature" th:value="${feature}">
+          <button type="submit" th:text="${'Allow for the rest of this run: ' + s.label}">Allow for the rest of this run</button>
+        </form>
+        <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="deny">
+          <input type="hidden" name="decision" value="deny">
+          <input type="hidden" name="repo" th:value="${repoId}">
+          <input type="hidden" name="feature" th:value="${feature}">
+          <input type="text" name="reason" maxlength="500" placeholder="A reason the agent will see (optional)"
+                 aria-label="Reason for the agent">
+          <button type="submit" class="danger">Deny</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="agents-section">
+    <h2>Agents</h2>
+    <p id="no-agents" class="muted" th:hidden="${!#lists.isEmpty(agents)}">No agent has run yet.</p>
+    <table class="agents" th:hidden="${#lists.isEmpty(agents)}" id="agents-table">
+      <thead><tr><th>Agent</th><th>Model</th><th>State</th><th>Tool calls</th><th>Time taken</th></tr></thead>
+      <tbody id="agents">
+      <tr th:each="a : ${agents}" th:data-key="${a.key}">
+        <td><a href="#" th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${a.key})}" th:text="${a.label}">griller</a></td>
+        <td th:text="${a.model}">model</td>
+        <td th:text="${a.state}">running</td>
+        <td th:text="${a.toolCalls}">0</td>
+        <td th:text="${a.tookMs == null ? '' : (a.tookMs / 1000) + ' s'}">1 s</td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="activity">
+    <h2>Activity</h2>
+    <p class="muted">The last 200 items. <a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a></p>
+    <ol class="items" id="items">
+      <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
+        <span class="time" th:text="${i.time}">time</span>
+        <span class="agent" th:text="${i.label}">griller</span>
+        <span class="tool" th:text="${i.tool}">powershell</span>
+        <span class="summary" th:text="${i.summary}">summary</span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="builds-section">
+    <h2>Build</h2>
+    <p class="muted">
+      <a href="#" th:unless="${allBuilds}" th:href="@{${base + '/live'}(builds='all')}" id="show-all-builds">Show all</a>
+      <a href="#" th:if="${allBuilds}" th:href="@{${base + '/live'}}">Important lines only</a>
+    </p>
+    <ol class="builds" id="builds">
+      <li th:each="b : ${builds}" th:data-seq="${b.seq}" th:classappend="${b.important ? 'important' : 'detail'}">
+        <span class="label" th:text="${b.label}">build</span>
+        <span class="text" th:text="${b.text}">[INFO] BUILD SUCCESS</span>
+      </li>
+    </ol>
+  </section>
+  <script src="/live.js" th:src="@{/live.js}" defer></script>
+</main>
+</body>
+</html>

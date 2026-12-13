@@ -1,0 +1,399 @@
+package aisdlc.ui.web.timeline;
+
+import static aisdlc.ui.TestUi.signedInGet;
+import static aisdlc.ui.TestUi.signedInPost;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import aisdlc.core.FeatureState;
+import aisdlc.core.TextFiles;
+import aisdlc.engine.Answer;
+import aisdlc.engine.BuildFakes;
+import aisdlc.engine.StepEngine;
+import aisdlc.engine.TestEnv;
+import aisdlc.runner.RunView;
+import aisdlc.ui.TestUi;
+import aisdlc.ui.UiApplication;
+import aisdlc.ui.UiRunners;
+import aisdlc.ui.security.ServerPort;
+import aisdlc.ui.security.SessionCookies;
+import aisdlc.ui.web.features.WebFixture;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * The timeline (9.4; WP34's proof): the stage rows and their badges from a fixture state; <b>Next</b> with failing
+ * checks shows them, and <b>Go on anyway</b> records the override with its reason; a blocking check refuses; each
+ * {@code human.action} shows its control; the stop options call {@code HumanActions}; {@code HELD_ELSEWHERE} shows
+ * <b>Watch it</b> and <b>Abandon it</b>; the decision panel posts to WP35's endpoint; agent text comes out escaped.
+ */
+@SpringBootTest(classes = {UiApplication.class, WebFixture.Config.class, TimelineViews.class},
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class TimelineTest {
+
+    static final String F = TestEnv.FEATURE;
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    ServerPort port;
+    @Autowired
+    SessionCookies cookies;
+    @Autowired
+    TestUi.Fixture fixture;
+    @Autowired
+    UiRunners runners;
+
+    @TempDir
+    Path tmp;
+
+    private String cookie;
+    private TestEnv env;
+    private String repo;
+    private String base;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        cookie = cookies.issue();
+        WebFixture.install(fixture.home);
+        env = new TestEnv(tmp, true);
+        env.start("full");
+        WebFixture.listRepos(fixture.home, env.root);
+        repo = WebFixture.id(env.root);
+        base = "/r/" + repo + "/f/" + F;
+    }
+
+    @AfterEach
+    void tearDown() {
+        WebFixture.listRepos(fixture.home);
+        TimelineViews.next = null;
+    }
+
+    private String page(String path) throws Exception {
+        return mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+    }
+
+    private MockHttpServletRequestBuilder post(String path) {
+        return signedInPost(path, port.get(), cookie);
+    }
+
+    private String shown(RunView view) throws Exception {
+        TimelineViews.next = view;
+        return page(base + "/test-timeline");
+    }
+
+    // ---- rows and badges ----
+
+    @Test
+    void eachStageOfTheModeHasARowWithItsStatusAndBadges() throws Exception {
+        env.engine.store().update(F, s -> {
+            s.stage = 8;
+            s.phase = 1;
+            s.skipped.add(new FeatureState.Skip(1, "no design document", "2026-12-13T10:01:00Z"));
+            s.overrides.add(new FeatureState.Override(3, "contract: 2 operations differ", "the API team agreed",
+                    "2026-12-13T10:02:00Z"));
+            s.contract = new FeatureState.ContractRef();
+            s.contract.redUntil = new FeatureState.RedUntil();
+            s.contract.redUntil.task = "P1-T2";
+            s.fix = new FeatureState.Fix();
+            s.fix.phase = "P1";
+            s.fix.n = 1;
+        });
+        String html = page(base + "/");
+        assertThat(stage(html, 0)).contains(">done<");
+        assertThat(stage(html, 1)).contains(">skipped<", "skipped: no design document");
+        assertThat(stage(html, 3)).contains(">done<", "override: contract: 2 operations differ; reason: the API team agreed "
+                + "(2026-12-13T10:02:00Z)");
+        assertThat(stage(html, 8)).contains(">current<", ">P1<", "red until P1-T2", "fix open: P1 (fix 1)");
+        assertThat(stage(html, 11)).contains(">not reached<", "Skip stage");
+        assertThat(html).doesNotContain("data-stage=\"12\"");
+        // a timeline URL without the trailing slash works too
+        assertThat(page(base)).contains("data-stage=\"11\"");
+    }
+
+    @Test
+    void understandModeHasStagesZeroToFiveAndOffersContinueIntoFullAtItsEnd() throws Exception {
+        env.engine.store().update(F, s -> {
+            s.mode = FeatureState.MODE_UNDERSTAND;
+            s.stage = 6;
+        });
+        String html = page(base + "/");
+        assertThat(html).contains("data-stage=\"5\"").doesNotContain("data-stage=\"6\"");
+        assertThat(html).contains("Continue into full", "action=\"" + base + "/human/mode-full\"");
+        assertThat(html).doesNotContain("class=\"main-next\"");
+        mvc.perform(post(base + "/human/mode-full").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=mode-full"));
+        assertThat(env.state().mode).isEqualTo(FeatureState.MODE_FULL);
+    }
+
+    // ---- Next (9.4, DD-8, O-87) ----
+
+    @Test
+    void nextWithFailingChecksShowsThemAndGoingOnRecordsTheReason() throws Exception {
+        env.setStage(1); // nothing ingested: the exit check fails
+        String html = mvc.perform(post(base + "/next").param("confirm", "yes"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("id=\"next-failures\"", "The exit checks fail",
+                "the design has not been ingested", "Go on anyway", "name=\"override\" value=\"yes\"");
+        assertThat(env.state().stage).isEqualTo(1);
+
+        // Go on anyway needs a reason
+        mvc.perform(post(base + "/next").param("override", "yes").param("reason", " ").param("confirm", "yes"))
+                .andExpect(status().is(422));
+        mvc.perform(post(base + "/next").param("override", "yes").param("reason", "the design comes later")
+                        .param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=overridden"));
+        FeatureState s = env.state();
+        assertThat(s.stage).isEqualTo(2);
+        assertThat(s.overrides).hasSize(1);
+        assertThat(s.overrides.get(0).reason).isEqualTo("the design comes later");
+        assertThat(s.overrides.get(0).stage).isEqualTo(1);
+        // the next stage's run started at once (O-87): stage 2 asks for the contract pin, a path field and a button
+        RunView v = runners.forRepo(env.root).awaitSettled(F, WebFixture.WAIT);
+        assertThat(v.answerKind()).isEqualTo(Answer.HUMAN);
+        assertThat(page(base + "/?result=overridden")).contains("past the failing checks", "class=\"human-pin\"",
+                "name=\"path\"");
+    }
+
+    @Test
+    void aBlockingCheckRefusesEvenWithAReason() throws Exception {
+        env.config("checks:\n  ingest:\n    blocking: true\n");
+        env.setStage(1);
+        String html = mvc.perform(post(base + "/next").param("override", "yes").param("reason", "go on")
+                        .param("confirm", "yes"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("A blocking exit check fails", "a blocking exit check failed",
+                "the design has not been ingested");
+        assertThat(html).doesNotContain("class=\"override-form\"");
+        assertThat(env.state().stage).isEqualTo(1);
+        assertThat(env.state().overrides).isEmpty();
+    }
+
+    @Test
+    void withoutJavaScriptAHumanOnlyButtonAsksForConfirmationFirst() throws Exception {
+        env.setStage(1);
+        String html = mvc.perform(post(base + "/next").param("override", "yes").param("reason", "later"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("Please confirm", "action=\"" + base + "/next\"", "name=\"confirm\" value=\"yes\"",
+                "name=\"override\" value=\"yes\"", "name=\"reason\" value=\"later\"");
+        assertThat(env.state().stage).isEqualTo(1);
+        // the page's own buttons carry data-confirm and an empty confirm field, which app.js sets
+        assertThat(page(base + "/")).contains("class=\"main-next\"",
+                "data-confirm=\"Move to the next stage? Its exit checks run first.\"");
+    }
+
+    @Test
+    void skipNeedsAReasonAndRecordsIt() throws Exception {
+        mvc.perform(post(base + "/skip").param("stage", "3").param("reason", "").param("confirm", "yes"))
+                .andExpect(status().is(422));
+        mvc.perform(post(base + "/skip").param("stage", "3").param("reason", "no contract change").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=skipped"));
+        assertThat(env.state().skipped).extracting(k -> k.stage + ":" + k.reason).containsExactly("3:no contract change");
+    }
+
+    // ---- the human actions and stop options (6.7) ----
+
+    @Test
+    void eachHumanActionShowsItsControl() throws Exception {
+        Map<String, List<String>> expected = Map.ofEntries(
+                Map.entry("advance", List.of("class=\"primary next highlighted\"")),
+                Map.entry("run-command|aisdlc ingest <path-to-design.docx>", List.of("class=\"human-ingest\"",
+                        "action=\"" + base + "/human/ingest\"", "name=\"path\"")),
+                Map.entry("run-command|aisdlc contract pin <path-to-contract.yaml>", List.of("class=\"human-pin\"",
+                        "action=\"" + base + "/human/pin\"", "name=\"name\"")),
+                Map.entry("run-command|aisdlc questions answer GQ-001", List.of("id=\"human-command\"",
+                        "data-copy=\"#human-command\"", "aisdlc questions answer GQ-001", "class=\"main-run\"")),
+                Map.entry("export-questions", List.of("class=\"qa-link\"", "href=\"" + base + "/questions\"")),
+                Map.entry("commit-or-stash|git stash push --include-untracked", List.of("id=\"human-command\"",
+                        "class=\"main-check-again\"", "action=\"" + base + "/check-again\"")),
+                Map.entry("switch-branch|git switch aisdlc/order-status/plan", List.of("class=\"main-check-again\"",
+                        "git switch aisdlc/order-status/plan")),
+                Map.entry("resolve-conflict|git status", List.of("class=\"main-check-again\"")),
+                Map.entry("switch-back|git switch main", List.of("class=\"main-check-again\"")),
+                Map.entry("open-pr", List.of("class=\"pr-link\"", "href=\"" + base + "/pr\"")),
+                Map.entry("retarget", List.of("class=\"pr-link\"")),
+                Map.entry("restack|aisdlc restack --onto main", List.of("class=\"human-restack\"",
+                        "name=\"onto\" value=\"main\"", "Restack onto main")),
+                Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the precheck",
+                        "action=\"" + base + "/human/precheck\"")));
+        for (String action : Answer.HUMAN_ACTIONS) {
+            List<String> keys = expected.keySet().stream().filter(k -> k.equals(action) || k.startsWith(action + "|"))
+                    .toList();
+            assertThat(keys).as("a case for " + action).isNotEmpty();
+            for (String key : keys) {
+                String[] parts = key.split("\\|", 2);
+                String html = shown(TimelineViews.idle(F, TimelineViews.human(parts[0], parts.length > 1 ? parts[1] : null)));
+                assertThat(html).as(key).contains("data-action=\"" + parts[0] + "\"", "Do this: " + parts[0]);
+                assertThat(html).as(key).contains(expected.get(key).toArray(new String[0]));
+            }
+        }
+    }
+
+    @Test
+    void stopOptionsAreButtonsThatCallHumanActions() throws Exception {
+        TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false));
+        env.setStage(8);
+        Answer stop = new Answer();
+        stop.kind = Answer.STOP;
+        stop.id = "S-7";
+        stop.message = "Work P1-T1 needs the developer: 4 attempts failed.";
+        stop.reason = "P1-T1 failed 4 counted attempts.\nIt gets no more attempts.";
+        stop.stop = new Answer.Stop(Answer.STOP_ATTEMPTS_EXHAUSTED, "P1-T1", List.of(
+                "aisdlc plan revise --split P1-T1", "aisdlc task done P1-T1 --by-hand",
+                "aisdlc state accept-edit docs/aisdlc/order-status/plan.md --reason \"<why>\"",
+                "aisdlc state advance --override \"<reason>\"  (the findings stay on record)",
+                "aisdlc task reset P1-T1", "fix the findings by hand"));
+        String html = shown(TimelineViews.idle(F, stop));
+        assertThat(html).contains("Work P1-T1 needs the developer", "It gets no more attempts.",
+                "Stop: attempts-exhausted, P1-T1");
+        assertThat(html).contains("class=\"option-split\"", "action=\"" + base + "/human/split\"",
+                "name=\"task\" value=\"P1-T1\"", "Split P1-T1");
+        assertThat(html).contains("class=\"option-task-done\"", "Mark P1-T1 done by hand");
+        assertThat(html).contains("class=\"option-accept-edit\"", "name=\"file\" value=\"docs/aisdlc/order-status/plan.md\"");
+        assertThat(html).contains("class=\"option-override\"", "Go on anyway");
+        assertThat(html).contains("aisdlc task reset P1-T1</pre>", "data-copy=\"#option-4\"", "fix the findings by hand");
+        assertThat(html).contains("class=\"main-run\"", ">Continue<");
+
+        // Split goes through HumanActions.planSplit: a revise run is requested for the task
+        mvc.perform(post(base + "/human/split").param("task", "P1-T1").param("reason", "too big").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=split"));
+        FeatureState s = env.state();
+        assertThat(s.plan.pendingRevise).isNotNull();
+        assertThat(s.plan.pendingRevise.kind).isEqualTo("split");
+        assertThat(s.plan.pendingRevise.task).isEqualTo("P1-T1");
+        assertThat(s.plan.pendingRevise.reason).isEqualTo("too big");
+
+        // Done by hand goes through HumanActions.taskDoneByHand, whose refusal shows with status 422
+        String refused = mvc.perform(post(base + "/human/task-done").param("task", "P9-T9").param("confirm", "yes"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+        assertThat(refused).contains("class=\"result refusal\"", "P9-T9");
+        // a button that does not exist, and a split without a reason
+        mvc.perform(post(base + "/human/delete-everything").param("confirm", "yes")).andExpect(status().is(422));
+        mvc.perform(post(base + "/human/split").param("task", "P1-T1").param("confirm", "yes")).andExpect(status().is(422));
+    }
+
+    @Test
+    void theDecisionPanelPostsEachChoiceToTheDecisionsEndpointAndEscapesTheDetail() throws Exception {
+        Answer ask = new Answer();
+        ask.kind = Answer.ASK;
+        ask.id = "S-3";
+        ask.ask = new Answer.Ask();
+        ask.ask.type = Answer.ASK_PATCH;
+        ask.ask.prompt = "Accept the patch of D-001?";
+        ask.ask.detail = "- old\n+ new </script><script>alert(1)</script>";
+        ask.ask.choices = List.of(new Answer.Choice("accept", "Accept", false),
+                new Answer.Choice("reject", "Reject, with a reason", true));
+        String html = shown(TimelineViews.of(F, RunView.Status.WAITING_FOR_DEVELOPER, ask, null, null));
+        assertThat(html).contains("id=\"decision\"", "Accept the patch of D-001?",
+                "+ new &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;").doesNotContain("<script>alert");
+        String action = "action=\"" + base + "/decisions/S-3\"";
+        assertThat(html.split(java.util.regex.Pattern.quote(action), -1)).hasSize(3);
+        String accept = form(html, "name=\"choice\" value=\"accept\"");
+        String reject = form(html, "name=\"choice\" value=\"reject\"");
+        assertThat(accept).doesNotContain("name=\"text\"");
+        assertThat(reject).contains("name=\"text\"", "required");
+    }
+
+    @Test
+    void aQuestionTheRunWaitsForLinksToTheQaScreen() throws Exception {
+        Answer ask = new Answer();
+        ask.kind = Answer.ASK;
+        ask.id = "S-2";
+        ask.ask = new Answer.Ask();
+        ask.ask.questionId = "GQ-001";
+        ask.ask.question = "Which <b>name</b> does the API use?";
+        String html = shown(TimelineViews.of(F, RunView.Status.WAITING_FOR_DEVELOPER, ask, null, null));
+        assertThat(html).contains("GQ-001", "Which &lt;b&gt;name&lt;/b&gt; does the API use?",
+                "href=\"" + base + "/questions\"");
+    }
+
+    @Test
+    void anAgentAtWorkLinksToTheLivePanelWithStopAgent() throws Exception {
+        Answer agent = new Answer();
+        agent.kind = Answer.AGENT;
+        agent.id = "S-1";
+        String html = shown(TimelineViews.of(F, RunView.Status.AGENT_RUNNING, agent, "aisdlc:griller", null));
+        assertThat(html).contains("<strong>griller</strong> is working", "href=\"" + base + "/live\"",
+                "action=\"" + base + "/stop-agent\"");
+        assertThat(html).doesNotContain("class=\"main-run\"");
+        html = shown(TimelineViews.of(F, RunView.Status.ENGINE_PROBLEM, agent, "aisdlc:griller", "the turn ended with an error"));
+        assertThat(html).contains("the turn ended with an error", "class=\"main-retry\"", "class=\"abandon\"");
+        html = shown(TimelineViews.of(F, RunView.Status.NEEDS_RESUME, agent, "aisdlc:griller", "step S-1 is open"));
+        assertThat(html).contains("class=\"main-resume\"", "class=\"abandon\"");
+    }
+
+    // ---- the CLI holds the run (6.3) ----
+
+    @Test
+    void heldElsewhereShowsWatchItAndAbandonIt() throws Exception {
+        env.ingest();
+        env.pin();
+        env.checkContract();
+        env.setStage(4);
+        Answer griller = env.steps.step(F, StepEngine.FRONT_CLI, false);
+        assertThat(griller.kind).isEqualTo(Answer.AGENT);
+        // a live terminal session of this repo, for Watch it
+        Path copilot = tmp.resolve("copilot");
+        Path session = Files.createDirectories(copilot.resolve("session-state").resolve("cli-session-1"));
+        TextFiles.write(session.resolve("workspace.yaml"), "id: cli-session-1\ncwd: '" + env.root + "'\n");
+        TextFiles.write(session.resolve("events.jsonl"), "");
+        TextFiles.write(session.resolve("inuse.4242.lock"), "");
+        TextFiles.write(env.root.resolve(".aisdlc/config.yaml"), "watch:\n  copilotHome: '" + copilot + "'\n");
+
+        String html = page(base + "/");
+        assertThat(html).contains("data-status=\"HELD_ELSEWHERE\"", "A terminal holds this run.", "a step is running elsewhere");
+        assertThat(html).contains("Watch it", "href=\"/r/" + repo + "/sessions/cli-session-1\"");
+        assertThat(html).contains("class=\"abandon-it\"", "Abandon it", "name=\"adopt\" value=\"yes\"",
+                "Do this only once that terminal session has ended");
+        assertThat(html).doesNotContain("class=\"main-run\"");
+
+        mvc.perform(post(base + "/abandon").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=abandoned"));
+        FeatureState s = env.state();
+        assertThat(s.openStep).isNull();
+        assertThat(s.run).isNull();
+        assertThat(page(base + "/?result=abandoned")).contains("The open run was abandoned.", "class=\"main-run\"");
+    }
+
+    @Test
+    void unknownFeaturesAndReposAre404AndResultCodesAreFixedSentences() throws Exception {
+        mvc.perform(signedInGet("/r/" + repo + "/f/no-such-feature/", port.get(), cookie)).andExpect(status().isNotFound());
+        mvc.perform(signedInGet("/r/000000000000/f/" + F + "/", port.get(), cookie)).andExpect(status().isNotFound());
+        String html = page(base + "/?result=%3Cscript%3Ealert(1)%3C/script%3E");
+        assertThat(html).doesNotContain("alert(1)");
+        assertThat(page(base + "/?result=skipped")).contains("The stage was skipped.");
+    }
+
+    private static String stage(String html, int n) {
+        int at = html.indexOf("data-stage=\"" + n + "\"");
+        assertThat(at).as("the row of stage " + n).isPositive();
+        return html.substring(at, html.indexOf("</li>", at));
+    }
+
+    private static String form(String html, String marker) {
+        int at = html.indexOf(marker);
+        assertThat(at).as(marker).isPositive();
+        return html.substring(html.lastIndexOf("<form", at), html.indexOf("</form>", at));
+    }
+}
