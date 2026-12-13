@@ -1300,3 +1300,25 @@ What the builders found or decided, accepted by the lead. A later package follow
     - `aisdlc.engine.testjar.TestJarUseTest` shows how a test in another package builds an engine with fakes;
     - use `new TestEnv(tmp, true)` when the precheck runs;
     - set the `AISDLC_HOME` system property for CLI commands.
+- **B-10, the stage runner (WP32; accepted).**
+  - **API.** `StageRunner` has `start`, `answered`, `choose`, `retry`, `resume`, `stopAgent`, `abandon`, `next` (O-87, on the runner thread), `view`, `activity`, `builds`, `permissions`, `registry`, `awaitSettled`, `await` and `close`.
+    - `RunView` has an 8th field, `otherFeature`. When another feature's run blocks this one, the status is `IDLE` with the engine's message, so Watch or Abandon is never offered for the wrong feature.
+    - `RunEvents` methods are no-ops by default, run on one event thread, and `build` takes `BuildFeed.Line`.
+    - `AskReply` kinds are `WAIT`, `ANSWER`, `ACCEPT_RECOMMENDED` and `CHOOSE`. An `ANSWER` is recorded with source `Answer.UI`.
+  - **Permissions:**
+    - "Allow for the rest of this run" is `offer.allowForRun(scopeKey)`, which returns `ALLOW_ONCE`.
+    - A guard refusal gives the reject feedback "refused by the aisdlc guard: …" and a `PendingPermission` in state `REFUSED_BY_GUARD`.
+    - **`ScreenPermissionBroker.runEnded(feature)` must complete that feature's waiting futures** (WP34). Otherwise they stay in `WaitingApprovals`.
+  - **Activity:** one `RunActivity` per feature for the runner's life, so one `Last-Event-ID` sequence spans runs.
+  - **Usage:** the outcome adds `engine-stopped`. The model falls back to the configured one when the agent reported none.
+  - **Robustness:**
+    - A watchdog (every 2 s during a turn) notices an abandon from a terminal, and re-sends abort while a stop or abandon is pending.
+    - Resume falls back to a new session once, also when the resumed turn ends in an error.
+    - A conflict is retried once.
+    - A call on a busy run queues nothing and returns the current view, so a double click is harmless.
+    - An open `ui` step whose lease ran out shows `IDLE` ("Run starts afresh").
+  - **Logging:** `System.Logger`, every message masked.
+  - **Wiring:**
+    - The UI holds one lazily made `CopilotEngine` (`EngineClient`), and one runner per repo through `UiEngines.perRepo`, with `ScreenPermissionBroker`, an ask broker that always waits, and `ScreenRunEvents`.
+    - The evals run headless: `new StageRunner(engine, () -> copilot, evalPermissions, evalAsks, RunEvents.NONE, settings)`, `start(f, true)`, then `awaitSettled`.
+    - The runner test-jar has `RunnerHarness`, `StoryAgents` (which also act without a session, for `FrontEndParityTest`), `RecordingEvents`, `ScriptedAsks`, `TestPermissions` and `LogCapture`.
