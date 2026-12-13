@@ -18,6 +18,9 @@ import org.junit.jupiter.api.io.TempDir;
 /** The step engine as a dispatcher (section 8.2): stubs, handlers, interceptors, owners, reports and abandons. */
 class DispatcherTest {
 
+    /** Stages whose stub a later package has replaced; each package adds its stage here. */
+    private static final java.util.Set<Integer> BUILT = java.util.Set.of(8, 9);
+
     @TempDir
     Path tmp;
 
@@ -44,7 +47,7 @@ class DispatcherTest {
         for (int stage = 0; stage <= 11; stage++) {
             assertThat(r.handler(stage)).as("stage " + stage).isNotNull();
             assertThat(r.handler(stage).stage()).isEqualTo(stage);
-            assertThat(r.isStub(stage)).as("stage " + stage).isEqualTo(stage >= 6 && stage != 8); // 8: BuildStage (WP19)
+            assertThat(r.isStub(stage)).as("stage " + stage).isEqualTo(stage >= 6 && !BUILT.contains(stage));
         }
         assertThat(r.handler(12)).isNull();
         assertThat(r.interceptors()).extracting(StepInterceptor::key).containsExactly("MechanicalStep", "PendingChecks",
@@ -59,8 +62,8 @@ class DispatcherTest {
     void stagesSixToElevenAreStubsThatStopAndCannotBeLeftOrSkipped() {
         env.start();
         for (int stage = 6; stage <= 11; stage++) {
-            if (stage == 8) {
-                continue; // built: BuildStage (WP19)
+            if (BUILT.contains(stage)) {
+                continue; // built: 8 BuildStage (WP19), 9 ReviewStage (WP20)
             }
             env.setStage(stage);
             Answer a = env.steps.step(TestEnv.FEATURE, "cli", false);
