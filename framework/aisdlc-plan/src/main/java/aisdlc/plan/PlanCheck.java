@@ -20,7 +20,7 @@ public final class PlanCheck {
     /** The failure codes, in the order they are reported. */
     public static final List<String> CODES = List.of("structure", "phase-numbering", "task-key", "task-duplicate", "files",
             "requirement-uncovered", "requirement-unknown", "relies-unknown", "deviation-unhandled", "deviation-no-task",
-            "contract-setup-first", "operation-uncovered", "tests-missing", "phase-size", "quick-one-phase");
+            "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase");
 
     /** One failure. {@code code} is stable text for tools; {@code item} is the task, phase or ID it is about (may be empty). */
     public record Failure(String code, String item, String message) {
@@ -46,6 +46,9 @@ public final class PlanCheck {
     }
 
     private static final Pattern RELIES = Pattern.compile("^[CDAX]-\\d+$");
+    /** A test class (simple or qualified, nested with {@code $}) with an optional {@code #method} or {@code #method()}. */
+    private static final Pattern TEST_NAME = Pattern.compile(
+            "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*(#[A-Za-z_$][A-Za-z0-9_$]*(\\(\\))?)?$");
     private static final String QUICK_REQUIREMENT = "QR-01";
 
     private PlanCheck() {
@@ -79,6 +82,7 @@ public final class PlanCheck {
         contractSetupFirst(plan, in, out);
         operations(in, live, out);
         testsMissing(live, out);
+        testsName(live, out);
         phaseSize(plan, in, out);
         if (in.quick() && plan.phases().size() > 1) {
             out.add(new Failure("quick-one-phase", "", "quick mode allows one phase; the plan has " + plan.phases().size()));
@@ -352,6 +356,21 @@ public final class PlanCheck {
         for (PlanDoc.Task t : live) {
             if (t.hasKey("Tests") && !t.key("Tests").isBlank() && t.tests().isEmpty() && "code".equals(t.kind())) {
                 out.add(new Failure("tests-missing", t.id(), "task " + t.id() + " has 'Tests: none' but is a code task"));
+            }
+        }
+    }
+
+    /**
+     * Each {@code Tests} entry is a test class name or {@code Class#method}, exactly as Surefire will report it: the jar
+     * matches the entries against the tests that passed before it ticks a task, so "OmsClientTest (new)" could never match.
+     */
+    private static void testsName(List<PlanDoc.Task> live, List<Failure> out) {
+        for (PlanDoc.Task t : live) {
+            for (String entry : t.tests()) {
+                if (!TEST_NAME.matcher(entry.trim()).matches()) {
+                    out.add(new Failure("tests-name", t.id(), "task " + t.id() + " names the test '" + entry.trim()
+                            + "': write a test class name or Class#method only, with nothing else in the entry"));
+                }
             }
         }
     }

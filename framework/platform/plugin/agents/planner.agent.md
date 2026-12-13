@@ -38,7 +38,7 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
   - `Requirements`: the FR IDs the task covers, exactly as `clarifications.md` has them (`QR-01` in quick mode), or `none`. Required.
   - `Relies on`: the `C-`, `D-` and `A-` IDs the task builds on, or `none`. Required.
   - `Operations`: the operationIds (or `METHOD /path`) the task implements or tests.
-  - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` task. Required.
+  - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` task. Required. Write each entry as the exact class name the builder will create (for example `OmsClientTest`), with nothing else in it: the jar ticks the task only when every named test has run and passed.
   - `Revision`: only in a revise run (below).
   - `Superseded by`: only when you split a task (below).
 
@@ -79,6 +79,7 @@ The brief lists the failures of `check plan`. Fix exactly those, and nothing els
 - `contract-setup-first`: `P1-T1` must be the contract-setup task.
 - `operation-uncovered`: name the operation in a task.
 - `tests-missing`: a code task needs tests.
+- `tests-name`: a `Tests` entry is not a plain class name or `Class#method` (for example it has a note in brackets).
 - `phase-size`: split the phase.
 - `quick-one-phase`: one phase only.
 

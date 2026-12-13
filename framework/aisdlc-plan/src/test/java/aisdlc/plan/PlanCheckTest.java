@@ -183,6 +183,17 @@ class PlanCheckTest {
     }
 
     @Test
+    void testsName() {
+        // The fixture's names pass: simple classes, and Class#method.
+        assertThat(check(Fixtures.PLAN).withCode("tests-name")).isEmpty();
+        PlanCheck.Result r = check(Fixtures.change(Fixtures.PLAN, "  - Tests: OrderListContractTest",
+                "  - Tests: OrderListContractTest (new), com.example.FooTest#bar(), Outer$InnerTest, Bad Name"));
+        assertThat(r.withCode("tests-name")).extracting(PlanCheck.Failure::message)
+                .containsExactly("task P2-T1 names the test 'OrderListContractTest (new)': write a test class name or Class#method only, with nothing else in the entry",
+                        "task P2-T1 names the test 'Bad Name': write a test class name or Class#method only, with nothing else in the entry");
+    }
+
+    @Test
     void phaseSize() {
         PlanInputs small = new PlanInputs(false, Fixtures.clarifications(), 1, "on", "orders", false, Fixtures.OPERATIONS);
         PlanCheck.Result r = PlanCheck.check(Fixtures.PLAN, small);
@@ -239,7 +250,7 @@ class PlanCheckTest {
     void everyCodeIsCovered() {
         assertThat(PlanCheck.CODES).containsExactlyInAnyOrder("structure", "phase-numbering", "task-key", "task-duplicate", "files",
                 "requirement-uncovered", "requirement-unknown", "relies-unknown", "deviation-unhandled", "deviation-no-task",
-                "contract-setup-first", "operation-uncovered", "tests-missing", "phase-size", "quick-one-phase");
+                "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase");
     }
 
     @Test
