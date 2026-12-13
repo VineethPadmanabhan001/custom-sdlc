@@ -17,6 +17,10 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-install</artifactId></dependency>
+      <!-- check 7 and check 14: the guard form and the guard installer; check 18: the session folder finder; check 10: ingest -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>
