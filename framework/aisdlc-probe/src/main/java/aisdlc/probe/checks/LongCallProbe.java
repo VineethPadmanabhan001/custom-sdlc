@@ -16,8 +16,8 @@ import java.util.Optional;
  * developer (the fallback of design section 9, item 13). The test agent sets its own long command timeout (the laptop
  * found a 30 second default when the call sets none; check 13). One premium request, and it takes as long as the call.
  *
- * <p>{@code precheck.inStep} is not a probe key (Config.PROBE_KEYS; spec section 4), so the runner withholds it and the
- * result says what to set by hand. A run that fails for another reason (the CLI did not start, no reply) sets nothing.
+ * <p>{@code precheck.inStep} is a probe key (Config.PROBE_KEYS, A-23), so the runner writes the finding to
+ * {@code platform.local.yaml}. A run that fails for another reason (the CLI did not start, no reply) sets nothing.
  */
 final class LongCallProbe extends BaseProbe {
 
@@ -62,8 +62,8 @@ final class LongCallProbe extends BaseProbe {
         long minMs = seconds * 900L;
         if (done && r.durationMs() >= minMs) {
             return Outcome.pass("a shell call of " + seconds + " seconds finished inside a subagent after "
-                    + r.durationMs() / 1000 + " seconds: precheck.inStep: true can stay. (precheck.inStep is not a probe key,"
-                    + " so nothing is written.)", Outcome.setting("precheck.inStep", "true"));
+                    + r.durationMs() / 1000 + " seconds: precheck.inStep: true (the build runs inside the step).",
+                    Outcome.setting("precheck.inStep", "true"));
         }
         if (done) {
             return Outcome.fail("the reply holds " + DONE + " but the run took only " + r.durationMs() / 1000 + " seconds for a "
@@ -71,8 +71,8 @@ final class LongCallProbe extends BaseProbe {
         }
         if (refused || r.timedOut()) {
             return Outcome.fail("the call of " + seconds + " seconds did not finish (" + (r.timedOut() ? "the run timed out"
-                    : "the agent was refused or timed out") + "): set precheck.inStep: false by hand in platform.yaml, so"
-                    + " that step hands the build to the developer (design check 13)",
+                    : "the agent was refused or timed out") + "): precheck.inStep: false, so that step hands the build to"
+                    + " the developer (design check 13)",
                     Outcome.setting("precheck.inStep", "false"));
         }
         return Outcome.fail("not settled: no result of the call is in the output (" + ModelHonouredProbe.describe(r) + ")");

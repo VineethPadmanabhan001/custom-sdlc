@@ -111,7 +111,8 @@ class PhaseLifecycleTest {
         FeatureState s = env.state();
         assertThat(s.skipped).singleElement().satisfies(k -> {
             assertThat(k.stage).isEqualTo(9);
-            assertThat(k.reason).isEqualTo("P1: reviewed by hand");
+            assertThat(k.phase).isEqualTo("P1");
+            assertThat(k.reason).isEqualTo("reviewed by hand");
         });
         assertThat(s.history).anyMatch(h -> h.event.equals("state.skip") && "P1".equals(h.detail.get("phase")));
 
@@ -126,9 +127,25 @@ class PhaseLifecycleTest {
         // skipping the current phase stage moves on at once
         life.skip(TestEnv.FEATURE, 9, "no review needed");
         assertThat(env.state().stage).isEqualTo(10);
-        assertThat(env.state().skipped).extracting(k -> k.reason).contains("P2: no review needed");
+        assertThat(env.state().skipped).extracting(k -> k.phase + ": " + k.reason).contains("P2: no review needed");
         assertExit(2, () -> life.skip(TestEnv.FEATURE, 8, "behind")).hasMessageContaining("behind");
         assertExit(2, () -> life.skip(TestEnv.FEATURE, 12, "no such stage"));
+    }
+
+    @Test
+    void aSkipWrittenWithThePhaseAsAPrefixOfItsReasonStillAppliesToThatPhaseOnly() {
+        env.start();
+        phases("P1", "P2");
+        env.engine.store().update(TestEnv.FEATURE, s -> {
+            s.stage = 8;
+            s.phase = 2;
+            s.skipped.add(new FeatureState.Skip(9, "P1: reviewed by hand", "2026-12-13T10:00:00Z"));
+        });
+        assertThat(Lifecycle.isSkipped(env.state(), 9)).as("an older state's skip of P1").isFalse();
+        env.engine.store().update(TestEnv.FEATURE, s -> s.phase = 1);
+        assertThat(Lifecycle.isSkipped(env.state(), 9)).isTrue();
+        String json = aisdlc.core.Json.pretty(env.state().skipped.get(0));
+        assertThat(json).as("no phase key when there is none").doesNotContain("phase");
     }
 
     @Test

@@ -60,6 +60,7 @@ public final class AttemptLoop implements StepOwner {
     public static final String PC_ATTEMPT = "attempt";
     public static final String PC_STEP = "step";
     public static final String PC_AT = "at";
+    /** Kept for states written before {@code Attempt.reportedModel} existed; the attempt holds it now. */
     public static final String PC_REPORTED_MODEL = "reportedModel";
     public static final String PC_FILES = "files";
     public static final String PC_PRECHECK = "precheck";
@@ -359,6 +360,7 @@ public final class AttemptLoop implements StepOwner {
             FeatureState.Attempt a = attempt(w, n);
             if (a != null) {
                 a.reportedAt = engine.clock().iso();
+                a.reportedModel = reported;
             }
             Map<String, Object> pc = new LinkedHashMap<>();
             pc.put(PC_OWNER, owner);
@@ -608,7 +610,7 @@ public final class AttemptLoop implements StepOwner {
         CheckRunner.CheckResult check = precheckId == null ? null
                 : registry.checkRunner().find(ctx.feature(), precheckId).orElse(null);
         Outcome o = new Outcome(spec.id(), n, "green", spec.counted(), w.failed, a == null ? null : a.agent,
-                a == null ? null : a.model, str(pc.get(PC_REPORTED_MODEL)), str(pc.get(PC_STEP)), w.startCommit, precheckId,
+                a == null ? null : a.model, reportedModel(a, pc), str(pc.get(PC_STEP)), w.startCommit, precheckId,
                 check, null);
         Optional<Answer> answer = spec.onGreen(ctx, o);
         ctx.update(st -> {
@@ -656,7 +658,7 @@ public final class AttemptLoop implements StepOwner {
         FeatureState.Work x = done.work.get(spec.id());
         FeatureState.Attempt a = attempt(x, n);
         Outcome o = new Outcome(spec.id(), n, result, spec.counted(), x.failed, a == null ? null : a.agent,
-                a == null ? null : a.model, str(pc.get(PC_REPORTED_MODEL)), str(pc.get(PC_STEP)), w.startCommit, precheckId,
+                a == null ? null : a.model, reportedModel(a, pc), str(pc.get(PC_STEP)), w.startCommit, precheckId,
                 check, savedRef);
         Optional<Answer> answer = spec.onRed(ctx, o);
         return answer == null ? Optional.empty() : answer;
@@ -793,51 +795,11 @@ public final class AttemptLoop implements StepOwner {
 
     /**
      * Puts tracked files back to {@code commit} and deletes untracked files, except under {@code keep} (folder
-     * prefixes with a trailing slash) and {@code .aisdlc/local}; ignored files stay. Untracked files are deleted one by
-     * one, then the folders they leave empty: {@code git clean -fd} with an exclude would remove a whole untracked
-     * parent folder (such as {@code docs/}) and the kept folder inside it.
+     * prefixes with a trailing slash) and {@code .aisdlc/local}; ignored files stay. {@link TreeState#restore(String, List)}
+     * does it file by file, so an untracked parent folder of a kept folder (such as {@code docs/}) is never removed.
      */
     void restoreTree(String commit, List<String> keep) {
-        Git git = engine.git();
-        List<String> prefixes = new ArrayList<>(keep);
-        prefixes.add(Paths.LOCAL_REL + "/");
-        List<String> restore = new ArrayList<>(List.of("restore", "--source=" + commit, "--staged", "--worktree", "--", "."));
-        for (String k : prefixes) {
-            restore.add(":(exclude)" + (k.endsWith("/") ? k.substring(0, k.length() - 1) : k));
-        }
-        check(git.exec(restore.toArray(new String[0])), "restore");
-        Git.Result u = git.exec("ls-files", "--others", "--exclude-standard", "-z");
-        check(u, "ls-files --others");
-        java.nio.file.Path root = engine.root();
-        for (String rel : u.out().split("\0")) {
-            String p = rel.replace('\\', '/');
-            if (p.isEmpty() || prefixes.stream().anyMatch(p::startsWith)) {
-                continue;
-            }
-            java.nio.file.Path file = root.resolve(p).normalize();
-            if (!file.startsWith(root)) {
-                continue;
-            }
-            try {
-                java.nio.file.Files.deleteIfExists(file);
-                java.nio.file.Path dir = file.getParent();
-                while (dir != null && !dir.equals(root) && dir.startsWith(root) && isEmptyDir(dir)) {
-                    java.nio.file.Files.delete(dir);
-                    dir = dir.getParent();
-                }
-            } catch (java.io.IOException e) {
-                throw AisdlcException.internal("cannot remove " + p + " while restoring the tree: " + e.getMessage(), e);
-            }
-        }
-    }
-
-    private static boolean isEmptyDir(java.nio.file.Path dir) throws java.io.IOException {
-        if (!java.nio.file.Files.isDirectory(dir)) {
-            return false;
-        }
-        try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(dir)) {
-            return s.findAny().isEmpty();
-        }
+        new TreeState(engine.root()).restore(commit, keep);
     }
 
     private String commitTree(String tree, String parent, String message) {
@@ -981,6 +943,17 @@ public final class AttemptLoop implements StepOwner {
     }
 
     // ---- small helpers ----
+
+    /**
+     * The model the front end reported for an attempt: {@link FeatureState.Attempt#reportedModel}, else the copy in the
+     * pending check (where a state written before that field existed keeps it).
+     */
+    static String reportedModel(FeatureState.Attempt a, Map<String, Object> pendingCheck) {
+        if (a != null && a.reportedModel != null) {
+            return a.reportedModel;
+        }
+        return pendingCheck == null ? null : str(pendingCheck.get(PC_REPORTED_MODEL));
+    }
 
     static FeatureState.Attempt attempt(FeatureState.Work w, int n) {
         if (w == null) {

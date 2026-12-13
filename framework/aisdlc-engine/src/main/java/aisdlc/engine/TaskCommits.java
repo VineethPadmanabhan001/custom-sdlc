@@ -246,8 +246,7 @@ public final class TaskCommits {
                     + "); task done needs a change to a file the task lists (N-1). Changed: " + String.join(", ", changed));
         }
         CheckRunner.CheckResult green = requireGreen(feature, s, null);
-        Object reported = w.pendingCheck.get(AttemptLoop.PC_REPORTED_MODEL);
-        Trailers trailers = yes(a.agent, a.model, reported == null ? null : String.valueOf(reported), taskId);
+        Trailers trailers = yes(a.agent, a.model, AttemptLoop.reportedModel(a, w.pendingCheck), taskId);
         Done d = commitTask(feature, t, w, taskId, green, trailers, a.agent, "done", false);
         engine.store().update(feature, st -> {
             FeatureState.Work x = st.work.get(taskId);

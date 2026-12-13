@@ -142,7 +142,8 @@ public final class AuditReport {
             FeatureState.Work w = e.getValue();
             boolean moved = false;
             for (FeatureState.Attempt a : w.attempts) {
-                rows.add(Md.row(e.getKey(), w.kind, a.n, a.agent, a.model, a.result, a.counted ? "yes" : "no",
+                String model = a.reportedModel == null ? a.model : a.reportedModel + " (reported; configured " + a.model + ")";
+                rows.add(Md.row(e.getKey(), w.kind, a.n, a.agent, model, a.result, a.counted ? "yes" : "no",
                         a.precheck, a.summary));
                 if (!moved && escalation.equals(a.agent) && a.n > 1) {
                     escalations.add(e.getKey() + " moved to " + a.agent + " at attempt " + a.n);
@@ -186,7 +187,7 @@ public final class AuditReport {
     private static String overrides(ReportData d) {
         List<List<String>> skipped = new ArrayList<>();
         for (FeatureState.Skip s : d.state.skipped) {
-            skipped.add(Md.row(s.stage, s.reason, s.at));
+            skipped.add(Md.row(s.phase == null ? String.valueOf(s.stage) : s.stage + " (" + s.phase + ")", s.reason, s.at));
         }
         List<List<String>> overrides = new ArrayList<>();
         for (FeatureState.Override o : d.state.overrides) {

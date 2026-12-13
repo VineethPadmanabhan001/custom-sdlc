@@ -66,15 +66,15 @@ class RegistryTest {
     }
 
     @Test
-    void everyKeyButOneIsAProbeKeyOfTheConfigurationLayer() {
+    void everyKeyIsAProbeKeyOfTheConfigurationLayer() {
         List<String> notProbeKeys = new ArrayList<>();
         for (Probe p : Checks.all()) {
             p.mayWrite().stream().filter(k -> !SettingsFile.isProbeKey(k)).forEach(notProbeKeys::add);
         }
 
-        // The spec's table gives check 13 the key precheck.inStep, which section 4 does not list as a probe key.
-        assertThat(notProbeKeys).containsExactly("precheck.inStep");
-        assertThat(Config.PROBE_KEYS).doesNotContain("precheck.inStep");
+        // A-23: check 13's key precheck.inStep became a probe key
+        assertThat(notProbeKeys).isEmpty();
+        assertThat(Config.PROBE_KEYS).contains("precheck.inStep");
     }
 
     @Test

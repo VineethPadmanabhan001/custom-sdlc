@@ -167,9 +167,16 @@ public class FeatureState {
         return Json.mapper().convertValue(this, FeatureState.class);
     }
 
-    @JsonPropertyOrder({"stage", "reason", "at"})
+    @JsonPropertyOrder({"stage", "phase", "reason", "at"})
     public static class Skip {
         public int stage;
+        /**
+         * The phase ({@code P1}) a skip of stage 8, 9 or 10 applies to (O-46); null for any other stage, and for a skip
+         * of a phase stage that applies to every phase. Absent from the file when null. Slice 1b's first build wrote the
+         * phase as a {@code P<n>: } prefix of {@link #reason}; readers still honour that form.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String phase;
         public String reason;
         public String at;
 
@@ -180,6 +187,11 @@ public class FeatureState {
             this.stage = stage;
             this.reason = reason;
             this.at = at;
+        }
+
+        public Skip(int stage, String phase, String reason, String at) {
+            this(stage, reason, at);
+            this.phase = phase;
         }
     }
 
@@ -279,13 +291,20 @@ public class FeatureState {
         public String finishedBy;
     }
 
-    @JsonPropertyOrder({"n", "step", "agent", "model", "issuedAt", "reportedAt", "result", "counted", "precheck", "ref",
-        "summary"})
+    @JsonPropertyOrder({"n", "step", "agent", "model", "reportedModel", "issuedAt", "reportedAt", "result", "counted",
+        "precheck", "ref", "summary"})
     public static class Attempt {
         public int n;
         public String step;
         public String agent;
+        /** The configured model ({@code AI-Model-Configured}). */
         public String model;
+        /**
+         * The model the front end saw the agent run on ({@code AfterReport.reportedModel}, the UI only); null in the CLI.
+         * When set, the commit says {@code AI-Model-Reported} with it. Absent from the file when null.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String reportedModel;
         public String issuedAt;
         public String reportedAt;
         public String result;

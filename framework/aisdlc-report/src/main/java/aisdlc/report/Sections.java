@@ -106,7 +106,12 @@ final class Sections {
 
     // ---- deviations ----
 
-    /** The deviations of the contract: every entry with its owner and side, then pinned versus effective for each active one. */
+    /**
+     * The deviations of the contract (A-21). First every deviation of the feature's {@code clarifications.md} (the
+     * {@code D-} items), each with its side and owner and whether it is patched into the effective contract, from
+     * {@code deviations.yaml}. Then every entry of {@code deviations.yaml} (the service's, all features), then pinned
+     * versus effective for each active one.
+     */
     static String deviations(ReportData d) {
         DeviationsFile file = d.deviations;
         String mode = contractMode(d);
@@ -114,18 +119,55 @@ final class Sections {
         if (mode.equals("off")) {
             parts.add("Contract tests are off: there is no effective contract, so no deviation is applied.");
         }
-        if (file.deviations.isEmpty()) {
+        List<List<String>> mine = new ArrayList<>();
+        if (d.clarifications != null) {
+            for (ClarificationsDoc.Item item : d.clarifications.items()) {
+                if (item.kind() != 'D') {
+                    continue;
+                }
+                DeviationsFile.Entry e = file.deviations.get(DeviationsFile.key(d.feature, item.id()));
+                String side = !item.key("side").isEmpty() ? item.key("side") : e != null ? e.side : null;
+                String owner = !item.key("owner").isEmpty() ? item.key("owner") : e != null ? e.owner : null;
+                mine.add(Md.row(item.id(), item.title(), side, owner, patched(e, side, mode)));
+            }
+        }
+        if (mine.isEmpty() && file.deviations.isEmpty()) {
             parts.add(Md.NONE);
             return Md.join(parts);
         }
-        List<List<String>> rows = new ArrayList<>();
-        for (Map.Entry<String, DeviationsFile.Entry> e : file.deviations.entrySet()) {
-            DeviationsFile.Entry v = e.getValue();
-            rows.add(Md.row(e.getKey(), v.title, v.owner, v.side, v.status, v.answer, Md.list(v.findings), v.question));
+        if (!mine.isEmpty()) {
+            parts.add(Md.part("Deviations of " + d.feature + " (clarifications.md)",
+                    Md.table(List.of("Deviation", "Title", "Side", "Owner", "Patched into the effective contract"), mine)));
         }
-        parts.add(Md.table(List.of("Deviation", "Title", "Owner", "Side", "Status", "Answer", "Findings", "Question"), rows));
-        parts.addAll(diffs(d, file));
+        if (!file.deviations.isEmpty()) {
+            List<List<String>> rows = new ArrayList<>();
+            for (Map.Entry<String, DeviationsFile.Entry> e : file.deviations.entrySet()) {
+                DeviationsFile.Entry v = e.getValue();
+                rows.add(Md.row(e.getKey(), v.title, v.owner, v.side, v.status, v.answer, Md.list(v.findings), v.question));
+            }
+            parts.add(Md.part("Patches in deviations.yaml", Md.table(List.of("Deviation", "Title", "Owner", "Side", "Status",
+                    "Answer", "Findings", "Question"), rows)));
+            parts.addAll(diffs(d, file));
+        }
         return Md.join(parts);
+    }
+
+    /** Whether a deviation of clarifications.md is patched into the effective contract, from its deviations.yaml entry. */
+    private static String patched(DeviationsFile.Entry e, String side, String mode) {
+        if (e == null) {
+            if ("contract".equalsIgnoreCase(side)) {
+                return "no: contract side, the code follows the contract";
+            }
+            return "no: no patch in deviations.yaml";
+        }
+        String state = e.status == null ? DeviationsFile.ACTIVE : e.status;
+        if (e.isActive()) {
+            return mode.equals("off") ? "patch recorded (active), not applied: contract tests are off" : "yes (active)";
+        }
+        if (DeviationsFile.INCORPORATED.equals(state)) {
+            return "no longer needed: the pinned contract has it (incorporated)";
+        }
+        return "no (" + state + ")";
     }
 
     private static List<String> diffs(ReportData d, DeviationsFile file) {

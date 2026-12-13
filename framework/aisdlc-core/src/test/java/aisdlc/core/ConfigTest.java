@@ -313,6 +313,7 @@ class ConfigTest {
                 "watch: { source: hooks }",
                 "ui: { sdk: legacy, runtime: { source: cli, cliPath: copilot } }",
                 "models: { tiers: { strong: claude-opus-5.5 } }",
+                "precheck: { inStep: false }",
                 ""));
         Locations base = locations("guards: { form: java }\nnetwork: { route: java }\nmodels: { tiers: { strong: s, standard: t } }\n",
                 "branches: { prefix: team }\n");
@@ -327,6 +328,7 @@ class ConfigTest {
         assertThat(c.getString("models.tiers.strong")).isEqualTo("claude-opus-5.5");
         assertThat(c.getString("models.tiers.standard")).isEqualTo("t");
         assertThat(c.getString("branches.prefix")).isEqualTo("team");
+        assertThat(c.getBool("precheck.inStep", true)).as("a probe key since A-23 (check 13)").isFalse();
         assertThat(c.warnings()).isEmpty();
         // it is still the platform level: a team cannot override what the probe wrote
         write(tmp.resolve("repo/.aisdlc/config.yaml"), "guards: { form: java }\n");

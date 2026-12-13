@@ -38,8 +38,9 @@ public final class Config {
     private static final Set<String> PLATFORM_ONLY_PARENTS =
             Set.of("network", "ui.runtime", "guards.fixed", "models", "teams", "lint");
 
-    /** The single keys the probe layer may set. */
-    public static final Set<String> PROBE_KEYS = Set.of("guards.form", "network.route", "watch.source", "ui.sdk");
+    /** The single keys the probe layer may set ({@code precheck.inStep}: check 13, A-23). */
+    public static final Set<String> PROBE_KEYS = Set.of("guards.form", "network.route", "watch.source", "ui.sdk",
+            "precheck.inStep");
     /** The key prefixes the probe layer may set. */
     public static final List<String> PROBE_PREFIXES = List.of("ui.runtime.", "models.tiers.");
     /** The file name of the probe layer, in the user home. */

@@ -16,10 +16,10 @@ class SettingsFileTest {
     @Test
     void theProbeKeysAreExactlyTheConfigurationLayersKeys() {
         for (String k : new String[] {"guards.form", "network.route", "watch.source", "ui.sdk", "ui.runtime.source", "ui.runtime.cliPath",
-                "models.tiers.strong", "models.tiers.standard"}) {
+                "models.tiers.strong", "models.tiers.standard", "precheck.inStep"}) {
             assertThat(SettingsFile.isProbeKey(k)).as(k).isTrue();
         }
-        for (String k : new String[] {"precheck.inStep", "contract.tests", "models.agents.planner", "models.tiers", "ui.runtime.",
+        for (String k : new String[] {"precheck.timeoutMinutes", "contract.tests", "models.agents.planner", "models.tiers", "ui.runtime.",
                 "network.docsHosts", "build.javaHome", "guards.fixed.x"}) {
             assertThat(SettingsFile.isProbeKey(k)).as(k).isFalse();
         }
@@ -59,7 +59,7 @@ class SettingsFileTest {
 
     @Test
     void aKeyThatIsNotAProbeKeyIsRefused(@TempDir Path tmp) {
-        assertThatThrownBy(() -> SettingsFile.write(tmp.resolve("x.yaml"), Map.of("precheck.inStep", "false"), "s"))
+        assertThatThrownBy(() -> SettingsFile.write(tmp.resolve("x.yaml"), Map.of("precheck.timeoutMinutes", "60"), "s"))
                 .hasMessageContaining("not a probe key");
         assertThat(tmp.resolve("x.yaml")).doesNotExist();
     }

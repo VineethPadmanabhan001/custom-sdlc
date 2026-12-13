@@ -82,10 +82,13 @@ public final class StatusService {
         for (FeatureState.Skip k : s.skipped) {
             Map<String, Object> x = new LinkedHashMap<>();
             x.put("stage", k.stage);
+            if (k.phase != null) {
+                x.put("phase", k.phase);
+            }
             x.put("reason", k.reason);
             x.put("at", k.at);
             skipped.add(x);
-            lines.add("Skipped stage " + k.stage + " (" + k.at + "): " + k.reason);
+            lines.add("Skipped stage " + k.stage + (k.phase == null ? "" : " of " + k.phase) + " (" + k.at + "): " + k.reason);
         }
         m.put("skipped", skipped);
         String next = complete

@@ -23,7 +23,8 @@ import java.util.regex.Pattern;
  *       ({@code phase} + 1), or to stage 11 after the last phase. From 11 the feature is complete: stage 12, and
  *       {@code completedAt} is set (O-21). Mode understand is complete after stage 5, as in slice 1a.</li>
  *   <li>{@code state skip} of stage 8, 9 or 10 applies to the current phase only (O-46). The phase is recorded in the
- *       skip's reason, as a {@code P<n>: } prefix, and in the history entry's {@code phase}.</li>
+ *       skip's {@code phase} and in the history entry's {@code phase} (A-20; a skip of an older state names it as a
+ *       {@code P<n>: } prefix of its reason, which is still honoured).</li>
  *   <li>The gates of D-022 are a hook point here ({@link #gateOpen}); every gate reads open.</li>
  *   <li>A stage whose handler is still a stub of a later package can be neither left nor skipped.</li>
  * </ul>
@@ -137,9 +138,9 @@ public final class Lifecycle {
         int from = s.stage;
         int phase = Math.max(1, s.phase);
         boolean perPhase = Stages.isPhaseStage(stage) && !FeatureState.MODE_UNDERSTAND.equals(s.mode);
-        String recorded = perPhase ? "P" + phase + ": " + reason : reason;
+        String skipPhase = perPhase ? "P" + phase : null;
         FeatureState done = engine.store().update(feature, st -> {
-            st.skipped.add(new FeatureState.Skip(stage, recorded, engine.clock().iso()));
+            st.skipped.add(new FeatureState.Skip(stage, skipPhase, reason, engine.clock().iso()));
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("stage", stage);
             d.put("reason", reason);
@@ -235,8 +236,8 @@ public final class Lifecycle {
     }
 
     /**
-     * True when the stage is skipped; stages 8 to 10 only for the current phase (a skip recorded with another phase's
-     * {@code P<n>: } prefix does not apply, one without a prefix applies to every phase).
+     * True when the stage is skipped; stages 8 to 10 only for the current phase (a skip recorded with another phase
+     * does not apply, one without a phase applies to every phase).
      */
     static boolean isSkipped(FeatureState st, int stage) {
         for (FeatureState.Skip k : st.skipped) {
@@ -246,6 +247,13 @@ public final class Lifecycle {
             if (!Stages.isPhaseStage(stage) || understand(st)) {
                 return true;
             }
+            if (k.phase != null) {
+                if (k.phase.equals("P" + Math.max(1, st.phase))) {
+                    return true;
+                }
+                continue;
+            }
+            // a skip written before Skip.phase existed: the phase is a "P<n>: " prefix of the reason
             Matcher m = PHASE_PREFIX.matcher(k.reason == null ? "" : k.reason);
             if (!m.find() || Integer.parseInt(m.group(1)) == Math.max(1, st.phase)) {
                 return true;

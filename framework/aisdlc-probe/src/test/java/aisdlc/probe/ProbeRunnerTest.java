@@ -97,8 +97,8 @@ class ProbeRunnerTest {
     @Test
     void onlyProbeKeysTheProbeDeclaredAreWritten(@TempDir Path tmp) {
         Fx fx = new Fx(tmp);
-        Probe p = probe("7", Mode.AUTO, Set.of("guards.form", "precheck.inStep"), Outcome.pass("picked", Map.of(
-                "guards.form", "java", "precheck.inStep", "false", "network.route", "powershell", "contract.tests", "off")));
+        Probe p = probe("7", Mode.AUTO, Set.of("guards.form", "precheck.timeoutMinutes"), Outcome.pass("picked", Map.of(
+                "guards.form", "java", "precheck.timeoutMinutes", "60", "network.route", "powershell", "contract.tests", "off")));
 
         int exit = fx.runner(List.of(p), fx.options(false, null)).run();
 
@@ -108,11 +108,11 @@ class ProbeRunnerTest {
         JsonNode check = results(fx).get("checks").get(0);
         assertThat(check.get("settings").get("guards.form").asText()).isEqualTo("java");
         assertThat(check.get("withheld").fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("precheck.inStep", "network.route", "contract.tests");
-        assertThat(check.get("withheld").get("precheck.inStep").asText()).contains("not a probe key");
+                .containsExactlyInAnyOrder("precheck.timeoutMinutes", "network.route", "contract.tests");
+        assertThat(check.get("withheld").get("precheck.timeoutMinutes").asText()).contains("not a probe key");
         assertThat(check.get("withheld").get("network.route").asText()).contains("did not declare");
         assertThat(results(fx).get("written").get("settings").fieldNames()).toIterable().containsExactly("guards.form");
-        assertThat(fx.said()).contains("Not written: precheck.inStep");
+        assertThat(fx.said()).contains("Not written: precheck.timeoutMinutes");
     }
 
     @Test

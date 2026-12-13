@@ -19,8 +19,6 @@ import java.util.Map;
  */
 public final class TreeState {
 
-    private static final String LOCAL_EXCLUDE = ":(exclude)" + Paths.LOCAL_REL;
-
     /** A saved attempt: the ref, the snapshot commit, and its tree. */
     public record Saved(String ref, String commit, String tree) {
     }
@@ -124,15 +122,68 @@ public final class TreeState {
 
     /**
      * Puts the tree back to {@code startCommit}: tracked files are restored, files added since are removed, untracked
-     * files are cleaned. The feature folder and ignored files are not touched.
+     * files are deleted. The feature folder, {@code .aisdlc/local} and ignored files are not touched.
      */
     public void restore(String startCommit, String feature) {
-        List<String> restore = new ArrayList<>(List.of("restore", "--source=" + startCommit, "--staged", "--worktree", "--", "."));
-        restore.addAll(excludes(feature));
+        List<String> keep = new ArrayList<>();
+        if (feature != null) {
+            keep.add(Paths.DOCS_REL + "/" + Feature.require(feature) + "/");
+        }
+        restore(startCommit, keep);
+    }
+
+    /**
+     * Puts tracked files back to {@code commit} and deletes untracked files, except under {@code keep} (folder prefixes,
+     * relative to the repo, with or without a trailing slash) and {@code .aisdlc/local}; ignored files stay.
+     *
+     * <p>Untracked files are deleted one by one, then the folders they leave empty, up to the repo root. A
+     * {@code git clean -fd} with an exclude would remove a whole untracked parent folder (such as {@code docs/} before the
+     * first documents commit) together with the kept folder inside it (A-20).
+     */
+    public void restore(String commit, List<String> keep) {
+        List<String> prefixes = new ArrayList<>();
+        for (String k : keep) {
+            String p = k.replace('\\', '/');
+            prefixes.add(p.endsWith("/") ? p : p + "/");
+        }
+        prefixes.add(Paths.LOCAL_REL + "/");
+        List<String> restore = new ArrayList<>(List.of("restore", "--source=" + commit, "--staged", "--worktree", "--", "."));
+        for (String p : prefixes) {
+            restore.add(":(exclude)" + p.substring(0, p.length() - 1));
+        }
         check(git.exec(restore.toArray(new String[0])), "restore");
-        List<String> clean = new ArrayList<>(List.of("clean", "-fdq", "--", "."));
-        clean.addAll(excludes(feature));
-        check(git.exec(clean.toArray(new String[0])), "clean");
+        Git.Result u = git.exec("ls-files", "--others", "--exclude-standard", "-z");
+        check(u, "ls-files --others");
+        Path root = git.root().toAbsolutePath().normalize();
+        for (String rel : u.out().split("\0")) {
+            String p = rel.replace('\\', '/');
+            if (p.isEmpty() || prefixes.stream().anyMatch(p::startsWith)) {
+                continue;
+            }
+            Path file = root.resolve(p).normalize();
+            if (!file.startsWith(root)) {
+                continue;
+            }
+            try {
+                Files.deleteIfExists(file);
+                Path dir = file.getParent();
+                while (dir != null && !dir.equals(root) && dir.startsWith(root) && isEmptyDir(dir)) {
+                    Files.delete(dir);
+                    dir = dir.getParent();
+                }
+            } catch (IOException e) {
+                throw AisdlcException.internal("cannot remove " + p + " while restoring the tree: " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private static boolean isEmptyDir(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) {
+            return false;
+        }
+        try (java.util.stream.Stream<Path> s = Files.list(dir)) {
+            return s.findAny().isEmpty();
+        }
     }
 
     // ---- diffs for briefs ----
@@ -157,13 +208,6 @@ public final class TreeState {
 
     private static List<String> featureExclude(String feature) {
         return feature == null ? List.of() : List.of(":(exclude)" + Paths.DOCS_REL + "/" + Feature.require(feature));
-    }
-
-    /** For restore and clean: the feature folder, and the local folder in case a repo does not ignore it. */
-    private static List<String> excludes(String feature) {
-        List<String> out = new ArrayList<>(featureExclude(feature));
-        out.add(LOCAL_EXCLUDE);
-        return out;
     }
 
     private static void check(Git.Result r, String what) {

@@ -50,6 +50,9 @@ public final class Measures {
         for (FeatureState.Skip k : s.skipped) {
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("stage", k.stage);
+            if (k.phase != null) {
+                o.put("phase", k.phase);
+            }
             o.put("reason", k.reason);
             skipped.add(o);
         }

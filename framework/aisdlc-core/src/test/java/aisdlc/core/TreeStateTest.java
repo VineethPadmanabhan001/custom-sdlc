@@ -154,6 +154,52 @@ class TreeStateTest {
     }
 
     @Test
+    void aRestoreNeverDeletesAnUntrackedParentOfTheFeatureFolder(@TempDir Path other) throws IOException {
+        // A-20: before the first documents commit, docs/ itself is untracked. `git clean -fd` with an exclude of the
+        // feature folder removed the whole docs/ folder, and the feature folder with it.
+        Git g = Git.init(other);
+        g.addExclude(Paths.LOCAL_REL + "/");
+        Files.writeString(other.resolve("README.md"), "# repo\n");
+        g.add("README.md");
+        String first = g.commit("initial");
+        Path questions = other.resolve("docs/aisdlc/order-status/questions.json");
+        Files.createDirectories(questions.getParent());
+        Files.writeString(questions, "{\"raised\": true}\n");
+        Path brief = other.resolve("docs/aisdlc/order-status/design/chunks/c1.md");
+        Files.createDirectories(brief.getParent());
+        Files.writeString(brief, "# chunk\n");
+        Path stray = other.resolve("docs/notes/stray.md");
+        Files.createDirectories(stray.getParent());
+        Files.writeString(stray, "stray\n");
+        Path code = other.resolve("src/New.java");
+        Files.createDirectories(code.getParent());
+        Files.writeString(code, "class New {}\n");
+        Path local = other.resolve(".aisdlc/local/order-status.json");
+        Files.createDirectories(local.getParent());
+        Files.writeString(local, "{}");
+
+        new TreeState(other).restore(first, FEATURE);
+
+        assertThat(questions).hasContent("{\"raised\": true}");
+        assertThat(brief).exists();
+        assertThat(stray).doesNotExist();
+        assertThat(other.resolve("docs/notes")).as("a folder left empty is removed").doesNotExist();
+        assertThat(code).doesNotExist();
+        assertThat(other.resolve("src")).doesNotExist();
+        assertThat(local).exists();
+        assertThat(new TreeState(other).unchangedSince(first, FEATURE)).isTrue();
+    }
+
+    @Test
+    void aRestoreCanKeepMoreFolders() throws IOException {
+        put("docs/aisdlc/contract/orders-api.effective.yaml", "x: 1\n");
+        put("src/New.java", "class New {}\n");
+        tree.restore(start, java.util.List.of("docs/aisdlc/order-status/", "docs/aisdlc/contract"));
+        assertThat(read("docs/aisdlc/contract/orders-api.effective.yaml")).isEqualTo("x: 1\n");
+        assertThat(repo.resolve("src/New.java")).doesNotExist();
+    }
+
+    @Test
     void aSavedAttemptCanBeRestoredAndItsRefSurvivesTheRestore() throws IOException {
         put("src/New.java", "class New {}\n");
         TreeState.Saved saved = tree.snapshot("P1-T2", 1, start, FEATURE);

@@ -190,7 +190,7 @@ class FullRunTest {
     }
 
     @Test
-    void precheckInStepIsReportedButNeverWritten(@TempDir Path tmp) throws Exception {
+    void precheckInStepIsAProbeKeyAndIsWritten(@TempDir Path tmp) throws Exception {
         Fx fx = machine(tmp);
         fx.runner.on(c -> c.contains("-p") && c.stream().anyMatch(a -> a.contains("Start-Sleep")), r -> FakeRunner.result(0,
                 new Jsonl().sub("c1", "aisdlc-probe:cmd-runner", "m").subDone("c1", "RESULT: long-call-done").text(), 5000));
@@ -201,10 +201,11 @@ class FullRunTest {
         assertThat(exit).isZero();
         JsonNode check = Json.readTree(fx.runFolder().resolve("results.json")).get("checks").get(0);
         assertThat(check.get("status").asText()).isEqualTo("pass");
-        assertThat(check.get("settings").size()).isZero();
-        assertThat(check.get("withheld").get("precheck.inStep").asText()).contains("not a probe key").contains("true");
-        assertThat(fx.userHome().platformLocalYaml()).doesNotExist();
-        assertThat(fx.said()).contains("... check 13: one model call that waits several minutes").contains("Not written: precheck.inStep");
+        assertThat(check.get("settings").get("precheck.inStep").asText()).isEqualTo("true");
+        assertThat(check.path("withheld").has("precheck.inStep")).isFalse();
+        assertThat(fx.userHome().platformLocalYaml()).exists();
+        assertThat(java.nio.file.Files.readString(fx.userHome().platformLocalYaml())).contains("inStep");
+        assertThat(fx.said()).contains("... check 13: one model call that waits several minutes").doesNotContain("Not written: precheck.inStep");
     }
 
     @Test

@@ -69,6 +69,34 @@ class PrDescriptionTest {
     }
 
     @Test
+    void everyDeviationOfTheClarificationsIsListedWithSideOwnerAndWhetherItIsPatched() throws Exception {
+        // A-21: the D- items of clarifications.md, not only the patched ones
+        Fx f = Fx.full(tmp);
+        aisdlc.core.TextFiles.write(f.paths.clarificationsMd(Fx.FEATURE), Fx.CLARIFICATIONS.replace("## Assumptions", """
+                ### D-002: Status NEW is not in the design
+                - Owner: API designers
+                - Side: contract
+                - Build: keep NEW.
+
+                ### D-003: Amount as a number
+                - Owner: BA
+                - Side: design
+                - Build: a number.
+
+                ## Assumptions"""));
+        String t = section(new PrDescription(f.env()).render(Fx.FEATURE, Fx.P1), "## Contract deviations");
+        assertThat(t).contains("### Deviations of order-status (clarifications.md)")
+                .contains("| D-001 | Field orderId | design | API designers | yes (active) |")
+                .contains("| D-002 | Status NEW is not in the design | contract | API designers | no: contract side, the code follows the contract |")
+                .contains("| D-003 | Amount as a number | design | BA | no: no patch in deviations.yaml |")
+                .contains("### Patches in deviations.yaml");
+        String audit = new AuditReport(f.env()).render(Fx.FEATURE, Fx.P1);
+        String d = audit.substring(audit.indexOf("## 7. Contract deviations"), audit.indexOf("## 8. "));
+        assertThat(d).contains("| D-002 | Status NEW is not in the design | contract | API designers |")
+                .contains("| D-003 | Amount as a number | design | BA | no: no patch in deviations.yaml |");
+    }
+
+    @Test
     void contractTestsShowTheModeAndTheCoverageWarnings() throws Exception {
         String t = section(new PrDescription(Fx.full(tmp).env()).render(Fx.FEATURE, Fx.P1), "## Contract tests");
         assertThat(t).contains("- Mode: on", "- Validated calls: 12 (precheck PC-0002)",

@@ -199,7 +199,7 @@ class SubagentProbesTest {
 
         assertThat(o.status()).isEqualTo(Status.PASS);
         assertThat(o.settings()).containsEntry("precheck.inStep", "true");
-        assertThat(o.evidence()).contains("a shell call of 2 seconds finished").contains("not a probe key");
+        assertThat(o.evidence()).contains("a shell call of 2 seconds finished").contains("precheck.inStep: true");
         assertThat(fx.runner.callsWith("-p").get(0).command()).anyMatch(a -> a.contains("Start-Sleep -Seconds 2"));
     }
 
@@ -212,7 +212,7 @@ class SubagentProbesTest {
 
         assertThat(o.status()).isEqualTo(Status.FAIL);
         assertThat(o.settings()).containsEntry("precheck.inStep", "false");
-        assertThat(o.evidence()).contains("set precheck.inStep: false by hand");
+        assertThat(o.evidence()).contains("precheck.inStep: false, so that step hands the build to the developer");
     }
 
     @Test
