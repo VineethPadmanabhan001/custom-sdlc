@@ -29,10 +29,10 @@ You are the reviewer. You review one phase of a build with fresh eyes. You did n
 Check the work against what was asked, not against your own taste.
 
 1. **Each task, one by one.** For each task: does the code do what each of its requirements says? Take each requirement in turn and find the code that does it. Take each clarification and assumption it relies on and check that the code follows it. A requirement with no code, or code that does the opposite, is a finding.
-2. **Each operation and each response code.** For every operation the phase's tasks name: is every documented response code produced, with the documented body? Does a test call each one? A response the contract documents and no test hits is a coverage gap. A response the code produces and the contract does not document is a deviation: does the record cover it?
+2. **Each operation and each response code.** For every operation the phase's tasks name: is every documented response code produced, with the documented body? Does a test call each one? A response the contract documents and no test hits is a coverage gap. A response the code produces and the contract does not document is a deviation: does the record cover it? Check also what the effective contract says about requests: lengths, patterns, formats and required parameters. Input the contract limits and the code accepts is a finding.
 3. **Deviations.** For each deviation the phase relies on: does the code follow the side the record chose (`contract`, `design`, `assumption`)? Is the effective contract, not the pinned one, what the tests use?
 4. **Tests.** Does each test test the behaviour it names? Is anything skipped, disabled, excluded, or asserted so loosely that it cannot fail? Does a POM change weaken the test setup or add a repository? A weakened test is a blocking finding.
-5. **Errors and edges.** Unknown IDs, missing data, downstream failures, empty values, formats and time zones, as far as the clarifications speak to them. Only raise what the requirements or the record ask for.
+5. **Errors and edges.** Unknown IDs, values a downstream system sends that the code does not expect, missing data, downstream failures, empty values, formats and time zones. Where the clarifications or the contract speak to a case, a gap is blocking. Where they do not, a real gap is still a finding, a non-blocking one.
 6. **Scope.** Does the diff change files that no task lists, or add behaviour no requirement asks for? Is any plan, clarification or contract file edited by hand?
 7. **Safety.** Secrets or personal data in logs, input that is not validated at the edge, errors that leak internals.
 
@@ -45,6 +45,8 @@ A finding is blocking or non-blocking.
 - **Non-blocking:** everything else that is real and worth fixing: a gap in an error case that no requirement names, unclear code that hides a risk, a missing test for a minor branch.
 
 If you are not sure that something is wrong, it is not a finding. A finding without proof is refused by the jar.
+
+Do not keep observations to yourself. If you would mention a real problem in your summary, record it as a finding instead: non-blocking when no requirement, clarification or contract line names it, with `--ref` to the line and `--against` the task the code belongs to.
 
 ## Proving a finding (R-26)
 
