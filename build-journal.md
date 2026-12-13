@@ -17,6 +17,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
   - **A-28** (1b spec): stage 9 no longer passes a phase that nobody reviewed. Going on without a review now needs `state skip 9 --reason` or `--override` with a reason. The build eval does the human step `export-questions` for the developer.
   - **B-10** (1c spec): the stage runner's API (WP32).
+  - **B-11 to B-15** (1c spec): wave C's calls. Worth a look: every human-only button is confirmed on the server too, so it works without JavaScript; a deny's reason is optional; "Raise as a question" on a locked `clarifications.md`; the eval's allow-list rules; parity's "at most 1 question matching neither" applied to each run (the stricter reading).
   - **D-067 / A-29, your request:** instructions to the models follow plain, controlled English, at least 80% of sentences per file. The rules are our own, after ASD-STE100's published principles, since the ASD dictionary is copyrighted. `lint-kit` enforces them on the plugin at every build and on team kits at `setup`; a build test covers the brief templates and instruction files. Every file already passed (plugin 88.9%), so no prompt was rewritten.
 - Smaller calls made during the build:
   - in the specs: agreements A-21 to A-28 (1b spec, section 22) and B-1 to B-10 (1c spec, section 20);
@@ -29,7 +30,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Slice 1b eval with real agents:
   - the smoke run is green (11 of 11 checks);
   - in the third full run, phase 1 was built cleanly: all four tasks, with their trailers and tests, so the WP41 fixes work. The run stopped at the phase 1 review, on a real question for the API designer, and showed the A-28 gap (fixed). The run is repeated next.
-- Slice 1c: the foundation, wave A and the stage runner are done. Wave C (the screens, install and evals: WP34 to WP38) is being built, then WP40 (end-to-end and parity) and the laptop UI run.
+- Slice 1c: the foundation, wave A, the stage runner and **wave C (all five screens, install, probe check 9, dist, the SDK evals and parity) are merged**. WP40 (the end-to-end and front-end parity tests) is being built; then the laptop UI run and the parity gate.
 - Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in `C:\ProgramData\McAfee\wps\log`. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to `D:\aisdlc-eval` (your permission).
 ## How the work runs
 
@@ -274,3 +275,25 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Measured before enforcing:** plugin 88.9%, brief templates 90.5%, instruction files 94.9%. Every file was already at 80% or more (the lowest, `check-contract`, at 80.0%), so no prompt was rewritten and the grilling eval results still hold.
 - Lint module: 88 tests.
 - An accident while recording it: a PowerShell write emptied `slice-1b-spec.md` for a moment. It was restored from git at once, and my two edits made again. Nothing was lost.
+
+### Slice 1c: wave C
+| WP | What | Tests | Commit on main |
+|---|---|---|---|
+| seam | `UiCopilot` (the one engine, made at the first agent step), `UiRunners` (a runner per repo), the screens' ask broker, permission broker and run events | UI module | `84c5f18` |
+| WP36 | Review pages (block comments, Send back, Raise as a question) and the usage page | 20 new; UI 114 | `e3d0caf` |
+| WP35 | Q&A, decisions, progress, PR panel | 78 new | `13f09e2`, `8d84350` |
+| WP37 | Setup and update for the UI, four doctor checks, probe check 9, `aisdlc-ui --probe` and `--check-loader-path`, the dist | install 122, probe 155, dist 12 | `071735a` |
+| WP34 | Features list, timeline, live run panel, approvals, terminal sessions | 35 new; UI 129 | `ea5daf3` |
+| WP38 | The SDK route for evals (`sdk-run`, eval brokers), parity, `grade-build` accepting `AI-Model-Reported`, eval scripts | evals 155 | `211ca1a` |
+
+- **Reviewed before merging:** each package touched only its own files. No `th:utext`, no `innerHTML` and no inline script. `live.js` and `review.js` write text only through `textContent`, and build their one link from a server-rendered base.
+- **L14 is settled:** the real UI jar honours `-Dloader.path`, so the fallback in 14.2 is not needed.
+- **Fixed by the lead:**
+  - An accept in the UI was recorded as "developer, in chat". It now says "developer, in the UI", as typed answers already did (`85fc25f`).
+  - The cherry-picks interleaved two packages' CSS blocks; they were rebuilt whole (`b3f9b71`).
+- **Follow-ups closed with no change (lead's calls, for review):**
+  - WP34 suggested the runners honour `watch.copilotHome`. They should not: the UI's own Copilot child writes its session logs where its environment says, which is what the runners read. The repo setting is for terminal sessions elsewhere.
+  - WP34 suggested a `StartService` overload taking the quick description as text. Not done: the UI writes the same `quick-description.txt` the CLI's start skill writes, so both front ends leave the same files, which the parity test compares.
+- **Still open (noted in B-14):** stop options reach the screen as the engine's option strings, and the timeline turns the known ones into buttons. Structured options from the engine would be sturdier.
+- The full PowerShell guard suite was green after WP28 and WP41: 698 of 698 cases (24.7 minutes).
+- Two builders kept re-sending their final report while their harness counted a background task they no longer had. Both were stopped after merging.
