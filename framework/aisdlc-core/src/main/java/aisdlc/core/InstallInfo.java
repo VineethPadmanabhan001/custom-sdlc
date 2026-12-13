@@ -1,6 +1,5 @@
-package aisdlc.install;
+package aisdlc.core;
 
-import aisdlc.core.Json;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.nio.file.Files;
@@ -8,9 +7,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** {@code <user home>\install.json} (spec 6.10): what setup and update installed. Written by them, read by doctor. */
+/**
+ * {@code <user home>\install.json} (1b spec 6.10): what setup and update installed. Written by them; read by doctor, the
+ * probe, and in slice 1c by the UI and the runner (stable jar, platform home, plugin folders, CLI path). It was
+ * {@code aisdlc.install.InstallRecord} in 1b; slice 1c moved it here (1c spec section 15), unchanged in its file form.
+ */
 @JsonPropertyOrder({"schema", "version", "platformHome", "jar", "installedAt", "source", "team", "plugins", "copilot"})
-public class InstallRecord {
+public class InstallInfo {
 
     public static final int SCHEMA = 1;
     public static final String SOURCE_IMAGE = "image";
@@ -81,13 +84,18 @@ public class InstallRecord {
         plugins.add(plugin);
     }
 
+    /** Reads {@code <user home>\install.json}, or returns null when there is none or it cannot be read. */
+    public static InstallInfo read(UserHome home) {
+        return read(home.installJson());
+    }
+
     /** Reads the file, or returns null when there is none or it cannot be read. */
-    public static InstallRecord read(Path file) {
+    public static InstallInfo read(Path file) {
         if (!Files.isRegularFile(file)) {
             return null;
         }
         try {
-            InstallRecord r = Json.read(file, InstallRecord.class);
+            InstallInfo r = Json.read(file, InstallInfo.class);
             if (r.plugins == null) {
                 r.plugins = new ArrayList<>();
             }
@@ -99,5 +107,43 @@ public class InstallRecord {
 
     public void write(Path file) {
         Json.write(file, this);
+    }
+
+    // ---- typed views for the UI and the runner (slice 1c); Jackson reads and writes the fields only ----
+
+    /** The stable jar the hooks and guards name ({@code jar}; O-11, O-75), or null when none is recorded. */
+    public Path stableJarPath() {
+        return pathOf(jar);
+    }
+
+    /** The platform home of the installed version ({@code platformHome}), or null when none is recorded. */
+    public Path platformHomePath() {
+        return pathOf(platformHome);
+    }
+
+    /**
+     * The rendered plugin folders, in file order: the platform's, then the team kit's (O-59). Entries with no folder are
+     * left out.
+     */
+    public List<Path> pluginFolders() {
+        List<Path> out = new ArrayList<>();
+        if (plugins != null) {
+            for (Plugin p : plugins) {
+                Path folder = p == null ? null : pathOf(p.folder);
+                if (folder != null) {
+                    out.add(folder);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** The Copilot CLI setup found ({@code copilot.path}), or null when none is recorded. */
+    public Path cliPath() {
+        return copilot == null ? null : pathOf(copilot.path);
+    }
+
+    private static Path pathOf(String s) {
+        return s == null || s.isBlank() ? null : Path.of(s.trim());
     }
 }

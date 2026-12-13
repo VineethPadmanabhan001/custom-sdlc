@@ -1,6 +1,7 @@
 package aisdlc.install;
 
 import aisdlc.core.AisdlcException;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Locations;
 import aisdlc.core.UserHome;
 import java.io.IOException;
@@ -27,7 +28,7 @@ import java.util.zip.ZipFile;
  * @param platformHome the platform home of this version
  * @param jar          the tool jar to copy to the stable path
  * @param uiJar        the UI jar, or null when there is none
- * @param source       {@code image}, {@code from} or {@code maven} ({@link InstallRecord})
+ * @param source       {@code image}, {@code from} or {@code maven} ({@link InstallInfo})
  */
 public record VersionSource(String version, Path platformHome, Path jar, Path uiJar, String source) {
 
@@ -56,7 +57,7 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
         }
         Path ui = home.resolve("bin").resolve("aisdlc-ui.jar");
         String name = home.getFileName() == null ? "image" : home.getFileName().toString();
-        return new VersionSource(name, home, jar, Files.isRegularFile(ui) ? ui : null, InstallRecord.SOURCE_IMAGE);
+        return new VersionSource(name, home, jar, Files.isRegularFile(ui) ? ui : null, InstallInfo.SOURCE_IMAGE);
     }
 
     /**

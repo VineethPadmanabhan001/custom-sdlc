@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Config;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Locations;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,7 +22,7 @@ public final class UpdateService {
     }
 
     public int run(Options o) {
-        InstallRecord old = InstallRecord.read(env.userHome().installJson());
+        InstallInfo old = InstallInfo.read(env.userHome().installJson());
         if (old == null) {
             throw AisdlcException.usage("nothing is installed yet (no " + env.userHome().installJson()
                     + "). Run: aisdlc setup --team <name>");
@@ -59,13 +60,13 @@ public final class UpdateService {
         // 3. the version
         VersionSource src;
         if (o.from() != null) {
-            src = VersionSource.unpack(o.from(), env.userHome(), InstallRecord.SOURCE_FROM);
+            src = VersionSource.unpack(o.from(), env.userHome(), InstallInfo.SOURCE_FROM);
         } else {
             Path download = env.userHome().root().resolve("downloads").resolve(o.version());
             Dirs.deleteRecursively(download);
             MavenFeed.forEnvironment(env).fetch(o.version(), download);
             try {
-                src = VersionSource.unpack(download, env.userHome(), InstallRecord.SOURCE_MAVEN);
+                src = VersionSource.unpack(download, env.userHome(), InstallInfo.SOURCE_MAVEN);
             } finally {
                 Dirs.deleteRecursively(download);
             }
@@ -88,7 +89,7 @@ public final class UpdateService {
         env.say("OK    command files rewritten for " + src.version() + "; stable jar replaced");
 
         // 6. the platform plugin again
-        InstallRecord rec = new InstallRecord();
+        InstallInfo rec = new InstallInfo();
         PluginPublisher publisher = new PluginPublisher(env, config);
         PluginPublisher.Published platform = publisher.publish("aisdlc", src.platformHome().resolve("plugin"));
         publisher.report(platform);
@@ -99,7 +100,7 @@ public final class UpdateService {
             List<String> warnings = new ArrayList<>();
             TeamKit.Ready kit = new TeamKit(env).moveToLatest(Path.of(old.team.dir), old.team.tag,
                     src.platformHome().resolve("plugin"), TeamKit.limits(config), warnings);
-            InstallRecord.Team t = copyOf(old.team);
+            InstallInfo.Team t = copyOf(old.team);
             if (kit != null) {
                 if (!kit.tag().equals(old.team.tag)) {
                     env.say("OK    team kit moved from " + old.team.tag + " to " + kit.tag());
@@ -140,8 +141,8 @@ public final class UpdateService {
         return report.exitCode();
     }
 
-    private static InstallRecord.Team copyOf(InstallRecord.Team t) {
-        InstallRecord.Team c = new InstallRecord.Team();
+    private static InstallInfo.Team copyOf(InstallInfo.Team t) {
+        InstallInfo.Team c = new InstallInfo.Team();
         c.name = t.name;
         c.dir = t.dir;
         c.repo = t.repo;

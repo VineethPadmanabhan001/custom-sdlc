@@ -2,8 +2,8 @@ package aisdlc.probe.checks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import aisdlc.core.InstallInfo;
 import aisdlc.core.ProcessRunner;
-import aisdlc.install.InstallRecord;
 import aisdlc.probe.Fx;
 import aisdlc.probe.Outcome;
 import aisdlc.probe.Status;
@@ -22,10 +22,10 @@ class CliChecksTest {
         Fx fx = new Fx(tmp);
         fx.runner.onArgs(ProcessRunner.Result.of(0, "Installed plugins:\n  aisdlc (0.1.0)\n"), "plugin", "list");
         Files.createDirectories(fx.profile.resolve(".copilot/installed-plugins/_direct/aisdlc"));
-        InstallRecord r = new InstallRecord();
-        InstallRecord.Plugin p = new InstallRecord.Plugin();
+        InstallInfo r = new InstallInfo();
+        InstallInfo.Plugin p = new InstallInfo.Plugin();
         p.name = "aisdlc";
-        p.mode = InstallRecord.MODE_INSTALLED;
+        p.mode = InstallInfo.MODE_INSTALLED;
         r.plugins.add(p);
         r.write(fx.userHome().installJson());
 

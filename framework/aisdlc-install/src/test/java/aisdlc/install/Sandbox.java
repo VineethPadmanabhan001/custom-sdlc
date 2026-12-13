@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import aisdlc.core.Clock;
 import aisdlc.core.Git;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.UserHome;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -91,19 +92,19 @@ final class Sandbox {
         envMap.put("AISDLC_HOME", home.toString());
         envMap.put("AISDLC_TEAM_DIR", teamDir.toString());
         javaFeature = 17;
-        InstallRecord r = new InstallRecord();
+        InstallInfo r = new InstallInfo();
         r.version = "0.1.0";
         r.platformHome = home.toString();
         r.jar = userHome().stableJar().toString();
         r.installedAt = "2026-12-13T10:00:00Z";
         r.source = "from";
-        r.team = new InstallRecord.Team();
+        r.team = new InstallInfo.Team();
         r.team.name = "x";
         r.team.dir = teamDir.toString();
         r.team.tag = "v1.0.0";
         r.team.plugin = "team-x";
         for (String n : List.of("aisdlc", "team-x")) {
-            InstallRecord.Plugin p = new InstallRecord.Plugin();
+            InstallInfo.Plugin p = new InstallInfo.Plugin();
             p.name = n;
             p.folder = userHomeDir.resolve("plugins").resolve(n).toString();
             p.mode = "installed";

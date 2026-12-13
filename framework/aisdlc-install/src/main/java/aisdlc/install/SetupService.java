@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Config;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Locations;
 import aisdlc.core.TextFiles;
 import java.io.IOException;
@@ -38,7 +39,7 @@ public final class SetupService {
         }
         // 1. the version
         VersionSource src = o.from() != null
-                ? VersionSource.unpack(o.from(), env.userHome(), InstallRecord.SOURCE_FROM)
+                ? VersionSource.unpack(o.from(), env.userHome(), InstallInfo.SOURCE_FROM)
                 : VersionSource.fromImage(env.locations());
         env.say("OK    version " + src.version() + " (" + src.source() + "), platform home " + src.platformHome());
         Config config = Config.load(env.userHome().root(), new Locations(src.platformHome(), null, env.userHome().root()));
@@ -80,7 +81,7 @@ public final class SetupService {
         env.say("INFO  telemetry: nothing to set on Copilot CLI 1.0.96 (it has no switch; Q-040, D-059)");
 
         // 4. the platform plugin, and the kit's
-        InstallRecord rec = new InstallRecord();
+        InstallInfo rec = new InstallInfo();
         PluginPublisher publisher = new PluginPublisher(env, config);
         PluginPublisher.Published platform = publisher.publish("aisdlc", src.platformHome().resolve("plugin"));
         publisher.report(platform);
@@ -106,7 +107,7 @@ public final class SetupService {
         rec.installedAt = env.clock().iso();
         rec.source = src.source();
         if (kit != null) {
-            InstallRecord.Team t = new InstallRecord.Team();
+            InstallInfo.Team t = new InstallInfo.Team();
             t.name = o.team();
             t.dir = kit.dir().toString();
             t.repo = kitRepo;
@@ -124,8 +125,8 @@ public final class SetupService {
         return report.exitCode();
     }
 
-    InstallRecord.Copilot copilotRecord() {
-        InstallRecord.Copilot c = new InstallRecord.Copilot();
+    InstallInfo.Copilot copilotRecord() {
+        InstallInfo.Copilot c = new InstallInfo.Copilot();
         c.path = env.copilotLaunch().get(env.copilotLaunch().size() - 1);
         c.version = env.copilot().version().orElse(null);
         return c;

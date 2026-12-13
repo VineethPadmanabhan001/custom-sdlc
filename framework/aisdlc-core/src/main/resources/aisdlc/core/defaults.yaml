@@ -65,3 +65,14 @@ review:
 teams: {}                       # <name>: { repo: <git url of the team kit> }   (O-13)
 lint:
   maxLines: { skill: 60, agent: 250 }
+ui:                             # platform only, every key (O-74); slice 1c section 4
+  port: 0                       # 0 = a free port at each launch (O-73)
+  openBrowser: true
+  sdk: legacy                   # legacy | current; doctor --probe check 1 writes it (DD-25)
+  runtime:
+    source: cli                 # cli | mirror (D-053)
+    cliPath: ""                 # empty = install.json's copilot.path, then PATH
+    mode: in-process            # mirror only: in-process | spawned (DD-17)
+  agentStep: { timeoutMinutes: 0 }          # 0 = steps.leaseMinutes
+  disabledMcpServers: ["github-mcp-server", "githubiq"]   # O-68
+  activity: { items: 2000, outputLines: 500 }

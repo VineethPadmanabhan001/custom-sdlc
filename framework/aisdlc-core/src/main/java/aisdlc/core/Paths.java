@@ -146,6 +146,18 @@ public final class Paths {
         return localDir().resolve("docs-log.jsonl");
     }
 
+    // ---- slice 1c ----
+
+    /** {@code .aisdlc/local/usage}: usage of the UI's agent steps (1c spec section 11). */
+    public Path usageDir() {
+        return localDir().resolve("usage");
+    }
+
+    /** {@code .aisdlc/local/usage/<feature>.jsonl}: one line per UI agent step (1c spec section 11). */
+    public Path usageFile(String feature) {
+        return usageDir().resolve(Feature.require(feature) + ".jsonl");
+    }
+
     // ---- slice 1b: docs/aisdlc/<feature> ----
 
     public Path planMd(String feature) {
@@ -159,6 +171,11 @@ public final class Paths {
     /** Review comments on the plan before the plan PR: {@code reviews/plan.md}. */
     public Path planReviewComments(String feature) {
         return reviewsDir(feature).resolve("plan.md");
+    }
+
+    /** Review comments on the clarifications, written by the developer (slice 1c, O-78): {@code reviews/clarifications.md}. */
+    public Path clarificationsReviewComments(String feature) {
+        return reviewsDir(feature).resolve("clarifications.md");
     }
 
     /** Reviewer findings of a phase: {@code reviews/p1.json}. {@code phase} is the number, 1-based. */

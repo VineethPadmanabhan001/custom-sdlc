@@ -3,9 +3,9 @@ package aisdlc.probe;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aisdlc.core.Config;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Json;
 import aisdlc.core.TextFiles;
-import aisdlc.install.InstallRecord;
 import aisdlc.install.ProcessLister;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
@@ -267,12 +267,12 @@ class ProbeRunnerTest {
 
     private static void setUp(Fx fx) {
         fx.writePlugin();
-        InstallRecord r = new InstallRecord();
+        InstallInfo r = new InstallInfo();
         r.version = "0.1.0";
-        InstallRecord.Plugin p = new InstallRecord.Plugin();
+        InstallInfo.Plugin p = new InstallInfo.Plugin();
         p.name = "aisdlc";
         p.folder = fx.userHome().pluginDir("aisdlc").toString();
-        p.mode = InstallRecord.MODE_DIRECTORY_SETTINGS;
+        p.mode = InstallInfo.MODE_DIRECTORY_SETTINGS;
         p.at = "2026-01-01T00:00:00Z";
         r.plugins.add(p);
         r.write(fx.userHome().installJson());
@@ -294,8 +294,8 @@ class ProbeRunnerTest {
         assertThat(fx.runner.callsWith("plugin", "install").get(0).command()).contains("--no-auto-update");
         String agent = Files.readString(fx.userHome().pluginDir("aisdlc").resolve("agents").resolve("planner.agent.md"));
         assertThat(agent).contains("model: claude-opus-5.5");
-        InstallRecord after = InstallRecord.read(fx.userHome().installJson());
-        assertThat(after.plugin("aisdlc").mode).isEqualTo(InstallRecord.MODE_INSTALLED);
+        InstallInfo after = InstallInfo.read(fx.userHome().installJson());
+        assertThat(after.plugin("aisdlc").mode).isEqualTo(InstallInfo.MODE_INSTALLED);
         assertThat(after.plugin("aisdlc").at).isEqualTo("2026-12-13T10:00:00Z");
         assertThat(fx.said()).contains("Plugin aisdlc: rendered again (1 agent model(s) changed) and installed again.");
     }
@@ -355,8 +355,8 @@ class ProbeRunnerTest {
 
         fx.runner(List.of(strongModel()), fx.options(false, null)).run();
 
-        assertThat(InstallRecord.read(fx.userHome().installJson()).plugin("aisdlc").mode)
-                .isEqualTo(InstallRecord.MODE_DIRECTORY_SETTINGS);
+        assertThat(InstallInfo.read(fx.userHome().installJson()).plugin("aisdlc").mode)
+                .isEqualTo(InstallInfo.MODE_DIRECTORY_SETTINGS);
         assertThat(fx.said()).contains("NOT installed").contains("--plugin-dir");
     }
 }

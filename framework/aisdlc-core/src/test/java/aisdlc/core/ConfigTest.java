@@ -88,7 +88,8 @@ class ConfigTest {
         assertThat(c.getString("guards.form")).isEqualTo("powershell");
         assertThat(c.get("guards.fixed")).isNull();
         assertThat(c.getString("ui.runtime.source")).isEqualTo("cli");
-        assertThat(c.get("ui.runtime.cliPath")).isNull();
+        // the repo's value is dropped; the built-in default (slice 1c section 4: empty) applies
+        assertThat(c.getString("ui.runtime.cliPath")).isEmpty();
         // other keys of the same parents are still allowed
         assertThat(c.getStringList("guards.webTools")).containsExactly("only");
         assertThat(c.getString("branches.prefix")).isEqualTo("team");
@@ -99,6 +100,59 @@ class ConfigTest {
                 ".aisdlc/config.yaml: 'guards.fixed.a' can only be set in platform.yaml; ignored",
                 ".aisdlc/config.yaml: 'ui.runtime.cliPath' can only be set in platform.yaml; ignored",
                 ".aisdlc/config.yaml: 'ui.runtime.mode' can only be set in platform.yaml; ignored");
+    }
+
+    @Test
+    void everyUiKeyIsPlatformOnlyAndATeamOrRepoValueIsDroppedWithAWarning() throws Exception {
+        // slice 1c, O-74: the ui keys describe the machine, so only platform.yaml (and the probe layer) set them
+        Locations loc = locations("ui: { port: 4000, sdk: legacy }\n",
+                "ui: { port: 8080, openBrowser: false, sdk: current, disabledMcpServers: [], activity: { items: 5 } }\n"
+                        + "branches: { prefix: team }\n");
+        write(tmp.resolve("repo/.aisdlc/config.yaml"),
+                "ui:\n  agentStep: { timeoutMinutes: 9 }\n  runtime: { source: mirror, cliPath: x }\n  newKey: 1\n");
+        Config c = Config.load(tmp.resolve("repo"), loc);
+        assertThat(c.getInt("ui.port")).isEqualTo(4000);
+        assertThat(c.getBool("ui.openBrowser")).isTrue();
+        assertThat(c.getString("ui.sdk")).isEqualTo("legacy");
+        assertThat(c.getStringList("ui.disabledMcpServers")).containsExactly("github-mcp-server", "githubiq");
+        assertThat(c.getInt("ui.activity.items")).isEqualTo(2000);
+        assertThat(c.getInt("ui.agentStep.timeoutMinutes")).isZero();
+        assertThat(c.getString("ui.runtime.source")).isEqualTo("cli");
+        assertThat(c.getString("ui.runtime.cliPath")).isEmpty();
+        assertThat(c.get("ui.newKey")).isNull();
+        // a key outside ui still merges
+        assertThat(c.getString("branches.prefix")).isEqualTo("team");
+        assertThat(c.warnings()).containsExactlyInAnyOrder(
+                "team.yaml: 'ui.port' can only be set in platform.yaml; ignored",
+                "team.yaml: 'ui.openBrowser' can only be set in platform.yaml; ignored",
+                "team.yaml: 'ui.sdk' can only be set in platform.yaml; ignored",
+                "team.yaml: 'ui.disabledMcpServers' can only be set in platform.yaml; ignored",
+                "team.yaml: 'ui.activity' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'ui.agentStep' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'ui.runtime.source' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'ui.runtime.cliPath' can only be set in platform.yaml; ignored",
+                ".aisdlc/config.yaml: 'ui.newKey' can only be set in platform.yaml; ignored");
+    }
+
+    @Test
+    void theUiDefaultsAreSection4s() {
+        // the built-in defaults, and the real platform.yaml, give the values of slice 1c section 4
+        Path platform = Path.of("..", "platform").toAbsolutePath().normalize();
+        Config builtIn = Config.load(tmp.resolve("r1"), Locations.of(null, null));
+        Config real = Config.load(tmp.resolve("r2"), Locations.of(platform, null));
+        for (Config c : new Config[] {builtIn, real}) {
+            assertThat(c.getInt("ui.port")).isZero();
+            assertThat(c.getBool("ui.openBrowser")).isTrue();
+            assertThat(c.getString("ui.sdk")).isEqualTo("legacy");
+            assertThat(c.getString("ui.runtime.source")).isEqualTo("cli");
+            assertThat(c.getString("ui.runtime.cliPath")).isEmpty();
+            assertThat(c.getString("ui.runtime.mode")).isEqualTo("in-process");
+            assertThat(c.getInt("ui.agentStep.timeoutMinutes")).isZero();
+            assertThat(c.getStringList("ui.disabledMcpServers")).containsExactly("github-mcp-server", "githubiq");
+            assertThat(c.getInt("ui.activity.items")).isEqualTo(2000);
+            assertThat(c.getInt("ui.activity.outputLines")).isEqualTo(500);
+            assertThat(c.warnings()).isEmpty();
+        }
     }
 
     @Test

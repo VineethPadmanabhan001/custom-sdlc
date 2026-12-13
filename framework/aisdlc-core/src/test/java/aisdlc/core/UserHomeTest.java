@@ -1,6 +1,7 @@
 package aisdlc.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.Map;
@@ -41,6 +42,27 @@ class UserHomeTest {
         assertThat(h.platformLocalYaml().getFileName().toString()).isEqualTo("platform.local.yaml");
         assertThat(h.pluginDir("aisdlc")).isEqualTo(h.root().resolve("plugins").resolve("aisdlc"));
         assertThat(h.probeRun("20261213-101500")).isEqualTo(h.root().resolve("probe").resolve("20261213-101500"));
+    }
+
+    @Test
+    void theUiLayoutMatchesSlice1cSection3() {
+        UserHome h = UserHome.of(tmp);
+        Path root = tmp.toAbsolutePath().normalize();
+        assertThat(h.uiJar()).isEqualTo(root.resolve("bin").resolve("aisdlc-ui.jar"));
+        assertThat(h.runtimeDir()).isEqualTo(root.resolve("runtime"));
+        assertThat(h.uiDir()).isEqualTo(root.resolve("ui"));
+        assertThat(h.uiInstanceFile()).isEqualTo(root.resolve("ui").resolve("instance.json"));
+        assertThat(h.uiLog()).isEqualTo(root.resolve("ui").resolve("ui.log"));
+        assertThat(h.launchDir()).isEqualTo(root.resolve("ui").resolve("launch"));
+        assertThat(h.launchFile("0a1b2c3d4e5f6789")).isEqualTo(root.resolve("ui").resolve("launch").resolve("0a1b2c3d4e5f6789.json"));
+    }
+
+    @Test
+    void aLaunchFileNameNeverLeavesItsFolder() {
+        UserHome h = UserHome.of(tmp);
+        for (String bad : new String[] {null, "", "..", "../x", "a/b", "a\\b", "a.json", "x y"}) {
+            assertThatThrownBy(() -> h.launchFile(bad)).as(String.valueOf(bad)).isInstanceOf(AisdlcException.class);
+        }
     }
 
     @Test

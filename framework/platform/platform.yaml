@@ -1,6 +1,6 @@
 # aisdlc platform settings. Lowest level of the three: team.yaml and
 # .aisdlc/config.yaml override these key by key, except the platform-only keys
-# (contract.tests, network.* except network.docsGroups, ui.runtime.*, guards.form, guards.fixed.*, models.*,
+# (contract.tests, network.* except network.docsGroups, ui.*, guards.form, guards.fixed.*, models.*,
 # build.javaHome, teams.*, lint.*). doctor --probe may add guards.form, network.route, watch.source, ui.sdk,
 # ui.runtime.* and models.tiers.* in <user home>/platform.local.yaml, which is read right above this file.
 
@@ -134,6 +134,20 @@ network:
       - www.mongodb.com/docs/
       - documentation.red-gate.com/flyway/
       - docs.liquibase.com
+
+# The local UI (DD-17; slice 1c). Platform only, every key: they describe the machine, not how a team works (O-74).
+# The UI reads them from this file and platform.local.yaml only.
+ui:
+  port: 0                       # 0 = a free port at each launch (O-73)
+  openBrowser: true
+  sdk: legacy                   # legacy | current; doctor --probe check 1 writes it (DD-25)
+  runtime:
+    source: cli                 # cli | mirror (D-053); mirror needs sdk: current
+    cliPath: ""                 # empty = install.json's copilot.path, then PATH
+    mode: in-process            # mirror only: in-process | spawned (DD-17)
+  agentStep: { timeoutMinutes: 0 }          # 0 = steps.leaseMinutes
+  disabledMcpServers: ["github-mcp-server", "githubiq"]   # O-68
+  activity: { items: 2000, outputLines: 500 }
 
 # Models (D-058). Platform only: teams and repos cannot change them.
 # Written into each agent file's `model:` line when the plugin is installed, so the CLI

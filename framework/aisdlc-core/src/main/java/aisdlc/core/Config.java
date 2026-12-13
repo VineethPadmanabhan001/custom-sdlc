@@ -17,10 +17,12 @@ import java.util.Set;
  * key by key with the later file winning. Maps merge recursively; lists and scalars replace; a key with an empty value
  * is ignored. A built-in defaults file sits below {@code platform.yaml}.
  *
- * <p>Platform-only keys ({@code contract.tests}, {@code network.*} except {@code network.docsGroups}, {@code ui.runtime.*},
+ * <p>Platform-only keys ({@code contract.tests}, {@code network.*} except {@code network.docsGroups}, {@code ui.*},
  * {@code guards.form}, {@code guards.fixed.*}, {@code models.*}, {@code build.javaHome}, {@code teams.*}, {@code lint.*})
  * are read from the platform level only; in the other two files they are dropped and each is reported in
- * {@link #warnings()}.
+ * {@link #warnings()}. Every {@code ui.*} key describes the machine, not how a team works (slice 1c, O-74); 1a and 1b
+ * had only {@code ui.runtime.*}. A dropped key is reported by its child under the platform-only parent
+ * ({@code ui.port}), or by its grandchild when that child is itself a platform-only parent ({@code ui.runtime.cliPath}).
  *
  * <p>{@code network.docsGroups} (DD-21, O-9) may be set by a team or a repo too: the effective list is {@code core} plus
  * the groups of every level, without repeats. {@code network.docsHosts} stays platform-only.
@@ -36,7 +38,7 @@ public final class Config {
 
     private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form", "build.javaHome");
     private static final Set<String> PLATFORM_ONLY_PARENTS =
-            Set.of("network", "ui.runtime", "guards.fixed", "models", "teams", "lint");
+            Set.of("network", "ui", "ui.runtime", "guards.fixed", "models", "teams", "lint");
 
     /** The single keys the probe layer may set ({@code precheck.inStep}: check 13, A-23). */
     public static final Set<String> PROBE_KEYS = Set.of("guards.form", "network.route", "watch.source", "ui.sdk",
@@ -363,18 +365,28 @@ public final class Config {
                 warnings.add(warning(label, path));
             } else if (PLATFORM_ONLY_PARENTS.contains(path)) {
                 layer.remove(key);
-                if (value instanceof Map<?, ?> children) {
-                    for (Object child : children.keySet()) {
-                        warnings.add(warning(label, path + "." + child));
-                    }
-                } else if (value != null) {
-                    warnings.add(warning(label, path));
-                }
+                warnDropped(path, value, label, warnings);
             } else if (value instanceof Map) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> child = (Map<String, Object>) value;
                 stripPlatformOnly(child, path, label, warnings);
             }
+        }
+    }
+
+    /** One warning per child of a dropped platform-only parent; a child that is itself such a parent names its children. */
+    private static void warnDropped(String path, Object value, String label, List<String> warnings) {
+        if (value instanceof Map<?, ?> children) {
+            for (Map.Entry<?, ?> child : children.entrySet()) {
+                String childPath = path + "." + child.getKey();
+                if (PLATFORM_ONLY_PARENTS.contains(childPath) && child.getValue() instanceof Map<?, ?> m && !m.isEmpty()) {
+                    warnDropped(childPath, m, label, warnings);
+                } else {
+                    warnings.add(warning(label, childPath));
+                }
+            }
+        } else if (value != null) {
+            warnings.add(warning(label, path));
         }
     }
 

@@ -1,7 +1,7 @@
 package aisdlc.probe.checks;
 
+import aisdlc.core.InstallInfo;
 import aisdlc.install.CopilotCli;
-import aisdlc.install.InstallRecord;
 import aisdlc.probe.Mode;
 import aisdlc.probe.Outcome;
 import aisdlc.probe.ProbeContext;
@@ -35,8 +35,8 @@ final class PluginCopyProbe extends BaseProbe {
         if (!list.ok()) {
             return Outcome.fail("`copilot plugin list` failed: " + list.reason());
         }
-        InstallRecord record = InstallRecord.read(ctx.env().userHome().installJson());
-        InstallRecord.Plugin recorded = record == null ? null : record.plugin("aisdlc");
+        InstallInfo record = InstallInfo.read(ctx.env().userHome().installJson());
+        InstallInfo.Plugin recorded = record == null ? null : record.plugin("aisdlc");
         String mode = recorded == null ? "" : " install.json says mode " + recorded.mode + ".";
         if (!CopilotCli.lists(list.output(), "aisdlc")) {
             return Outcome.fail("`plugin list` does not name aisdlc." + mode + " Run: aisdlc setup --team <name>");

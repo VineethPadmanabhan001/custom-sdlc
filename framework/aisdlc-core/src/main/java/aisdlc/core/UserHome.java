@@ -2,17 +2,20 @@ package aisdlc.core;
 
 import java.nio.file.Path;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * The user-level folder (design section 15; {@code <user home>} in the spec): env {@code AISDLC_USER_HOME}, else
- * {@code %LOCALAPPDATA%\aisdlc}. It holds what belongs to the developer's machine, not to a repo: the stable jar copy in
+ * {@code %LOCALAPPDATA%\aisdlc}. It holds what belongs to the developer's machine, not to a repo: the stable jar copies in
  * {@code bin}, the rendered plugins, {@code install.json}, {@code repos.json}, {@code platform.local.yaml} (the probe
- * layer of {@link Config}) and the probe results.
+ * layer of {@link Config}), the probe results, and from slice 1c the UI's {@code ui} and {@code runtime} folders.
  */
 public final class UserHome {
 
     public static final String ENV_USER_HOME = "AISDLC_USER_HOME";
     public static final String ENV_LOCAL_APP_DATA = "LOCALAPPDATA";
+
+    private static final Pattern LAUNCH_ID = Pattern.compile("^[A-Za-z0-9_-]{1,128}$");
 
     private final Path root;
 
@@ -99,6 +102,53 @@ public final class UserHome {
     /** {@code <user home>\probe}. */
     public Path probeDir() {
         return root.resolve("probe");
+    }
+
+    // ---- slice 1c: the UI (1c spec section 3). Paths under ui are written with '/' here: a backslash before 'u' would be
+    // a unicode escape in Java source. ----
+
+    /** {@code <user home>\bin\aisdlc-ui.jar}: the stable copy of the UI jar, like {@link #stableJar()} (O-11). */
+    public Path uiJar() {
+        return binDir().resolve("aisdlc-ui.jar");
+    }
+
+    /** {@code <user home>\runtime}: the engine folder {@code aisdlc-ui.cmd} passes as {@code loader.path} (O-81). */
+    public Path runtimeDir() {
+        return root.resolve("runtime");
+    }
+
+    /** {@code <user home>/ui}: the running UI's files. */
+    public Path uiDir() {
+        return root.resolve("ui");
+    }
+
+    /**
+     * {@code <user home>/ui/instance.json}: {@code { "pid", "port", "version", "startedAt" }} of the running UI. Removed at
+     * a clean shutdown.
+     */
+    public Path uiInstanceFile() {
+        return uiDir().resolve("instance.json");
+    }
+
+    /** {@code <user home>/ui/ui.log}: the UI's log, rolled at 5 MB, 3 kept. */
+    public Path uiLog() {
+        return uiDir().resolve("ui.log");
+    }
+
+    /** {@code <user home>/ui/launch}: launch token files for the running UI, from a second launch (O-71). */
+    public Path launchDir() {
+        return uiDir().resolve("launch");
+    }
+
+    /**
+     * {@code <user home>/ui/launch/<id>.json}: one launch token file, {@code { "sha256", "expiresAt" }} (O-71). The id is
+     * the random part of the name: letters, digits, underscore and hyphen only, so it never leaves the folder.
+     */
+    public Path launchFile(String id) {
+        if (id == null || !LAUNCH_ID.matcher(id).matches()) {
+            throw AisdlcException.internal("a launch file id must be letters, digits, '_' or '-': " + id);
+        }
+        return launchDir().resolve(id + ".json");
     }
 
     /** {@code <user home>\probe\<stamp>}, the stamp being {@code yyyyMMdd-HHmmss}. */

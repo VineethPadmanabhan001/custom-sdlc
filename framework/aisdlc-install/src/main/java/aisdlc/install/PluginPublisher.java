@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Config;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.ModelResolver;
 import aisdlc.core.PluginRenderer;
 import java.nio.file.Path;
@@ -28,7 +29,7 @@ final class PluginPublisher {
     }
 
     /** What was published: the record for {@code install.json}, plus the lines to show. */
-    record Published(InstallRecord.Plugin plugin, List<PluginRenderer.Change> changes, boolean installed, String failure) { }
+    record Published(InstallInfo.Plugin plugin, List<PluginRenderer.Change> changes, boolean installed, String failure) { }
 
     Published publish(String name, Path source) {
         Path folder = env.userHome().pluginDir(name);
@@ -38,7 +39,7 @@ final class PluginPublisher {
         if (cli == null) {
             throw AisdlcException.refused("the Copilot CLI was not found");
         }
-        InstallRecord.Plugin p = new InstallRecord.Plugin();
+        InstallInfo.Plugin p = new InstallInfo.Plugin();
         p.name = name;
         p.folder = folder.toString();
         p.at = env.clock().iso();
@@ -46,16 +47,16 @@ final class PluginPublisher {
         CopilotCli.Outcome install = cli.pluginInstall(folder);
         p.deprecated = install.warning();
         if (install.ok()) {
-            p.mode = InstallRecord.MODE_INSTALLED;
+            p.mode = InstallInfo.MODE_INSTALLED;
             return new Published(p, changes, true, null);
         }
-        p.mode = InstallRecord.MODE_DIRECTORY_SETTINGS;
+        p.mode = InstallInfo.MODE_DIRECTORY_SETTINGS;
         return new Published(p, changes, false, install.reason());
     }
 
     /** The lines that tell the developer what happened to one plugin. */
     void report(Published pub) {
-        InstallRecord.Plugin p = pub.plugin();
+        InstallInfo.Plugin p = pub.plugin();
         for (PluginRenderer.Change c : pub.changes()) {
             env.say("      model of agent " + c.agent() + ": " + c.from() + " -> " + c.to());
         }

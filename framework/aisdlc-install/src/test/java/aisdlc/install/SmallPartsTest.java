@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import aisdlc.core.AisdlcException;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.ProcessRunner;
 import aisdlc.core.UserHome;
 import java.io.IOException;
@@ -170,22 +171,22 @@ class SmallPartsTest {
 
     @Test
     void theInstallRecordRoundTrips(@TempDir Path tmp) {
-        InstallRecord r = new InstallRecord();
+        InstallInfo r = new InstallInfo();
         r.version = "1.2.3";
-        InstallRecord.Plugin p = new InstallRecord.Plugin();
+        InstallInfo.Plugin p = new InstallInfo.Plugin();
         p.name = "aisdlc";
         p.mode = "installed";
         r.putPlugin(p);
-        InstallRecord.Plugin q = new InstallRecord.Plugin();
+        InstallInfo.Plugin q = new InstallInfo.Plugin();
         q.name = "aisdlc";
         q.mode = "directory-settings";
         r.putPlugin(q);
         r.write(tmp.resolve("install.json"));
 
-        InstallRecord back = InstallRecord.read(tmp.resolve("install.json"));
+        InstallInfo back = InstallInfo.read(tmp.resolve("install.json"));
 
         assertThat(back.plugins).hasSize(1);
         assertThat(back.plugin("aisdlc").mode).isEqualTo("directory-settings");
-        assertThat(InstallRecord.read(tmp.resolve("none.json"))).isNull();
+        assertThat(InstallInfo.read(tmp.resolve("none.json"))).isNull();
     }
 }

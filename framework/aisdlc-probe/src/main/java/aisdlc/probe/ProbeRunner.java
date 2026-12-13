@@ -1,10 +1,10 @@
 package aisdlc.probe;
 
 import aisdlc.core.AisdlcException;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Json;
 import aisdlc.core.TextFiles;
 import aisdlc.install.InstallEnvironment;
-import aisdlc.install.InstallRecord;
 import aisdlc.install.ProbeHandler;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -227,7 +227,7 @@ public final class ProbeRunner {
     }
 
     private String version(ProbeContext ctx) {
-        InstallRecord r = InstallRecord.read(env.userHome().installJson());
+        InstallInfo r = InstallInfo.read(env.userHome().installJson());
         if (r != null && r.version != null) {
             return r.version;
         }

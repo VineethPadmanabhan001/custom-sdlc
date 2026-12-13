@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Json;
 import aisdlc.install.DoctorCheck.Status;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -136,7 +137,7 @@ class DoctorTest {
     void anInstalledVersionThatDiffersFromThePlatformReleaseWarns(@TempDir Path tmp) {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
-        InstallRecord r = InstallRecord.read(sb.userHome().installJson());
+        InstallInfo r = InstallInfo.read(sb.userHome().installJson());
         r.version = "0.0.9";
         r.write(sb.userHome().installJson());
 
@@ -150,7 +151,7 @@ class DoctorTest {
     void aSnapshotInstallMatchesItsRelease(@TempDir Path tmp) {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
-        InstallRecord r = InstallRecord.read(sb.userHome().installJson());
+        InstallInfo r = InstallInfo.read(sb.userHome().installJson());
         r.version = "0.1.0-SNAPSHOT";
         r.write(sb.userHome().installJson());
 
@@ -226,7 +227,7 @@ class DoctorTest {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
         sb.envMap.remove("AISDLC_TEAM_DIR");
-        InstallRecord r = InstallRecord.read(sb.userHome().installJson());
+        InstallInfo r = InstallInfo.read(sb.userHome().installJson());
         r.team = null;
         r.write(sb.userHome().installJson());
 
@@ -259,8 +260,8 @@ class DoctorTest {
     void aPluginLoadedByDirectorySettingsWarns(@TempDir Path tmp) {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
-        InstallRecord r = InstallRecord.read(sb.userHome().installJson());
-        r.plugin("aisdlc").mode = InstallRecord.MODE_DIRECTORY_SETTINGS;
+        InstallInfo r = InstallInfo.read(sb.userHome().installJson());
+        r.plugin("aisdlc").mode = InstallInfo.MODE_DIRECTORY_SETTINGS;
         r.write(sb.userHome().installJson());
         sb.runner.installed.remove("aisdlc");
 
@@ -288,7 +289,7 @@ class DoctorTest {
     void theDeprecationWarningRecordedBySetupIsReportedToo(@TempDir Path tmp) {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
-        InstallRecord r = InstallRecord.read(sb.userHome().installJson());
+        InstallInfo r = InstallInfo.read(sb.userHome().installJson());
         r.plugin("aisdlc").deprecated = "Direct plugin installs (repos, URLs, local paths) are deprecated.";
         r.write(sb.userHome().installJson());
 

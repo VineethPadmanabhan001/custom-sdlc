@@ -2,11 +2,11 @@ package aisdlc.probe;
 
 import aisdlc.core.Config;
 import aisdlc.core.Git;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.ModelResolver;
 import aisdlc.core.PluginRenderer;
 import aisdlc.install.CopilotCli;
 import aisdlc.install.InstallEnvironment;
-import aisdlc.install.InstallRecord;
 import aisdlc.install.ProcessLister;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,7 +32,7 @@ final class PluginReinstaller {
     static List<String> run(InstallEnvironment env, aisdlc.core.Locations locations) {
         List<String> lines = new ArrayList<>();
         Path recordFile = env.userHome().installJson();
-        InstallRecord record = InstallRecord.read(recordFile);
+        InstallInfo record = InstallInfo.read(recordFile);
         if (record == null || record.plugins.isEmpty()) {
             lines.add("The models changed, but install.json lists no plugin (aisdlc setup has not run), so no plugin was rendered again.");
             return lines;
@@ -52,7 +52,7 @@ final class PluginReinstaller {
         Path repo = Git.findRepoRoot(env.workDir());
         Config config = Config.load(repo != null ? repo : env.userHome().root(), locations);
         PluginRenderer renderer = new PluginRenderer(new ModelResolver(config));
-        for (InstallRecord.Plugin p : new ArrayList<>(record.plugins)) {
+        for (InstallInfo.Plugin p : new ArrayList<>(record.plugins)) {
             Path source = sourceOf(record, p, locations);
             if (source == null || !Files.isDirectory(source)) {
                 lines.add("Plugin " + p.name + ": its source folder was not found, so it was not rendered again.");
@@ -64,12 +64,12 @@ final class PluginReinstaller {
                 List<PluginRenderer.Change> changes = renderer.render(source, folder);
                 cli.pluginUninstall(p.name);
                 CopilotCli.Outcome install = cli.pluginInstall(folder);
-                InstallRecord.Plugin updated = new InstallRecord.Plugin();
+                InstallInfo.Plugin updated = new InstallInfo.Plugin();
                 updated.name = p.name;
                 updated.folder = folder.toString();
                 updated.at = env.clock().iso();
                 updated.deprecated = install.warning();
-                updated.mode = install.ok() ? InstallRecord.MODE_INSTALLED : InstallRecord.MODE_DIRECTORY_SETTINGS;
+                updated.mode = install.ok() ? InstallInfo.MODE_INSTALLED : InstallInfo.MODE_DIRECTORY_SETTINGS;
                 record.putPlugin(updated);
                 lines.add("Plugin " + p.name + ": rendered again (" + changes.size() + " agent model(s) changed) and "
                         + (install.ok() ? "installed again." : "NOT installed (" + install.reason() + "); it loads through"
@@ -82,7 +82,7 @@ final class PluginReinstaller {
         return lines;
     }
 
-    private static Path sourceOf(InstallRecord record, InstallRecord.Plugin p, aisdlc.core.Locations locations) {
+    private static Path sourceOf(InstallInfo record, InstallInfo.Plugin p, aisdlc.core.Locations locations) {
         if ("aisdlc".equals(p.name)) {
             return locations.platformFile("plugin");
         }

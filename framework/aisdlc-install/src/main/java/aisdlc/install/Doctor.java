@@ -2,6 +2,7 @@ package aisdlc.install;
 
 import aisdlc.core.Config;
 import aisdlc.core.Git;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Json;
 import aisdlc.core.Locations;
 import aisdlc.core.ProcessRunner;
@@ -21,7 +22,7 @@ import org.w3c.dom.NodeList;
 /**
  * {@code aisdlc doctor} (spec 15.2): one line per check, {@code OK}, {@code WARN}, {@code FAIL} or {@code INFO}. It makes
  * no model call and changes nothing. WP25's probe builds on the same parts: {@link CopilotCli}, {@link ProtocolPing},
- * {@link InstallRecord} and {@link #compatibility()}.
+ * {@link InstallInfo} and {@link #compatibility()}.
  */
 public final class Doctor {
 
@@ -34,7 +35,7 @@ public final class Doctor {
     private final Config config;
     private final String configProblem;
     private final JsonNode compat;
-    private final InstallRecord record;
+    private final InstallInfo record;
     private final Path repoRoot;
 
     public Doctor(InstallEnvironment env) {
@@ -56,7 +57,7 @@ public final class Doctor {
         this.config = c;
         this.configProblem = problem;
         this.compat = readCompat(locations);
-        this.record = InstallRecord.read(env.userHome().installJson());
+        this.record = InstallInfo.read(env.userHome().installJson());
     }
 
     private static JsonNode readCompat(Locations loc) {
@@ -302,8 +303,8 @@ public final class Doctor {
         List<String> missing = new ArrayList<>();
         List<String> byDirectory = new ArrayList<>();
         for (String name : wanted) {
-            InstallRecord.Plugin p = record == null ? null : record.plugin(name);
-            if (p != null && InstallRecord.MODE_DIRECTORY_SETTINGS.equals(p.mode)) {
+            InstallInfo.Plugin p = record == null ? null : record.plugin(name);
+            if (p != null && InstallInfo.MODE_DIRECTORY_SETTINGS.equals(p.mode)) {
                 byDirectory.add(name);
             } else if (!CopilotCli.lists(list.output(), name)) {
                 missing.add(name);
@@ -321,7 +322,7 @@ public final class Doctor {
         }
         String warning = list.warning();
         if (warning == null && record != null) {
-            for (InstallRecord.Plugin p : record.plugins) {
+            for (InstallInfo.Plugin p : record.plugins) {
                 if (p.deprecated != null) {
                     warning = p.deprecated;
                     break;

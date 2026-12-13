@@ -97,6 +97,17 @@ class PathsTest {
     }
 
     @Test
+    void slice1cPathsMatchSection3() {
+        Paths p = new Paths(tmp);
+        String f = "order-status";
+        assertThat(p.rel(p.usageDir())).isEqualTo(".aisdlc/local/usage");
+        assertThat(p.rel(p.usageFile(f))).isEqualTo(".aisdlc/local/usage/order-status.jsonl");
+        assertThat(p.rel(p.clarificationsReviewComments(f))).isEqualTo("docs/aisdlc/order-status/reviews/clarifications.md");
+        assertThatThrownBy(() -> p.usageFile("../x")).isInstanceOf(AisdlcException.class);
+        assertThatThrownBy(() -> p.clarificationsReviewComments("A")).isInstanceOf(AisdlcException.class);
+    }
+
+    @Test
     void branchAndRefNames() {
         assertThat(Paths.phaseBranch("aisdlc", "order-status", 2)).isEqualTo("aisdlc/order-status/p2");
         assertThat(Paths.shortName("aisdlc/order-status/plan")).isEqualTo("plan");
