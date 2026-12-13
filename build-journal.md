@@ -16,8 +16,8 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 **Where things stand:**
 - Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built. Full build 699 tests.
-- Slice 1b: spec accepted; WP9 (foundation) being built; then nine packages in parallel.
-- Slice 1c: not started.
+- Slice 1b: all eighteen packages (WP9–WP26) built and committed. Full build of 20 modules green, about 2,280 tests (31 minutes). The end-to-end test runs a feature from stage 0 to stage 11 with fake agents. The eval with real agents is next.
+- Slice 1c: WP27 (foundation) being built.
 
 ## How the work runs
 
@@ -127,3 +127,30 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Lead's calls worth a look (for review): a PR's "Contract deviations" section lists every deviation with its side and owner, and which are patched (A-21); agents never run the Maven wrapper themselves, only through `aisdlc test` and `precheck` (A-22); `precheck.inStep` becomes a probe setting (A-23).
 - Found by WP17: `TreeState.restore` in core could delete an untracked parent folder of the feature folder; the engine restores file by file instead, and core gets the same fix in WP21's integration pass.
 - Next: WP21 (PR stages, finish, fix path, wiring of every command, the full end-to-end test with fake agents, and the integration items A-20, A-21, A-23), then the 1b eval with real agents.
+
+### Slice 1b finished (WP21) — commits `7bfcc87`, `6768ff7`, `d5f125a`, `bd41623`
+- **PR stages** (stage 7 for the plan, stage 10 for each phase, and `aisdlc pr open`) share one set of steps:
+  1. commit the pending documents and the audit report;
+  2. push the branch (a plain push, never forced);
+  3. write the PR title and description to a file;
+  4. hand the developer the link and the steps to open the PR in ADO.
+  The developer records the number with `pr record`. Nothing merges.
+- **Finish** (stage 11) answers `done` once every PR has a number, and otherwise names the commands still to run.
+- **The fix path** (`aisdlc fix --phase p1 --comments <file>`) brings the PR reviewers' comments back to a builder:
+  - It runs attempts on the phase branch, commits `P1: fixes from PR review` with its trailers, and pushes.
+  - It then asks the developer to restack the phases above.
+- Every command is now registered; `aisdlc --help` lists 29.
+- `TreeState.restore` in core is fixed, with a test that fails on the old code.
+- Full build: 20 modules, about 2,280 tests, all green.
+  - The new end-to-end test runs the sample in full mode from stage 0 to stage 11, plus quick mode with and without an API change, with fake agents and a fake Maven.
+- I checked the push and merge code myself:
+  - pushes are plain `git push -u`;
+  - force-push (with lease) is only in `restack`, which only a person runs;
+  - the ADO adapter has no merge method.
+  - I fixed one loose end (`pr --help` did not name `open`, commit `3f384a2`).
+- **Lead's calls, for review** (spec A-26):
+  - in quick mode the one PR is reported as P1's PR;
+  - the fix commit also holds the reviewers' comments file;
+  - `fix` needs the phase PR to be prepared first;
+  - a fix always ends by asking for a restack.
+- `restack` stays a command people run: no stage runs it, so a conflict during a restack is the developer's to resolve, as DD-10 says.
