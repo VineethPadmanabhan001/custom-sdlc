@@ -59,18 +59,65 @@ public final class LateAnswers implements StepInterceptor {
                 && s.documents.clarifications.lockedAt != null;
     }
 
-    /** The answers recorded after stage 5 that are not processed yet, in question order. */
+    /**
+     * The late answers not processed yet, in question order. Late means recorded after the last stage-5 griller run was
+     * issued, or after stage 5 was left when no such run was (A20): that run's brief held the answers recorded before
+     * it. A question counts as processed only for the answer recorded before it was processed: a second answer, recorded
+     * later, is late again (A14). {@code lateAnswers.processed} keeps the IDs; the time comes from the history.
+     */
     private List<Question> late(String feature, FeatureState s) {
         List<Question> out = new ArrayList<>();
         if (!Files.isRegularFile(engine.paths().questionsJson(feature))) {
             return out;
         }
-        for (Question q : engine.questions(feature).answersRecordedSince(s.documents.clarifications.lockedAt)) {
-            if (!s.lateAnswers.processed.contains(q.id)) {
+        Map<String, String> processedAt = processedAt(s);
+        for (Question q : engine.questions(feature).answersRecordedSince(lateSince(s))) {
+            String at = processedAt.get(q.id);
+            boolean processed = s.lateAnswers.processed.contains(q.id) && (at == null || !isAfter(q.answer.at, at));
+            if (!processed) {
                 out.add(q);
             }
         }
         return out;
+    }
+
+    /** The time after which an answer is late: the last stage-5 griller run's issue, if before the lock, else the lock. */
+    static String lateSince(FeatureState s) {
+        String locked = s.documents.clarifications.lockedAt;
+        String lastRun = null;
+        for (FeatureState.HistoryEntry h : s.history) {
+            Map<String, Object> d = h.detail;
+            if ("step.issued".equals(h.event) && d != null && "agent".equals(d.get("kind"))
+                    && "stage-5".equals(d.get("owner")) && h.at != null && (locked == null || !isAfter(h.at, locked))) {
+                lastRun = h.at;
+            }
+        }
+        return lastRun != null ? lastRun : locked;
+    }
+
+    /** For each question, when it was last processed: a {@code lateanswers.processed} event, or a revision for it. */
+    private static Map<String, String> processedAt(FeatureState s) {
+        Map<String, String> at = new LinkedHashMap<>();
+        for (FeatureState.HistoryEntry h : s.history) {
+            if (PROCESSED.equals(h.event) && h.detail != null && h.detail.get("questions") instanceof List<?> l) {
+                for (Object id : l) {
+                    at.merge(String.valueOf(id), h.at, (a, b) -> isAfter(b, a) ? b : a);
+                }
+            }
+        }
+        for (FeatureState.Revision r : s.plan.revisions) {
+            if (r.question != null && r.at != null) {
+                at.merge(r.question, r.at, (a, b) -> isAfter(b, a) ? b : a);
+            }
+        }
+        return at;
+    }
+
+    private static boolean isAfter(String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        return java.time.Instant.parse(a).isAfter(java.time.Instant.parse(b));
     }
 
     private static boolean differs(Question q) {

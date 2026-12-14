@@ -271,6 +271,11 @@ public final class StepEngine {
         if (!real.startsWith(dir)) {
             throw AisdlcException.usage("--text-file must be inside the feature folder (" + engine.featureRel(feature) + ")");
         }
+        // the file is deleted once read: only a choice file the driver wrote, never a document of the feature
+        if (!dir.equals(real.getParent()) || !real.getFileName().toString().matches("choice-[^/\\\\]+\\.txt")) {
+            throw AisdlcException.usage("--text-file must be a choice-<step id>.txt file directly in the feature folder ("
+                    + engine.featureRel(feature) + "), not " + given);
+        }
         return real;
     }
 

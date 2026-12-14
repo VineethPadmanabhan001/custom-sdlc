@@ -197,7 +197,8 @@ public final class ReviseRuns implements StepInterceptor {
             return Optional.of(ctx.stop(Answer.STOP_CHECK_FAILED, "plan.md is missing, so revision " + p.id + " cannot run.",
                     "plan.md is missing", null, List.of("put plan.md back, then run `aisdlc step`")));
         }
-        Optional<Answer> pre = ctx.checkBeforeAgent();
+        String top = s.stage == Stages.LAST ? topPhaseBranch(s) : null;
+        Optional<Answer> pre = ctx.checkBeforeAgent(top);
         if (pre.isPresent()) {
             return pre;
         }
@@ -231,11 +232,27 @@ public final class ReviseRuns implements StepInterceptor {
         return Optional.of(ctx.agent(new StepContext.AgentCall(agent, "planner", brief, "Run the " + agent + " agent on the brief: "
                 + "revise plan.md (" + id + ", run " + attempt + " of " + ATTEMPTS + ").")
                 .work(id).reason(Briefs.oneLine(p.reason)).unlocked(List.of(DocumentLocks.PLAN)).data("revision", id)
+                .branch(top)
                 .onIssue((st, a) -> {
                     if (st.plan.pendingRevise != null) {
                         st.plan.pendingRevise.attempts++;
                     }
                 })));
+    }
+
+    /**
+     * In stage 11 the revision runs on the top of the stack, the last phase's branch (A15): a phase it adds branches from
+     * there, so the new phase's branch holds the revised plan. Null when that branch is not recorded (the stage's own
+     * branch then).
+     */
+    private static String topPhaseBranch(FeatureState s) {
+        String top = null;
+        for (FeatureState.Phase p : s.phases) {
+            if (p.branch != null) {
+                top = p.branch;
+            }
+        }
+        return top;
     }
 
     /** Where new tasks may go (O-22): any phase before the build; the current phase in stage 8; the next phase after. */
@@ -259,7 +276,7 @@ public final class ReviseRuns implements StepInterceptor {
 
     private static ReviseCheck.Options options(FeatureState s, FeatureState.PendingRevise p) {
         return new ReviseCheck.Options(p.id, allowedPhases(s), "split".equals(p.kind) ? p.task : null, true,
-                "late-answer".equals(p.kind));
+                "late-answer".equals(p.kind), true);
     }
 
     private String reasonDetail(String feature, FeatureState s, FeatureState.PendingRevise p, PlanDoc plan) {
@@ -398,11 +415,54 @@ public final class ReviseRuns implements StepInterceptor {
             d.put("added", rev.added);
             d.put("changed", rev.changed);
             d.put("superseded", rev.superseded);
+            if (!r.removed().isEmpty()) {
+                d.put("removed", new ArrayList<>(r.removed()));
+            }
+            if (!r.warnings().isEmpty()) {
+                // what check plan still reports (failures the plan had before the run): kept, not thrown away (A11)
+                d.put("planCheck", r.warnings().stream().map(w -> "[" + w.code() + "] " + w.message()).toList());
+            }
             st.record(engine.clock(), "plan.revised", d);
         });
         syncPhases(engine, feature);
         markSuperseded(engine, feature, r.superseded());
         commit(feature, rev, ctx.state());
+        buildAddedPhase(feature, before, rev);
+    }
+
+    /**
+     * A15: a revision in stage 11 (finish) that added tasks to a phase after the current one: the feature goes back to
+     * stage 8 of that phase, so the new phase is built, reviewed and gets its PR. From stage 10 the phase rules of
+     * {@code state advance} reach the new phase already.
+     */
+    private void buildAddedPhase(String feature, FeatureState before, FeatureState.Revision rev) {
+        if (before.stage != Stages.LAST || rev.added.isEmpty()) {
+            return;
+        }
+        int newPhase = 0;
+        for (String id : rev.added) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^P(\\d+)-").matcher(id);
+            if (m.find()) {
+                newPhase = Math.max(newPhase, Integer.parseInt(m.group(1)));
+            }
+        }
+        int from = Math.max(1, before.phase);
+        if (newPhase <= from) {
+            return;
+        }
+        int phase = from + 1;
+        engine.store().update(feature, st -> {
+            if (st.stage != Stages.LAST) {
+                return;
+            }
+            st.stage = Stages.PHASE_FIRST;
+            st.phase = phase;
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("phase", "P" + phase);
+            d.put("revision", rev.id);
+            d.put("from", Stages.LAST);
+            st.record(engine.clock(), "phase.added", d);
+        });
     }
 
     /**
@@ -415,13 +475,13 @@ public final class ReviseRuns implements StepInterceptor {
             String suffix = s.contract != null && s.contract.redUntil != null && s.contract.redUntil.task != null
                     ? " (red until " + s.contract.redUntil.task + ")" : "";
             engine.git().run("add", "--", contractRel);
-            engine.git().run("commit", "-q", "-m", feature + ": contract deviations" + suffix, "--", contractRel);
+            engine.git().commitOnly(feature + ": contract deviations" + suffix, contractRel);
         }
         String planRel = engine.paths().rel(engine.paths().planMd(feature));
         String agent = engine.config().getString("agents.plan", "aisdlc:planner");
         String message = Trailers.yes(agent, null, rev.id, DocumentLocks.version()).appendTo(feature + ": plan revision " + rev.id);
         engine.git().run("add", "--", planRel);
-        engine.git().run("commit", "-q", "-m", message, "--", planRel);
+        engine.git().commitOnly(message, planRel);
     }
 
     /** Taking back what the owner recorded: the plan goes back to the baseline and the run does not count (N-20). */

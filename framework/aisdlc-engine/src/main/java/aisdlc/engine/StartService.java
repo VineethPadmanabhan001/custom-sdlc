@@ -73,6 +73,33 @@ public final class StartService {
         this.engine = engine;
     }
 
+    /**
+     * {@code start <f> --mode quick --make-folder}: makes the empty feature folder, so the {@code start} skill can write
+     * the description file into it (an agent's create tool refuses a file whose folder is missing). Nothing else is made:
+     * no state, no branch. A folder that holds anything but the description file is refused, as {@code start} would.
+     *
+     * @return the description file to write, relative to the repo root
+     */
+    public String prepareQuick(String feature) {
+        Feature.require(feature);
+        if (!Files.exists(engine.root().resolve(".git"))) {
+            throw AisdlcException.usage(engine.root() + " is not a git repository; run git init first");
+        }
+        if (engine.store().exists(feature)) {
+            throw AisdlcException.refused("feature '" + feature + "' is already started (state: .aisdlc/local/" + feature
+                    + ".json)");
+        }
+        Path dir = engine.paths().featureDir(feature);
+        Path description = dir.resolve(QUICK_DESCRIPTION_FILE);
+        try {
+            refuseExistingContent(feature, Files.isDirectory(dir) ? dir.toRealPath().resolve(QUICK_DESCRIPTION_FILE) : description);
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw AisdlcException.internal("cannot create " + dir + ": " + e.getMessage(), e);
+        }
+        return engine.paths().rel(description);
+    }
+
     /** Starts a feature in mode full or understand (quick needs {@link #start(String, String, Path, String)}). */
     public Result start(String feature, String mode) {
         return start(feature, mode, null, null);

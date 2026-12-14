@@ -126,6 +126,76 @@ public final class ReviewRecorder {
         });
     }
 
+    // ---- the file form (A16) ----
+
+    private static final java.util.Set<String> NEW_FIELDS = java.util.Set.of("severity", "title", "detail", "task", "testRun",
+            "ref", "against");
+    private static final java.util.Set<String> UPDATE_FIELDS = java.util.Set.of("finding", "status", "note", "testRun");
+
+    /**
+     * {@code review record --from <file>} (A16): the same as the flags, from a JSON object in a file inside the feature
+     * folder, so a detail with {@code ;}, {@code |}, {@code &} or quotes never goes through a shell. A new finding has
+     * {@code severity}, {@code title}, {@code detail}, {@code task} and a proof ({@code testRun}, or {@code ref} and
+     * {@code against}); a status change has {@code finding}, {@code status}, {@code note} and maybe {@code testRun}. The
+     * reviewer may not delete files, so the jar deletes the file once the call is recorded.
+     */
+    public Recorded recordFrom(String feature, java.nio.file.Path given) {
+        java.nio.file.Path file = given.isAbsolute() ? given : engine.root().resolve(given);
+        java.nio.file.Path real;
+        java.nio.file.Path dir;
+        try {
+            if (!java.nio.file.Files.isRegularFile(file)) {
+                throw AisdlcException.usage("no such file: " + given);
+            }
+            real = file.toRealPath();
+            java.nio.file.Path featureDir = engine.paths().featureDir(aisdlc.core.Feature.require(feature));
+            dir = java.nio.file.Files.isDirectory(featureDir) ? featureDir.toRealPath() : featureDir.toAbsolutePath().normalize();
+        } catch (java.io.IOException e) {
+            throw AisdlcException.usage("cannot read " + given + ": " + e.getMessage());
+        }
+        if (!real.startsWith(dir)) {
+            throw AisdlcException.usage("--from must be a file inside the feature folder (" + engine.featureRel(feature) + ")");
+        }
+        com.fasterxml.jackson.databind.JsonNode n;
+        try {
+            n = aisdlc.core.Json.parse(aisdlc.core.TextFiles.read(real));
+        } catch (RuntimeException e) {
+            throw AisdlcException.usage(given + " is not valid JSON: " + e.getMessage());
+        }
+        if (n == null || !n.isObject()) {
+            throw AisdlcException.usage(given + " must hold one JSON object");
+        }
+        boolean update = n.has("finding");
+        java.util.Set<String> allowed = update ? UPDATE_FIELDS : NEW_FIELDS;
+        n.fieldNames().forEachRemaining(f -> {
+            if (!allowed.contains(f)) {
+                throw AisdlcException.usage("field '" + f + "' is not allowed in " + given + " (allowed: "
+                        + String.join(", ", new java.util.TreeSet<>(allowed)) + ")");
+            }
+        });
+        Recorded r = update
+                ? update(feature, text(n, "finding"), text(n, "status"), text(n, "note"), text(n, "testRun"))
+                : record(feature, new NewFinding(text(n, "severity"), text(n, "title"), text(n, "detail"), text(n, "task"),
+                        text(n, "testRun"), text(n, "ref"), text(n, "against")));
+        try {
+            java.nio.file.Files.deleteIfExists(real);
+        } catch (java.io.IOException e) {
+            // recorded; a file left behind is harmless
+        }
+        return r;
+    }
+
+    private static String text(com.fasterxml.jackson.databind.JsonNode n, String field) {
+        com.fasterxml.jackson.databind.JsonNode v = n.get(field);
+        if (v == null || v.isNull()) {
+            return null;
+        }
+        if (!v.isValueNode()) {
+            throw AisdlcException.usage("field '" + field + "' must be text");
+        }
+        return v.asText();
+    }
+
     // ---- the open reviewer step ----
 
     private record Open(String phase, int round) {

@@ -40,7 +40,8 @@ class BriefTemplatesTest {
 
     private static Map<String, Set<String>> sections() {
         Map<String, Set<String>> m = new TreeMap<>();
-        m.put("grill-round", ONE_A);
+        // A13: a round after a re-ingest names the changed chunks
+        m.put("grill-round", union(ONE_A, Set.of("changedChunks")));
         // slice 1c (O-78; WP28) adds reviewComments to clarify
         m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures", "reviewComments")));
         m.put("quick-clarify", Set.of("description", "contractFile", "patchesFile", "contractTests", "failures"));

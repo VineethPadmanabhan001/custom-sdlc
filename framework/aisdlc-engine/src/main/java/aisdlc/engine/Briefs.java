@@ -44,29 +44,89 @@ public final class Briefs {
         String fromFile = fileModel(agentName);
         String model = resolver.resolve(agentName, fromFile);
         if (model == null || model.isBlank()) {
+            String where = platformAgent(agentName) ? "<platform home>/plugin/agents/"
+                    : "the agents/ folder of plugin " + prefixOf(agentName) + " (the team kit's plugin/, or <user home>/plugins/"
+                    + prefixOf(agentName) + "/)";
             throw AisdlcException.usage("cannot tell which model " + agentName + " runs on: the platform maps no tier for it "
-                    + "and its agent file was not found under <platform home>/plugin/agents/");
+                    + "and its agent file was not found under " + where);
         }
         return model;
     }
 
+    /** The plugin prefix of an agent name ({@code team-x} of {@code team-x:asker}); null when it has none. */
+    private static String prefixOf(String agentName) {
+        int colon = agentName.lastIndexOf(':');
+        return colon > 0 ? agentName.substring(0, colon) : null;
+    }
+
+    /** True for an agent of the platform's own plugin: no prefix, or {@code aisdlc:}. */
+    private static boolean platformAgent(String agentName) {
+        String prefix = prefixOf(agentName);
+        return prefix == null || PLATFORM_PLUGIN.equals(prefix);
+    }
+
+    /** The platform plugin's name, the prefix of its agents. */
+    static final String PLATFORM_PLUGIN = "aisdlc";
+
+    private static final Pattern PLUGIN_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
+
+    /**
+     * The {@code model} line of the agent's file: in the platform plugin for a platform agent; for a team agent (DD-13),
+     * in the plugin its prefix names (A17): the team kit's {@code plugin/} when its {@code plugin.json} has that name, else
+     * the rendered copy in {@code <user home>/plugins/<prefix>/}.
+     */
     private String fileModel(String agentName) {
-        Path home = engine.locations().platformHome();
-        if (home == null) {
-            return null;
-        }
         int colon = agentName.lastIndexOf(':');
         String bare = colon >= 0 ? agentName.substring(colon + 1) : agentName;
-        for (String name : List.of(bare + ".agent.md", bare + ".md")) {
-            Path f = home.resolve("plugin").resolve("agents").resolve(name);
-            if (Files.isRegularFile(f)) {
-                Matcher m = MODEL.matcher(TextFiles.read(f));
-                if (m.find()) {
-                    return m.group(1);
+        List<Path> dirs = new ArrayList<>();
+        if (platformAgent(agentName)) {
+            Path home = engine.locations().platformHome();
+            if (home != null) {
+                dirs.add(home.resolve("plugin").resolve("agents"));
+            }
+        } else {
+            String prefix = prefixOf(agentName);
+            if (!PLUGIN_NAME.matcher(prefix).matches() || prefix.contains("..")) {
+                return null;
+            }
+            Path team = engine.locations().teamDir();
+            if (team != null) {
+                Path plugin = Files.isDirectory(team.resolve("plugin")) ? team.resolve("plugin") : team;
+                if (prefix.equals(pluginName(plugin))) {
+                    dirs.add(plugin.resolve("agents"));
+                }
+            }
+            Path user = engine.locations().userHome();
+            if (user != null) {
+                dirs.add(aisdlc.core.UserHome.of(user).pluginDir(prefix).resolve("agents"));
+            }
+        }
+        for (Path dir : dirs) {
+            for (String name : List.of(bare + ".agent.md", bare + ".md")) {
+                Path f = dir.resolve(name);
+                if (Files.isRegularFile(f)) {
+                    Matcher m = MODEL.matcher(TextFiles.read(f));
+                    if (m.find()) {
+                        return m.group(1);
+                    }
                 }
             }
         }
         return null;
+    }
+
+    /** The {@code name} in a plugin folder's {@code plugin.json}; null when it cannot be read. */
+    private static String pluginName(Path plugin) {
+        Path json = plugin.resolve("plugin.json");
+        if (!Files.isRegularFile(json)) {
+            return null;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = aisdlc.core.Json.parse(TextFiles.read(json));
+            return n == null || !n.hasNonNull("name") ? null : n.get("name").asText();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /**
@@ -94,6 +154,7 @@ public final class Briefs {
         v.put("findings", findings(feature));
         v.put("answeredQuestions", questions(feature, template.contains("clarify")));
         v.put("failures", failures == null || failures.isEmpty() ? "(none)" : bullets(failures));
+        v.put("changedChunks", "(none)"); // a grill round after a re-ingest names the changed chunks (A13)
         if (extra != null) {
             v.putAll(extra);
         }

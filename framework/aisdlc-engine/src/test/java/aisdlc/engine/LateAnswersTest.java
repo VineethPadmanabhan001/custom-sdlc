@@ -275,6 +275,21 @@ class LateAnswersTest {
     }
 
     @Test
+    void aSecondDifferentAnswerToAQuestionAlreadyProcessedIsALateAnswerAgain() throws IOException {
+        planned();
+        answerLate("Until it ships, as we assumed.", "as-assumed");
+        assertThat(step().kind).isEqualTo("done");
+        assertThat(env.state().lateAnswers.processed).containsExactly("GQ-001");
+        env.minutes(1);
+        answerLate("Until the carrier has the parcel.", "different");
+        Answer g = step();
+        assertThat(g.kind).as("the new answer is late again (A14)").isEqualTo("agent");
+        assertThat(g.agent.name).isEqualTo("aisdlc:griller");
+        assertThat(g.agent.reason).contains("Late answer to GQ-001");
+        assertThat(TextFiles.read(env.briefFile(g))).contains("Until the carrier has the parcel.");
+    }
+
+    @Test
     void anAnswerGivenBeforeStage5WasLeftIsNotLate() throws IOException {
         // GQ-001 was answered (accepted as an assumption) before the advance in setUp
         Answer a = step();

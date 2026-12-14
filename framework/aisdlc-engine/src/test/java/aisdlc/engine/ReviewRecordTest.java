@@ -304,4 +304,40 @@ class ReviewRecordTest {
         assertThat(cmd("review", "record")).isEqualTo(2);
         assertThat(cmd("review")).isEqualTo(2);
     }
+
+    // ---- A16: the file form, for prose a shell would split ----
+
+    @Test
+    void theCommandRecordsAFindingAndAStatusFromAFileAndDeletesTheFile() {
+        fx.step();
+        java.nio.file.Path file = fx.env.featureDir().resolve("review-finding.json");
+        String detail = "The mapper returns UNKNOWN; FR-02 says to answer 404 & keep \"orderNumber\" | as given";
+        TextFiles.write(file, "{ \"severity\": \"blocking\", \"title\": \"Unknown order gives 500\", \"detail\": "
+                + aisdlc.core.Json.pretty(detail) + ", \"task\": \"P1-T2\", \"ref\": \"" + ReviewFixture.APP
+                + ":1\", \"against\": \"FR-02\" }\n");
+        assertThat(cmd("review", "record", "--from", file.toString())).as(out + err).isZero();
+        assertThat(out).contains("Recorded RF-001");
+        assertThat(fx.findings().find("RF-001").detail).isEqualTo(detail);
+        assertThat(file).as("the jar deletes the file once recorded").doesNotExist();
+
+        TextFiles.write(file, "{ \"finding\": \"RF-001\", \"status\": \"resolved\", \"note\": \"fixed; the mapper copies it\" }\n");
+        assertThat(cmd("review", "record", "--from", file.toString(), "--json")).as(out + err).isZero();
+        assertThat(Json.parse(out).path("status").asText()).isEqualTo("resolved");
+    }
+
+    @Test
+    void theFileFormRefusesAFileOutsideTheFeatureFolderUnknownFieldsAndMixedFlags() {
+        fx.step();
+        java.nio.file.Path outside = fx.env.root.resolve("finding.json");
+        TextFiles.write(outside, "{ \"severity\": \"blocking\" }\n");
+        assertThat(cmd("review", "record", "--from", outside.toString())).isEqualTo(2);
+        assertThat(err).contains("feature folder");
+        assertThat(outside).exists();
+        java.nio.file.Path file = fx.env.featureDir().resolve("review-finding.json");
+        TextFiles.write(file, "{ \"severity\": \"blocking\", \"colour\": \"red\" }\n");
+        assertThat(cmd("review", "record", "--from", file.toString())).isEqualTo(2);
+        assertThat(err).contains("colour");
+        assertThat(cmd("review", "record", "--from", file.toString(), "--title", "t")).isEqualTo(2);
+        assertThat(fx.findings().findings).isEmpty();
+    }
 }

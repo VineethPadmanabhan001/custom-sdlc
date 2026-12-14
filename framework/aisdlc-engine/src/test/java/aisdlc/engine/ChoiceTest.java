@@ -114,10 +114,25 @@ class ChoiceTest {
         assertThat(outside).exists();
         assertExit(2, () -> steps.after(TestEnv.FEATURE, a.id, a.token, null, false, "reject",
                 env.featureDir().resolve("missing.txt"))).hasMessageContaining("no such file");
-        Path empty = env.featureDir().resolve("empty.txt");
+        Path empty = env.featureDir().resolve("choice-" + a.id + ".txt");
         TextFiles.write(empty, "\n");
         assertExit(2, () -> steps.after(TestEnv.FEATURE, a.id, a.token, null, false, "reject", empty))
                 .hasMessageContaining("empty");
+    }
+
+    @Test
+    void aTextFileThatIsNotAChoiceFileIsRefusedAndKept() {
+        Answer a = ask();
+        Path plan = env.featureDir().resolve("plan.md");
+        TextFiles.write(plan, "# Plan\n");
+        assertExit(2, () -> steps.after(TestEnv.FEATURE, a.id, a.token, null, false, "reject", plan))
+                .hasMessageContaining("choice-");
+        assertThat(plan).exists();
+        Path nested = env.featureDir().resolve("sub/choice-" + a.id + ".txt");
+        TextFiles.write(nested, "because\n");
+        assertExit(2, () -> steps.after(TestEnv.FEATURE, a.id, a.token, null, false, "reject", nested));
+        assertThat(nested).exists();
+        assertThat(env.state().openStep).as("nothing was reported").isNotNull();
     }
 
     @Test

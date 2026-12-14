@@ -253,6 +253,22 @@ class PhaseLifecycleTest {
     }
 
     @Test
+    void theJarMakesTheQuickFeatureFolderFirstSoTheSkillCanWriteTheDescriptionIntoIt() throws IOException {
+        StartService start = new StartService(env.engine);
+        assertThat(env.featureDir()).doesNotExist();
+        String rel = start.prepareQuick(TestEnv.FEATURE);
+        assertThat(rel).isEqualTo("docs/aisdlc/order-status/quick-description.txt");
+        assertThat(env.featureDir()).isDirectory();
+        assertThat(env.engine.store().list()).as("nothing is started yet").isEmpty();
+        assertThat(start.prepareQuick(TestEnv.FEATURE)).as("again: the same").isEqualTo(rel);
+        TextFiles.write(env.root.resolve(rel), "Fix the mapping of NEW.\n");
+        start.start(TestEnv.FEATURE, "quick", env.root.resolve(rel), "no");
+        assertThat(env.state().mode).isEqualTo("quick");
+        assertExit(3, () -> start.prepareQuick(TestEnv.FEATURE)).hasMessageContaining("already started");
+        assertExit(2, () -> start.prepareQuick("Bad_Name"));
+    }
+
+    @Test
     void startListsTheRepoInReposJsonOnce() throws IOException {
         Path home = tmp.resolve("user-home");
         Engine e = new Engine(env.root, env.engine.locations(), env.clock, env.jar, UserHome.of(home));

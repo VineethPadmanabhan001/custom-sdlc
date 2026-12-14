@@ -26,8 +26,29 @@ public class StartCommand extends EngineCommand {
             + "With no, the contract stages and the grilling are skipped.")
     String apiChange;
 
+    @Option(names = "--make-folder", description = "Quick mode, before the start: only make the empty feature folder, so the "
+            + "description file can be written into it. Nothing is started.")
+    boolean makeFolder;
+
     @Override
     protected int run() {
+        if (makeFolder) {
+            if (!"quick".equalsIgnoreCase(mode) || descriptionFile != null || apiChange != null) {
+                throw aisdlc.core.AisdlcException.usage("--make-folder goes with --mode quick only (no --description-file or "
+                        + "--api-change)");
+            }
+            String file = new StartService(engine()).prepareQuick(name);
+            if (json) {
+                java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+                o.put("feature", name);
+                o.put("descriptionFile", file);
+                printJson(o);
+            } else {
+                println("Made the folder for feature " + name + ". Write the description to " + file + ", then run:");
+                println("  aisdlc start " + name + " --mode quick --description-file " + file + " --api-change <yes|no>");
+            }
+            return 0;
+        }
         StartService.Result r = new StartService(engine()).start(name, mode, descriptionFile, apiChange);
         if (json) {
             printJson(r.toMap());

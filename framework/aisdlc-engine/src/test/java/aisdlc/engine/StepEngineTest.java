@@ -219,6 +219,38 @@ class StepEngineTest {
     }
 
     @Test
+    void aTeamAgentsModelComesFromItsOwnPluginsAgentFileByItsPrefix() throws IOException {
+        env.readyForGrill();
+        Path team = tmp.resolve("team");
+        TextFiles.write(team.resolve("plugin/plugin.json"), "{ \"name\": \"team-x\" }\n");
+        TextFiles.write(team.resolve("plugin/agents/asker.agent.md"),
+                "---\nname: asker\ndescription: asks\nmodel: claude-team-7\n---\nAsk.\n");
+        Engine withTeam = env.engineWithTeam(team);
+        assertThat(new Briefs(withTeam).model("team-x:asker")).isEqualTo("claude-team-7");
+        assertThat(new Briefs(withTeam).model("aisdlc:griller")).as("platform agents as before").isEqualTo("claude-sonnet-5.5");
+        assertExit(2, () -> new Briefs(withTeam).model("team-y:asker")).as("another plugin's prefix is not this kit");
+        assertExit(2, () -> new Briefs(withTeam).model("aisdlc:asker")).as("the platform plugin has no asker");
+        assertExit(2, () -> new Briefs(env.engine).model("team-x:asker")).as("no team kit");
+
+        env.config("agents:\n  grill: team-x:asker\n");
+        Answer a = new StepEngine(withTeam).step(TestEnv.FEATURE, "cli", false);
+        assertThat(a.kind).isEqualTo("agent");
+        assertThat(a.agent.name).isEqualTo("team-x:asker");
+        assertThat(a.agent.model).isEqualTo("claude-team-7");
+    }
+
+    @Test
+    void aTeamAgentsModelIsFoundInTheRenderedPluginUnderTheUserHome() throws IOException {
+        env.readyForGrill();
+        Path user = tmp.resolve("user");
+        TextFiles.write(user.resolve("plugins/team-x/agents/asker.md"),
+                "---\nname: asker\ndescription: asks\nmodel: claude-team-8\n---\nAsk.\n");
+        Engine e = new Engine(env.root, aisdlc.core.Locations.of(env.platformHome, null, user), env.clock, env.jar);
+        assertThat(new Briefs(e).model("team-x:asker")).isEqualTo("claude-team-8");
+        assertExit(2, () -> new Briefs(e).model("../plugins/team-x:asker"));
+    }
+
+    @Test
     void askingAgainWhileAnAnswerIsOpenShowsItWithoutItsToken() throws IOException {
         env.readyForGrill();
         Answer first = step();
@@ -649,6 +681,42 @@ class StepEngineTest {
         Answer done = after(first);
         assertThat(done.kind).isEqualTo("done");
         assertThat(env.state().run).isNull();
+    }
+
+    @Test
+    void anAnswerRecordedAfterTheLastClarifyRunWasIssuedButBeforeStage5WasLeftIsALateAnswer() throws IOException {
+        env.readyForGrill();
+        env.questions().add(List.of(TestEnv.q("Which carrier?", "developer", false, "medium")));
+        env.setStage(5);
+        Answer clarify = step();
+        assertThat(clarify.kind).isEqualTo("agent");
+        TextFiles.write(env.featureDir().resolve("clarifications.md"), Support.validClarifications(env));
+        env.minutes(1);
+        env.questions().answer("GQ-001", "DHL, from next month", null);
+        assertThat(after(clarify).kind).isEqualTo("done");
+        env.minutes(1);
+        assertThat(env.lifecycle.advance(TestEnv.FEATURE, null).ok()).isTrue();
+        env.minutes(1);
+        Answer next = step();
+        assertThat(next.kind).isEqualTo("agent");
+        assertThat(next.agent.name).as("the clarify run never saw the answer (A20)").isEqualTo("aisdlc:griller");
+        assertThat(next.agent.reason).contains("Late answer to GQ-001");
+    }
+
+    @Test
+    void anAnswerRecordedBeforeTheLastClarifyRunWasIssuedIsNotLate() throws IOException {
+        env.readyForGrill();
+        env.questions().add(List.of(TestEnv.q("Which carrier?", "developer", false, "medium")));
+        env.questions().answer("GQ-001", "DHL, from next month", null);
+        env.minutes(1);
+        env.setStage(5);
+        Answer clarify = step();
+        TextFiles.write(env.featureDir().resolve("clarifications.md"), Support.validClarifications(env));
+        assertThat(after(clarify).kind).isEqualTo("done");
+        env.minutes(1);
+        assertThat(env.lifecycle.advance(TestEnv.FEATURE, null).ok()).isTrue();
+        env.minutes(1);
+        assertThat(step().agent.name).as("the clarify run had the answer").isEqualTo("aisdlc:planner");
     }
 
     @Test

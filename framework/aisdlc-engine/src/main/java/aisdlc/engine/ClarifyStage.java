@@ -48,6 +48,12 @@ public final class ClarifyStage implements StageHandler {
         if (FeatureState.MODE_QUICK.equals(s.mode)) {
             return patches.decideQuick(ctx);
         }
+        Map<String, Object> sync = GrillStage.pendingStaleSync(s);
+        if (sync != null && s.documents.clarifications.lockedAt == null) {
+            // a re-ingest changed chunks: the contract check again, then one griller run on them (A13)
+            GrillStage.recheckContract(ctx, engine, feature);
+            return run(ctx, s, ClarificationsCheck.check(engine.root(), feature), patches.failures(feature, s), false, sync);
+        }
         ClarificationsCheck.Result check = ClarificationsCheck.check(engine.root(), feature);
         List<String> patchFailures = patches.failures(feature, s);
         if (s.documents.clarifications.lockedAt == null && commentsChanged(feature, s)) {
@@ -85,6 +91,15 @@ public final class ClarifyStage implements StageHandler {
      */
     private Answer run(StepContext ctx, FeatureState s, ClarificationsCheck.Result check, List<String> patchFailures,
                        boolean comments) {
+        return run(ctx, s, check, patchFailures, comments, null);
+    }
+
+    /**
+     * As above; with {@code sync} (a re-ingest that changed chunks, A13) the run is not counted either, and its failures
+     * name the changed chunks and the check's failures, so the griller updates the record for them.
+     */
+    private Answer run(StepContext ctx, FeatureState s, ClarificationsCheck.Result check, List<String> patchFailures,
+                       boolean comments, Map<String, Object> sync) {
         String feature = ctx.feature();
         Optional<Answer> pre = ctx.checkBeforeAgent();
         if (pre.isPresent()) {
@@ -99,6 +114,14 @@ public final class ClarifyStage implements StageHandler {
         // the check's failures go to a griller that wrote the record before: after an attempt, or after a comments run
         boolean ranBefore = s.clarify.attempts > 0 || s.clarify.commentsSha256 != null;
         List<String> failures = ranBefore ? check.messages() : List.of();
+        if (sync != null) {
+            failures = new ArrayList<>();
+            failures.add("the design was ingested again, and these chunks changed or went away: "
+                    + GrillStage.changedChunks(sync).lines().filter(l -> l.startsWith("- ")).map(l -> l.substring(2))
+                    .collect(java.util.stream.Collectors.joining(", "))
+                    + ". Read them again, and update the items that rely on them.");
+            failures.addAll(check.messages());
+        }
         Map<String, String> extra = patches.briefValues(feature, s);
         if (ranBefore && !patchFailures.isEmpty()) {
             extra.put("patchFailures", Briefs.bullets(patchFailures));
@@ -117,13 +140,16 @@ public final class ClarifyStage implements StageHandler {
         StepContext.AgentCall call = new StepContext.AgentCall(agent, "griller", brief, message)
                 .hideRole()
                 .onIssue((st, a) -> {
-                    if (!comments) {
+                    if (!comments && sync == null) {
                         st.clarify.attempts++;
                     }
                     st.clarify.commentsSha256 = hash;
                 });
         if (comments) {
             call.reason(COMMENTS_REASON).data(D_COMMENTS, true);
+        }
+        if (sync != null) {
+            call.reason("The design changed after a re-ingest").data(GrillStage.D_STALE, String.valueOf(sync.get("ingestedAt")));
         }
         return ctx.agent(call);
     }
@@ -165,6 +191,7 @@ public final class ClarifyStage implements StageHandler {
         if (FeatureState.MODE_QUICK.equals(ctx.state().mode)) {
             return patches.afterAgentQuick(ctx, step);
         }
+        GrillStage.recordStaleRun(ctx, step);
         return null;
     }
 

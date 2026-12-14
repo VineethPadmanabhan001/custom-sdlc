@@ -30,7 +30,8 @@ public class ReviewCommand implements Runnable {
     @Command(name = "record", description = {"Record a finding with its proof, or set the status of an earlier finding.",
         "  review record --severity blocking|non-blocking --title <t> --detail <d> [--task <id>]",
         "                (--test-run <T-id> | --ref <file>:<line> --against <FR-xx|C-xxx|D-xxx|A-xxx|Pn-Tm>)",
-        "  review record --finding <RF-id> --status open|resolved --note <n> [--test-run <T-id>]"})
+        "  review record --finding <RF-id> --status open|resolved --note <n> [--test-run <T-id>]",
+        "  review record --from <file.json>   (the same fields, from a file in the feature folder)"})
     public static class Record extends EngineCommand {
 
         @Option(names = "--severity", paramLabel = "<blocking|non-blocking>", description = "How serious the finding is.")
@@ -64,12 +65,23 @@ public class ReviewCommand implements Runnable {
         @Option(names = "--note", paramLabel = "<n>", description = "Why: what the code does now.")
         String note;
 
+        @Option(names = "--from", paramLabel = "<file>", description = "The same fields as one JSON object, in a file inside "
+                + "the feature folder (severity, title, detail, task, testRun, ref, against; or finding, status, note, "
+                + "testRun). The jar deletes the file once recorded.")
+        java.nio.file.Path from;
+
         @Override
         protected int run() {
             String f = resolveFeature();
             ReviewRecorder recorder = new ReviewRecorder(engine());
             ReviewRecorder.Recorded r;
-            if (finding != null) {
+            if (from != null) {
+                if (severity != null || title != null || detail != null || task != null || testRun != null || ref != null
+                        || against != null || finding != null || status != null || note != null) {
+                    throw AisdlcException.usage("use either --from or the other flags, not both");
+                }
+                r = recorder.recordFrom(f, from);
+            } else if (finding != null) {
                 if (severity != null || title != null || detail != null || task != null || ref != null || against != null) {
                     throw AisdlcException.usage("--finding sets the status of an earlier finding: use it with --status, --note and "
                             + "--test-run only");
