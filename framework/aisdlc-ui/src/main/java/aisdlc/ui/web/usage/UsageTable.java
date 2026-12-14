@@ -1,7 +1,7 @@
 package aisdlc.ui.web.usage;
 
-import aisdlc.engine.Stages;
 import aisdlc.runner.UsageLine;
+import aisdlc.ui.web.timeline.TimelineModel;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -78,7 +78,7 @@ public final class UsageTable {
                 t = t.plus(l);
                 rows.add(new Row(l, cost(l.cost()), credits(l.aiCredits()), time(l.durationMs())));
             }
-            groups.add(new StageGroup(stage, Stages.name(stage), List.copyOf(rows), t));
+            groups.add(new StageGroup(stage, TimelineModel.stageName(stage), List.copyOf(rows), t));
         });
         return new UsageTable(List.copyOf(groups), all);
     }

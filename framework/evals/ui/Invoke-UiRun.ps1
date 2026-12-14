@@ -29,6 +29,7 @@ What it does, in order:
 The policy (the developer):
   - Start the feature in full mode on the features list.
   - Ingest and pin through the timeline's human actions, with the path fields (source/<docx>, source/<contract>, the contract name).
+    Stage 1 (Gather inputs, slice 2) ends only when the developer says so: after the ingest, press Inputs complete.
   - Run when a stage is idle; poll the run until it settles (every few seconds).
   - A permission request waiting on the live panel: Allow once. Each request's shown text is recorded.
   - An open question: Accept the recommended answer on the Q&A screen. A typed decision: accept for patches and file lists;
@@ -230,8 +231,9 @@ if ($cliOnPath) { $pathHead = $binDir + ';' + (Split-Path -Parent $cli) }
 # ---- the plan (printed by -DryRun, and at the start of a real run) ----
 $policy = @(
     ('start the feature "' + $Feature + '" in full mode, on the features list (POST /r/<repo>/features: name, mode=full)'),
-    ('stage 1 and 2: the timeline''s human actions with the path fields: ingest ' + $docxPath + ' (POST .../human/ingest), pin ' +
-        $contractPath + ' as "' + $contractName + '" (POST .../human/pin), confirm=yes'),
+    ('stage 1 and 2: the timeline''s human actions with the path fields: ingest ' + $docxPath + ' (POST .../human/ingest), ' +
+        'then Inputs complete (POST .../human/input-done), pin ' + $contractPath + ' as "' + $contractName +
+        '" (POST .../human/pin), confirm=yes'),
     ('run when a stage is idle (POST .../run); poll the timeline every ' + $PollSeconds + ' seconds until the run settles'),
     'a permission request waiting on the live panel: Allow once (POST /approvals/<id>, decision=once); its shown text is recorded',
     'an open question: Accept the recommended answer on the Q&A screen (POST .../questions/<id>/accept)',
@@ -1179,6 +1181,25 @@ function Invoke-Idle($Tl) {
 
         switch ($action) {
             'advance' { Send-Next $Tl; return }
+            'gather-inputs' {
+                # stage 1, Gather inputs (slice 2): the design through the path field, then Inputs complete; then Continue
+                $ingestKey = $key + '|ingest'
+                $doneKey = $key + '|input-done'
+                if (-not $script:HumanCount.ContainsKey($ingestKey)) {
+                    if (Test-HumanTurn $ingestKey) {
+                        $null = Invoke-HumanForm $Tl '/human/ingest$' ([ordered]@{ path = $docxPath }) 'Ingest'
+                        $script:PendingHuman = $ingestKey
+                        Add-Event 'ingested the design' $docxPath
+                        return
+                    }
+                }
+                if (Test-HumanTurn $doneKey) {
+                    $null = Invoke-HumanForm $Tl '/human/input-done$' ([ordered]@{}) 'Inputs complete'
+                    $script:PendingHuman = $doneKey
+                    Add-Event 'said the inputs are complete' 'Inputs complete (POST .../human/input-done, confirm=yes)'
+                    return
+                }
+            }
             'run-command' {
                 $ingest = @(Find-Forms $Tl.Forms '/human/ingest$')
                 $pin = @(Find-Forms $Tl.Forms '/human/pin$')

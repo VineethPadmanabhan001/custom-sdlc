@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import aisdlc.core.Json;
 import aisdlc.engine.Answer;
 import aisdlc.engine.TestEnv;
+import aisdlc.questions.NewQuestion;
 import aisdlc.questions.Question;
 import aisdlc.questions.QuestionService;
 import aisdlc.runner.RunView;
@@ -420,6 +421,76 @@ class QuestionsControllerTest {
         String before = Json.compact(h.env.state());
         mvc.perform(post(h.base() + "/questions/" + id + "/answer").param("text", "x")).andExpect(status().is3xxRedirection());
         assertThat(Json.compact(h.env.state())).isEqualTo(before);
+    }
+
+    // ---- slice 2: the two tracks and the tech lead (6.1, 6.8) ----
+
+    private String addOn(String text, String answerer, String track, List<String> notes) {
+        return questions.add(List.of(new NewQuestion(text, "why " + text, "recommended " + text, answerer, false,
+                "medium", null, null, notes, track))).get(0).id;
+    }
+
+    private String page(String track) throws Exception {
+        return mvc.perform(get(h.base() + "/questions").param("track", track)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+    }
+
+    @Test
+    void eachQuestionShowsItsTrackAndTheFilterShowsOneTrackWithPlainLinks() throws Exception {
+        String fn = add("A functional one?", "developer", false, "medium");
+        String tech = addOn("A technical one?", "developer", Question.TECHNICAL, null);
+
+        String all = page();
+        assertThat(between(all, "id=\"" + fn + "\"", "</article>")).contains("track: functional");
+        assertThat(between(all, "id=\"" + tech + "\"", "</article>")).contains("track: technical");
+        String filter = between(all, "id=\"track-filter\"", "</p>");
+        assertThat(filter).contains("all (2)", "functional (1)", "technical (1)",
+                "href=\"" + h.base() + "/questions\"", "href=\"" + h.base() + "/questions?track=functional\"",
+                "href=\"" + h.base() + "/questions?track=technical\"", "aria-current=\"page\"");
+
+        String technical = page("technical");
+        assertThat(technical).contains("id=\"" + tech + "\"").doesNotContain("id=\"" + fn + "\"");
+        assertThat(between(technical, "id=\"track-filter\"", "</p>")).contains("class=\"current\"");
+        String functional = page("functional");
+        assertThat(functional).contains("id=\"" + fn + "\"").doesNotContain("id=\"" + tech + "\"");
+        // anything else shows every question, and is not echoed
+        String other = page("<script>alert(1)</script>");
+        assertThat(other).contains("id=\"" + fn + "\"", "id=\"" + tech + "\"").doesNotContain("alert(1)");
+    }
+
+    @Test
+    void theQuestionTheRunWaitsForIsShownWhateverTheFilter() throws Exception {
+        String open = add("The one the run waits for?", "developer", false, "low");
+        addOn("A technical one?", "developer", Question.TECHNICAL, null);
+        when(runner.view(FEATURE)).thenReturn(waitingFor(open));
+        assertThat(page("technical")).contains("id=\"" + open + "\"", "The workflow is waiting for this answer.");
+    }
+
+    @Test
+    void aQuestionForTheTechLeadIsAnsweredForWithTheirNameAndExported() throws Exception {
+        String note = new aisdlc.engine.GatherInputs(h.env.engine).noteAdd(FEATURE, "Use the shared pool.",
+                aisdlc.questions.Notes.UI).id();
+        String tl = addOn("Which pool size?", Question.TECH_LEAD, Question.TECHNICAL, List.of(note));
+
+        String html = page();
+        String forOthers = between(html, "id=\"for-others\"", "id=\"answered\"");
+        assertThat(forOthers).contains("For a BA, an API designer or a tech lead", tl, "for: tech-lead",
+                "track: technical", "notes: " + note, "Who gave the answer (the name of the tech lead)",
+                "action=\"" + h.base() + "/questions/" + tl + "/answer-for\"", "Export the open questions");
+
+        String body = mvc.perform(post(h.base() + "/questions/export")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).contains("### " + tl, "Which pool size?");
+        assertThat(questions.get(tl).orElseThrow().exportedAt).isNotNull();
+
+        mvc.perform(post(h.base() + "/questions/" + tl + "/answer-for").param("text", "Ten connections.")
+                        .param("by", "Priya, tech lead"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(h.base() + "/questions?result=recorded"));
+        Question q = questions.get(tl).orElseThrow();
+        assertThat(q.answer.text).isEqualTo("Ten connections.");
+        assertThat(q.answer.by).isEqualTo("Priya, tech lead");
+        assertThat(page()).contains("0 open, 0 exported, 1 answers received");
     }
 
     private static String between(String s, String from, String to) {

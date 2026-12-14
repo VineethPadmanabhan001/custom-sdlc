@@ -71,7 +71,7 @@ import picocli.CommandLine.Command;
  * Maven behind the real precheck. Full mode from <b>Start</b> to stage 12, and quick mode with and without an API change.
  *
  * <p>Every step goes through the screens, as a person without JavaScript would click: <b>Start</b> on the features list;
- * <b>Run</b>, <b>Next</b>, the ingest and pin path fields on the timeline; the answer on the Q&amp;A screen; each patch and
+ * <b>Run</b>, <b>Next</b>, the ingest and pin path fields and <b>Inputs complete</b> on the timeline; the answer on the Q&amp;A screen; each patch and
  * file list accepted in the timeline's decision panel ({@code decisions/{stepId}}); each permission request approved on
  * the live panel ({@code POST /approvals/{id}}); each PR number on the PR panel. The test waits only through the runner's
  * {@code await} (the run settles, or a permission request reaches the screen), and once for 1.1 s between grill rounds
@@ -180,11 +180,18 @@ class UiEndToEndTest {
         assertThat(env.git.currentBranch()).isEqualTo(PLAN_BRANCH);
         assertThat(featureRow(web.get("/"))).contains(">full<", "0 start");
 
-        // ---- stage 0; stages 1 and 2 through the path fields; stage 3, the contract check ----
+        // ---- stage 0; stage 1 (Gather inputs) through the design's path field and Inputs complete; stage 2 through
+        // the pin's path field; stage 3, the contract check ----
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         RunView v = next();
-        assertThat(v.answer().human.action).isEqualTo("run-command");
+        assertThat(v.answer().human.action).isEqualTo("gather-inputs");
+        Page stage1 = timeline();
+        assertThat(stage1.html()).contains("Stage 1: Gather inputs", "class=\"human-ingest\"", "class=\"human-input-done\"",
+                "href=\"" + base + "/inputs\"");
         humanButton("human-ingest", Map.of("path", env.resource("order-status-api-design.docx").toString()), "ingested");
+        assertThat(timeline().html()).contains("the design (order-status-api-design.docx)");
+        humanButton("human-input-done", Map.of(), "inputs-done");
+        assertThat(env.state().inputs.doneAt).isNotNull();
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         assertThat(next().answerKind()).isEqualTo(Answer.HUMAN);
         humanButton("human-pin", Map.of("path", env.resource("orders-api.yaml").toString()), "pinned");

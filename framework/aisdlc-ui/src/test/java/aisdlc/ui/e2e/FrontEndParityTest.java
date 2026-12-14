@@ -10,6 +10,7 @@ import aisdlc.core.ProcessRunner;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.Answer;
 import aisdlc.engine.FakeMaven;
+import aisdlc.engine.GatherInputs;
 import aisdlc.engine.HumanActions;
 import aisdlc.engine.Lifecycle;
 import aisdlc.engine.PrecheckCheckRunner;
@@ -53,7 +54,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <ul>
  *   <li><b>Copy A, the CLI's way:</b> {@link StepEngine} with front end {@code cli}; the fake agents called directly
  *       ({@link Story#act}, which is {@code StoryAgents.act} plus 1b's reviewer and fixes); the developer's commands as
- *       the CLI's commands carry them out ({@code ingest}, {@code contract pin}, {@code questions answer},
+ *       the CLI's commands carry them out ({@code ingest}, {@code input done}, {@code contract pin}, {@code questions answer},
  *       {@code pr record}, {@code state advance}, {@code step --choice accept}), on the fixed clock.</li>
  *   <li><b>Copy B, the UI's way:</b> {@link StageRunner} with the fake engine playing the same agents in sessions; the
  *       buttons' {@link HumanActions}; answers as the Q&amp;A screen records them, then {@code answered}; decisions with
@@ -157,6 +158,9 @@ class FrontEndParityTest {
 
         abstract void ingest(Path docx);
 
+        /** <b>Inputs complete</b> (slice 2, T-28): stage 1 ends only when the developer says so. */
+        abstract void inputDone();
+
         abstract void pin(Path contract);
 
         /** Answers the question the run waits for, then the run goes on. */
@@ -208,6 +212,11 @@ class FrontEndParityTest {
             for (String f : env.engine.store().list()) {
                 new StaleSync(env.engine).sync(f);
             }
+        }
+
+        @Override
+        void inputDone() {
+            new GatherInputs(env.engine).done(F); // input done: the service InputCommand.Done calls
         }
 
         @Override
@@ -278,6 +287,11 @@ class FrontEndParityTest {
         }
 
         @Override
+        void inputDone() {
+            actions.inputDone(F); // the Inputs complete button
+        }
+
+        @Override
         void pin(Path contract) {
             actions.contractPin(F, contract, null);
         }
@@ -303,8 +317,10 @@ class FrontEndParityTest {
         w.start("full");
         assertThat(w.run().kind).isEqualTo(Answer.DONE);
         Answer a = w.next();
-        assertThat(a.human.action).isEqualTo("run-command");
+        assertThat(a.human.action).isEqualTo("gather-inputs"); // stage 1, Gather inputs
         w.ingest(docx);
+        assertThat(w.run().human.action).as("stage 1 waits until the inputs are complete").isEqualTo("gather-inputs");
+        w.inputDone();
         assertThat(w.run().kind).isEqualTo(Answer.DONE);
         assertThat(w.next().kind).isEqualTo(Answer.HUMAN);
         w.pin(contract);

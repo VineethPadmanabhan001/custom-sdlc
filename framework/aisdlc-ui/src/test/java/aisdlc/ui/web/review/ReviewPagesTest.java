@@ -149,6 +149,30 @@ class ReviewPagesTest {
     }
 
     @Test
+    void aTechnicalRequirementOfTheRecordIsABlockLikeAnyOtherItem() throws Exception {
+        // slice 2, 6.4 and 6.8: the record's technical section, as the clarify run writes it
+        w.toStage(5);
+        Path file = w.h.env.featureDir().resolve("clarifications.md");
+        TextFiles.write(file, TextFiles.read(file) + "\n## Technical requirements\n\n"
+                + "### TR-01: The lookup lives in the shared library\n"
+                + "- Statement: The order lookup is a function of the shared <b>library</b>.\n"
+                + "- Source: DN-001\n- Status: agreed\n");
+        DocBlocks.Block tr = DocBlocks.read(file).stream().filter(b -> b.text().startsWith("TR-01:")).findFirst()
+                .orElseThrow();
+        String html = page("clarifications");
+        assertThat(html).contains("data-anchor=\"" + tr.anchor() + "\"",
+                ">TR-01: The lookup lives in the shared library<",
+                "- Statement: The order lookup is a function of the shared &lt;b&gt;library&lt;/b&gt;.");
+        // a comment on it is kept like any other
+        MvcResult done = comment("clarifications", tr.anchor(), "Which version of the library?");
+        assertThat(done.getResponse().getStatus()).isEqualTo(303);
+        assertThat(TextFiles.read(w.reviews("clarifications"))).startsWith("### On " + tr.anchor() + ": ")
+                .endsWith("Which version of the library?\n");
+        // Note (WP50): DocBlocks.ITEM_ID knows FR, C, D, A, X and the plan's IDs, not TR, so the item is anchored by its
+        // heading's slug rather than by "TR-01". Reported to the lead; the engine is not WP50's to change.
+    }
+
+    @Test
     void theFixturePlanShowsItsPhasesTasksAndTableRowsAsBlocks() throws Exception {
         w.toStage(6);
         String html = page("plan");

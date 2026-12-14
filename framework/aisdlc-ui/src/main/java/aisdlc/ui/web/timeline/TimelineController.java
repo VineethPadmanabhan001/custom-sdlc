@@ -2,17 +2,17 @@ package aisdlc.ui.web.timeline;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
+import aisdlc.engine.GatherInputs;
 import aisdlc.engine.HumanActions;
 import aisdlc.engine.Lifecycle;
-import aisdlc.engine.Stages;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.features.FeaturesController;
+import aisdlc.ui.web.inputs.InputPaths;
 import aisdlc.ui.web.sessions.TerminalSessions;
 import jakarta.servlet.http.HttpServletResponse;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,9 +91,12 @@ public class TimelineController {
         model.addAttribute("feature", t.feature());
         model.addAttribute("mode", s.mode);
         model.addAttribute("stage", s.stage);
-        model.addAttribute("stageName", Stages.name(s.stage));
+        model.addAttribute("stageName", TimelineModel.stageName(s.stage));
         model.addAttribute("quick", s.quick == null ? null : s.quick.description);
-        model.addAttribute("rows", TimelineModel.rows(s));
+        model.addAttribute("rows", TimelineModel.rows(s, noDesignTable(t, s, box)));
+        boolean gather = box.human() != null && box.human().kind() == TimelineModel.HumanKind.GATHER_INPUTS;
+        model.addAttribute("inputsSoFar", gather ? inputsSoFar(t) : List.of());
+        model.addAttribute("inputsDoneAt", s.inputs == null ? null : s.inputs.doneAt);
         model.addAttribute("view", view);
         model.addAttribute("box", box);
         model.addAttribute("refusal", refusal);
@@ -106,6 +109,26 @@ public class TimelineController {
             model.addAttribute("result", null);
         }
         return "timeline/timeline";
+    }
+
+    /**
+     * Stage 3's badge (slice 2, T-7): the feature has no design once stage 1 is over (stage 3 then has no mapping table to
+     * check), or the last answer says so.
+     */
+    private static boolean noDesignTable(FeatureTargets.Target t, FeatureState s, TimelineModel.Box box) {
+        if (box.message() != null && box.message().contains(TimelineModel.NO_DESIGN_TABLE)) {
+            return true;
+        }
+        return s.stage > 1 && !Files.isRegularFile(t.engine().paths().designManifest(t.feature()));
+    }
+
+    /** Stage 1's box: the inputs so far, one line each (as the engine's answer lists them). */
+    private static List<String> inputsSoFar(FeatureTargets.Target t) {
+        try {
+            return new GatherInputs(t.engine()).summary(t.feature());
+        } catch (AisdlcException e) {
+            return List.of("The inputs could not be read: " + FeaturesController.oneLine(e.getMessage()));
+        }
     }
 
     private String refused(FeatureTargets.Target t, Model model, HttpServletResponse response, String message,
@@ -245,7 +268,8 @@ public class TimelineController {
                         + "fix what it names first", m);
             }
             if (!m.ok()) {
-                throw new Refused("the exit checks of stage " + m.from() + " (" + Stages.name(m.from()) + ") fail. Fix "
+                throw new Refused("the exit checks of stage " + m.from() + " (" + TimelineModel.stageName(m.from())
+                        + ") fail. Fix "
                         + "them, or go on anyway with a reason, which is recorded", m);
             }
             return m.complete() ? "complete" : goOn ? "overridden" : "advanced";
@@ -274,7 +298,8 @@ public class TimelineController {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("stage", Integer.toString(n));
             f.put("reason", why);
-            return confirm(t, model, "skip", "Skip stage " + n + " (" + Stages.name(n) + ")? The reason is recorded.",
+            return confirm(t, model, "skip", "Skip stage " + n + " (" + TimelineModel.stageName(n) + ")? The reason is "
+                    + "recorded.",
                     f);
         }
         return act(t, model, response, null, () -> {
@@ -308,9 +333,11 @@ public class TimelineController {
     // ---- the human and stop controls (6.7) ----
 
     /**
-     * A button that runs a jar command (6.7): {@code mode-full}, {@code ingest} ({@code path}), {@code pin}
-     * ({@code path}, {@code name}), {@code restack} ({@code onto}), {@code precheck}, {@code task-done} ({@code task}),
-     * {@code split} ({@code task}, {@code reason}) and {@code accept-edit} ({@code file}, {@code reason}).
+     * A button that runs a jar command (6.7): {@code mode-full}, {@code ingest} ({@code path}), {@code input-done}
+     * (slice 2: <b>Inputs complete</b>), {@code pin} ({@code path}, {@code name}), {@code restack} ({@code onto}),
+     * {@code precheck}, {@code task-done} ({@code task}), {@code split} ({@code task}, {@code reason}) and
+     * {@code accept-edit} ({@code file}, {@code reason}). A path is one on this machine: quotes around it are removed, and
+     * a relative one is read from the repo's root.
      */
     @PostMapping(BASE + "/human/{action}")
     public String human(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
@@ -324,7 +351,7 @@ public class TimelineController {
                         @RequestParam(name = "confirm", required = false) String confirm,
                         Model model, HttpServletResponse response) {
         FeatureTargets.Target t = targets.require(repoId, feature);
-        String p = trim(path);
+        String p = trim(InputPaths.unquote(path));
         String why = trim(reason);
         String question;
         switch (action) {
@@ -335,6 +362,8 @@ public class TimelineController {
                 }
                 question = "Ingest the design at " + p + "?";
             }
+            case "input-done" -> question = "Say the inputs are complete? Stage 1 ends at the next step, and the griller "
+                    + "works from these inputs.";
             case "pin" -> {
                 if (p == null) {
                     return refused(t, model, response, "give the path of the contract (.yaml) on this machine", null,
@@ -383,8 +412,13 @@ public class TimelineController {
             HumanActions actions = targets.actions(t);
             switch (action) {
                 case "mode-full" -> actions.modeFull(feature);
-                case "ingest" -> actions.ingest(feature, path(p));
-                case "pin" -> actions.contractPin(feature, path(p), trim(name));
+                case "ingest" -> actions.ingest(feature, InputPaths.resolve(t.root(), p));
+                case "input-done" -> {
+                    boolean before = inputsDone(t);
+                    actions.inputDone(feature);
+                    return !before && inputsDone(t) ? "inputs-done" : "inputs-unchanged";
+                }
+                case "pin" -> actions.contractPin(feature, InputPaths.resolve(t.root(), p), trim(name));
                 case "restack" -> actions.restack(feature, trim(onto));
                 case "precheck" -> prechecks.start(t.repoId(), feature, actions);
                 case "task-done" -> actions.taskDoneByHand(feature, trim(task));
@@ -405,12 +439,10 @@ public class TimelineController {
         });
     }
 
-    private static Path path(String p) {
-        try {
-            return Path.of(p);
-        } catch (InvalidPathException e) {
-            throw new IllegalArgumentException("not a path on this machine: " + p);
-        }
+    /** True when the developer has said the inputs are complete ({@code inputs.doneAt}). */
+    private static boolean inputsDone(FeatureTargets.Target t) {
+        FeatureState s = t.engine().store().read(t.feature());
+        return s.inputs != null && s.inputs.doneAt != null;
     }
 
     private static String trim(String s) {

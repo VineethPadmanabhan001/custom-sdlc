@@ -117,6 +117,7 @@ class UiRunScriptTest {
         assertThat(r.text())
                 .contains("policy: start the feature \"order-status\" in full mode")
                 .contains("ingest source/").contains("pin source/").contains("as \"orders-api\"")
+                .contains("then Inputs complete (POST .../human/input-done)")
                 .contains("run when a stage is idle")
                 .contains("Allow once (POST /approvals/<id>, decision=once)").contains("its shown text is recorded")
                 .contains("Accept the recommended answer on the Q&A screen")

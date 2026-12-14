@@ -26,6 +26,8 @@
     <p class="result ok" th:case="'adopted'">The open run was abandoned, and its work kept.</p>
     <p class="result ok" th:case="'mode-full'">The feature is now in mode full.</p>
     <p class="result ok" th:case="'ingested'">The design was ingested.</p>
+    <p class="result ok" th:case="'inputs-done'">The inputs are marked complete. Press Continue to end stage 1.</p>
+    <p class="result ok" th:case="'inputs-unchanged'">Nothing changed: the inputs were marked complete already, or stage 1 is over.</p>
     <p class="result ok" th:case="'pinned'">The contract was pinned.</p>
     <p class="result ok" th:case="'restacked'">The phases were restacked.</p>
     <p class="result ok" th:case="'precheck-started'">The precheck started. Its build lines show in the live panel.</p>
@@ -131,6 +133,32 @@
         <pre class="mono block" id="human-command" th:text="${box.human.command}">command</pre>
         <button type="button" data-copy="#human-command">Copy</button>
       </th:block>
+      <!-- stage 1, Gather inputs (slice 2): the inputs so far, the design's path (optional), Inputs complete -->
+      <div class="gather-inputs" th:if="${k == 'GATHER_INPUTS'}">
+        <h3>Inputs so far</h3>
+        <p class="muted" th:if="${#lists.isEmpty(inputsSoFar)}">None yet.</p>
+        <ul class="inputs-so-far" th:unless="${#lists.isEmpty(inputsSoFar)}">
+          <li th:each="i : ${inputsSoFar}" th:text="${i}">the design (design.docx)</li>
+        </ul>
+        <p><a class="inputs-link" href="#" th:href="@{${base + '/inputs'}}">Open the Inputs screen</a> to add other
+          documents, folders, pages and notes, or to take one back.</p>
+        <form method="post" action="#" th:action="@{${base + '/human/ingest'}}" class="human-ingest"
+              data-confirm="Ingest this design into the feature?">
+          <input type="hidden" name="confirm" value="">
+          <label for="ingest-path">Path of the design (.docx) on this machine (optional: a feature can go on without one)</label>
+          <input type="text" id="ingest-path" name="path">
+          <button type="submit">Ingest</button>
+        </form>
+        <form method="post" action="#" th:action="@{${base + '/human/input-done'}}" class="human-input-done"
+              th:unless="${inputsDoneAt}"
+              data-confirm="Say the inputs are complete? Stage 1 ends at the next step, and the griller works from these inputs.">
+          <input type="hidden" name="confirm" value="">
+          <button type="submit" class="primary">Inputs complete</button>
+        </form>
+        <p class="inputs-done" th:if="${inputsDoneAt}"
+           th:text="${'The inputs were marked complete ' + inputsDoneAt + '. Press Continue to end stage 1.'}">The inputs
+          were marked complete.</p>
+      </div>
       <form method="post" action="#" th:if="${k == 'INGEST'}" th:action="@{${base + '/human/ingest'}}" class="human-ingest"
             data-confirm="Ingest this design into the feature?">
         <input type="hidden" name="confirm" value="">

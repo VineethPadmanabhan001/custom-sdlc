@@ -3,11 +3,13 @@ package aisdlc.ui.web.timeline;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.Answer;
 import aisdlc.engine.Engine;
+import aisdlc.engine.IngestStage;
 import aisdlc.engine.Stages;
 import aisdlc.runner.RunView;
 import aisdlc.watch.Agent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +27,11 @@ public final class TimelineModel {
     public enum HumanKind {
         /** {@code advance}: <b>Next</b>. */
         NEXT,
+        /**
+         * {@code gather-inputs} (slice 2, stage 1): the inputs so far, the design's path field (optional), a link to the
+         * Inputs screen, and <b>Inputs complete</b>.
+         */
+        GATHER_INPUTS,
         /** {@code run-command} for ingest: a path field and a button. */
         INGEST,
         /** {@code run-command} for the contract pin: a path field, a name and a button. */
@@ -118,13 +125,39 @@ public final class TimelineModel {
     private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "resolve-conflict",
             "switch-back");
 
+    /** The title stage 1 shows (slice 2, 5.5; O-96): {@code Stages.name(1)} stays {@code ingest} in the engine. */
+    public static final String GATHER_INPUTS_TITLE = "Gather inputs";
+    /** The badge of stage 3 for a feature without a design (slice 2, T-7). */
+    public static final String NO_DESIGN_TABLE = "no design mapping table";
+    /** The stage whose row shows the grilling rounds. */
+    static final int GRILL = 4;
+    /** The stage that compares the design with the contract. */
+    static final int CONTRACT = 3;
+    /** The history event of a completed grilling round. */
+    static final String ROUND_COMPLETED = "grill.round.completed";
+
     private TimelineModel() {
     }
 
     // ---- rows ----
 
-    /** One row per stage of the feature's mode: 0 to 5 in mode understand, 0 to 11 otherwise. */
+    /** The title a stage shows: stage 1 is "Gather inputs"; the others keep their engine names. */
+    public static String stageName(int stage) {
+        return stage == 1 ? GATHER_INPUTS_TITLE : Stages.name(stage);
+    }
+
+    /** As {@link #rows(FeatureState, boolean)}, for a feature that has its design. */
     public static List<StageRow> rows(FeatureState s) {
+        return rows(s, false);
+    }
+
+    /**
+     * One row per stage of the feature's mode: 0 to 5 in mode understand, 0 to 11 otherwise.
+     *
+     * @param noDesignTable true when the feature has no design (no {@code design/manifest.json}) once stage 1 is over:
+     *                      stage 3's row then carries the badge "no design mapping table"
+     */
+    public static List<StageRow> rows(FeatureState s, boolean noDesignTable) {
         boolean understand = FeatureState.MODE_UNDERSTAND.equals(s.mode);
         boolean complete = Engine.isComplete(s);
         int last = understand ? Stages.LAST_UNDERSTAND : Stages.LAST;
@@ -153,6 +186,12 @@ public final class TimelineModel {
                             + nz(k.reason)));
                 }
             }
+            if (stage == CONTRACT && noDesignTable && !"skipped".equals(status)) {
+                badges.add(new Badge("no-design", "warn", NO_DESIGN_TABLE));
+            }
+            if (stage == GRILL) {
+                badges.addAll(rounds(s));
+            }
             if ("current".equals(status)) {
                 FeatureState.RedUntil red = s.contract == null ? null : s.contract.redUntil;
                 if (red != null) {
@@ -164,7 +203,36 @@ public final class TimelineModel {
             }
             boolean phaseRow = Stages.isPhaseStage(stage) && !understand && "current".equals(status);
             boolean skippable = !complete && stage >= s.stage && !"skipped".equals(status);
-            out.add(new StageRow(stage, Stages.name(stage), status, phaseRow ? phase : null, badges, skippable));
+            out.add(new StageRow(stage, stageName(stage), status, phaseRow ? phase : null, badges, skippable));
+        }
+        return out;
+    }
+
+    /**
+     * One badge per completed grilling round, naming the tracks that ran in it (slice 2, DD-27): the round's
+     * {@code tracks} in the history, which is there only when the technical track took part; else "functional".
+     */
+    static List<Badge> rounds(FeatureState s) {
+        List<Badge> out = new ArrayList<>();
+        for (FeatureState.HistoryEntry h : s.history) {
+            if (!ROUND_COMPLETED.equals(h.event) || h.detail == null) {
+                continue;
+            }
+            Map<String, Object> d = h.detail;
+            Object round = d.get("round");
+            List<String> tracks = new ArrayList<>();
+            if (d.get("tracks") instanceof List<?> l) {
+                for (Object t : l) {
+                    if (t != null) {
+                        tracks.add(t.toString());
+                    }
+                }
+            }
+            if (tracks.isEmpty()) {
+                tracks.add("functional");
+            }
+            out.add(new Badge("round", "info", "round " + (round == null ? "?" : round) + ": "
+                    + String.join(" and ", tracks)));
         }
         return out;
     }
@@ -264,6 +332,8 @@ public final class TimelineModel {
         HumanKind kind;
         if ("advance".equals(action)) {
             kind = HumanKind.NEXT;
+        } else if (IngestStage.ACTION.equals(action)) {
+            kind = HumanKind.GATHER_INPUTS;
         } else if ("run-command".equals(action)) {
             kind = cmd.startsWith("aisdlc ingest") ? HumanKind.INGEST
                     : cmd.startsWith("aisdlc contract pin") ? HumanKind.PIN : HumanKind.COMMAND;

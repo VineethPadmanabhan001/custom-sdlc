@@ -3,7 +3,7 @@ package aisdlc.ui.web.review;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.DocBlocks;
 import aisdlc.engine.ReviewComments;
-import aisdlc.engine.Stages;
+import aisdlc.ui.web.timeline.TimelineModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -84,7 +84,7 @@ public record ReviewPage(String repo, String feature, String doc, String file, b
     }
 
     public String stageName() {
-        return Stages.name(stage);
+        return TimelineModel.stageName(stage);
     }
 
     public boolean step() {

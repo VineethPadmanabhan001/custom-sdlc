@@ -41,6 +41,7 @@
 </div>
 <nav class="screens" th:if="${shell != null and shell.hasFeature()}" th:with="r=${shell.repoId},f=${shell.feature}">
   <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r},feature=${f})}">Timeline</a>
+  <a href="#" th:href="@{/r/{repo}/f/{feature}/inputs(repo=${r},feature=${f})}">Inputs</a>
   <a href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${r},feature=${f})}">Live</a>
   <a href="#" th:href="@{/r/{repo}/f/{feature}/questions(repo=${r},feature=${f})}">Q&amp;A</a>
   <a href="#" th:href="@{/r/{repo}/f/{feature}/progress(repo=${r},feature=${f})}">Progress</a>

@@ -11,6 +11,7 @@ import aisdlc.ui.RepoRegistry;
 import aisdlc.ui.UiContext;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.WaitingApprovals;
+import aisdlc.ui.web.timeline.TimelineModel;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -185,8 +186,8 @@ public class FeaturesController {
                 boolean complete = Engine.isComplete(s);
                 String phase = Stages.isPhaseStage(s.stage) && s.phase > 0 ? "P" + s.phase : null;
                 FeatureState.Run run = s.run;
-                out.add(new FeatureRow(f, s.mode, s.stage, complete ? "complete" : Stages.name(s.stage), phase,
-                        complete, run == null ? null : run.frontEnd, run == null ? null : run.startedAt,
+                out.add(new FeatureRow(f, s.mode, s.stage, complete ? "complete" : TimelineModel.stageName(s.stage),
+                        phase, complete, run == null ? null : run.frontEnd, run == null ? null : run.startedAt,
                         run == null ? null : run.leaseUntil,
                         run != null && context.clock().isExpired(run.leaseUntil), waiting, s.updatedAt, null));
             } catch (RuntimeException e) {

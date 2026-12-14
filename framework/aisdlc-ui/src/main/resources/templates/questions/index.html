@@ -14,6 +14,21 @@
   <p id="result" class="result" role="status" th:if="${page.resultText}" th:text="${page.resultText}">Done.</p>
   <p id="refusal" class="refusal" role="alert" th:if="${page.error}" th:text="${page.error}">Refused.</p>
 
+  <!-- the track filter (slice 2, DD-27): plain links, no script -->
+  <p id="track-filter" class="track-filter">Show:
+    <a href="#" th:href="@{${base} + '/questions'}" th:classappend="${page.track == null} ? 'current' : ''"
+       th:attr="aria-current=${page.track == null ? 'page' : null}"
+       th:text="${'all (' + page.counts.all + ')'}">all (3)</a>
+    <a href="#" th:href="@{${base + '/questions'}(track='functional')}"
+       th:classappend="${page.track == 'functional'} ? 'current' : ''"
+       th:attr="aria-current=${page.track == 'functional' ? 'page' : null}"
+       th:text="${'functional (' + page.counts.functional + ')'}">functional (2)</a>
+    <a href="#" th:href="@{${base + '/questions'}(track='technical')}"
+       th:classappend="${page.track == 'technical'} ? 'current' : ''"
+       th:attr="aria-current=${page.track == 'technical' ? 'page' : null}"
+       th:text="${'technical (' + page.counts.technical + ')'}">technical (1)</a>
+  </p>
+
   <!-- a typed ask (patch, files, tests) that the run waits for: the same form as the timeline's -->
   <section class="panel decision" id="decision" th:if="${page.decision}">
     <h2>A decision is waiting</h2>
@@ -55,7 +70,7 @@
   </section>
 
   <section id="for-others">
-    <h2>For a BA or an API designer</h2>
+    <h2>For a BA, an API designer or a tech lead</h2>
     <p class="muted"
        th:text="${page.external.size() + ' open, ' + page.exported + ' exported, ' + page.received + ' answers received'}">0 open</p>
     <form method="post" th:action="@{${base} + '/questions/export'}" th:if="${!page.external.isEmpty()}">
@@ -93,7 +108,7 @@
       <div th:replace="~{questions/fragments :: question(${q})}">question</div>
       <p class="muted" th:text="${q.exportedAt != null ? 'Exported ' + q.exportedAt : 'Not exported yet'}">Not exported yet</p>
       <form method="post" th:action="@{${base} + '/questions/' + ${q.id} + '/answer-for'}">
-        <label th:for="${'by-' + q.id}">Who gave the answer (their name)</label>
+        <label th:for="${'by-' + q.id}" th:text="${'Who gave the answer (the name of ' + q.role() + ')'}">Who gave the answer (their name)</label>
         <input type="text" th:id="${'by-' + q.id}" name="by" size="40" required
                th:value="${page.draft != null and page.draft.id == q.id ? page.draft.by : ''}">
         <label th:for="${'ftext-' + q.id}">Their answer, as they gave it</label>

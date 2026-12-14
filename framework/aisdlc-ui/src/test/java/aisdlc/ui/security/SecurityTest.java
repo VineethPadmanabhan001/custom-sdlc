@@ -143,6 +143,39 @@ class SecurityTest {
         assertThat(wrong).isEmpty();
         assertThat(checked).contains("GET /health", "POST /shutdown", "GET /notifications/stream", "GET /launch",
                 "GET /error", "GET /r/{repo}/f/{feature}/test-page");
+        // slice 2's Inputs screen and Inputs complete (6.8)
+        assertThat(checked).contains("GET /r/{repo}/f/{feature}/inputs", "POST /r/{repo}/f/{feature}/inputs/design",
+                "POST /r/{repo}/f/{feature}/inputs/add", "POST /r/{repo}/f/{feature}/inputs/url",
+                "POST /r/{repo}/f/{feature}/inputs/note", "POST /r/{repo}/f/{feature}/inputs/remove",
+                "POST /r/{repo}/f/{feature}/inputs/withdraw", "POST /r/{repo}/f/{feature}/human/{action}");
+    }
+
+    @Test
+    void theInputsRoutesNeedTheCookieTheHostAndTheOrigin() throws Exception {
+        String cookie = cookies.issue();
+        String feature = "/r/0123456789ab/f/order-status";
+        List<String> changes = List.of(feature + "/inputs/design", feature + "/inputs/add", feature + "/inputs/url",
+                feature + "/inputs/note", feature + "/inputs/remove", feature + "/inputs/withdraw",
+                feature + "/human/input-done");
+        for (String path : changes) {
+            // no cookie
+            mvc.perform(post(path).param("confirm", "yes").header("Host", host()).header("Origin", origin()))
+                    .andExpect(status().isUnauthorized());
+            // no Origin, or a foreign one
+            mvc.perform(signedIn(post(path), port(), cookie).param("confirm", "yes")).andExpect(status().isForbidden());
+            mvc.perform(signedIn(post(path), port(), cookie).param("confirm", "yes")
+                    .header("Origin", "http://attacker.example")).andExpect(status().isForbidden());
+            // a name that rebinds to this port
+            mvc.perform(post(path).param("confirm", "yes").header("Host", "attacker.example:" + port())
+                            .header("Origin", origin()).cookie(new jakarta.servlet.http.Cookie(SessionCookies.NAME, cookie)))
+                    .andExpect(status().is(421));
+            // from the UI's own page it passes the filters: the repo is not one the UI shows, so 404
+            mvc.perform(fromPage(post(path), port(), cookie).param("confirm", "yes")).andExpect(status().isNotFound());
+        }
+        mvc.perform(get(feature + "/inputs").header("Host", host())).andExpect(status().isUnauthorized());
+        mvc.perform(get(feature + "/inputs").header("Host", "attacker.example:" + port())
+                .cookie(new jakarta.servlet.http.Cookie(SessionCookies.NAME, cookie))).andExpect(status().is(421));
+        mvc.perform(signedInGet(feature + "/inputs", port(), cookie)).andExpect(status().isNotFound());
     }
 
     private static String fill(String pattern) {

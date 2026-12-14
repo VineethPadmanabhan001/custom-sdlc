@@ -254,3 +254,10 @@ ol.builds li.detail { color: var(--muted); }
 .output .line { display: block; white-space: pre-wrap; }
 .run-status span { margin-right: 0.5rem; }
 /* WP34 end */
+
+/* slice 2: the Q&A track filter and the Inputs screen */
+.track-filter a { margin-right: 0.75em; }
+.track-filter a.current { font-weight: bold; text-decoration: none; color: inherit; }
+.inputs .note.withdrawn { opacity: 0.75; }
+.inputs .note-text { white-space: pre-wrap; }
+.gather-inputs ul.inputs-so-far { margin: 0.25em 0 0.75em; }

@@ -8,8 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
+import aisdlc.questions.Notes;
 import aisdlc.engine.Answer;
 import aisdlc.engine.BuildFakes;
+import aisdlc.engine.GatherInputs;
+import aisdlc.engine.IngestStage;
 import aisdlc.engine.StepEngine;
 import aisdlc.engine.TestEnv;
 import aisdlc.runner.RunView;
@@ -147,11 +150,12 @@ class TimelineTest {
 
     @Test
     void nextWithFailingChecksShowsThemAndGoingOnRecordsTheReason() throws Exception {
-        env.setStage(1); // nothing ingested: the exit check fails
+        env.setStage(1); // no input, and the inputs not said to be complete: the exit checks fail
         String html = mvc.perform(post(base + "/next").param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("id=\"next-failures\"", "The exit checks fail",
-                "the design has not been ingested", "Go on anyway", "name=\"override\" value=\"yes\"");
+        assertThat(html).contains("id=\"next-failures\"", "The exit checks fail", "the feature has no input: ",
+                "the developer has not said the inputs are complete (aisdlc input done)", "Go on anyway",
+                "name=\"override\" value=\"yes\"", "the exit checks of stage 1 (Gather inputs) fail");
         assertThat(env.state().stage).isEqualTo(1);
 
         // Go on anyway needs a reason
@@ -181,7 +185,7 @@ class TimelineTest {
                         .param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("A blocking exit check fails", "a blocking exit check failed",
-                "the design has not been ingested");
+                "the feature has no input: ", "the developer has not said the inputs are complete (aisdlc input done)");
         assertThat(html).doesNotContain("class=\"override-form\"");
         assertThat(env.state().stage).isEqualTo(1);
         assertThat(env.state().overrides).isEmpty();
@@ -216,6 +220,10 @@ class TimelineTest {
     void eachHumanActionShowsItsControl() throws Exception {
         Map<String, List<String>> expected = Map.ofEntries(
                 Map.entry("advance", List.of("class=\"primary next highlighted\"")),
+                Map.entry("gather-inputs|aisdlc input done", List.of("class=\"gather-inputs\"", "Inputs so far",
+                        "class=\"human-ingest\"", "action=\"" + base + "/human/ingest\"", "name=\"path\"",
+                        "class=\"human-input-done\"", "action=\"" + base + "/human/input-done\"", ">Inputs complete<",
+                        "href=\"" + base + "/inputs\"", "class=\"main-run\"")),
                 Map.entry("run-command|aisdlc ingest <path-to-design.docx>", List.of("class=\"human-ingest\"",
                         "action=\"" + base + "/human/ingest\"", "name=\"path\"")),
                 Map.entry("run-command|aisdlc contract pin <path-to-contract.yaml>", List.of("class=\"human-pin\"",
@@ -235,7 +243,9 @@ class TimelineTest {
                         "name=\"onto\" value=\"main\"", "Restack onto main")),
                 Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the precheck",
                         "action=\"" + base + "/human/precheck\"")));
-        for (String action : Answer.HUMAN_ACTIONS) {
+        List<String> actions = new java.util.ArrayList<>(Answer.HUMAN_ACTIONS);
+        actions.add(IngestStage.ACTION); // slice 2's stage 1 (not in 1a's and 1b's list)
+        for (String action : actions) {
             List<String> keys = expected.keySet().stream().filter(k -> k.equals(action) || k.startsWith(action + "|"))
                     .toList();
             assertThat(keys).as("a case for " + action).isNotEmpty();
@@ -246,6 +256,90 @@ class TimelineTest {
                 assertThat(html).as(key).contains(expected.get(key).toArray(new String[0]));
             }
         }
+    }
+
+    // ---- stage 1, Gather inputs (slice 2, 6.8) ----
+
+    @Test
+    void stageOneIsGatherInputsAndItsBoxListsTheInputsSoFar() throws Exception {
+        env.setStage(1);
+        Answer gather = TimelineViews.human(IngestStage.ACTION, "aisdlc input done");
+        String html = shown(TimelineViews.idle(F, gather));
+        assertThat(html).contains("Stage 1: Gather inputs", "1 Gather inputs", "Inputs so far", "None yet.");
+        assertThat(form(html, "class=\"human-ingest\"")).doesNotContain("required"); // the design is optional now
+
+        env.ingest();
+        new GatherInputs(env.engine).noteAdd(F, "Put the lookup in the shared <b>library</b>.\nSecond line.", Notes.UI);
+        html = shown(TimelineViews.idle(F, gather));
+        String box = html.substring(html.indexOf("class=\"gather-inputs\""), html.indexOf("class=\"human-ingest\""));
+        assertThat(box).contains("the design (order-status-api-design.docx)",
+                "DN-001: Put the lookup in the shared &lt;b&gt;library&lt;/b&gt;.").doesNotContain("<b>library");
+        assertThat(box).doesNotContain("None yet.");
+    }
+
+    @Test
+    void inputsCompleteSaysSoThroughHumanActionsAndARefusalIsShown() throws Exception {
+        env.setStage(1);
+        // without JavaScript, a confirmation page first
+        String confirm = mvc.perform(post(base + "/human/input-done")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(confirm).contains("Please confirm", "Say the inputs are complete?",
+                "action=\"" + base + "/human/input-done\"", "name=\"confirm\" value=\"yes\"");
+        assertThat(env.state().inputs == null || env.state().inputs.doneAt == null).isTrue();
+
+        // no input yet: the jar refuses, and the timeline shows why (422)
+        String refused = mvc.perform(post(base + "/human/input-done").param("confirm", "yes"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+        assertThat(refused).contains("class=\"result refusal\"", "add an input first");
+        assertThat(env.state().inputs == null || env.state().inputs.doneAt == null).isTrue();
+
+        // with a note, it records inputs.doneAt
+        new GatherInputs(env.engine).noteAdd(F, "Use the shared library.", Notes.UI);
+        mvc.perform(post(base + "/human/input-done").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=inputs-done"));
+        assertThat(env.state().inputs.doneAt).isNotNull();
+        assertThat(page(base + "/?result=inputs-done")).contains("The inputs are marked complete.");
+        // the box no longer offers the button
+        String box = shown(TimelineViews.idle(F, TimelineViews.human(IngestStage.ACTION, "aisdlc input done")));
+        assertThat(box).contains("The inputs were marked complete ").doesNotContain("class=\"human-input-done\"");
+        // a second press changes nothing, and says so
+        mvc.perform(post(base + "/human/input-done").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=inputs-unchanged"));
+
+        // Continue: stage 1 answers done, and Next is the main button
+        mvc.perform(post(base + "/run")).andExpect(status().is3xxRedirection());
+        RunView v = runners.forRepo(env.root).awaitSettled(F, WebFixture.WAIT);
+        assertThat(v.answerKind()).isEqualTo(Answer.DONE);
+        assertThat(v.answer().message).contains("Stage 1 (gather inputs) is done: 1 source(s).");
+        assertThat(page(base + "/")).contains("class=\"primary next highlighted\"");
+    }
+
+    @Test
+    void stageThreeShowsTheBadgeWhenTheFeatureHasNoDesign() throws Exception {
+        env.setStage(4);
+        assertThat(stage(page(base + "/"), 3)).contains("no design mapping table");
+        env.ingest();
+        assertThat(stage(page(base + "/"), 3)).doesNotContain("no design mapping table");
+        // at stage 1 nothing is known yet
+        env.setStage(1);
+        Files.delete(env.engine.paths().designManifest(F));
+        assertThat(stage(page(base + "/"), 3)).doesNotContain("no design mapping table");
+    }
+
+    @Test
+    void eachGrillingRoundShowsWhichTracksRan() throws Exception {
+        env.engine.store().update(F, s -> {
+            s.stage = 5;
+            s.record(env.clock, "grill.round.completed", new java.util.LinkedHashMap<>(Map.of("round", 1)));
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("round", 2);
+            d.put("tracks", List.of("functional", "technical"));
+            s.record(env.clock, "grill.round.completed", d);
+        });
+        env.ingest();
+        assertThat(stage(page(base + "/"), 4)).contains("round 1: functional", "round 2: functional and technical");
     }
 
     @Test

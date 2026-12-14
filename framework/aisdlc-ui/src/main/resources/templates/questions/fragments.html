@@ -11,6 +11,8 @@
     <span class="badge" th:text="${'stakes: ' + q.stakes}">stakes: high</span>
     <span class="badge info" th:text="${q.status}">open</span>
     <span class="badge" th:text="${'for: ' + q.answerer}">for: developer</span>
+    <span class="badge track" th:classappend="${q.track == 'technical' ? 'info' : ''}"
+          th:text="${'track: ' + q.track}">track: functional</span>
   </h3>
   <p class="waiting" th:if="${q.openAsk}">The workflow is waiting for this answer.</p>
   <p class="qtext" th:text="${q.text}">The question</p>
@@ -19,11 +21,12 @@
     <dd th:text="${q.why}">why</dd>
     <dt>Recommended answer</dt>
     <dd th:text="${q.recommended}">recommended</dd>
-    <th:block th:if="${!q.chunks.isEmpty() or !q.findings.isEmpty()}">
+    <th:block th:if="${!q.chunks.isEmpty() or !q.findings.isEmpty() or !q.notes.isEmpty()}">
       <dt>Refs</dt>
       <dd>
-        <span th:if="${!q.chunks.isEmpty()}" th:text="${'design: ' + q.chunkList}">design: a</span>
+        <span th:if="${!q.chunks.isEmpty()}" th:text="${'chunks: ' + q.chunkList}">chunks: a</span>
         <span th:if="${!q.findings.isEmpty()}" th:text="${'findings: ' + q.findingList}">findings: F-1</span>
+        <span th:if="${!q.notes.isEmpty()}" th:text="${'notes: ' + q.noteList}">notes: DN-001</span>
       </dd>
     </th:block>
     <th:block th:if="${q.statusNote}">

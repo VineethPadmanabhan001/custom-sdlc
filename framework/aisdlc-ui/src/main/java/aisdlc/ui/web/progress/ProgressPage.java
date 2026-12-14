@@ -2,9 +2,9 @@ package aisdlc.ui.web.progress;
 
 import aisdlc.core.FeatureState;
 import aisdlc.engine.ReviewFindings;
-import aisdlc.engine.Stages;
 import aisdlc.plan.PlanDoc;
 import aisdlc.runner.RunView;
+import aisdlc.ui.web.timeline.TimelineModel;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -147,7 +147,7 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
         FeatureState.RedUntil red = state.contract == null ? null : state.contract.redUntil;
         FeatureState.Fix fix = state.fix;
         FeatureState.PrecheckEntry last = state.prechecks.isEmpty() ? null : state.prechecks.get(state.prechecks.size() - 1);
-        return new ProgressPage(repoId, state.feature, state.mode, state.stage, Stages.name(state.stage),
+        return new ProgressPage(repoId, state.feature, state.mode, state.stage, TimelineModel.stageName(state.stage),
                 aisdlc.engine.Engine.isComplete(state), phases, other,
                 red == null ? null : new RedUntil(red.task, red.since, red.reason),
                 fix == null ? null : new FixRow(fix.phase, fix.n, fix.startedAt, fix.returnTo == null ? null : fix.returnTo.branch),

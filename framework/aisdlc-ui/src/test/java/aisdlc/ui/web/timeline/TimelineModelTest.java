@@ -60,6 +60,7 @@ class TimelineModelTest {
     @Test
     void eachHumanActionHasItsControl() {
         assertThat(kind("advance", null)).isEqualTo(TimelineModel.HumanKind.NEXT);
+        assertThat(kind("gather-inputs", "aisdlc input done")).isEqualTo(TimelineModel.HumanKind.GATHER_INPUTS);
         assertThat(kind("run-command", "aisdlc ingest <path-to-design.docx>")).isEqualTo(TimelineModel.HumanKind.INGEST);
         assertThat(kind("run-command", "aisdlc contract pin <path-to-contract.yaml>")).isEqualTo(TimelineModel.HumanKind.PIN);
         assertThat(kind("run-command", "aisdlc pr status")).isEqualTo(TimelineModel.HumanKind.COMMAND);
@@ -116,5 +117,61 @@ class TimelineModelTest {
         assertThat(rows.get(8).skippable()).isFalse();
         assertThat(rows.get(11).skippable()).isTrue();
         assertThat(TimelineModel.rows(state("understand", 3))).hasSize(6);
+    }
+
+    // ---- slice 2, step 1 (6.8) ----
+
+    @Test
+    void stageOneReadsGatherInputsAndItsBoxOffersContinue() {
+        assertThat(TimelineModel.stageName(1)).isEqualTo("Gather inputs");
+        assertThat(TimelineModel.stageName(0)).isEqualTo(aisdlc.engine.Stages.name(0));
+        assertThat(TimelineModel.stageName(4)).isEqualTo(aisdlc.engine.Stages.name(4));
+        assertThat(aisdlc.engine.Stages.name(1)).as("the engine keeps its name (O-96)").isEqualTo("ingest");
+        List<TimelineModel.StageRow> rows = TimelineModel.rows(state("full", 1));
+        assertThat(rows.get(1).name()).isEqualTo("Gather inputs");
+        assertThat(rows.get(1).current()).isTrue();
+
+        Answer a = answer(Answer.HUMAN);
+        a.human = new Answer.Human();
+        a.human.action = "gather-inputs";
+        a.human.command = "aisdlc input done";
+        TimelineModel.Box box = TimelineModel.box(state("full", 1), view(RunView.Status.IDLE, a));
+        assertThat(box.human().kind()).isEqualTo(TimelineModel.HumanKind.GATHER_INPUTS);
+        assertThat(box.main()).isEqualTo(TimelineModel.Main.CONTINUE);
+        assertThat(box.nextHighlighted()).isFalse();
+    }
+
+    @Test
+    void stageThreeCarriesTheBadgeWhenTheFeatureHasNoDesign() {
+        FeatureState s = state("full", 4);
+        assertThat(TimelineModel.rows(s, true).get(3).badges()).extracting(TimelineModel.Badge::text)
+                .containsExactly("no design mapping table");
+        assertThat(TimelineModel.rows(s, false).get(3).badges()).isEmpty();
+        assertThat(TimelineModel.rows(s).get(3).badges()).isEmpty();
+        // a skipped stage 3 checks nothing, so it has no such badge
+        s.skipped.add(new FeatureState.Skip(3, "no contract change", "2026-12-13T10:00:00Z"));
+        assertThat(TimelineModel.rows(s, true).get(3).badges()).extracting(TimelineModel.Badge::kind)
+                .containsExactly("skipped");
+    }
+
+    @Test
+    void eachGrillingRoundShowsTheTracksThatRan() {
+        FeatureState s = state("full", 5);
+        Clock clock = Clock.manual(Instant.parse("2026-12-13T10:00:00Z"));
+        s.record(clock, "grill.round.completed", new java.util.LinkedHashMap<>(java.util.Map.of("round", 1)));
+        java.util.Map<String, Object> second = new java.util.LinkedHashMap<>();
+        second.put("round", 2);
+        second.put("tracks", List.of("functional", "technical"));
+        s.record(clock, "grill.round.completed", second);
+        java.util.Map<String, Object> third = new java.util.LinkedHashMap<>();
+        third.put("round", 3);
+        third.put("tracks", List.of("technical"));
+        s.record(clock, "grill.round.completed", third);
+        s.record(clock, "grill.run.completed", new java.util.LinkedHashMap<>(java.util.Map.of("round", 3,
+                "track", "technical")));
+        List<TimelineModel.StageRow> rows = TimelineModel.rows(s);
+        assertThat(rows.get(4).badges()).extracting(TimelineModel.Badge::text)
+                .containsExactly("round 1: functional", "round 2: functional and technical", "round 3: technical");
+        assertThat(rows.get(5).badges()).isEmpty();
     }
 }

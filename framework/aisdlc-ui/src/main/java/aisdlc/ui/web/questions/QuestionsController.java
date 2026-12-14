@@ -30,8 +30,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * The grilling Q&amp;A screen (DD-5, DD-6; section 9.6): the developer's open questions, the questions for a BA or an API
- * designer with export and import, and the answers. Every change goes through {@link QuestionService} (or
+ * The grilling Q&amp;A screen (DD-5, DD-6; section 9.6): the developer's open questions, the questions for a BA, an API
+ * designer or a tech lead (slice 2) with export and import, and the answers. Each question shows its track; the address's
+ * {@code track} ({@code functional} or {@code technical}) shows one track only (slice 2, 6.8). Every change goes through {@link QuestionService} (or
  * {@link HumanActions} for the import), which write {@code questions.json} and {@code questions.md}; the controller
  * writes no file.
  *
@@ -71,9 +72,10 @@ public class QuestionsController {
 
     @GetMapping("/r/{repo}/f/{feature}/questions")
     public String page(@PathVariable String repo, @PathVariable String feature,
-                       @RequestParam(name = "result", required = false) String result, Model model) {
+                       @RequestParam(name = "result", required = false) String result,
+                       @RequestParam(name = "track", required = false) String track, Model model) {
         FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
-        model.addAttribute("page", QuestionsPage.build(t, view(t), result, null, null, null));
+        model.addAttribute("page", QuestionsPage.build(t, view(t), result, null, null, null, QuestionsPage.track(track)));
         return PAGE;
     }
 
@@ -97,7 +99,7 @@ public class QuestionsController {
         return record(t, qid, "accepted", null, model, response, service -> service.acceptRecommended(qid, aisdlc.questions.Answer.UI));
     }
 
-    /** An answer a BA or an API designer gave, entered for them: it needs their name (DD-5). */
+    /** An answer a BA, an API designer or a tech lead gave, entered for them: it needs their name (DD-5). */
     @PostMapping("/r/{repo}/f/{feature}/questions/{qid}/answer-for")
     public String answerFor(@PathVariable String repo, @PathVariable String feature, @PathVariable String qid,
                             @RequestParam(name = "text", required = false) String text,
@@ -111,7 +113,8 @@ public class QuestionsController {
     }
 
     /**
-     * Export: the open questions for a BA or an API designer as {@code questions-<feature>.md}, as a download. Their
+     * Export: the open questions for a BA, an API designer or a tech lead as {@code questions-<feature>.md}, as a
+     * download. Their
      * {@code exportedAt} is set, as {@code aisdlc questions export} does.
      */
     @PostMapping("/r/{repo}/f/{feature}/questions/export")
@@ -126,7 +129,7 @@ public class QuestionsController {
         }
         if (exported.ids().isEmpty()) {
             return refuse(t, model, response, AisdlcException.usage(
-                    "There is no open question for a BA or an API designer to export."), null, null);
+                    "There is no open question for a BA, an API designer or a tech lead to export."), null, null);
         }
         byte[] body = exported.markdown().getBytes(StandardCharsets.UTF_8);
         return ResponseEntity.ok()
