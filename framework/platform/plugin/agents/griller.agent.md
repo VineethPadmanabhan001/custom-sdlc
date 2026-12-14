@@ -108,13 +108,14 @@ When the brief says contract tests are `on` or `report`, write the patches for t
 - A patch has the `D-` ID, its `locations` (the JSON Pointers into the contract that the answer touches), and `ops` (RFC 6902: `add`, `remove`, `replace`, `move`, `copy`, `test`). Every op's `path` and `from` must be at or under one of the locations. Escape `/` as `~1` and `~` as `~0` in a pointer.
 - Make the smallest change that turns the pinned contract into the agreed one. Put a `test` op before a `replace` or `remove`, so the patch refuses to apply to a contract that has moved on.
 - Use only paths that exist in the pinned contract, or that the patch itself adds. Read the pinned contract in the contract folder, and check each pointer against it.
+- Name the finest location that holds the change: one property, one keyword or one operation. The jar refuses a location above an operation or above a schema property (`location-too-broad`). To rename a path or a component, `move` it whole to its new name.
 - The format is:
 
 ```yaml
 patches:
   - deviation: D-001
     locations:
-      - /components/schemas/OrderStatus/properties/orderId
+      - /components/schemas/OrderStatus/required/0
     ops:
       - { op: test, path: /components/schemas/OrderStatus/required/0, value: orderNumber }
       - { op: replace, path: /components/schemas/OrderStatus/required/0, value: orderId }
