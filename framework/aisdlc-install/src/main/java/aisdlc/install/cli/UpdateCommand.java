@@ -13,7 +13,8 @@ import picocli.CommandLine.Spec;
 
 /** {@code aisdlc update [--version <v>] [--from <dir>]} (spec 15.4). */
 @Command(name = "update", description = "Install a newer version: unpack it, migrate the state files, switch the command,"
-        + " install the plugins again and move the team kit to its latest release tag. Refused while Copilot runs.")
+        + " install the plugins again, move the team kit and each knowledge source to its latest release tag, build the"
+        + " knowledge catalogue and name the open features a changed skill touches. Refused while Copilot runs.")
 public class UpdateCommand implements Callable<Integer> {
 
     @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this help message and exit.")

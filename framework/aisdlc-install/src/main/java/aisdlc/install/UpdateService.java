@@ -121,6 +121,7 @@ public final class UpdateService {
         rec.putPlugin(platform.plugin());
 
         // 7. the team kit
+        aisdlc.lint.LintResult kitLint = null;
         if (old.team != null) {
             List<String> warnings = new ArrayList<>();
             TeamKit.Ready kit = new TeamKit(env).moveToLatest(Path.of(old.team.dir), old.team.tag,
@@ -135,6 +136,7 @@ public final class UpdateService {
                 t.tag = kit.tag();
                 t.commit = kit.commit();
                 t.plugin = kit.pluginName();
+                kitLint = kit.lint();
                 PluginPublisher.Published teamPlugin = publisher.publishKit(kit.pluginName(), aisdlc.lint.KitLayout.of(kit.dir()));
                 publisher.report(teamPlugin);
                 rec.putPlugin(teamPlugin.plugin());
@@ -149,6 +151,18 @@ public final class UpdateService {
                 }
             }
             rec.team = t;
+        }
+
+        // 7b. the knowledge sources, the catalogue (DD-28, spec 8.5), and the open features a changed skill touches (T-12)
+        KnowledgeInstall knowledge = new KnowledgeInstall(env);
+        aisdlc.knowledge.Catalogue catalogue = knowledge.install(src.platformHome(), teamDir,
+                old.team == null ? null : old.team.repo, kitLint);
+        if (catalogue != null) {
+            try {
+                knowledge.affectedFeatures(catalogue);
+            } catch (RuntimeException e) {
+                env.say("WARN  the open features that use a changed skill could not be listed: " + e.getMessage());
+            }
         }
 
         // 8. install.json, then doctor

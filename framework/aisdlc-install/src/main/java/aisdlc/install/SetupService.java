@@ -100,6 +100,9 @@ public final class SetupService {
             rec.putPlugin(teamPlugin.plugin());
         }
 
+        // 5b. the knowledge sources and the catalogue (DD-28, spec 8.5): after the team kit; a source never stops setup
+        new KnowledgeInstall(env).install(src.platformHome(), teamDir, kitRepo, kit == null ? null : kit.lint());
+
         // 6. the PAT
         env.say("INFO  ADO token: skipped while the ADO stub is in place (Q-031)");
 

@@ -105,8 +105,34 @@ public final class Doctor {
         checks.add(mirrorCheck(mavenHome[0]));
         checks.add(configCheck());
         checks.add(guardsCheck());
+        Path knowledgeTeam = knowledgeTeamDir();
+        checks.addAll(new KnowledgeChecks(env, knowledgeConfig(knowledgeTeam), knowledgeTeam, record).run());
         checks.addAll(uiChecks());
         return new DoctorReport(checks);
+    }
+
+    /** The team kit whose knowledge folder doctor lists: the one of the locations, else install.json's. */
+    private Path knowledgeTeamDir() {
+        if (locations.teamDir() != null) {
+            return locations.teamDir();
+        }
+        return record != null && record.team != null && record.team.dir != null ? Path.of(record.team.dir) : null;
+    }
+
+    /**
+     * The configuration with that team kit's level, where {@code knowledge.sources} is set: doctor's own when its
+     * locations name the same kit (the usual case: {@code aisdlc.cmd} sets {@code AISDLC_TEAM_DIR}).
+     */
+    private Config knowledgeConfig(Path teamDir) {
+        if (config == null || teamDir == null || teamDir.equals(locations.teamDir())) {
+            return config;
+        }
+        try {
+            return Config.load(repoRoot != null ? repoRoot : env.userHome().root(),
+                    new Locations(locations.platformHome(), teamDir, env.userHome().root()));
+        } catch (RuntimeException e) {
+            return config;
+        }
     }
 
     // ---- the UI (1c spec 14.4) -----------------------------------------------------------------------------------

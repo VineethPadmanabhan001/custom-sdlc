@@ -10,11 +10,8 @@ import aisdlc.lint.LintFinding;
 import aisdlc.lint.LintOptions;
 import aisdlc.lint.LintResult;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -25,16 +22,19 @@ import java.util.regex.Pattern;
 final class TeamKit {
 
     static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]*");
-    private static final Duration CLONE_TIMEOUT = Duration.ofMinutes(10);
-    private static final Duration GIT_TIMEOUT = Duration.ofMinutes(3);
 
-    /** A kit that is checked out and passed lint. */
-    record Ready(Path dir, String tag, String commit, String pluginName, Path pluginSource, boolean cloned) { }
+    /**
+     * A kit that is checked out and passed lint. {@code lint} is the kit's whole lint result: its warnings include the
+     * structure and quality findings of its {@code knowledge/} folder, which setup and update print (design 14.4.7).
+     */
+    record Ready(Path dir, String tag, String commit, String pluginName, Path pluginSource, boolean cloned, LintResult lint) { }
 
     private final InstallEnvironment env;
+    private final ReleaseRepo repo;
 
     TeamKit(InstallEnvironment env) {
         this.env = env;
+        this.repo = new ReleaseRepo(env, "the team kit");
     }
 
     static Path dirOf(InstallEnvironment env, String team) {
@@ -49,73 +49,48 @@ final class TeamKit {
 
     /**
      * Clones the kit if it is not there yet (else fetches its tags), checks out the highest release tag and lints it
-     * as a team kit. A kit that fails lint stops setup (exit 1); one this call cloned is removed again.
+     * as a team kit. A kit that fails lint stops setup (exit 1); one this call cloned is removed again. A safety rule
+     * broken in the kit's {@code knowledge/} folder is a lint failure like the kit's other safety rules (N-16).
      */
     Ready prepare(String team, String url, Path platformPlugin, LintOptions lintLimits) {
         Path dir = dirOf(env, team);
         boolean cloned = false;
-        if (Files.isDirectory(dir.resolve(".git"))) {
-            Path git = dir;
-            ProcessRunner.Result fetch = git(git, GIT_TIMEOUT, "fetch", "--tags", "--force", "--quiet", "origin");
+        if (ReleaseRepo.isClone(dir)) {
+            ProcessRunner.Result fetch = repo.fetchTags(dir);
             if (!fetch.ok()) {
-                env.say("WARN  could not fetch the team kit's tags (" + tail(fetch) + "); using the tags already here");
+                env.say("WARN  could not fetch the team kit's tags (" + ReleaseRepo.tail(fetch) + "); using the tags already here");
             }
         } else {
-            if (Files.exists(dir) && !isEmptyDir(dir)) {
+            if (Files.exists(dir) && !ReleaseRepo.isEmptyDir(dir)) {
                 throw AisdlcException.refused("the team kit folder exists and is not a git clone: " + dir);
             }
-            try {
-                Files.createDirectories(dir.getParent());
-            } catch (IOException e) {
-                throw AisdlcException.internal("cannot create " + dir.getParent() + ": " + e.getMessage(), e);
-            }
-            ProcessRunner.Result r = git(dir.getParent(), CLONE_TIMEOUT, "clone", "--quiet", url, dir.toString());
+            ProcessRunner.Result r = repo.cloneInto(url, dir);
             if (!r.ok()) {
-                throw AisdlcException.refused("git clone of the team kit failed: " + tail(r)
+                throw AisdlcException.refused("git clone of the team kit failed: " + ReleaseRepo.tail(r)
                         + ". Check the address and your git sign-in.");
             }
             cloned = true;
         }
-        Position before = cloned ? null : position(dir);
+        ReleaseRepo.Position before = cloned ? null : repo.position(dir);
         try {
-            SemVer tag = highestTag(dir);
-            checkout(dir, tag.tag());
+            SemVer tag = repo.highestTag(dir);
+            repo.checkout(dir, tag.tag());
             LintResult lint = lint(dir, platformPlugin, lintLimits);
             if (!lint.ok()) {
                 throw AisdlcException.checkFailed("the team kit " + team + " (" + tag.tag() + ") fails lint-kit:\n"
                         + describe(lint) + "\nSetup stopped. Fix the kit and tag a new release.");
             }
-            String commit = head(dir);
+            String commit = repo.head(dir);
             KitLayout layout = KitLayout.of(dir);
-            return new Ready(dir, tag.tag(), commit, pluginName(layout), layout.pluginRoot(), cloned);
+            return new Ready(dir, tag.tag(), commit, pluginName(layout), layout.pluginRoot(), cloned, lint);
         } catch (RuntimeException e) {
             // on every failure path: a kit this call cloned is removed, one that was here goes back to where it was (A24)
             if (cloned && Files.isDirectory(dir)) {
                 Dirs.deleteRecursively(dir);
             } else if (before != null) {
-                restore(dir, before);
+                repo.restore(dir, before);
             }
             throw e;
-        }
-    }
-
-    /** Where a kit's work tree stands: the branch it is on, or else the commit of its detached head. */
-    private record Position(String branch, String commit) { }
-
-    private Position position(Path dir) {
-        ProcessRunner.Result branch = git(dir, GIT_TIMEOUT, "symbolic-ref", "--quiet", "--short", "HEAD");
-        return new Position(branch.ok() && !branch.out().isBlank() ? branch.out().strip() : null, head(dir));
-    }
-
-    /** Puts the kit back where it was; a failure to do so is a warning, the original error is the one to report. */
-    private void restore(Path dir, Position was) {
-        String target = was.branch() != null ? was.branch() : was.commit();
-        if (target == null) {
-            return;
-        }
-        ProcessRunner.Result r = git(dir, GIT_TIMEOUT, "-c", "advice.detachedHead=false", "checkout", "--quiet", target);
-        if (!r.ok()) {
-            env.say("WARN  could not put the team kit back where it was (" + tail(r) + "); check " + dir);
         }
     }
 
@@ -124,63 +99,35 @@ final class TeamKit {
      * and the result is null (the caller warns).
      */
     Ready moveToLatest(Path dir, String oldTag, Path platformPlugin, LintOptions lintLimits, List<String> warnings) {
-        ProcessRunner.Result fetch = git(dir, GIT_TIMEOUT, "fetch", "--tags", "--force", "--quiet", "origin");
+        ProcessRunner.Result fetch = repo.fetchTags(dir);
         if (!fetch.ok()) {
-            warnings.add("could not fetch the team kit's tags (" + tail(fetch) + "); the kit stays on " + oldTag);
+            warnings.add("could not fetch the team kit's tags (" + ReleaseRepo.tail(fetch) + "); the kit stays on " + oldTag);
             return null;
         }
         SemVer latest;
         try {
-            latest = highestTag(dir);
+            latest = repo.highestTag(dir);
         } catch (AisdlcException e) {
             warnings.add(e.getMessage() + "; the kit stays on " + oldTag);
             return null;
         }
-        Position before = position(dir);
+        ReleaseRepo.Position before = repo.position(dir);
         try {
             if (!latest.tag().equals(oldTag)) {
-                checkout(dir, latest.tag());
+                repo.checkout(dir, latest.tag());
             }
             LintResult lint = lint(dir, platformPlugin, lintLimits);
             if (!lint.ok()) {
-                restore(dir, before);
+                repo.restore(dir, before);
                 warnings.add("the team kit at " + latest.tag() + " fails lint-kit, so it stays on " + oldTag + ":\n" + describe(lint));
                 return null;
             }
             KitLayout layout = KitLayout.of(dir);
-            return new Ready(dir, latest.tag(), head(dir), pluginName(layout), layout.pluginRoot(), false);
+            return new Ready(dir, latest.tag(), repo.head(dir), pluginName(layout), layout.pluginRoot(), false, lint);
         } catch (RuntimeException e) {
-            restore(dir, before);
+            repo.restore(dir, before);
             throw e;
         }
-    }
-
-    private SemVer highestTag(Path dir) {
-        ProcessRunner.Result r = git(dir, GIT_TIMEOUT, "tag", "--list");
-        if (!r.ok()) {
-            throw AisdlcException.refused("cannot list the team kit's tags: " + tail(r));
-        }
-        List<String> tags = new ArrayList<>();
-        for (String line : r.out().split("\n")) {
-            if (!line.isBlank()) {
-                tags.add(line.strip());
-            }
-        }
-        return SemVer.highestRelease(tags).orElseThrow(() -> AisdlcException.refused(
-                "the team kit has no release tag (a semantic version such as v1.0.0); ask its owner to tag a release"));
-    }
-
-    private void checkout(Path dir, String tag) {
-        ProcessRunner.Result r = git(dir, GIT_TIMEOUT, "-c", "advice.detachedHead=false", "checkout", "--quiet",
-                "refs/tags/" + tag);
-        if (!r.ok()) {
-            throw AisdlcException.refused("cannot check out the team kit's tag " + tag + ": " + tail(r));
-        }
-    }
-
-    private String head(Path dir) {
-        ProcessRunner.Result r = git(dir, GIT_TIMEOUT, "rev-parse", "HEAD");
-        return r.ok() ? r.out().strip() : null;
     }
 
     private LintResult lint(Path dir, Path platformPlugin, LintOptions limits) {
@@ -188,7 +135,7 @@ final class TeamKit {
         return new KitLinter().lint(dir, options);
     }
 
-    private static String describe(LintResult lint) {
+    static String describe(LintResult lint) {
         StringBuilder sb = new StringBuilder();
         for (LintFinding f : lint.failures()) {
             sb.append("  FAIL ").append(f.code()).append("  ").append(f.file()).append(": ").append(f.message()).append('\n');
@@ -215,31 +162,5 @@ final class TeamKit {
     static LintOptions limits(Config config) {
         return new LintOptions(true, config.getInt("lint.maxLines.skill", LintOptions.DEFAULT_MAX_SKILL_LINES),
                 config.getInt("lint.maxLines.agent", LintOptions.DEFAULT_MAX_AGENT_LINES), null);
-    }
-
-    private ProcessRunner.Result git(Path workDir, Duration timeout, String... args) {
-        List<String> cmd = new ArrayList<>();
-        cmd.add("git");
-        cmd.addAll(List.of(args));
-        return env.runner().run(ProcessRunner.Request.of(cmd, workDir, timeout));
-    }
-
-    private static String tail(ProcessRunner.Result r) {
-        if (r.notStarted()) {
-            return "cannot start git: " + r.startError();
-        }
-        if (r.timedOut()) {
-            return "timed out";
-        }
-        String[] lines = r.out().strip().split("\n");
-        return lines.length == 0 ? "exit " + r.exitCode() : lines[lines.length - 1].strip();
-    }
-
-    private static boolean isEmptyDir(Path dir) {
-        try (var s = Files.list(dir)) {
-            return s.findAny().isEmpty();
-        } catch (IOException e) {
-            return false;
-        }
     }
 }

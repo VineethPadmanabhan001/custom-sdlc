@@ -15,7 +15,8 @@ import picocli.CommandLine.Spec;
  * doctor run after it pass, 1 when the kit fails lint or doctor finds a failure, 3 when something refuses it.
  */
 @Command(name = "setup", description = "One-time setup for a developer: the aisdlc command on the user Path, Copilot auto-update"
-        + " off, the platform plugin and the team kit installed, then doctor.")
+        + " off, the platform plugin and the team kit installed, the knowledge sources cloned and the catalogue built,"
+        + " then doctor.")
 public class SetupCommand implements Callable<Integer> {
 
     @Option(names = "--team", required = true, paramLabel = "<name>", description = "The team whose kit to install.")

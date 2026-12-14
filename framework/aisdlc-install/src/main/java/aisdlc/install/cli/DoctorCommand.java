@@ -21,7 +21,7 @@ import picocli.CommandLine.Spec;
  * goes to the {@link ProbeHandler} that WP25's module registers.
  */
 @Command(name = "doctor", description = "Check the installation: Java, Copilot CLI and protocol, paths, plugins, settings,"
-        + " Maven mirror, configuration, guards. No model call. --probe runs the checks only the target machine can settle.")
+        + " Maven mirror, configuration, guards, knowledge sources. No model call. --probe runs the checks only the target machine can settle.")
 public class DoctorCommand implements Callable<Integer> {
 
     @Option(names = "--json", description = "Print one JSON object instead of lines.")
