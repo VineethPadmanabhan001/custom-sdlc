@@ -29,7 +29,8 @@ class LogVerdictTest {
                 "[FATAL] Non-resolvable parent POM for t:svc:1: Could not transfer artifact org.x:p:pom:1",
                 "[ERROR] Plugin org.apache.maven.plugins:maven-surefire-plugin:3.5.4 or one of its dependencies could not be resolved",
                 "[ERROR] Failed to read artifact descriptor: mirror.invalid: Unknown host mirror.invalid",
-                "[ERROR] Failed: Connect to mirror:8081 failed: Connection refused")) {
+                "[ERROR] Failed to execute goal on project svc: The following artifacts could not be resolved: org.x:y:jar:1: "
+                        + "Connect to mirror:8081 failed: Connection refused")) {
             LogVerdict v = classify("[INFO] --- clean:3.2.0:clean ---\n" + line + "\n");
             assertThat(v.result()).as(line).isEqualTo("infrastructure");
             assertThat(v.kind()).as(line).isEqualTo("dependency");
@@ -49,6 +50,75 @@ class LogVerdictTest {
         String log = Fixtures.LOG_COMPILE + "[WARNING] Could not transfer metadata org.x:y/maven-metadata.xml: Connection refused\n"
                 + "java.net.ConnectException: Connection refused\n";
         assertThat(classify(log).kind()).isEqualTo("compile");
+    }
+
+    /** Review finding A8: a test that fails with a network message is the test's failure, not the mirror's. */
+    private static final String LOG_TEST_CONNECTION_REFUSED = String.join("\n",
+            "[INFO] --- compiler:3.14.0:compile (default-compile) @ order-status ---",
+            "[INFO] --- surefire:3.5.2:test (default-test) @ order-status ---",
+            "[ERROR] Tests run: 3, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 1.2 s <<< FAILURE! -- in c.e.CarrierClientTest",
+            "org.springframework.web.client.ResourceAccessException: I/O error on GET request: Connection refused",
+            "[ERROR] Errors: ",
+            "[ERROR]   CarrierClientTest.shipmentStatus:41 » ResourceAccess I/O error on GET request for "
+                    + "\"http://localhost:8089/shipments/1\": Connection refused",
+            "[ERROR] Tests run: 12, Failures: 0, Errors: 1, Skipped: 0",
+            "[INFO] BUILD FAILURE",
+            "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-test) on project "
+                    + "order-status: There are test failures.");
+
+    @Test
+    void aFailingTestWhoseMessageNamesANetworkErrorIsRedTest() {
+        List<String> failing = List.of("c.e.CarrierClientTest#shipmentStatus");
+        for (String log : List.of(LOG_TEST_CONNECTION_REFUSED,
+                LOG_TEST_CONNECTION_REFUSED.replace("Connection refused", "java.net.UnknownHostException: carrier.internal"))) {
+            LogVerdict v = LogVerdict.classify(LogScan.scanText(log), false, 30, false, failing, false);
+            assertThat(v.result()).isEqualTo("red");
+            assertThat(v.kind()).isEqualTo("test");
+        }
+        // the network words alone, outside Maven's own resolution lines, are not a dependency problem
+        assertThat(LogScan.scanText(LOG_TEST_CONNECTION_REFUSED).dependencyProblem).isFalse();
+    }
+
+    @Test
+    void aCompilerErrorComesBeforeADependencyLine() {
+        String log = Fixtures.LOG_COMPILE + "[ERROR] Failed to execute goal on project other: Could not resolve dependencies for "
+                + "project t:other:jar:1: Could not transfer artifact org.x:y:pom:1\n";
+        LogVerdict v = classify(log);
+        assertThat(v.result()).isEqualTo("red");
+        assertThat(v.kind()).isEqualTo("compile");
+    }
+
+    @Test
+    void anHsErrLineWhileATestFailsIsTheTestsFailure() {
+        String log = String.join("\n",
+                "[INFO] --- compiler:3.14.0:compile (default-compile) @ order-status ---",
+                "2026-12-14 WARN  c.e.Health - last crash file hs_err_pid1234.log found",
+                "[ERROR] Tests run: 12, Failures: 1, Errors: 0, Skipped: 0",
+                "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.2:test (default-test) on project "
+                        + "order-status: There are test failures.");
+        LogVerdict v = LogVerdict.classify(LogScan.scanText(log), false, 30, false, List.of("com.example.A#b"), false);
+        assertThat(v.result()).isEqualTo("red");
+        assertThat(v.kind()).isEqualTo("test");
+    }
+
+    @Test
+    void aPomThisAttemptBrokeIsRedNotInfrastructure() {
+        String log = String.join("\n",
+                "[INFO] Scanning for projects...",
+                "[ERROR] [ERROR] Some problems were encountered while processing the POMs:",
+                "[FATAL] Non-parseable POM D:\\svc\\pom.xml: expected start tag name and not < @ line 61, column 8",
+                "[ERROR] The build could not read 1 project -> [Help 1]");
+        LogVerdict changed = LogVerdict.classify(LogScan.scanText(log), false, 30, true, List.of(), false);
+        assertThat(changed.result()).isEqualTo("red");
+        assertThat(changed.kind()).isEqualTo("unknown");
+        assertThat(changed.summary()).contains("pom.xml");
+        // the same log with the pom untouched stays infrastructure
+        assertThat(LogVerdict.classify(LogScan.scanText(log), false, 30, false, List.of(), false).result()).isEqualTo("infrastructure");
+        // a JVM crash or an early timeout after this attempt changed a pom.xml is the attempt's too
+        String crash = "[INFO] --- surefire ---\n[ERROR] The forked VM terminated without properly saying goodbye. VM crash\n";
+        assertThat(LogVerdict.classify(LogScan.scanText(crash), false, 30, true, List.of(), false).result()).isEqualTo("red");
+        assertThat(LogVerdict.classify(LogScan.scanText("[INFO] Scanning for projects...\n"), true, 30, true, List.of(), false)
+                .result()).isEqualTo("red");
     }
 
     @Test

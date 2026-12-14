@@ -21,7 +21,8 @@ public record LogVerdict(String result, String kind, String summary) {
      * @param scan             what the log showed
      * @param timedOut         the process was killed on timeout
      * @param timeoutMinutes   for the summary
-     * @param pomChanged       this attempt changed a {@code pom.xml} (O-25: an unresolved dependency is then red)
+     * @param pomChanged       this attempt changed a {@code pom.xml} or a build-settings file (O-25: an unresolved dependency is
+     *                         then red; so are a JVM crash, an early timeout and a failure before compiling)
      * @param failingTests     the tests that failed or errored in the Surefire and Failsafe reports
      * @param allContractFails every failing test has a {@code valid: false} line in the contract calls
      */
@@ -29,9 +30,22 @@ public record LogVerdict(String result, String kind, String summary) {
                                       List<String> failingTests, boolean allContractFails) {
         if (timedOut) {
             String text = "the build did not finish within " + timeoutMinutes + " minutes";
-            return scan.compilerLine
-                    ? new LogVerdict(PrecheckResult.RED, "timeout", text + " (after compiling started)")
+            if (scan.compilerLine) {
+                return new LogVerdict(PrecheckResult.RED, "timeout", text + " (after compiling started)");
+            }
+            return pomChanged
+                    ? new LogVerdict(PrecheckResult.RED, "timeout", text + " (before any compilation, after this attempt changed "
+                            + "a pom.xml)")
                     : new LogVerdict(PrecheckResult.INFRASTRUCTURE, "timeout", text + " (before any compilation)");
+        }
+        // Review finding A8: what the code did comes first. A compiler error, or a failing test in the reports, is red
+        // whatever else the log says (a test may print a network error or an hs_err_pid file name).
+        boolean failedTests = !failingTests.isEmpty();
+        if (scan.compilationError) {
+            return new LogVerdict(PrecheckResult.RED, "compile", "compilation failed: " + firstSourceError(scan));
+        }
+        if (failedTests) {
+            return testsFailed(failingTests, allContractFails);
         }
         if (scan.wrapperProblem) {
             return new LogVerdict(PrecheckResult.INFRASTRUCTURE, "wrapper",
@@ -44,23 +58,31 @@ public record LogVerdict(String result, String kind, String summary) {
                     : new LogVerdict(PrecheckResult.INFRASTRUCTURE, "dependency",
                             "dependencies could not be resolved (mirror or network): " + scan.dependencyLine);
         }
-        boolean failedTests = !failingTests.isEmpty();
-        if (scan.jvmCrash || scan.outOfMemory && !failedTests && !scan.compilationError) {
-            return new LogVerdict(PrecheckResult.INFRASTRUCTURE, "jvm", "the Maven JVM crashed: " + scan.jvmLine);
+        if (scan.jvmCrash || scan.outOfMemory) {
+            return pomChanged
+                    ? new LogVerdict(PrecheckResult.RED, "jvm", "the Maven JVM crashed after this attempt changed a pom.xml: "
+                            + scan.jvmLine)
+                    : new LogVerdict(PrecheckResult.INFRASTRUCTURE, "jvm", "the Maven JVM crashed: " + scan.jvmLine);
         }
-        if (scan.compilationError) {
-            return new LogVerdict(PrecheckResult.RED, "compile", "compilation failed: " + firstSourceError(scan));
-        }
-        if (scan.testFailure || failedTests) {
-            String kind = failedTests && allContractFails ? "contract" : "test";
-            String what = failedTests ? failingTests.size() + (failingTests.size() == 1 ? " test failed: " : " tests failed: ")
-                    + names(failingTests) : "tests failed";
-            return new LogVerdict(PrecheckResult.RED, kind, kind.equals("contract") ? "contract violated: " + what : what);
+        if (scan.testFailure) {
+            return testsFailed(failingTests, allContractFails);
         }
         String last = scan.errorLines.isEmpty() ? "see the log" : scan.errorLines.get(0);
-        return scan.compilerLine
-                ? new LogVerdict(PrecheckResult.RED, "unknown", "the build failed: " + last)
+        if (scan.compilerLine) {
+            return new LogVerdict(PrecheckResult.RED, "unknown", "the build failed: " + last);
+        }
+        return pomChanged
+                ? new LogVerdict(PrecheckResult.RED, "unknown", "the build failed before compiling, after this attempt changed a "
+                        + "pom.xml: " + last)
                 : new LogVerdict(PrecheckResult.INFRASTRUCTURE, "unknown", "the build failed before compiling: " + last);
+    }
+
+    private static LogVerdict testsFailed(List<String> failingTests, boolean allContractFails) {
+        boolean failedTests = !failingTests.isEmpty();
+        String kind = failedTests && allContractFails ? "contract" : "test";
+        String what = failedTests ? failingTests.size() + (failingTests.size() == 1 ? " test failed: " : " tests failed: ")
+                + names(failingTests) : "tests failed";
+        return new LogVerdict(PrecheckResult.RED, kind, kind.equals("contract") ? "contract violated: " + what : what);
     }
 
     private static String firstSourceError(LogScan scan) {

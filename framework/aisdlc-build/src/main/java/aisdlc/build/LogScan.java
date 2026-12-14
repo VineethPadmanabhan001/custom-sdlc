@@ -9,7 +9,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -146,14 +145,16 @@ public final class LogScan {
         return m.find() && (!m.group(1).equals("0") || !m.group(2).equals("0"));
     }
 
+    /**
+     * Only Maven's own resolution lines count (review finding A8). A network word on its own, such as "Connection refused"
+     * in a failing test's summary line, says nothing about the mirror.
+     */
     private static boolean isDependencyProblem(String t) {
-        if (t.contains("Could not resolve dependencies") || t.contains("Could not transfer artifact")
-                || t.contains("Non-resolvable parent POM") || t.contains("Non-resolvable import POM")
-                || PLUGIN_UNRESOLVED.matcher(t).find()) {
-            return true;
-        }
-        String lower = t.toLowerCase(Locale.ROOT);
-        return lower.contains("unknown host") || lower.contains("unknownhostexception") || lower.contains("connection refused");
+        return t.contains("Could not resolve dependencies") || t.contains("Could not transfer artifact")
+                || t.contains("Could not transfer metadata") || t.contains("Non-resolvable parent POM")
+                || t.contains("Non-resolvable import POM") || t.contains("Failed to read artifact descriptor")
+                || t.contains("Failed to collect dependencies") || t.contains("artifacts could not be resolved")
+                || t.contains("Unresolveable build extension") || PLUGIN_UNRESOLVED.matcher(t).find();
     }
 
     private static boolean isHelp(String t) {
