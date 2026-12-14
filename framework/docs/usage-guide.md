@@ -766,11 +766,11 @@ The sample was a small API change: 3 phases and 9 tasks in the terminal run.
 | Run | Sessions | Model calls | AI credits |
 |---|---|---|---|
 | Terminal, the full run | 9 | 198 | about 266 |
-| UI, phases 1 to 4 | 29 | 248 | about 439 |
+| UI, phases 1 to 4 and the start of phase 5 | 29 | 248 | about 439 |
 
 The two runs did not do the same work.
 - The terminal run started at the plan. Its grilling answers and clarifications record were prepared in advance.
-- The UI run grilled the design for real and wrote the clarifications. It sent one review comment back on both the clarifications and the plan. Its plan had 5 phases, and it built 4 of them.
+- The UI run grilled the design for real and wrote the clarifications. It sent one review comment back on both the clarifications and the plan. Its plan had 5 phases. It built 4 of them, then stopped early in phase 5 when the test account ran out of credits. Every call that ran was recorded, so 439 is exact for the work done. A complete run would cost more, by about one more phase.
 
 So do not read the difference as the price of the UI alone.
 
