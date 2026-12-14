@@ -66,6 +66,7 @@ public final class KitLinter {
 
         if (options.team()) {
             checkHooks(layout, pluginJson, out);
+            checkContents(layout, units, out);
             checkPlatformNames(units, pluginJson, layout, options, out);
             checkTeamYaml(layout, out);
         }
@@ -95,6 +96,9 @@ public final class KitLinter {
         JsonNode name = node.get("name");
         if (name == null || !name.isTextual() || name.asText().isBlank()) {
             out.add(LintFinding.fail(LintCodes.PLUGIN_JSON, rel, "plugin.json has no \"name\""));
+        } else if (!PluginNames.isValid(name.asText())) {
+            out.add(LintFinding.fail(LintCodes.PLUGIN_JSON, rel, "plugin.json name '" + name.asText() + "' is not usable: "
+                    + PluginNames.rule()));
         }
         return (ObjectNode) node;
     }
@@ -115,11 +119,12 @@ public final class KitLinter {
         }
         Path agents = layout.pluginRoot().resolve("agents");
         if (Files.isDirectory(agents)) {
-            for (Path file : sorted(agents)) {
+            // every Markdown file under agents/ is an agent (PluginRenderer treats it as one), not only *.agent.md
+            for (Path file : markdownUnder(agents)) {
                 String name = file.getFileName().toString();
-                if (Files.isRegularFile(file) && name.endsWith(".agent.md")) {
-                    units.add(unit(Kind.AGENT, name.substring(0, name.length() - ".agent.md".length()), file, layout));
-                }
+                String expected = name.endsWith(".agent.md") ? name.substring(0, name.length() - ".agent.md".length())
+                        : name.substring(0, name.length() - ".md".length());
+                units.add(unit(Kind.AGENT, expected, file, layout));
             }
         }
         return units;
@@ -173,7 +178,16 @@ public final class KitLinter {
             out.add(LintFinding.fail(LintCodes.AGENT_INSTRUCTIONS, u.rel(),
                     "agent must set include-custom-instructions: true"));
         }
-        for (String tool : fm.list("tools")) {
+        JsonNode toolsNode = fm.values().get("tools");
+        List<String> tools = fm.list("tools");
+        if (toolsNode == null || toolsNode.isNull()) {
+            out.add(LintFinding.fail(LintCodes.AGENT_WEB_TOOL, u.rel(),
+                    "agent has no tools list; list the tools it may use (no tools line gives it every tool, web included)"));
+        } else if (tools.contains("*")) {
+            out.add(LintFinding.fail(LintCodes.AGENT_WEB_TOOL, u.rel(),
+                    "agent lists the tool '*', which is every tool, web included; list the tools it may use"));
+        }
+        for (String tool : tools) {
             if (isWebTool(tool)) {
                 out.add(LintFinding.fail(LintCodes.AGENT_WEB_TOOL, u.rel(), "agent lists the web tool '" + tool + "'"));
             }
@@ -391,6 +405,27 @@ public final class KitLinter {
         }
     }
 
+    /**
+     * The allow-list (review A18): the plugin holds plugin.json, skills, agents and their references. Setup and update
+     * copy only {@link PluginContents#allowed}. An agent must not bring its own hooks or MCP servers.
+     */
+    private void checkContents(KitLayout layout, List<Unit> units, List<LintFinding> out) {
+        for (PluginContents.Violation v : PluginContents.of(layout).violations()) {
+            String code = v.hook() ? LintCodes.PLUGIN_HOOKS : LintCodes.PLUGIN_CONTENT;
+            out.add(LintFinding.fail(code, rel(layout.kitRoot(), layout.pluginRoot().resolve(v.path())), v.reason()));
+        }
+        for (Unit u : units) {
+            if (u.kind() == Kind.AGENT) {
+                for (String key : List.of("hooks", "mcp-servers", "mcpServers")) {
+                    if (u.fm().values().has(key)) {
+                        out.add(LintFinding.fail(LintCodes.PLUGIN_HOOKS, u.rel(),
+                                "a team kit's agent must not have '" + key + "' (hooks and MCP servers)"));
+                    }
+                }
+            }
+        }
+    }
+
     private void checkPlatformNames(List<Unit> units, ObjectNode pluginJson, KitLayout layout, LintOptions options,
                                     List<LintFinding> out) {
         Path platform = options.platformPlugin();
@@ -496,6 +531,15 @@ public final class KitLinter {
             throw AisdlcException.usage("folder not found: " + dir);
         }
         return KitLayout.of(dir);
+    }
+
+    /** Every {@code .md} file under the folder, at any depth, in name order. */
+    private static List<Path> markdownUnder(Path folder) {
+        try (Stream<Path> s = Files.walk(folder)) {
+            return s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".md")).sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static List<Path> sorted(Path folder) {

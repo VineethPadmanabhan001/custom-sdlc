@@ -17,6 +17,8 @@ public final class LintCodes {
     public static final String MISSING_FILE = "missing-file";
     public static final String BODY_BUDGET = "body-budget";
     public static final String PLUGIN_HOOKS = "plugin-hooks";
+    /** A team kit's plugin holds a file that is not plugin.json, a skill, an agent or their references (review A18). */
+    public static final String PLUGIN_CONTENT = "plugin-content";
     public static final String PLATFORM_NAME_REUSE = "platform-name-reuse";
     public static final String TEAM_YAML = "team-yaml";
     /** A-29: an instruction file scores below the minimum of {@link WritingCheck}. */
@@ -25,7 +27,7 @@ public final class LintCodes {
     /** Every code, in the order of the spec's table. */
     public static final List<String> ALL = List.of(PLUGIN_JSON, FRONTMATTER, NAME_MISMATCH, DUPLICATE_NAME, AGENT_MODEL,
             AGENT_INSTRUCTIONS, AGENT_WEB_TOOL, AGENT_NOT_BRIEF_LIMITED, SKILL_MODEL_INVOCABLE, MISSING_FILE,
-            BODY_BUDGET, PLUGIN_HOOKS, PLATFORM_NAME_REUSE, TEAM_YAML, WRITING);
+            BODY_BUDGET, PLUGIN_HOOKS, PLUGIN_CONTENT, PLATFORM_NAME_REUSE, TEAM_YAML, WRITING);
 
     private LintCodes() {
     }

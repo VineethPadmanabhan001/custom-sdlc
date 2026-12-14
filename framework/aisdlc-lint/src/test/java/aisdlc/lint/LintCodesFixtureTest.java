@@ -42,6 +42,7 @@ class LintCodesFixtureTest {
         BREAKS.put(LintCodes.BODY_BUDGET, kit -> Fixture.write(kit.resolve("plugin/skills/foo/SKILL.md"),
                 Fixture.padded(Fixture.skill("foo"), 61)));
         BREAKS.put(LintCodes.PLUGIN_HOOKS, kit -> Fixture.write(kit.resolve("plugin/hooks/hooks.json"), "{}\n"));
+        BREAKS.put(LintCodes.PLUGIN_CONTENT, kit -> Fixture.write(kit.resolve("plugin/skills/foo/run.ps1"), "x\n"));
         BREAKS.put(LintCodes.PLATFORM_NAME_REUSE, kit -> {
             Fixture.write(kit.resolve("plugin/skills/plan/SKILL.md"), Fixture.skill("plan"));
             Fixture.write(kit.resolve("plugin/skills/plan/references/a.md"), "x\n");
@@ -66,7 +67,7 @@ class LintCodesFixtureTest {
     @Test
     void everyCodeInTheSpecHasAFixture() {
         assertThat(BREAKS.keySet()).containsExactlyInAnyOrderElementsOf(LintCodes.ALL);
-        assertThat(LintCodes.ALL).hasSize(15);
+        assertThat(LintCodes.ALL).hasSize(16);
     }
 
     @Test

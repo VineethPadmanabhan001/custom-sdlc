@@ -28,4 +28,11 @@ class PlatformPluginLintTest {
         assertThat(plugin.resolve("agents")).isDirectory();
         assertThat(plugin.resolve("skills")).isDirectory();
     }
+
+    @Test
+    void thePlatformPluginHoldsOnlyWhatATeamKitPluginMayHold() {
+        PluginContents contents = PluginContents.of(KitLayout.of(PLATFORM.resolve("plugin")));
+        assertThat(contents.violations()).isEmpty();
+        assertThat(contents.allowed()).contains("plugin.json", "skills/start/SKILL.md", "agents/planner.agent.md");
+    }
 }

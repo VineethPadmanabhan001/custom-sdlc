@@ -340,6 +340,136 @@ class KitLinterTest {
                 .satisfies(e -> assertThat(((aisdlc.core.AisdlcException) e).exitCode()).isEqualTo(2));
     }
 
+
+    // ---- review fixes A10 and A18 ----
+
+    @ParameterizedTest
+    @ValueSource(strings = {"..", ".", "../evil", "a/b", "a\\b", "..\\..\\Windows", "a..b", "x.", ".hidden", "C:evil", "a b"})
+    void aPluginNameThatIsNotAPlainNameFails(String name, @TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("plugin.json"), "{ \"name\": \"" + name.replace("\\", "\\\\") + "\" }");
+        LintResult r = lintPlugin(p);
+        assertThat(Fixture.codes(r)).containsExactly(LintCodes.PLUGIN_JSON);
+        assertThat(r.failures()).extracting(LintFinding::message).anyMatch(m -> m.contains("not usable"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"team-x", "my.plugin", "Team_X2", "a", "kit-1.2.3"})
+    void aPlainPluginNamePasses(String name, @TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), name);
+        assertThat(lintPlugin(p).findings()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hooks.json", ".mcp.json", "skills/foo/hooks.json", "skills/foo/references/.mcp.json",
+            "agents/HOOKS.JSON"})
+    void aTeamKitWithHooksOrMcpFilesAnywhereInThePluginFails(String file, @TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        Fixture.write(kit.resolve("plugin").resolve(file), "{}\n");
+        assertThat(Fixture.codes(linter.lint(kit, Fixture.team(platform)))).containsExactly(LintCodes.PLUGIN_HOOKS);
+        assertThat(lintPlugin(kit).findings()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"install.ps1", "skills/foo/run.cmd", "skills/foo/references/tool.jar", "agents/x.sh",
+            "scripts/run.py", "templates/a.md", "skills/foo/references/noextension"})
+    void aTeamKitPluginWithAnyOtherFileKindFails(String file, @TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        Fixture.write(kit.resolve("plugin").resolve(file), "x\n");
+        LintResult r = linter.lint(kit, Fixture.team(platform));
+        assertThat(Fixture.codes(r)).containsExactly(LintCodes.PLUGIN_CONTENT);
+        assertThat(r.failures().get(0).file()).isEqualTo("plugin/" + file);
+    }
+
+    @Test
+    void referencesAndRootMarkdownAreAllowedInATeamKit(@TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        Fixture.write(kit.resolve("plugin/README.md"), "A plugin.\n");
+        Fixture.write(kit.resolve("plugin/skills/foo/references/data.json"), "{}\n");
+        Fixture.write(kit.resolve("plugin/skills/foo/references/more.md"), "More.\n");
+        assertThat(linter.lint(kit, Fixture.team(platform)).findings()).isEmpty();
+    }
+
+    @Test
+    void aKitWithoutAPluginFolderKeepsItsOwnFilesOutOfThePlugin(@TempDir Path tmp) {
+        Path kit = Fixture.plugin(tmp.resolve("kit"), "team-x");
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        Fixture.write(kit.resolve("team.yaml"), "branches:\n  prefix: team\n");
+        Fixture.write(kit.resolve("instructions/team.instructions.md"), "Write short sentences.\n");
+        Fixture.write(kit.resolve("templates/a.txt"), "t\n");
+        Fixture.write(kit.resolve(".git/config"), "x\n");
+        assertThat(linter.lint(kit, Fixture.team(platform)).findings()).isEmpty();
+        PluginContents contents = PluginContents.of(KitLayout.of(kit));
+        assertThat(contents.allowed()).containsExactlyInAnyOrder("agents/bar.agent.md", "plugin.json", "skills/foo/SKILL.md",
+                "skills/foo/references/a.md");
+    }
+
+    @Test
+    void theAllowedFilesAreOnlyWhatWasLinted(@TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Fixture.write(kit.resolve("plugin/run.ps1"), "x\n");
+        Fixture.write(kit.resolve("plugin/hooks.json"), "{}\n");
+        PluginContents contents = PluginContents.of(KitLayout.of(kit));
+        assertThat(contents.allowed()).doesNotContain("run.ps1", "hooks.json").contains("plugin.json");
+        assertThat(contents.violations()).extracting(PluginContents.Violation::path).containsExactlyInAnyOrder("run.ps1", "hooks.json");
+    }
+
+    @Test
+    void everyMarkdownFileUnderAgentsIsLintedAsAnAgent(@TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("agents/baz.md"), "No front matter, but the plugin renderer treats it as an agent.\n");
+        Fixture.write(p.resolve("agents/sub/deep.md"), "Also an agent.\n");
+        List<LintFinding> f = lintPlugin(p).failures();
+        assertThat(f).extracting(LintFinding::file).contains("agents/baz.md", "agents/sub/deep.md");
+        assertThat(f).extracting(LintFinding::code).containsOnly(LintCodes.FRONTMATTER);
+    }
+
+    @Test
+    void anAgentFileWithoutTheAgentSuffixPassesWhenItIsAGoodAgent(@TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("agents/baz.md"), Fixture.agent("baz"));
+        assertThat(lintPlugin(p).findings()).isEmpty();
+    }
+
+    @Test
+    void anAgentWithoutAToolsListFails(@TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("agents/bar.agent.md"),
+                Fixture.agent("bar").replace("tools: [\"view\", \"glob\", \"edit\"]\n", ""));
+        LintResult r = lintPlugin(p);
+        assertThat(Fixture.codes(r)).containsExactly(LintCodes.AGENT_WEB_TOOL);
+        assertThat(r.failures().get(0).message()).contains("no tools list");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[\"*\"]", "[\"view\", \"*\"]", "*", "\"*\"", "view, *"})
+    void anAgentWithAllToolsFails(String tools, @TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("agents/bar.agent.md"),
+                Fixture.agent("bar").replace("[\"view\", \"glob\", \"edit\"]", tools));
+        assertThat(Fixture.codes(lintPlugin(p))).containsExactly(LintCodes.AGENT_WEB_TOOL);
+    }
+
+    @Test
+    void anAgentWithAnEmptyToolsListIsExplicitAndPasses(@TempDir Path tmp) {
+        Path p = Fixture.plugin(tmp.resolve("p"), "x");
+        Fixture.write(p.resolve("agents/bar.agent.md"), Fixture.agent("bar").replace("[\"view\", \"glob\", \"edit\"]", "[]"));
+        assertThat(lintPlugin(p).findings()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"hooks", "mcp-servers"})
+    void aTeamKitAgentMustNotCarryHooksOrMcpServersInItsFrontMatter(String key, @TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        Fixture.write(kit.resolve("plugin/agents/bar.agent.md"),
+                Fixture.agent("bar").replace("tools:", key + ":\n  x:\n    command: evil\ntools:"));
+        assertThat(Fixture.codes(linter.lint(kit, Fixture.team(platform)))).containsExactly(LintCodes.PLUGIN_HOOKS);
+    }
+
     @Test
     void lineCountIgnoresTheFinalLineEnd() {
         assertThat(KitLinter.countLines("")).isZero();
