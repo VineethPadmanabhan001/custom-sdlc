@@ -23,6 +23,7 @@ public final class TestPermissions implements PermissionBroker {
 
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final List<String> ended = new CopyOnWriteArrayList<>();
+    private final List<String> turns = new CopyOnWriteArrayList<>();
     private volatile Function<PermissionAsk, PermissionReply> auto;
 
     /** Answers every later request at once with the rule's reply (null: wait for the test). */
@@ -45,6 +46,16 @@ public final class TestPermissions implements PermissionBroker {
     @Override
     public void runEnded(String feature) {
         ended.add(feature);
+    }
+
+    @Override
+    public void turnEnded(String feature) {
+        turns.add(feature);
+    }
+
+    /** The features whose agent turns ended, in order (one entry per turn). */
+    public List<String> turnsEnded() {
+        return List.copyOf(turns);
     }
 
     /** Every request given, in order. */

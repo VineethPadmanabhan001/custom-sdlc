@@ -53,6 +53,8 @@ public final class PermissionPolicy {
     public static final String FAILED = "the aisdlc permission check failed";
     /** The note of a request a choice for this run allowed. */
     public static final String BY_CHOICE = "allowed: your choice for this run";
+    /** The reason of a request that still waited when its agent's turn ended (m11). */
+    public static final String TURN_ENDED = "the agent's turn ended before the developer answered";
 
     /** Hears about each request and its answer. Called on engine or broker threads: return at once. */
     @FunctionalInterface
@@ -170,6 +172,25 @@ public final class PermissionPolicy {
             broker.runEnded(feature);
         } catch (RuntimeException e) {
             // the broker's problem never stops the run's end
+        }
+    }
+
+    /**
+     * The feature's agent turn ended, in any way, and its session is closed (m11): its requests still waiting are
+     * rejected with {@value #TURN_ENDED}, and the broker is told, so the screen drops them. One turn of a feature runs at
+     * a time, so every request of the feature that still waits belongs to the ended turn. The run's choices stay.
+     */
+    public void turnEnded(String feature) {
+        Memory m = runs.get(feature);
+        if (m != null) {
+            for (CompletableFuture<PermissionReply> f : List.copyOf(m.waiting.values())) {
+                f.complete(PermissionReply.reject(TURN_ENDED));
+            }
+        }
+        try {
+            broker.turnEnded(feature);
+        } catch (RuntimeException e) {
+            // the broker's problem never stops the run
         }
     }
 

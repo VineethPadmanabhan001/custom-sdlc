@@ -83,6 +83,53 @@ class PermissionRunTest {
         }
     }
 
+    /**
+     * Review fix m11: a turn that ends without idle (here the developer's Stop) rejects its requests still waiting and
+     * tells the broker; a late click on such a dead request changes nothing, also once the next turn waits for another.
+     */
+    @Test
+    void aRequestWaitingWhenTheTurnEndsIsRejectedAndALateClickChangesNothing() throws Exception {
+        try (RunnerHarness h = new RunnerHarness(tmp)) {
+            h.env.readyForGrill();
+            List<FakeCopilotEngine.ToolOutcome> outcomes = new CopyOnWriteArrayList<>();
+            FakeCopilotEngine.Script story = StoryAgents.script(h.env);
+            h.copilot().agent("aisdlc:griller", turn -> {
+                outcomes.add(turn.tool("powershell").arg("command", "git status")
+                        .asks("shell", Map.of("fullCommandText", "git status")).run());
+                story.play(turn);
+            });
+            h.start();
+            TestPermissions.Request dead = h.permissions.awaitRequest(1, RunnerHarness.WAIT);
+            h.runner().await(F, x -> x.status() == RunView.Status.WAITING_FOR_APPROVAL, RunnerHarness.WAIT);
+
+            h.runner().stopAgent(F);
+            RunView v = h.settle();
+            assertThat(v.status()).isEqualTo(RunView.Status.ENGINE_PROBLEM);
+            assertThat(h.runner().permissions().waiting(F)).as("nothing waits for a turn that ended").isZero();
+            assertThat(h.permissions.turnsEnded()).containsExactly(F);
+            assertThat(h.permissions.runsEnded()).as("the run goes on: Retry").isEmpty();
+            assertThat(h.events.permissions()).extracting(PendingPermission::state).containsExactly(
+                    PendingPermission.State.WAITING, PendingPermission.State.DENIED);
+            assertThat(h.events.permissions().get(1).note()).contains("turn ended");
+
+            // Retry: the next turn's request waits; a late click on the first one changes nothing
+            h.runner().retry(F);
+            TestPermissions.Request live = h.permissions.awaitRequest(2, RunnerHarness.WAIT);
+            h.runner().await(F, x -> x.status() == RunView.Status.WAITING_FOR_APPROVAL, RunnerHarness.WAIT);
+            h.permissions.allowOnce(dead);
+            Thread.sleep(300);
+            assertThat(h.view().status()).isEqualTo(RunView.Status.WAITING_FOR_APPROVAL);
+            assertThat(h.events.permissions()).extracting(PendingPermission::state)
+                    .doesNotContain(PendingPermission.State.ALLOWED_ONCE);
+            assertThat(h.runner().permissions().waiting(F)).isEqualTo(1);
+
+            h.permissions.deny(live, "not now");
+            assertThat(h.settle().status()).isEqualTo(RunView.Status.WAITING_FOR_DEVELOPER);
+            assertThat(outcomes).singleElement().satisfies(o -> assertThat(o.reply())
+                    .isEqualTo(PermissionReply.reject("not now")));
+        }
+    }
+
     @Test
     void aDeniedRequestTellsTheAgentWhyAndARequestWaitingAtTheRunsEndIsRejected() throws Exception {
         try (RunnerHarness h = new RunnerHarness(tmp)) {

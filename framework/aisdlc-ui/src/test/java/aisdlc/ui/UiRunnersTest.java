@@ -147,6 +147,27 @@ class UiRunnersTest {
         assertEquals(List.of(), runners.settings().pluginDirs());
     }
 
+    /** Review fix m11: a turn that ended takes its feature's requests off the screen; a late click is GONE. */
+    @Test
+    void permissionRequestsLeaveTheScreenWhenTheirTurnEnds() {
+        WaitingApprovals approvals = new WaitingApprovals(context);
+        ScreenPermissionBroker broker = new ScreenPermissionBroker(approvals, context);
+        PermissionBroker repoA = broker.forRepo("aaaaaaaaaaaa");
+        CompletableFuture<PermissionReply> r1 = repoA.decide("f1", ask("r1"), PermissionOffer.onceOnly("r1"))
+                .toCompletableFuture();
+        CompletableFuture<PermissionReply> r2 = repoA.decide("f2", ask("r2"), PermissionOffer.onceOnly("r2"))
+                .toCompletableFuture();
+        assertEquals(2, approvals.count());
+
+        repoA.turnEnded("f1");
+        assertEquals(PermissionReply.reject(ScreenPermissionBroker.TURN_ENDED), r1.join());
+        assertEquals(1, approvals.count());
+        assertTrue(broker.pending("aaaaaaaaaaaa", "f1").isEmpty());
+        assertEquals(ScreenPermissionBroker.Outcome.GONE,
+                broker.answer("r1", ScreenPermissionBroker.Decision.ONCE, null, null));
+        assertFalse(r2.isDone(), "another feature's request is untouched");
+    }
+
     @Test
     void permissionRequestsWaitPerRepoAndEndWithTheirRun() {
         WaitingApprovals approvals = new WaitingApprovals(context);

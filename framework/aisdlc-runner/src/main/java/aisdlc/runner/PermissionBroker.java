@@ -42,4 +42,13 @@ public interface PermissionBroker {
      */
     default void runEnded(String feature) {
     }
+
+    /**
+     * The feature's agent turn ended, in any way (idle, stop, timeout, error, a stopped engine), and its session is
+     * closed (m11). The policy has rejected that feature's requests still waiting: nobody can act on them any more. A
+     * broker drops what it keeps for them (its banner entries complete with a rejection), so a late click changes
+     * nothing. The run's choices stay. Called on the runner thread.
+     */
+    default void turnEnded(String feature) {
+    }
 }

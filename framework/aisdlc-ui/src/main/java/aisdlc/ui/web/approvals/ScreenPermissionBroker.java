@@ -41,6 +41,8 @@ public final class ScreenPermissionBroker {
     public static final String DENIED = "denied by the developer";
     /** The reason the agent sees when its run ended while a request waited. */
     public static final String RUN_ENDED = "the run ended before the developer answered";
+    /** The reason when the agent's turn ended (stop, timeout, error, a stopped engine) while a request waited (m11). */
+    public static final String TURN_ENDED = "the agent's turn ended before the developer answered";
     /** The longest deny reason kept; the rest is cut. */
     public static final int MAX_REASON = 500;
 
@@ -105,6 +107,11 @@ public final class ScreenPermissionBroker {
             @Override
             public void runEnded(String feature) {
                 ScreenPermissionBroker.this.runEnded(repoId, feature);
+            }
+
+            @Override
+            public void turnEnded(String feature) {
+                ScreenPermissionBroker.this.end(repoId, feature, TURN_ENDED);
             }
         };
     }
@@ -187,8 +194,13 @@ public final class ScreenPermissionBroker {
     }
 
     private void runEnded(String repoId, String feature) {
+        end(repoId, feature, RUN_ENDED);
+    }
+
+    /** Rejects the feature's waiting requests with the reason: they leave the banner, and a late click is GONE. */
+    private void end(String repoId, String feature, String reason) {
         for (Pending p : pending(repoId, feature)) {
-            p.reply().complete(PermissionReply.reject(RUN_ENDED));
+            p.reply().complete(PermissionReply.reject(reason));
         }
     }
 }

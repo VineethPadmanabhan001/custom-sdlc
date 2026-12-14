@@ -762,6 +762,7 @@ public final class StageRunner implements AutoCloseable {
         } catch (RuntimeException e) {
             // closing never stops the run
         }
+        policy.turnEnded(run.feature); // m11: its requests still waiting are dead; a late click changes nothing
         Answer a = h.answer;
         try {
             UsageLine line = tally.line(repo.clock().iso(), run.feature, a.stage == null ? -1 : a.stage, h.id,
