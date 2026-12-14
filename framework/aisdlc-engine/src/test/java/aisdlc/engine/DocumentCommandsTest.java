@@ -146,9 +146,9 @@ class DocumentCommandsTest {
         assertThat(cmd("state", "rebuild", "--json")).as(err).isZero();
         assertThat(Json.parse(out).get("stage").asInt()).isEqualTo(8);
         assertThat(env.state().rebuiltAt).isNotNull();
-        // the skip help names stages 0 to 11
+        // the skip help names stages 0 to 12 (12 is the retro since slice 2, O-114)
         String help = new CommandLine(new StateCommand()).getSubcommands().get("skip").getUsageMessage();
-        assertThat(help).contains("0 to 11").doesNotContain("0 to 5");
+        assertThat(help).contains("0 to 12").doesNotContain("0 to 5");
         assertThat(new CommandLine(new StateCommand()).getSubcommands()).containsKeys("accept-edit", "rebuild");
     }
 

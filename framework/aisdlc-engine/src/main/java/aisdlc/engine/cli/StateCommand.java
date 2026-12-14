@@ -61,7 +61,7 @@ public class StateCommand implements Runnable {
     @Command(name = "skip", description = "Human-only. Skip a stage; the skip is recorded with its reason.")
     public static class Skip extends EngineCommand {
 
-        @Parameters(index = "0", paramLabel = "<stage>", description = "The stage number (0 to 11). Stages 8 to 10 are skipped for the current phase only.")
+        @Parameters(index = "0", paramLabel = "<stage>", description = "The stage number (0 to 12). Stages 8 to 10 are skipped for the current phase only.")
         int stage;
 
         @Option(names = "--reason", required = true, paramLabel = "<reason>", description = "Why the stage is skipped.")

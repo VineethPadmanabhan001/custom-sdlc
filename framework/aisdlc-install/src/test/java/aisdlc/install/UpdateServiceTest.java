@@ -111,7 +111,7 @@ class UpdateServiceTest {
 
         assertThat(exit).as(sb.said()).isEqualTo(0);
         JsonNode migrated = Json.readTree(file);
-        assertThat(migrated.get("schema").asInt()).isEqualTo(2);
+        assertThat(migrated.get("schema").asInt()).isEqualTo(aisdlc.core.FeatureState.SCHEMA); // 3 since slice 2 (O-114)
         assertThat(migrated.get("stage").asInt()).isEqualTo(3);
         assertThat(migrated.has("phases")).isTrue();
         assertThat(file.resolveSibling("order-status.json.schema1.bak")).isRegularFile();

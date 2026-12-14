@@ -66,6 +66,7 @@ public final class StatusService {
         inputLines(feature, s, m, lines);
         knowledgeLines(s, m, lines);
         depsLines(s, m, lines);
+        retroLines(s, m, lines);
         questionLines(feature, m, lines);
         findingLines(feature, m, lines);
         buildLines(s, m, lines);
@@ -148,6 +149,22 @@ public final class StatusService {
      * Slice 2 (DD-28): the feature's matches, the waivers and the gaps, and "new knowledge since the clarifications"
      * (T-22). Nothing is added for a feature with no knowledge, so its report is as before.
      */
+    /** Slice 2, step 5 (DD-32): the retro's runs and its report, once a retro ran. */
+    private static void retroLines(FeatureState s, Map<String, Object> m, List<String> lines) {
+        if (s.retro == null) {
+            return;
+        }
+        long reported = s.retro.runs.stream().filter(r -> r.reportedAt != null).count();
+        Map<String, Object> x = new LinkedHashMap<>();
+        x.put("runs", reported);
+        x.put("seen", s.retro.seen.size());
+        x.put("report", s.retro.report);
+        m.put("retro", x);
+        lines.add("Retro: " + reported + " run(s), " + s.retro.seen.size() + " signal(s) reviewed"
+                + (s.retro.report == null ? "" : "; the suggestions are in " + s.retro.report)
+                + ". /aisdlc:retro runs it again on a new signal.");
+    }
+
     private void knowledgeLines(FeatureState s, Map<String, Object> m, List<String> lines) {
         if (s.knowledge == null) {
             return;
@@ -159,6 +176,7 @@ public final class StatusService {
         x.put("waivers", k.waivers.size());
         x.put("gaps", k.gaps.stream().map(g -> g.task + " " + g.id).toList());
         x.put("newSinceClarifications", k.newSinceClarifications);
+        x.put("flags", k.flags.size()); // the griller's knowledge flags (slice 2, spec 10.4)
         m.put("knowledge", x);
         lines.add("Knowledge: " + (applied.isEmpty() ? "no skill matched the feature" : applied.size() + " skill(s) matched "
                 + "the feature (" + String.join(", ", applied) + ")") + "; " + k.waivers.size() + " waiver(s); "

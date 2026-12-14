@@ -356,6 +356,8 @@ class RetroTest {
         assertThat(s.retro.run(a.id).suggestions).isEqualTo(2);
         assertThat(s.retro.report).isEqualTo(".aisdlc/local/retro/order-status.md");
         assertThat(s.history).anyMatch(h -> "retro.reported".equals(h.event));
+        assertThat(new StatusService(env.engine).report(F).lines()).anyMatch(l -> l.startsWith("Retro: 1 run(s), 9 signal(s) "
+                + "reviewed; the suggestions are in .aisdlc/local/retro/order-status.md"));
 
         // a seen signal does not run again
         Answer again = steps.step(F, "cli", false);

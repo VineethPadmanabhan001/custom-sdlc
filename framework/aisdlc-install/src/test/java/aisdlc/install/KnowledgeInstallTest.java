@@ -409,8 +409,13 @@ class KnowledgeInstallTest {
         assertThat(sb.said()).contains("WARN  " + repo + " order-status: resilience.timeouts changed (its next briefs carry"
                 + " the new text)");
         assertThat(sb.said()).contains("WARN  " + repo + " order-status: errors.retired is no longer in the catalogue");
-        assertThat(sb.said()).doesNotContain("security.token-service changed").doesNotContain("done-feature")
-                .doesNotContain("plain-feature");
+        // the knowledge lines name only the open feature; update also migrates the states to schema 3 (slice 2, O-114)
+        assertThat(sb.said()).doesNotContain("security.token-service changed").doesNotContain(repo + " done-feature:")
+                .doesNotContain(repo + " plain-feature:");
+        com.fasterxml.jackson.databind.JsonNode done = Json.readTree(repo.resolve(".aisdlc/local/done-feature.json"));
+        assertThat(done.path("schema").asInt()).isEqualTo(3);
+        assertThat(done.path("stage").asInt()).as("complete at 12 on schema 2 is complete at 13 on schema 3").isEqualTo(13);
+        assertThat(done.path("knowledge").path("applied").size()).as("the knowledge is kept").isEqualTo(3);
     }
 
     @Test
