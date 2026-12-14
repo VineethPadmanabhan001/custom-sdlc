@@ -50,11 +50,57 @@ public final class ClarificationsCheck {
         Paths paths = new Paths(repoRoot);
         Path file = paths.clarificationsMd(feature);
         if (!Files.isRegularFile(file)) {
-            return new Result(List.of(new Failure("missing-file", "clarifications.md",
-                    "clarifications.md does not exist in the feature folder")));
+            List<Failure> out = new ArrayList<>();
+            out.add(new Failure("missing-file", "clarifications.md", "clarifications.md does not exist in the feature folder"));
+            out.addAll(staleItems(paths, feature));
+            return new Result(out);
         }
-        return check(TextFiles.read(file), openFindingIds(paths.findingsJson(feature)),
+        Result r = check(TextFiles.read(file), openFindingIds(paths.findingsJson(feature)),
                 designRequirementIds(paths.chunksDir(feature)));
+        List<Failure> stale = staleItems(paths, feature);
+        if (stale.isEmpty()) {
+            return r;
+        }
+        List<Failure> all = new ArrayList<>(r.failures());
+        all.addAll(stale);
+        return new Result(all);
+    }
+
+    /**
+     * After a re-ingest (A13): a finding still marked stale, and a blocking question marked stale, fail the check. The
+     * contract check runs again to settle a stale finding; the griller sets a stale question's status again.
+     */
+    static List<Failure> staleItems(Paths paths, String feature) {
+        List<Failure> out = new ArrayList<>();
+        for (String f : staleFindingIds(paths.findingsJson(feature))) {
+            out.add(new Failure("finding-stale", f, "finding " + f + " is stale: its design chunk changed after a re-ingest, "
+                    + "and the contract check has not run on it again"));
+        }
+        Path questions = paths.questionsJson(feature);
+        if (Files.isRegularFile(questions)) {
+            for (JsonNode q : Json.readTree(questions).path("questions")) {
+                if (q.path("blocking").asBoolean(false) && Question.STALE.equals(q.path("status").asText())) {
+                    String id = q.path("id").asText();
+                    out.add(new Failure("question-stale", id, "blocking question " + id + " is stale: its design chunk or "
+                            + "finding changed after a re-ingest; the griller sets its status again"));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** IDs of findings whose status is {@code stale}; empty when there is no findings.json. */
+    public static Set<String> staleFindingIds(Path findingsJson) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (!Files.isRegularFile(findingsJson)) {
+            return ids;
+        }
+        for (JsonNode f : Json.readTree(findingsJson).path("findings")) {
+            if ("stale".equals(f.path("status").asText()) && !f.path("id").asText().isEmpty()) {
+                ids.add(f.path("id").asText());
+            }
+        }
+        return ids;
     }
 
     /** The check on given text and IDs (used by tests and by callers that already hold them). */

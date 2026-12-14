@@ -245,12 +245,48 @@ class QuestionServiceTest {
         svc.setStatus("GQ-001", "answered", null);
         svc.setStatus("GQ-004", "deferred", "later");
         ExitCheck after = svc.exitCheck();
-        assertThat(after.openBlocking()).isEmpty();
+        assertThat(after.openBlocking()).as("deferred with no answer is still open (A6)").containsExactly("GQ-004");
         assertThat(after.blockingAssumptions()).containsExactly("GQ-002");
         assertThat(after.ok()).isFalse();
-        assertThat(after.failures()).singleElement().asString().contains("GQ-002").contains("override");
+        assertThat(after.failures()).anySatisfy(f -> assertThat(f).contains("GQ-002").contains("override"));
         svc.answer("GQ-002", "real answer", "as-assumed");
         svc.setStatus("GQ-002", "answered", null);
+        svc.answer("GQ-004", "settled later", null);
+        assertThat(svc.exitCheck().ok()).isTrue();
+    }
+
+    @Test
+    void theGrillerCannotClearAnAcceptedRecommendationOrADeferredBlockingQuestionWithASetStatus() {
+        svc.add(List.of(TestRepo.q("a", "developer", true, "high"), TestRepo.q("b", "developer", true, "high"),
+                TestRepo.q("c", "developer", true, "high")));
+        svc.acceptRecommended("GQ-001");
+        svc.setStatus("GQ-001", "answered", "looks fine");
+        svc.setStatus("GQ-002", "deferred", "not now");
+        svc.answer("GQ-003", "the developer's own words", null);
+        svc.setStatus("GQ-003", "answered", null);
+        ExitCheck c = svc.exitCheck();
+        assertThat(c.blockingAssumptions()).as("the answer was recorded as the accepted recommendation").containsExactly("GQ-001");
+        assertThat(c.openBlocking()).as("deferred, and nobody answered it").containsExactly("GQ-002");
+        assertThat(c.failures()).hasSize(2);
+
+        svc.setStatus("GQ-001", "follow-up", null);
+        assertThat(svc.exitCheck().blockingAssumptions()).containsExactly("GQ-001");
+        svc.answer("GQ-001", "the developer decided after all", null);
+        assertThat(svc.exitCheck().blockingAssumptions()).as("the developer's own answer replaced it").isEmpty();
+    }
+
+    @Test
+    void aStaleBlockingQuestionFailsTheExitCheckEvenWithAnAnswer() {
+        svc.add(List.of(new NewQuestion("a", "w", "r", "developer", true, "high", List.of("api-flow"), null),
+                new NewQuestion("b", "w", "r", "developer", false, "low", List.of("api-flow"), null)));
+        svc.answer("GQ-001", "yes", null);
+        svc.setStatus("GQ-001", "answered", null);
+        assertThat(svc.exitCheck().ok()).isTrue();
+        svc.markStaleByChunk(List.of("api-flow"));
+        ExitCheck c = svc.exitCheck();
+        assertThat(c.staleBlocking()).containsExactly("GQ-001");
+        assertThat(c.failures()).singleElement().asString().contains("GQ-001").contains("stale");
+        svc.setStatus("GQ-001", "answered", "still holds after the change");
         assertThat(svc.exitCheck().ok()).isTrue();
     }
 

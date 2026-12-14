@@ -142,21 +142,44 @@ public final class QuestionService {
         return out;
     }
 
-    /** The stage 4 exit check: no open blocking question; a blocking one carried as an assumption needs an override. */
+    /**
+     * The stage 4 exit check, decided from how each blocking question's answer was recorded, never only from a status
+     * the griller can set (A6):
+     * <ul>
+     *   <li>stale (its design chunk or finding changed after a re-ingest, A13): a failure until the griller sets its
+     *       status again;</li>
+     *   <li>no answer recorded, whatever the status ({@code open}, {@code deferred}): open;</li>
+     *   <li>the answer is the accepted recommendation ({@link #isAcceptedRecommendation}), or the status is
+     *       {@code assumption}: carried as an assumption, which needs an override (N-21).</li>
+     * </ul>
+     */
     public ExitCheck exitCheck() {
         List<String> open = new ArrayList<>();
         List<String> assumed = new ArrayList<>();
+        List<String> stale = new ArrayList<>();
         for (Question q : all()) {
             if (!q.blocking) {
                 continue;
             }
-            if (QuestionRules.isOpen(q)) {
+            if (Question.STALE.equals(q.status)) {
+                stale.add(q.id);
+            } else if (q.answer == null) {
                 open.add(q.id);
-            } else if (Question.ASSUMPTION.equals(q.status)) {
+            } else if (Question.ASSUMPTION.equals(q.status) || isAcceptedRecommendation(q)) {
                 assumed.add(q.id);
             }
         }
-        return new ExitCheck(open, assumed);
+        return new ExitCheck(open, assumed, stale);
+    }
+
+    /**
+     * True when the recorded answer is the recommendation the developer accepted: {@link #acceptRecommended} writes the
+     * recommended text, by {@code developer}. The griller cannot change an answer, so a status it sets does not hide it.
+     */
+    public static boolean isAcceptedRecommendation(Question q) {
+        return q.answer != null && Question.DEVELOPER.equals(q.answer.by) && q.recommended != null
+                && q.recommended.equals(q.answer.text)
+                && (Answer.CHAT.equals(q.answer.source) || Answer.UI.equals(q.answer.source));
     }
 
     // ---- changing ----

@@ -212,6 +212,28 @@ class QuestionsCliTest {
     }
 
     @Test
+    void answerFromAFileReadsOnlyAnAnswerFileOfTheFeatureFolder() throws Exception {
+        add("First", "developer", "true", "high");
+        Path plan = feature.resolve("plan.md");
+        Files.writeString(plan, "# Plan\n\n- [ ] P1-T1 a task\n");
+        Result r = run("questions", "answer", "GQ-001", "--text-file", plan.toString());
+        assertThat(r.code()).isEqualTo(2);
+        assertThat(r.err()).contains("answer-");
+        assertThat(plan).exists();
+        Path nested = feature.resolve("sub").resolve("answer-GQ-001.txt");
+        Files.createDirectories(nested.getParent());
+        Files.writeString(nested, "nested");
+        assertThat(run("questions", "answer", "GQ-001", "--text-file", nested.toString()).code()).isEqualTo(2);
+        assertThat(nested).exists();
+        JsonNode none = questions().get(0).get("answer");
+        assertThat(none == null || none.isNull()).as("nothing was recorded").isTrue();
+        Path good = feature.resolve("answer-GQ-001.txt");
+        Files.writeString(good, "the answer");
+        assertThat(run("questions", "answer", "GQ-001", "--text-file", good.toString()).code()).isZero();
+        assertThat(good).doesNotExist();
+    }
+
+    @Test
     void setStatus() {
         add("First", "developer", "true", "high");
         assertThat(run("questions", "set-status", "GQ-001", "answered").code()).isEqualTo(3);

@@ -96,6 +96,11 @@ public class AnswerCommand extends QuestionsBase {
         if (!real.startsWith(dir)) {
             throw AisdlcException.usage("--text-file must be inside the feature folder (" + new Paths(root).rel(dir) + ")");
         }
+        // the file is deleted once read: only an answer file the driver wrote, never a document of the feature
+        if (!dir.equals(real.getParent()) || !real.getFileName().toString().matches("answer-[^/\\\\]+\\.txt")) {
+            throw AisdlcException.usage("--text-file must be an answer-<id>.txt file directly in the feature folder ("
+                    + new Paths(root).rel(dir) + "), not " + given);
+        }
         return real;
     }
 

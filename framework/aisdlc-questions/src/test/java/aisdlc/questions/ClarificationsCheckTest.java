@@ -190,4 +190,28 @@ public class ClarificationsCheckTest {
         assertThat(ClarificationsCheck.designRequirementIds(feature.resolve("design/chunks")))
                 .containsExactly("FR-01", "FR-02", "FR-07", "FR-10");
     }
+
+    @Test
+    void staleFindingsAndStaleBlockingQuestionsFailTheCheck(@TempDir Path tmp) throws Exception {
+        Path feature = tmp.resolve("docs/aisdlc/order-status");
+        Files.createDirectories(feature.resolve("design/chunks"));
+        Files.writeString(feature.resolve("clarifications.md"), VALID);
+        Files.writeString(feature.resolve("design/chunks/requirements.md"), "| FR-01 | a |\n| FR-02 | b |\n| FR-10 | c |\n");
+        Files.writeString(feature.resolve("findings.json"), """
+                {"schema":1,"findings":[
+                  {"id":"F-001","status":"open"},{"id":"F-002","status":"open"},
+                  {"id":"F-003","status":"open"},{"id":"F-007","status":"stale"}]}
+                """);
+        assertThat(codes(ClarificationsCheck.check(tmp, "order-status"))).containsExactly("finding-stale");
+        Files.writeString(feature.resolve("questions.json"), """
+                {"schema":1,"rounds":[],"questions":[
+                  {"id":"GQ-001","blocking":true,"status":"stale"},
+                  {"id":"GQ-002","blocking":false,"status":"stale"},
+                  {"id":"GQ-003","blocking":true,"status":"answered"}]}
+                """);
+        ClarificationsCheck.Result r = ClarificationsCheck.check(tmp, "order-status");
+        assertThat(codes(r)).containsExactly("finding-stale", "question-stale");
+        assertThat(r.messages()).anyMatch(m -> m.contains("F-007")).anyMatch(m -> m.contains("GQ-001"))
+                .noneMatch(m -> m.contains("GQ-002"));
+    }
 }
