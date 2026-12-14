@@ -16,6 +16,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The Copilot account's monthly quota ran out** during the laptop UI run (the CLI answered "You have exceeded your monthly quota"). No more model runs are possible on this account until it resets. The UI run stopped in phase 5 of 5; its workspace (`D:\aisdlc-eval\build-4`) can be finished later with **Resume** in the UI.
 - **Q-044 (new, open, needs you):** in the UI, allow reads inside the repo and the plugin folders without asking, as the CLI does by default? The UI run showed 420 approvals in 29 sessions, 220 of them such reads. Recommended: yes; writes and shell commands stay on screen.
 - **Q-045 (new, open, needs you):** grade the UI run's `effective-contract` and `patches` checks against its own deviations, not the CLI eval's fixture answers, which a real grilling cannot match. Recommended: yes.
+- **Q-046 (new, open):** the grilling grader matches on key terms only, while the design also names chunk IDs. Recommended: keep it and measure both rules on past outputs before any change.
 - **Q-043 (new, open, needs you): the parity gate failed narrowly, with the UI's route scoring higher.** Sample 1: CLI 87.5%, SDK 97.9% (both pass; the margin 10.4 is over the 10-point limit). Sample 2, one run each: CLI 78.6%, SDK 85.7%. Recommended: make the margin one-sided (the UI route may not be more than 10 points below the CLI), and average 3 runs on sample 2 too. I did not change the gate after seeing it fail.
 - **New since yesterday:**
   - **A-27** (1b spec): a task is done only when the tests it names have run; `aisdlc mkdir` for builders; `check plan` refuses a `Tests` entry that is not a plain class name.
@@ -376,3 +377,33 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **For you, by hand:** L3 (instructions marker), L6's deny case, L8 (streaming), L9's `aisdlc watch`, L10 (cold resume), L13 (Edge).
 - **Grading:** 1 of 11 checks green, because the run did not finish. Two checks (`effective-contract`, `patches`) can never pass on a real grilling: their key holds the CLI eval's fixture answers (Q-045).
 - **Found, for your decision (Q-044):** 420 approvals in 29 sessions is a lot. 220 were reads inside the repo, which the CLI allows without asking.
+
+### The adversarial review (two Fable reviewers) and its fixes
+- **How:** two reviewers on the Fable model, read-only, each with a scope:
+  - **A:** the control: engine, guards, git and PRs, questions, contract, plan, install, lint and the agents' instructions;
+  - **B:** the UI, the runner, the SDK adapters, delivery and evals.
+  - Both read `design.md`, `decisions.md` and the three specs with their agreements. They proved findings with probes against the built jars, under `D:\aisdlc-tmp\review-a\` and `review-b\`, and changed nothing in the project.
+  - Briefs: `D:\aisdlc-tmp\briefs\REVIEW-*.md`. Condensed reports: `D:\aisdlc-tmp\review-a\REPORT.md` and `review-b\REPORT.md`.
+- **Reviewer A:** 25 findings (18 major, 7 minor), plus smaller points. Most serious:
+  - the guard missed an `aisdlc` command that was not the first word (`$r = aisdlc state advance` went through);
+  - another feature's `state advance` switched the guards off for a running agent step;
+  - an agent could edit `.aisdlc/config.yaml` and make the precheck run any command;
+  - `.mvn/maven.config` could switch tests off;
+  - a hand-made tick in `plan.md` skipped a task;
+  - a title in quotes made a task impossible to commit on Windows;
+  - a team kit's plugin name could point setup at a folder outside its own and delete it.
+- **Reviewer B:** 16 findings (2 blockers, 7 major, 7 minor):
+  - **blocker:** "Allow for the rest of this run: all `aisdlc test` calls" also covered `aisdlc test` followed by a second line, `$( )`, or another program named aisdlc. **Fixed by the lead** (B-20, `11a691f`).
+  - **blocker:** a UI agent step that outlived its lease ran with the guards off;
+  - `aisdlc update` cannot replace the jar it runs from on Windows;
+  - the eval allow list could be fooled the same way as the first blocker;
+  - parity could pass on fewer runs than asked.
+- **Fixing:** six fix builders in parallel worktrees, each owning disjoint modules:
+  - FP1: the guards (both forms, with new test vectors);
+  - FP2: the engine, questions, plan, core and the agents' instructions;
+  - FP3: the runner, the UI and the SDK adapters;
+  - FP4: build, git/PRs and the contract;
+  - FP5: install, lint and the probe;
+  - FP6: the evals.
+  - Each finding gets a failing test first, then the smallest fix. A builder that disagrees with a finding says why, with evidence.
+- **Left for your decision:** Q-046 (the grill grader's matching rule).
