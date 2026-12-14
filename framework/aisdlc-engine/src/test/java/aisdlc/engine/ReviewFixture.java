@@ -147,12 +147,22 @@ public final class ReviewFixture {
         env.git.createAndCheckout(P1, null);
         TextFiles.write(env.root.resolve(APP), "class App { }\n");
         env.git.add(APP);
-        env.git.commit("P1-T1: code");
+        String code = env.git.commit("P1-T1: code");
         TextFiles.write(env.featureDir().resolve("plan.md"), PLAN);
         TextFiles.write(env.featureDir().resolve("clarifications.md"), CLARIFICATIONS);
         env.engine.store().update(TestEnv.FEATURE, s -> {
             s.stage = 9;
             s.phase = 1;
+            for (String task : java.util.List.of("P1-T1", "P1-T2")) {
+                // the plan's ticks, as the jar records them when it commits a task (A5: a tick needs its record)
+                FeatureState.Work w = new FeatureState.Work();
+                w.kind = "task";
+                w.phase = "P1";
+                w.status = "done";
+                w.commit = code;
+                w.finishedBy = "aisdlc:builder";
+                s.work.put(task, w);
+            }
             FeatureState.Phase p = new FeatureState.Phase();
             p.id = "P1";
             p.title = "Contract tests and the order lookup";

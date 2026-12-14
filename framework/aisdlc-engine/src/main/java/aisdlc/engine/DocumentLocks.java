@@ -65,6 +65,14 @@ public final class DocumentLocks implements StepInterceptor {
         }
         startLocks(feature, s);
         s = ctx.state();
+        boolean reviseRetry = s.plan.pendingRevise != null && s.plan.pendingRevise.attempts > 0;
+        Path planFile = engine.paths().planMd(feature);
+        if (!reviseRetry && Files.isRegularFile(planFile)) {
+            List<String> ticks = CheckboxCheck.unrecordedTicks(aisdlc.plan.PlanDoc.read(planFile), s);
+            if (!ticks.isEmpty()) {
+                return Optional.of(handTick(ctx, ticks));
+            }
+        }
         for (String doc : NAMES) {
             FeatureState.DocLock lock = lockOf(s, doc);
             if (lock.lockedAt == null) {
@@ -98,6 +106,22 @@ public final class DocumentLocks implements StepInterceptor {
                 + "Accepting records a plan revision.";
         List<String> options = List.of("revert " + rel + " to the accepted version (the lines marked - above)",
                 "aisdlc state accept-edit " + rel + " --reason \"<why>\"" + ctx.featureFlag());
+        return ctx.stop(Answer.STOP_HAND_EDIT, message, reason, null, options);
+    }
+
+    /** A tick in plan.md that the jar did not make (A5, DD-5): only the jar ticks a task, when it commits it. */
+    private Answer handTick(StepContext ctx, List<String> ticks) {
+        String rel = rel(ctx.feature(), PLAN);
+        List<String> ids = ticks.stream().map(t -> t.substring(0, t.indexOf(' '))).toList();
+        String message = rel + " has a tick the jar did not make: " + String.join(", ", ids) + ". Only the jar ticks a task, "
+                + "when it commits it (DD-5).";
+        String reason = "Ticked in " + rel + " with no done, by-hand or partial record in the state: " + String.join(", ", ticks)
+                + ". Remove the tick (- [x] back to - [ ]). If the developer did the task, a human then runs "
+                + "aisdlc task done <task> --by-hand.";
+        List<String> options = new ArrayList<>();
+        for (String id : ids) {
+            options.add("remove the tick of " + id + " in " + rel);
+        }
         return ctx.stop(Answer.STOP_HAND_EDIT, message, reason, null, options);
     }
 

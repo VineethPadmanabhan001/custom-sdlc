@@ -357,6 +357,86 @@ class AttemptLoopTest {
         assertThat(step().agent.attempt).as("a fresh attempt, nothing counted").isEqualTo(1);
     }
 
+    // ---- A21: the loop checks and commits only on the expected branch, from the attempt's start ----
+
+    @Test
+    void anAgentThatSwitchedBranchGetsAStopAndNoPrecheckOrCommit() {
+        checks.green();
+        Answer a = step();
+        code("class App { }\n");
+        String planTip = env.git.exec("rev-parse", "aisdlc/order-status/plan").out().trim();
+        env.git.checkout("aisdlc/order-status/plan");
+        Answer stop = after(a);
+        assertThat(stop.kind).isEqualTo("stop");
+        assertThat(stop.message).contains("aisdlc/order-status/plan").contains(P1);
+        assertThat(checks.requests).as("no precheck ran").isEmpty();
+        assertThat(env.git.exec("rev-parse", "aisdlc/order-status/plan").out().trim()).as("nothing committed there")
+                .isEqualTo(planTip);
+        assertThat(work().pendingCheck).as("the check waits").isNotNull();
+        env.git.checkout(P1);
+        assertThat(step().kind).as("back on the branch, the check goes on").isEqualTo("done");
+        assertThat(checks.requests).hasSize(1);
+    }
+
+    @Test
+    void anAgentThatMovedHeadGetsAStopAndNoPrecheckOrCommit() {
+        checks.green();
+        String start = env.git.headCommit();
+        Answer a = step();
+        code("class App { }\n");
+        env.git.add(APP);
+        String sneaky = env.git.commit("agent's own commit");
+        Answer stop = after(a);
+        assertThat(stop.kind).isEqualTo("stop");
+        assertThat(stop.message).contains("HEAD");
+        assertThat(checks.requests).as("no precheck ran").isEmpty();
+        assertThat(env.git.headCommit()).isEqualTo(sneaky);
+        env.git.run("reset", "-q", "--soft", start);
+        env.git.run("reset", "-q");
+        assertThat(step().kind).isEqualTo("done");
+        assertThat(env.git.exec("log", "-1", "--format=%P", "HEAD").out().trim()).isEqualTo(start);
+    }
+
+    @Test
+    void anAgentThatResetHeadBehindTheStartGetsAStop() {
+        env.git.run("commit", "-q", "--allow-empty", "-m", "one more on p1");
+        checks.green();
+        Answer a = step();
+        code("class App { }\n");
+        env.git.run("reset", "-q", "--soft", "HEAD~1");
+        Answer stop = after(a);
+        assertThat(stop.kind).isEqualTo("stop");
+        assertThat(checks.requests).isEmpty();
+    }
+
+    @Test
+    void taskResetRefusesADoneTaskAndLeavesTheTree() {
+        checks.green();
+        Answer a = step();
+        code("class App { }\n");
+        assertThat(after(a).kind).isEqualTo("done");
+        assertThat(work().status).isEqualTo("done");
+        String head = env.git.headCommit();
+        assertExit(3, () -> steps.registry().attempts().reset(TestEnv.FEATURE, "P1-T1")).hasMessageContaining("done");
+        assertThat(env.root.resolve(APP)).as("the committed work stays in the tree").exists();
+        assertThat(env.git.headCommit()).isEqualTo(head);
+        assertThat(env.state().history).noneMatch(h -> h.event.equals("work.reset"));
+    }
+
+    @Test
+    void taskResetRefusesOnAnotherBranchAndLeavesTheTree() {
+        checks.infrastructure();
+        Answer a = step();
+        code("class App { }\n");
+        after(a);
+        env.git.checkout("aisdlc/order-status/plan");
+        assertExit(3, () -> steps.registry().attempts().reset(TestEnv.FEATURE, "P1-T1")).hasMessageContaining(P1);
+        assertThat(env.root.resolve(APP)).exists();
+        assertThat(work().pendingCheck).as("nothing was dropped").isNotNull();
+        env.git.checkout(P1);
+        assertThat(steps.registry().attempts().reset(TestEnv.FEATURE, "P1-T1")).contains("Reset P1-T1");
+    }
+
     @Test
     void withThePrecheckOutsideTheStepTheDeveloperRunsIt() {
         checks.pending().green();

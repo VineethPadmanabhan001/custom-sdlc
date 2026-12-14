@@ -30,6 +30,61 @@ class LifecycleTest {
 
     // ---- advance ----
 
+    /** A stage handler whose exit check lets something else change the state first (another process, A23). */
+    static StageHandler racing(StageHandler real, Runnable race) {
+        return new StageHandler() {
+            @Override
+            public int stage() {
+                return real.stage();
+            }
+
+            @Override
+            public Answer decide(StepContext ctx) {
+                return real.decide(ctx);
+            }
+
+            @Override
+            public List<String> exitCheck(String feature, FeatureState s) {
+                race.run();
+                return real.exitCheck(feature, s);
+            }
+        };
+    }
+
+    @Test
+    void advanceRefusesWhenTheStageChangedWhileItsCheckRan() {
+        env.start();
+        Lifecycle lc = new Lifecycle(env.engine, StepRegistry.standard(env.engine).with(racing(new StartStage(env.engine),
+                () -> env.engine.store().update(TestEnv.FEATURE, s -> s.stage = 3))));
+        assertExit(3, () -> lc.advance(TestEnv.FEATURE, null)).hasMessageContaining("changed");
+        assertThat(env.state().stage).as("the other change stands; nothing moved on from it").isEqualTo(3);
+        assertThat(env.state().history).noneMatch(h -> h.event.equals("state.advance"));
+    }
+
+    @Test
+    void advanceRefusesWhenAStepOpenedWhileItsCheckRan() {
+        env.start();
+        Lifecycle lc = new Lifecycle(env.engine, StepRegistry.standard(env.engine).with(racing(new StartStage(env.engine),
+                () -> env.engine.store().update(TestEnv.FEATURE, s -> {
+                    s.openStep = new FeatureState.OpenStep();
+                    s.openStep.id = "S-raced";
+                    s.openStep.kind = "agent";
+                    s.openStep.leaseUntil = "2026-12-13T14:00:00Z";
+                }))));
+        assertExit(3, () -> lc.advance(TestEnv.FEATURE, "go")).hasMessageContaining("changed");
+        assertThat(env.state().stage).isZero();
+        assertThat(env.state().openStep.id).as("the step that opened is kept").isEqualTo("S-raced");
+    }
+
+    @Test
+    void advanceGoesOnWhenNothingChangedWhileItsCheckRan() {
+        env.start();
+        Lifecycle lc = new Lifecycle(env.engine, StepRegistry.standard(env.engine).with(racing(new StartStage(env.engine),
+                () -> env.engine.store().update(TestEnv.FEATURE, s -> s.record(env.clock, "unrelated", null)))));
+        assertThat(lc.advance(TestEnv.FEATURE, null).ok()).isTrue();
+        assertThat(env.state().stage).isEqualTo(1);
+    }
+
     @Test
     void advanceMovesOneStageWhenTheCheckPasses() {
         env.start();

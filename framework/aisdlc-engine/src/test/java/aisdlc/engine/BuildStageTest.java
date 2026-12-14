@@ -413,6 +413,68 @@ class BuildStageTest {
                 "P1-T2: contract violations");
     }
 
+    // ---- A5: a tick the jar did not make ----
+
+    @Test
+    void aTickTheJarDidNotMakeStopsTheNextStepAsAHandEditAndFailsTheExitCheck() throws IOException {
+        BuildFakes.readyForBuild(env, false);
+        Path planFile = env.featureDir().resolve("plan.md");
+        TextFiles.write(planFile, TextFiles.read(planFile).replace("- [ ] P1-T2:", "- [x] P1-T2:"));
+        env.git.run("add", "-A", "--", "docs");
+        env.git.commit("the planner ticked P1-T2");
+        Answer stop = step();
+        assertThat(stop.kind).isEqualTo("stop");
+        assertThat(stop.stop.kind).isEqualTo("hand-edit");
+        assertThat(stop.message).contains("P1-T2");
+        assertThat(new BuildStage(env.engine).exitCheck(TestEnv.FEATURE, env.state()))
+                .anyMatch(f -> f.contains("P1-T2") && f.contains("only the jar ticks"));
+
+        TextFiles.write(planFile, TextFiles.read(planFile).replace("- [x] P1-T2:", "- [ ] P1-T2:"));
+        env.git.run("add", "-A", "--", "docs");
+        env.git.commit("untick P1-T2");
+        checks.green();
+        Answer a = step();
+        assertThat(a.kind).isEqualTo("agent");
+        assertThat(a.agent.work).isEqualTo("P1-T1");
+    }
+
+    // ---- A7: a tick whose commit fails is undone ----
+
+    @Test
+    void aTickWhoseCommitFailsIsUndoneAndTheNextStepCommitsIt() throws IOException {
+        BuildFakes.readyForBuild(env, false);
+        checks.green().green();
+        Answer a = step();
+        write(env, STATUS, "class Status { }\n");
+        Path hook = env.root.resolve(".git/hooks/pre-commit");
+        TextFiles.write(hook, "#!/bin/sh\necho refused by a hook >&2\nexit 1\n");
+        hook.toFile().setExecutable(true);
+        String head = env.git.headCommit();
+        assertExit(4, () -> after(a)).hasMessageContaining("refused by a hook");
+        assertThat(plan().task("P1-T1").orElseThrow().ticked()).as("the tick is undone").isFalse();
+        assertThat(env.git.exec("diff", "--cached", "--name-only").out()).doesNotContain("plan.md");
+        assertThat(env.git.headCommit()).isEqualTo(head);
+        Files.delete(hook);
+        step();
+        assertThat(work(env, "P1-T1").commit).isNotNull();
+        assertThat(plan().task("P1-T1").orElseThrow().ticked()).isTrue();
+    }
+
+    @Test
+    void aTaskTitleWithQuotesIsCommitted() throws IOException {
+        BuildFakes.readyForBuild(env, false);
+        Path planFile = env.featureDir().resolve("plan.md");
+        TextFiles.write(planFile, TextFiles.read(planFile).replace("P1-T1: Status of a known order",
+                "P1-T1: Return \"not found\" for an unknown order"));
+        env.git.run("add", "-A", "--", "docs");
+        env.git.commit("quoted title");
+        checks.green().green();
+        Answer a = step();
+        write(env, STATUS, "class Status { }\n");
+        after(a);
+        assertThat(message(env, work(env, "P1-T1").commit)).startsWith("P1-T1: Return \"not found\" for an unknown order\n");
+    }
+
     // ---- coverage in the exit check (N-17, O-35) ----
 
     @Test
@@ -442,6 +504,36 @@ class BuildStageTest {
         env.engine.store().update(TestEnv.FEATURE, s -> s.phase = 2);
         assertThat(stage.exitCheck(TestEnv.FEATURE, env.state())).filteredOn(x -> x.contains("coverage"))
                 .containsExactly("contract coverage: no green precheck on " + P2 + " to read the coverage from");
+    }
+
+    @Test
+    void coverageBlockingTrueRefusesTheAdvanceEvenWithAnOverrideAndFalseLetsAnOverrideThrough() throws IOException {
+        env.pin();
+        env.git.run("add", "-A");
+        env.git.commit("contract");
+        BuildFakes.readyForBuild(env, false);
+        aisdlc.build.PrecheckResult r = new aisdlc.build.PrecheckResult();
+        r.id = "PC-0001";
+        r.at = "2026-12-13T10:00:00Z";
+        r.feature = TestEnv.FEATURE;
+        r.branch = P1;
+        r.treeHash = "x";
+        r.result = "green";
+        r.contract.mode = "on";
+        r.contract.uncoveredOperations = List.of("GET /v1/orders/{orderNumber}/status");
+        new aisdlc.build.BuildStore(env.engine.paths()).write(r);
+
+        env.config("checks:\n  coverage:\n    blocking: true\n");
+        Lifecycle.Moved blocked = env.lifecycle.advance(TestEnv.FEATURE, "ship it anyway");
+        assertThat(blocked.status()).isEqualTo("blocked");
+        assertThat(blocked.failures()).anyMatch(f -> f.startsWith("contract coverage:"));
+        assertThat(env.state().stage).isEqualTo(8);
+        assertThat(env.state().overrides).isEmpty();
+
+        env.config("checks:\n  coverage:\n    blocking: false\n");
+        Lifecycle.Moved moved = env.lifecycle.advance(TestEnv.FEATURE, "tasks are done by hand");
+        assertThat(moved.ok()).as("unticked tasks need only an override").isTrue();
+        assertThat(env.state().stage).isEqualTo(9);
     }
 
     // ---- red until (N-19) ----

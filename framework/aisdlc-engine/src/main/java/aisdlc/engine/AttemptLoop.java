@@ -490,6 +490,12 @@ public final class AttemptLoop implements StepOwner {
             WorkSpec spec = ao.workSpec(ctx, workId);
             int n = intOf(pc.get(PC_ATTEMPT));
             String at = String.valueOf(pc.get(PC_AT));
+            if (AT_CHECK.equals(at) || AT_PRECHECK.equals(at) || AT_GREEN.equals(at)) {
+                Optional<Answer> moved = placeMoved(as, spec, w, at);
+                if (moved.isPresent()) {
+                    return moved;
+                }
+            }
             Optional<Answer> out;
             switch (at) {
                 case AT_CHECK -> {
@@ -514,6 +520,69 @@ public final class AttemptLoop implements StepOwner {
             return out;
         }
         throw AisdlcException.internal("the pending check did not settle");
+    }
+
+    /**
+     * A21: the loop checks, prechecks and commits only where the attempt was issued: on the expected branch, with HEAD at
+     * the attempt's start commit, or past it only by commits the jar made (their IDs are in the history). Otherwise a
+     * {@code stop}; nothing is checked or committed, and the check waits until the branch is put back.
+     */
+    private Optional<Answer> placeMoved(StepContext ctx, WorkSpec spec, FeatureState.Work w, String at) {
+        String expected = spec.branch() != null ? spec.branch() : ctx.expectedBranch();
+        String current = engine.git().currentBranch();
+        String head = engine.git().headCommit();
+        String start = w.startCommit;
+        boolean branchOk = expected == null || expected.equals(current);
+        boolean headOk = start == null || start.equals(head) || jarCommitsOnly(ctx.state(), start, head, spec.id(), at);
+        if (branchOk && headOk) {
+            return Optional.empty();
+        }
+        String what = !branchOk ? "the branch is " + current + ", not " + expected
+                : "HEAD is " + head + ", which is neither the attempt's start " + start + " nor a commit the jar made after it";
+        List<String> options = new ArrayList<>();
+        if (!branchOk) {
+            options.add("git switch " + expected);
+        }
+        if (!headOk) {
+            options.add("put " + (expected == null ? "the branch" : expected) + " back at " + start
+                    + " (for example: git reset --keep " + start + ")");
+        }
+        options.add("aisdlc task reset " + spec.id());
+        return Optional.of(ctx.stop(Answer.STOP_CHECK_FAILED, "The attempt on " + spec.id() + " is not where it started: "
+                + what + ".", "the precheck and the commit run only on " + expected + " from " + start + ". An agent may "
+                + "have switched the branch or moved HEAD (switch, checkout, reset, revert, cherry-pick). Nothing was checked "
+                + "or committed; the check waits until the branch is put back.", spec.id(), options));
+    }
+
+    /**
+     * True when {@code head} is a descendant of {@code start} and every commit between was made by the jar: its ID is in
+     * the history, or (at the green step) it is the one commit of this work, cut off before the state recorded it.
+     */
+    private boolean jarCommitsOnly(FeatureState s, String start, String head, String workId, String at) {
+        if (engine.git().exec("merge-base", "--is-ancestor", start, head).exitCode() != 0) {
+            return false;
+        }
+        aisdlc.core.Git.Result list = engine.git().exec("rev-list", start + ".." + head);
+        if (list.exitCode() != 0) {
+            return false;
+        }
+        List<String> commits = list.out().lines().map(String::trim).filter(l -> !l.isEmpty()).toList();
+        java.util.Set<String> recorded = new java.util.HashSet<>();
+        for (FeatureState.HistoryEntry h : s.history) {
+            if (h.detail != null && h.detail.get("commit") instanceof String c) {
+                recorded.add(c);
+            }
+        }
+        if (recorded.containsAll(commits)) {
+            return true;
+        }
+        if (AT_GREEN.equals(at) && commits.size() == 1) {
+            aisdlc.core.Git.Result c = engine.git().exec("log", "-1", "--format=%P%n%s", head);
+            List<String> lines = c.out().lines().toList();
+            return c.exitCode() == 0 && lines.size() >= 2 && start.equals(lines.get(0).trim())
+                    && lines.get(1).startsWith(workId + ": ");
+        }
+        return false;
     }
 
     /** The first work with a pending check, or null. */
@@ -760,6 +829,21 @@ public final class AttemptLoop implements StepOwner {
         if (open != null && workId.equals(open.work())) {
             throw AisdlcException.refused("a step of " + workId + " is open (" + open.id() + "); a human ends it first with "
                     + "aisdlc step --abandon");
+        }
+        if ("done".equals(w.status) || "superseded".equals(w.status)) {
+            throw AisdlcException.refused("work " + workId + " is " + w.status + "; task reset drops only an attempt in "
+                    + "flight, and restoring its start would undo committed work");
+        }
+        String phaseNow = "P" + Math.max(1, s.phase);
+        if (w.phase != null && !w.phase.equals(phaseNow)) {
+            throw AisdlcException.refused("work " + workId + " belongs to phase " + w.phase + "; the current phase is "
+                    + phaseNow);
+        }
+        String expected = StepContext.expectedBranch(engine, s);
+        String current = engine.git().currentBranch();
+        if (w.startCommit != null && expected != null && !expected.equals(current)) {
+            throw AisdlcException.refused("you are on branch " + current + ", but " + workId + " is built on " + expected
+                    + "; switch first: git switch " + expected);
         }
         String ref = null;
         if (w.startCommit != null) {

@@ -84,6 +84,10 @@ public final class Lifecycle {
         if (!failures.isEmpty()) {
             String key = Stages.checkKey(from);
             boolean blocking = key != null && engine.config().getBool("checks." + key + ".blocking", false);
+            if (from == Stages.PHASE_FIRST && engine.config().getBool("checks.coverage.blocking", false)
+                    && failures.stream().anyMatch(BuildStage::isCoverageFailure)) {
+                blocking = true; // O-35: coverage gaps block only with checks.coverage.blocking, and then even an override
+            }
             if (blocking) {
                 return new Moved(feature, "blocked", from, from, failures, false, false, null);
             }
@@ -99,7 +103,15 @@ public final class Lifecycle {
         List<String> fl = failures;
         int phase = s.phase;
         String[] ended = new String[1];
+        String openId = s.openStep == null ? null : s.openStep.id;
         FeatureState done = engine.store().update(feature, st -> {
+            // the check ran on the read above: refuse when the stage or the open step changed since (A23)
+            String nowOpen = st.openStep == null ? null : st.openStep.id;
+            if (st.stage != from || st.phase != phase || !java.util.Objects.equals(openId, nowOpen)) {
+                throw AisdlcException.refused("feature " + feature + " changed while the exit check of stage " + from
+                        + " ran (now stage " + st.stage + (nowOpen == null ? "" : ", step " + nowOpen + " open")
+                        + "); nothing was moved. Run state advance again.");
+            }
             ended[0] = st.run == null ? null : st.run.id;
             if (ov) {
                 st.overrides.add(new FeatureState.Override(from, ExitChecks.name(from) + ": " + String.join("; ", fl),

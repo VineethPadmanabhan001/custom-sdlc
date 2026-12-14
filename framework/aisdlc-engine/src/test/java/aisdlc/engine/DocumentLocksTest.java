@@ -135,6 +135,10 @@ class DocumentLocksTest {
         env.steps.abandon(TestEnv.FEATURE, false);
         String blob = env.state().documents.plan.acceptedBlob;
         Path plan = env.featureDir().resolve("plan.md");
+        FeatureState.Work done = new FeatureState.Work(); // the jar records the work when it ticks (A5)
+        done.kind = "contract-setup";
+        done.status = "done";
+        env.engine.store().update(TestEnv.FEATURE, st -> st.work.put("P1-T1", done));
         PlanWriter w = new PlanWriter(plan);
         w.tick("P1-T1", true);
         w.finishedBy("P1-T1", "aisdlc:builder");

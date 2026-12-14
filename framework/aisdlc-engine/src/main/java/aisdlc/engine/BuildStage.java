@@ -169,6 +169,9 @@ public final class BuildStage implements StageHandler, AttemptOwner {
                 out.add("task " + t.id() + " is not ticked: " + t.title());
             }
         }
+        for (String t : CheckboxCheck.unrecordedTicks(doc, s)) {
+            out.add("task " + t + " is ticked, but the jar did not tick it; only the jar ticks a task, when it commits it");
+        }
         Config cfg = engine.config();
         if (cfg.getBool("checks.coverage.blocking", false) && !"off".equals(EffectiveContract.modeOf(cfg))) {
             out.addAll(coverageGaps(feature, s, doc, phase.get()));
@@ -572,6 +575,11 @@ public final class BuildStage implements StageHandler, AttemptOwner {
     }
 
     // ---- coverage (N-17) ----
+
+    /** True for a failure of the exit check that is a coverage gap (listed only with checks.coverage.blocking: true). */
+    static boolean isCoverageFailure(String failure) {
+        return failure != null && failure.startsWith("contract coverage: ");
+    }
 
     private List<String> coverageGaps(String feature, FeatureState s, PlanDoc doc, PlanDoc.Phase phase) {
         String branch = StepContext.expectedBranch(engine, s);

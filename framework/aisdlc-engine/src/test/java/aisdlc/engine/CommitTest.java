@@ -181,7 +181,8 @@ class CommitTest {
         fx.ref("blocking", "Problem", "P1-T2");
         fx.after(r1);
         fx.steps.abandon(TestEnv.FEATURE, false);
-        fx.env.engine.store().update(TestEnv.FEATURE, s -> s.work.clear());
+        // no agent attempt on the review's work (the tasks' own records, behind the plan's ticks, stay)
+        fx.env.engine.store().update(TestEnv.FEATURE, s -> s.work.keySet().removeIf(k -> !k.matches("P\\d+-T\\d+")));
         fx.fixCode("class App { int byHand; }\n");
         fx.precheck("green");
         commits.commitByPerson(TestEnv.FEATURE, null);

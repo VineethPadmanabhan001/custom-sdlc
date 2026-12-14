@@ -335,17 +335,27 @@ public final class TaskCommits {
                         CheckRunner.CheckResult green, Trailers trailers, String subject, boolean tick, boolean includeContract,
                         String by, String status, java.util.function.Consumer<FeatureState> more) {
         Path plan = engine.paths().planMd(feature);
+        byte[] untickedPlan = null;
         if (tick) {
+            untickedPlan = readBytes(plan);
             PlanWriter writer = new PlanWriter(plan);
             writer.tick(taskId, true);
             if (!BY_JAR.equals(by)) {
                 writer.finishedBy(taskId, by);
             }
         }
-        stage(feature, tick, includeContract);
         String message = trailers == null ? subject : trailers.appendTo(subject);
         String before = engine.git().headCommit();
-        String sha = engine.git().commit(message);
+        String sha;
+        try {
+            stage(feature, tick, includeContract);
+            sha = engine.git().commit(message);
+        } catch (RuntimeException e) {
+            if (untickedPlan != null) {
+                undoTick(feature, plan, untickedPlan); // the commit failed: the tick goes too, so the next step tries again (A7)
+            }
+            throw e;
+        }
         String blob = tick ? blob(plan) : null;
         String precheckId = green == null ? null : green.id();
         engine.store().update(feature, st -> {
@@ -548,6 +558,24 @@ public final class TaskCommits {
                     + (engine.git().branchExists(expected) ? "; switch first: git switch " + expected
                     : "; it does not exist yet: run `aisdlc step` to create it"));
         }
+    }
+
+    private static byte[] readBytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (java.io.IOException e) {
+            throw AisdlcException.internal("cannot read " + file + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Puts plan.md back as it was before the tick, and takes it out of the index. */
+    private void undoTick(String feature, Path plan, byte[] text) {
+        try {
+            Files.write(plan, text);
+        } catch (java.io.IOException e) {
+            throw AisdlcException.internal("the commit failed, and plan.md cannot be put back: " + e.getMessage(), e);
+        }
+        engine.git().exec("reset", "-q", "--", Paths.DOCS_REL + "/" + feature + "/plan.md");
     }
 
     private String blob(Path file) {

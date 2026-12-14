@@ -27,6 +27,21 @@ public final class CheckboxCheck {
         this.engine = engine;
     }
 
+    /**
+     * The ticked tasks the jar did not tick (A5): no {@code done}, {@code by-hand} or {@code partial} record in the state.
+     * Each entry is {@code <task> (<why>)}.
+     */
+    static List<String> unrecordedTicks(PlanDoc plan, FeatureState s) {
+        List<String> out = new ArrayList<>();
+        for (PlanDoc.Task t : plan.tasks()) {
+            FeatureState.Work w = s.work.get(t.id());
+            if (t.ticked() && (w == null || !FINISHED.contains(w.status))) {
+                out.add(t.id() + " (" + (w == null ? "no record in the state" : "its status is " + w.status) + ")");
+            }
+        }
+        return out;
+    }
+
     /** The mismatches, one line each; empty when the ticks and the state agree (or there is no plan yet). */
     public List<String> problems(String feature) {
         List<String> out = new ArrayList<>();
