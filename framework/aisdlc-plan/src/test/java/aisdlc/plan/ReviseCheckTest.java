@@ -173,23 +173,44 @@ class ReviseCheckTest {
     }
 
     @Test
-    void anUntickedTaskMayBeDropped() {
+    void aRunMayNotDropAnOpenTaskUnlessItIsWaivedOrDeferred() {
         String dropped = ACCEPTED.substring(0, ACCEPTED.indexOf("- [ ] P2-T1"))
                 + ACCEPTED.substring(ACCEPTED.indexOf("\n## Deviations"));
         ReviseCheck.Result r = run(dropped);
         assertThat(r.removed()).containsExactly("P2-T1");
-        assertThat(r.failures()).isEmpty();
-        // Check plan then complains that FR-03 is uncovered, as a warning.
-        assertThat(r.warnings()).extracting(PlanCheck.Failure::code).contains("requirement-uncovered");
+        assertThat(r.withCode("task-removed")).extracting(ReviseCheck.Failure::item).containsExactly("P2-T1");
+        // check plan then finds FR-03 uncovered, which the run brought in: a failure of the run too (A11)
+        assertThat(r.withCode("plan-check")).extracting(ReviseCheck.Failure::message)
+                .anyMatch(m -> m.contains("requirement-uncovered") && m.contains("FR-03"));
+
+        // listed as waived (or deferred): the removal rule passes (check plan is left out here: it is tested below)
+        String waived = dropped.replace("| FR-08 | waived |", "| P2-T1 | waived | Not needed now | developer |\n| FR-08 | waived |");
+        ReviseCheck.Result ok = ReviseCheck.check(ACCEPTED, waived, opts(), null);
+        assertThat(ok.failures()).isEmpty();
+        assertThat(ok.removed()).containsExactly("P2-T1");
+        assertThat(ReviseCheck.check(ACCEPTED, waived.replace("| P2-T1 | waived |", "| P2-T1 | deferred |"), opts(), null)
+                .failures()).isEmpty();
+
+        // an accepted hand edit keeps 1b's rule: removing is allowed, check plan only warns
+        ReviseCheck.Result hand = ReviseCheck.check(ACCEPTED, dropped, new ReviseCheck.Options("REV-004", null, null, false, false),
+                Fixtures.inputs());
+        assertThat(hand.failures()).isEmpty();
+        assertThat(hand.warnings()).extracting(PlanCheck.Failure::code).contains("requirement-uncovered");
     }
 
     @Test
-    void checkPlanFailuresAreWarnings() {
+    void checkPlanFailuresARunBringsInFailItAndOnesThePlanHadStayWarnings() {
         String revised = addToPhase2(ACCEPTED, "P2-T2", NEW_TASK.replace("FR-03", "FR-77"));
         ReviseCheck.Result r = run(revised);
-        assertThat(r.failures()).isEmpty();
-        assertThat(r.ok()).isTrue();
+        assertThat(r.ok()).isFalse();
+        assertThat(r.withCode("plan-check")).singleElement().satisfies(f -> assertThat(f.message())
+                .contains("check plan").contains("requirement-unknown").contains("FR-77"));
         assertThat(r.warnings()).extracting(PlanCheck.Failure::code).contains("requirement-unknown");
+
+        // the same failure in the accepted plan already: not the run's doing, so only a warning
+        ReviseCheck.Result before = ReviseCheck.check(revised, revised, opts(), Fixtures.inputs());
+        assertThat(before.ok()).isTrue();
+        assertThat(before.warnings()).extracting(PlanCheck.Failure::code).contains("requirement-unknown");
     }
 
     @Test

@@ -138,6 +138,28 @@ class CheckPlanCommandTest {
     }
 
     @Test
+    void aTickTheJarDidNotMakeFailsAndARecordedOneDoesNot() throws Exception {
+        Files.writeString(feature.resolve("plan.md"), Fixtures.PLAN.replace("- [ ] P1-T2:", "- [x] P1-T2:"));
+        Result r = run("--json");
+        assertThat(r.code()).isEqualTo(1);
+        JsonNode f = Json.parse(r.out()).path("failures");
+        assertThat(f).extracting(n -> n.path("code").asText()).containsExactly("tick-unrecorded");
+        assertThat(f.get(0).path("item").asText()).isEqualTo("P1-T2");
+        assertThat(f.get(0).path("message").asText()).contains("only the jar ticks");
+
+        new StateStore(repo).update("order-status", s -> {
+            FeatureState.Work w = new FeatureState.Work();
+            w.kind = "task";
+            w.phase = "P1";
+            w.status = "open";
+            s.work.put("P1-T2", w);
+        });
+        assertThat(run("--json").code()).as("an open task is not done").isEqualTo(1);
+        new StateStore(repo).update("order-status", s -> s.work.get("P1-T2").status = "done");
+        assertThat(run("--json").code()).isZero();
+    }
+
+    @Test
     void aMissingPlanFileFails() throws Exception {
         Files.delete(feature.resolve("plan.md"));
         Result r = run("--json");

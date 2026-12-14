@@ -20,7 +20,11 @@ public final class PlanCheck {
     /** The failure codes, in the order they are reported. */
     public static final List<String> CODES = List.of("structure", "phase-numbering", "task-key", "task-duplicate", "files",
             "requirement-uncovered", "requirement-unknown", "relies-unknown", "deviation-unhandled", "deviation-no-task",
-            "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase");
+            "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase",
+            "tick-unrecorded");
+
+    /** The work statuses of a task the jar finished, and so ticked (done, by hand, partly by hand). */
+    private static final List<String> FINISHED = List.of("done", "by-hand", "partial");
 
     /** One failure. {@code code} is stable text for tools; {@code item} is the task, phase or ID it is about (may be empty). */
     public record Failure(String code, String item, String message) {
@@ -61,7 +65,37 @@ public final class PlanCheck {
         if (!Files.isRegularFile(file)) {
             return new Result(List.of(new Failure("structure", "plan.md", "plan.md does not exist in the feature folder")));
         }
-        return check(PlanDoc.read(file), PlanInputs.gather(repoRoot, feature));
+        PlanDoc plan = PlanDoc.read(file);
+        Result r = check(plan, PlanInputs.gather(repoRoot, feature));
+        List<Failure> ticks = unrecordedTicks(plan, repoRoot, feature);
+        if (ticks.isEmpty()) {
+            return r;
+        }
+        List<Failure> all = new ArrayList<>(r.failures());
+        all.addAll(ticks);
+        return new Result(all);
+    }
+
+    /**
+     * Ticks the jar did not make (A5, DD-5): a ticked task whose {@code work.<id>.status} in the state is not done, by
+     * hand or partial. Only the jar ticks a task, when it commits it.
+     */
+    static List<Failure> unrecordedTicks(PlanDoc plan, Path repoRoot, String feature) {
+        aisdlc.core.StateStore store = new aisdlc.core.StateStore(repoRoot);
+        aisdlc.core.FeatureState state = store.exists(feature) ? store.read(feature) : null;
+        List<Failure> out = new ArrayList<>();
+        for (PlanDoc.Task t : plan.tasks()) {
+            if (!t.ticked()) {
+                continue;
+            }
+            aisdlc.core.FeatureState.Work w = state == null ? null : state.work.get(t.id());
+            if (w == null || !FINISHED.contains(w.status)) {
+                out.add(new Failure("tick-unrecorded", t.id(), "task " + t.id() + " is ticked, but the state records no "
+                        + "done, by-hand or partial work for it (" + (w == null ? "no record" : "its status is " + w.status)
+                        + "); only the jar ticks a task, when it commits it. Remove the tick"));
+            }
+        }
+        return out;
     }
 
     public static Result check(String planText, PlanInputs in) {

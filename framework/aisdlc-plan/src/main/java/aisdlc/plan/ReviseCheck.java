@@ -23,12 +23,21 @@ public final class ReviseCheck {
      * @param splitTask           the task a {@code plan revise --split} names; it must be marked {@code Superseded by}; may be null
      * @param requireRevisionKey  false for an accepted hand edit, which has no {@code Revision} key (section 8.9)
      * @param requireAddedTask    a late-answer run must add at least one task
+     * @param run                 a planner's revise run (A11): an unticked task may go only when it is superseded or
+     *                            listed as waived or deferred in {@code ## Deferred and waived}, and a {@code check plan}
+     *                            failure the run brought in fails it (one the plan had before stays a warning)
      */
     public record Options(String revisionId, Set<Integer> allowedPhases, String splitTask, boolean requireRevisionKey,
-                          boolean requireAddedTask) {
+                          boolean requireAddedTask, boolean run) {
+
+        /** Without the run's rules (an accepted hand edit). */
+        public Options(String revisionId, Set<Integer> allowedPhases, String splitTask, boolean requireRevisionKey,
+                       boolean requireAddedTask) {
+            this(revisionId, allowedPhases, splitTask, requireRevisionKey, requireAddedTask, false);
+        }
 
         public static Options forRun(String revisionId) {
-            return new Options(revisionId, null, null, true, false);
+            return new Options(revisionId, null, null, true, false, true);
         }
     }
 
@@ -42,7 +51,8 @@ public final class ReviseCheck {
      * @param added       new task IDs, in file order
      * @param changed     IDs of tasks whose title, box or keys changed, excluding the ones newly superseded
      * @param superseded  IDs of tasks newly marked {@code Superseded by}
-     * @param removed     IDs of unticked tasks that are gone (allowed; the log does not record them)
+     * @param removed     IDs of unticked tasks that are gone (a run may drop one only as waived or deferred, A11; the log
+     *                    does not record them)
      */
     public record Result(List<Failure> failures, List<PlanCheck.Failure> warnings, List<String> added, List<String> changed,
                          List<String> superseded, List<String> removed) {
@@ -193,7 +203,35 @@ public final class ReviseCheck {
             fail.add(new Failure("log-changed", "Revision log", "the revision log was changed; the jar writes it"));
         }
 
+        // A run may not drop an open task (A11): it supersedes it, or lists it as waived or deferred.
+        if (o.run()) {
+            Set<String> waived = new HashSet<>();
+            for (PlanDoc.DeferredRow r : after.deferred()) {
+                if (r.isDeferredOrWaived()) {
+                    waived.add(r.item());
+                }
+            }
+            for (String id : removed) {
+                if (!waived.contains(id)) {
+                    fail.add(new Failure("task-removed", id, "open task " + id + " was removed; mark it 'Superseded by' "
+                            + "new tasks, or list it as waived or deferred in '## Deferred and waived'"));
+                }
+            }
+        }
+
         List<PlanCheck.Failure> warnings = inputs == null ? List.of() : PlanCheck.check(after, inputs).failures();
+        if (o.run() && inputs != null && !warnings.isEmpty()) {
+            // check plan's failures that the run brought in fail it; those the plan had before stay warnings (A11)
+            Set<String> had = new HashSet<>();
+            for (PlanCheck.Failure f : PlanCheck.check(before, inputs).failures()) {
+                had.add(f.code() + "|" + f.item() + "|" + f.message());
+            }
+            for (PlanCheck.Failure f : warnings) {
+                if (!had.contains(f.code() + "|" + f.item() + "|" + f.message())) {
+                    fail.add(new Failure("plan-check", f.item(), "check plan: [" + f.code() + "] " + f.message()));
+                }
+            }
+        }
         return new Result(fail, warnings, added, changed, superseded, removed);
     }
 

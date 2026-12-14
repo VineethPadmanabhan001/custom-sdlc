@@ -250,7 +250,8 @@ class PlanCheckTest {
     void everyCodeIsCovered() {
         assertThat(PlanCheck.CODES).containsExactlyInAnyOrder("structure", "phase-numbering", "task-key", "task-duplicate", "files",
                 "requirement-uncovered", "requirement-unknown", "relies-unknown", "deviation-unhandled", "deviation-no-task",
-                "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase");
+                "contract-setup-first", "operation-uncovered", "tests-missing", "tests-name", "phase-size", "quick-one-phase",
+                "tick-unrecorded"); // tick-unrecorded: CheckPlanCommandTest, it needs the state
     }
 
     @Test
