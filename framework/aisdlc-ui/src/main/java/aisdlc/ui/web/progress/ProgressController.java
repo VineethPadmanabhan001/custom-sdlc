@@ -1,6 +1,7 @@
 package aisdlc.ui.web.progress;
 
 import aisdlc.core.AisdlcException;
+import aisdlc.core.FeatureState;
 import aisdlc.engine.Engine;
 import aisdlc.engine.ReviewFindings;
 import aisdlc.plan.PlanDoc;
@@ -9,12 +10,14 @@ import aisdlc.runner.StageRunner;
 import aisdlc.ui.RepoRegistry;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiRunners;
+import aisdlc.ui.web.knowledge.KnowledgeController;
 import aisdlc.ui.web.questions.FeatureAccess;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -40,7 +43,9 @@ public class ProgressController {
 
     static final Map<String, String> RESULTS = Map.of(
             "prechecked", "The check ran again on the tree. Its result is under \"The last check\".",
-            "task-done", "The task is recorded as done by hand.");
+            "task-done", "The task is recorded as done by hand.",
+            KnowledgeController.RESULT, "The waiver is recorded with your reason. The open findings that cite a waived "
+                    + "rule are closed.");
 
     private final RepoRegistry repos;
     private final UiEngines engines;
@@ -162,8 +167,10 @@ public class ProgressController {
         } catch (RuntimeException e) {
             // the defaults of the engine stay
         }
-        return ProgressPage.of(t.repoId(), engine.state(t.feature()), plan, planProblem, phase -> findings(engine, t, phase),
-                perAgent, escalation, view, resultText, error);
+        FeatureState state = engine.state(t.feature());
+        Function<String, ReviewFindings> findings = phase -> findings(engine, t, phase);
+        return ProgressPage.of(t.repoId(), state, plan, planProblem, findings, perAgent, escalation, view, resultText, error)
+                .withKnowledge(state, findings);
     }
 
     private static ReviewFindings findings(Engine engine, FeatureAccess.Target t, String phaseId) {

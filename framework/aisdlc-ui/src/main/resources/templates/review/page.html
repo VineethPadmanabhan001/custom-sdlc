@@ -32,6 +32,7 @@
     Your comment became a question for the developer. Answer it on the
     <a href="#" th:href="@{/r/{repo}/f/{feature}/questions(repo=${page.repo},feature=${page.feature})}">Q&amp;A screen</a>.
   </p>
+  <p class="notice result" th:if="${result == 'waived'}">The waiver is recorded with your reason.</p>
 
   <!-- a refusal (status 422): its one line, and the text that was typed -->
   <div class="panel refusal" role="alert" th:if="${error != null}">
@@ -87,6 +88,18 @@
     <span class="mono" th:text="${page.file}">plan.md</span> does not exist yet for this feature.
   </p>
 
+  <!--/* slice 2, 8.7: the check plan warnings (O-109), which only warn */-->
+  <section class="panel warn" id="plan-warnings"
+           th:if="${page.knowledge != null and not #lists.isEmpty(page.knowledge.warnings)}">
+    <h2>Check plan warns</h2>
+    <p class="muted">These only warn: the plan passes its check without changing them.</p>
+    <ul>
+      <li class="warning" th:each="w : ${page.knowledge.warnings}" th:attr="data-code=${w.code}">
+        <code th:text="${w.code}">uses-missing-match</code> <span th:text="${w.message}">the warning</span>
+      </li>
+    </ul>
+  </section>
+
   <ol class="blocks" th:if="${page.exists()}">
     <li th:each="b : ${page.blocks}" th:id="${'b-' + b.index}"
         th:classappend="${b.heading() ? 'heading level-' + b.level : ''}"
@@ -124,8 +137,29 @@
           <button type="submit">Raise as a question</button>
         </form>
       </details>
+
+      <!--/* slice 2, 8.7: a skill of ## Knowledge applied, or a task's skills */-->
+      <th:block th:if="${page.knowledge != null}"
+                th:with="ks=${page.knowledge.skill(b.anchor)},tk=${page.knowledge.task(b.anchor)}">
+        <th:block th:if="${ks != null}">
+          <div th:replace="~{review/knowledge :: skill(${ks}, ${page.featurePath()})}"></div>
+        </th:block>
+        <th:block th:if="${tk != null}">
+          <div th:replace="~{review/knowledge :: task(${tk}, ${page.featurePath()})}"></div>
+        </th:block>
+      </th:block>
     </li>
   </ol>
+
+  <!--/* slice 2, 8.7: skills the jar matched that the record's ## Knowledge applied does not name */-->
+  <section class="panel" id="knowledge-unlisted"
+           th:if="${page.knowledge != null and not #lists.isEmpty(page.knowledge.unlisted)}">
+    <h2 th:text="${page.exists() ? 'Matched skills the record does not list' : 'Skills the jar matched for the feature'}">Matched skills the record does not list</h2>
+    <div class="unlisted-skill" th:each="ks : ${page.knowledge.unlisted}">
+      <h3 class="mono" th:text="${ks.id}">resilience.timeouts</h3>
+      <div th:replace="~{review/knowledge :: skill(${ks}, ${page.featurePath()})}"></div>
+    </div>
+  </section>
 
   <section class="panel unmatched" id="unmatched" th:if="${page.exists() and not #lists.isEmpty(page.unmatched)}">
     <h2>Comments with no block</h2>

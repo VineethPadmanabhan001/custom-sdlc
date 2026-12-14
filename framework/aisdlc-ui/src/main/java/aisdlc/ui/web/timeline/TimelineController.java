@@ -48,6 +48,9 @@ public class TimelineController {
 
     private static final String BASE = "/r/{repo}/f/{feature}";
 
+    /** The result codes of <b>Next</b> that left the stage; with them the page shows what its exit checks warned about. */
+    static final List<String> ADVANCE_RESULTS = List.of("advanced", "overridden", "complete");
+
     private final FeatureTargets targets;
     private final TerminalSessions sessions;
     private final PrecheckJobs prechecks;
@@ -108,6 +111,10 @@ public class TimelineController {
         if (!model.containsAttribute("result")) {
             model.addAttribute("result", null);
         }
+        // slice 2 (O-109): what the exit checks of the last Next only warned about, shown after its redirect
+        Object result = model.getAttribute("result");
+        model.addAttribute("advanceWarnings", result != null && ADVANCE_RESULTS.contains(result)
+                ? TimelineModel.advanceWarnings(s) : List.of());
         return "timeline/timeline";
     }
 

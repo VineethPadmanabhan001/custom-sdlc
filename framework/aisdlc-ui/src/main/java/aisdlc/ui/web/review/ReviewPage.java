@@ -23,10 +23,11 @@ import java.util.Locale;
  * @param alreadySent whether the comments file is the one the last run was given (nothing new to send back)
  * @param blocks     the blocks, in order
  * @param unmatched  comments that match no block, and text written by hand
+ * @param knowledge  the skills and their <b>Waive</b> buttons (slice 2, 8.7), or null for a feature with no knowledge
  */
 public record ReviewPage(String repo, String feature, String doc, String file, boolean exists, int stage,
                          Action action, boolean hasComments, boolean alreadySent, List<BlockView> blocks,
-                         List<ReviewComments.Comment> unmatched) {
+                         List<ReviewComments.Comment> unmatched, ReviewKnowledge knowledge) {
 
     /** What <b>Send back</b> does (9.8's table). */
     public enum Action {
@@ -80,7 +81,18 @@ public record ReviewPage(String repo, String feature, String doc, String file, b
                     b.line(), checked, review.on(b.anchor())));
         }
         return new ReviewPage(repo, feature, doc, file, exists, state.stage, actionFor(doc, state.stage), hasComments,
-                alreadySent, views, review.unmatched());
+                alreadySent, views, review.unmatched(), null);
+    }
+
+    /** The same page with the feature's knowledge (slice 2, 8.7); null keeps it as it is. */
+    ReviewPage withKnowledge(ReviewKnowledge k) {
+        return new ReviewPage(repo, feature, doc, file, exists, stage, action, hasComments, alreadySent, blocks, unmatched,
+                k);
+    }
+
+    /** The feature's own path, {@code /r/<repo>/f/<feature>}; both parts are checked names. */
+    public String featurePath() {
+        return "/r/" + repo + "/f/" + feature;
     }
 
     public String stageName() {

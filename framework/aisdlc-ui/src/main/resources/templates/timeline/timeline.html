@@ -36,6 +36,14 @@
     <p class="result ok" th:case="'edit-accepted'">The hand edit was accepted. A plan revision is recorded.</p>
     <p class="result ok" th:case="'decided'">Your decision was recorded.</p>
   </th:block>
+  <!--/* slice 2 (O-109): what the exit checks of the last Next only warned about */-->
+  <section class="panel warn" id="advance-warnings" th:if="${not #lists.isEmpty(advanceWarnings)}">
+    <h2>The exit checks warn</h2>
+    <p class="muted">These only warn: the stage was left.</p>
+    <ul>
+      <li class="warning" th:each="w : ${advanceWarnings}" th:text="${w}">warning</li>
+    </ul>
+  </section>
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
 
   <section class="panel next-failures" id="next-failures" th:if="${moved != null}">
@@ -43,6 +51,12 @@
     <ul>
       <li class="failure" th:each="f : ${moved.failures()}" th:text="${f}">failure</li>
     </ul>
+    <th:block th:if="${not #lists.isEmpty(moved.warnings())}">
+      <p>They also warn:</p>
+      <ul>
+        <li class="warning" th:each="w : ${moved.warnings()}" th:text="${w}">warning</li>
+      </ul>
+    </th:block>
     <form method="post" action="#" th:action="@{${base + '/next'}}" th:if="${moved.status() == 'failed'}"
           class="override-form" data-confirm="Go on to the next stage although its exit checks fail? The override is recorded with your reason.">
       <input type="hidden" name="override" value="yes">

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--
+  Waive a skill (slice 2, 8.7; DD-28, D-073): the confirmation of a Waive posted without JavaScript, and the page of a
+  refused waiver (status 422) with its one-line message and the reason as typed, ready to send again. Every text goes
+  out with th:text or th:value.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${w.feature} + ' - waive', content=~{::main})}">
+<body>
+<main class="screen confirm" th:with="base=${'/r/' + w.repoId + '/f/' + w.feature}">
+  <h1 th:text="${w.error == null ? 'Please confirm' : 'Not done'}">Please confirm</h1>
+  <p id="refusal" class="result refusal" role="alert" th:if="${w.error}" th:text="${w.error}">Refused.</p>
+  <p class="question" th:text="${w.question}">Waive security.endpoint-auth for task P1-T2?</p>
+  <form method="post" action="#" th:action="@{${base + '/knowledge/waive'}}" class="confirm-form knowledge-waive">
+    <input type="hidden" name="id" th:value="${w.id}">
+    <input type="hidden" name="task" th:if="${w.task}" th:value="${w.task}">
+    <input type="hidden" name="rule" th:if="${w.rule}" th:value="${w.rule}">
+    <input type="hidden" name="back" th:value="${w.back}">
+    <input type="hidden" name="confirm" value="yes">
+    <label for="waive-reason">Why waive it? The reason is recorded.</label>
+    <input type="text" id="waive-reason" name="reason" required size="80" th:value="${w.reason}">
+    <div class="actions">
+      <button type="submit" class="primary">Yes, waive it</button>
+      <a href="#" th:href="@{${base + w.backPath}}" th:text="${'Back to ' + w.backLabel}">Back</a>
+    </div>
+  </form>
+</main>
+</body>
+</html>

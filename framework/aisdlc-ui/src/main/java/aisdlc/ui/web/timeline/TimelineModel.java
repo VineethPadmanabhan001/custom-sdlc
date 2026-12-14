@@ -129,6 +129,13 @@ public final class TimelineModel {
     public static final String GATHER_INPUTS_TITLE = "Gather inputs";
     /** The badge of stage 3 for a feature without a design (slice 2, T-7). */
     public static final String NO_DESIGN_TABLE = "no design mapping table";
+    /**
+     * The badge of the current stage when a skill was first matched after the clarifications (slice 2, 8.3; T-22), as
+     * {@code status} says it.
+     */
+    public static final String NEW_KNOWLEDGE = "new knowledge since the clarifications";
+    /** The history event of Next ({@code state advance}); its {@code warnings} are what the exit checks only warn about. */
+    static final String ADVANCED = "state.advance";
     /** The stage whose row shows the grilling rounds. */
     static final int GRILL = 4;
     /** The stage that compares the design with the contract. */
@@ -200,12 +207,41 @@ public final class TimelineModel {
                 if (s.fix != null) {
                     badges.add(new Badge("fix", "warn", "fix open: " + nz(s.fix.phase) + " (fix " + s.fix.n + ")"));
                 }
+                if (s.knowledge != null && s.knowledge.newSinceClarifications != null
+                        && !s.knowledge.newSinceClarifications.isEmpty()) {
+                    badges.add(new Badge("new-knowledge", "warn", NEW_KNOWLEDGE + ": "
+                            + String.join(", ", s.knowledge.newSinceClarifications)));
+                }
             }
             boolean phaseRow = Stages.isPhaseStage(stage) && !understand && "current".equals(status);
             boolean skippable = !complete && stage >= s.stage && !"skipped".equals(status);
             out.add(new StageRow(stage, stageName(stage), status, phaseRow ? phase : null, badges, skippable));
         }
         return out;
+    }
+
+    /**
+     * What the exit checks of the last <b>Next</b> only warned about (slice 2, O-109: {@code Lifecycle.Moved.warnings()},
+     * which {@code state advance} records in the history): shown after the redirect, with the result. Empty when the
+     * last advance warned about nothing, or there is none.
+     */
+    public static List<String> advanceWarnings(FeatureState s) {
+        for (int i = s.history.size() - 1; i >= 0; i--) {
+            FeatureState.HistoryEntry h = s.history.get(i);
+            if (!ADVANCED.equals(h.event)) {
+                continue;
+            }
+            List<String> out = new ArrayList<>();
+            if (h.detail != null && h.detail.get("warnings") instanceof List<?> l) {
+                for (Object w : l) {
+                    if (w != null) {
+                        out.add(w.toString());
+                    }
+                }
+            }
+            return out;
+        }
+        return List.of();
     }
 
     /**

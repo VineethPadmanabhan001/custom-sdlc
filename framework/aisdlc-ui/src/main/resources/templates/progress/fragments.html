@@ -36,5 +36,65 @@
   </tbody>
 </table>
 
+<!--
+  A phase's knowledge (slice 2, 8.7; DD-28): each task's skills (what its brief carried, with the origin), its knowledge
+  gaps, the waivers for it, and each open finding that cites a Must rule, with Waive this rule (human-only, confirmed).
+-->
+<section th:fragment="knowledge(pk, base)" class="knowledge" th:id="${'knowledge-' + pk.phase}">
+  <h3>Knowledge</h3>
+  <div class="knowledge-task" th:each="k : ${pk.tasks}" th:id="${'knowledge-' + k.task}">
+    <h4 class="mono" th:text="${k.task}">P1-T2</h4>
+    <th:block th:unless="${#lists.isEmpty(k.skills)}">
+      <p class="muted">The skills its brief carried:</p>
+      <ul class="task-skills">
+        <li th:each="s : ${k.skills}" th:attr="data-skill=${s.id},data-origin=${s.origin}">
+          <span class="mono" th:text="${s.id}">security.endpoint-auth</span>
+          <span class="muted" th:text="${'(' + s.source + ', from ' + s.from() + ')'}">(team, from a rule)</span>
+          <span class="badge warn" th:if="${s.changed}">changed since the build</span>
+        </li>
+      </ul>
+    </th:block>
+    <th:block th:unless="${#lists.isEmpty(k.gaps)}">
+      <p class="muted">Knowledge gaps: the diff matched these, and the brief did not carry them. They only warn.</p>
+      <ul class="task-gaps">
+        <li th:each="g : ${k.gaps}" th:attr="data-skill=${g.id}"
+            th:text="${g.id + ' (' + g.source + '): ' + g.where}">resilience.timeouts (team): where</li>
+      </ul>
+    </th:block>
+    <ul class="task-waived" th:unless="${#lists.isEmpty(k.waived)}">
+      <li th:each="w : ${k.waived}" th:text="${'waived: ' + w.text()}">waived: security.endpoint-auth M2: why</li>
+    </ul>
+    <th:block th:unless="${#lists.isEmpty(k.findings)}">
+      <ul th:replace="~{progress/fragments :: rule-findings(${k.findings}, ${base})}"></ul>
+    </th:block>
+  </div>
+  <th:block th:unless="${#lists.isEmpty(pk.otherFindings)}">
+    <h4>Findings that cite a rule</h4>
+    <ul th:replace="~{progress/fragments :: rule-findings(${pk.otherFindings}, ${base})}"></ul>
+  </th:block>
+</section>
+
+<!-- open review findings that cite a Must rule, each with Waive this rule (the engine closes the finding) -->
+<ul th:fragment="rule-findings(findings, base)" class="rule-findings">
+  <li th:each="f : ${findings}" th:id="${'finding-' + f.phase + '-' + f.id}">
+    <span class="mono" th:text="${f.id}">F-1</span>
+    <span class="badge" th:classappend="${f.blocking() ? 'bad' : ''}" th:text="${f.severity}">blocking</span>
+    <span th:text="${f.title}">title</span>
+    <span class="muted" th:text="${'cites ' + f.skill + ' ' + f.rule}">cites security.endpoint-auth M2</span>
+    <span class="badge warn" th:if="${f.changed}">changed since the build</span>
+    <form method="post" action="#" th:action="@{${base} + '/knowledge/waive'}" class="waive-rule"
+          data-confirm="Waive this rule? The finding is closed, and your reason is recorded.">
+      <input type="hidden" name="confirm" value="">
+      <input type="hidden" name="id" th:value="${f.skill}">
+      <input type="hidden" name="task" th:if="${f.task}" th:value="${f.task}">
+      <input type="hidden" name="rule" th:value="${f.rule}">
+      <input type="hidden" name="back" value="progress">
+      <label th:for="${'waive-reason-' + f.phase + '-' + f.id}">Why is the rule wrong here?</label>
+      <input type="text" name="reason" required size="60" th:id="${'waive-reason-' + f.phase + '-' + f.id}">
+      <button type="submit" class="danger">Waive this rule</button>
+    </form>
+  </li>
+</ul>
+
 </body>
 </html>

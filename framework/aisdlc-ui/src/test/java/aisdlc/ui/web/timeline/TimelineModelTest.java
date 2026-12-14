@@ -174,4 +174,34 @@ class TimelineModelTest {
                 .containsExactly("round 1: functional", "round 2: functional and technical", "round 3: technical");
         assertThat(rows.get(5).badges()).isEmpty();
     }
+
+    @Test
+    void newKnowledgeSinceTheClarificationsIsABadgeOfTheCurrentStage() {
+        FeatureState s = state("full", 8);
+        assertThat(TimelineModel.rows(s)).allSatisfy(r -> assertThat(r.badges()).isEmpty());
+        s.knowledgeOrNew();
+        assertThat(TimelineModel.rows(s)).as("knowledge, but nothing new").allSatisfy(r -> assertThat(r.badges()).isEmpty());
+        s.knowledge.newSinceClarifications.addAll(List.of("integration.order-store", "resilience.timeouts"));
+        List<TimelineModel.StageRow> rows = TimelineModel.rows(s);
+        assertThat(rows.get(8).badges()).extracting(b -> b.kind() + " " + b.css() + " " + b.text()).containsExactly(
+                "new-knowledge warn new knowledge since the clarifications: integration.order-store, resilience.timeouts");
+        assertThat(rows.stream().filter(r -> r.stage() != 8)).allSatisfy(r -> assertThat(r.badges()).isEmpty());
+    }
+
+    @Test
+    void theWarningsOfTheLastAdvanceAreReadFromTheHistory() {
+        FeatureState s = state("full", 7);
+        Clock clock = Clock.manual(Instant.parse("2026-12-13T10:00:00Z"));
+        assertThat(TimelineModel.advanceWarnings(s)).isEmpty();
+        java.util.Map<String, Object> first = new java.util.LinkedHashMap<>();
+        first.put("from", 5);
+        first.put("warnings", List.of("skill resilience.timeouts is not listed"));
+        s.record(clock, "state.advance", first);
+        assertThat(TimelineModel.advanceWarnings(s)).containsExactly("skill resilience.timeouts is not listed");
+        s.record(clock, "knowledge.waived", new java.util.LinkedHashMap<>(java.util.Map.of("id", "x.y")));
+        assertThat(TimelineModel.advanceWarnings(s)).as("other events do not count").hasSize(1);
+        // the last advance warned about nothing: nothing is shown
+        s.record(clock, "state.advance", new java.util.LinkedHashMap<>(java.util.Map.of("from", 6)));
+        assertThat(TimelineModel.advanceWarnings(s)).isEmpty();
+    }
 }

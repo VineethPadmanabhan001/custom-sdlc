@@ -148,6 +148,30 @@ class SecurityTest {
                 "POST /r/{repo}/f/{feature}/inputs/add", "POST /r/{repo}/f/{feature}/inputs/url",
                 "POST /r/{repo}/f/{feature}/inputs/note", "POST /r/{repo}/f/{feature}/inputs/remove",
                 "POST /r/{repo}/f/{feature}/inputs/withdraw", "POST /r/{repo}/f/{feature}/human/{action}");
+        // slice 2's knowledge waive (8.7)
+        assertThat(checked).contains("POST /r/{repo}/f/{feature}/knowledge/waive");
+    }
+
+    @Test
+    void theKnowledgeWaiveRouteNeedsTheCookieTheHostAndTheOrigin() throws Exception {
+        String cookie = cookies.issue();
+        String path = "/r/0123456789ab/f/order-status/knowledge/waive";
+        // no cookie
+        mvc.perform(post(path).param("id", "resilience.timeouts").param("reason", "x").param("confirm", "yes")
+                .header("Host", host()).header("Origin", origin())).andExpect(status().isUnauthorized());
+        // no Origin, or a foreign one
+        mvc.perform(signedIn(post(path), port(), cookie).param("id", "resilience.timeouts").param("reason", "x")
+                .param("confirm", "yes")).andExpect(status().isForbidden());
+        mvc.perform(signedIn(post(path), port(), cookie).param("id", "resilience.timeouts").param("reason", "x")
+                .param("confirm", "yes").header("Origin", "http://attacker.example")).andExpect(status().isForbidden());
+        // a name that rebinds to this port
+        mvc.perform(post(path).param("id", "resilience.timeouts").param("reason", "x").param("confirm", "yes")
+                        .header("Host", "attacker.example:" + port()).header("Origin", origin())
+                        .cookie(new jakarta.servlet.http.Cookie(SessionCookies.NAME, cookie)))
+                .andExpect(status().is(421));
+        // from the UI's own page it passes the filters: the repo is not one the UI shows, so 404
+        mvc.perform(fromPage(post(path), port(), cookie).param("id", "resilience.timeouts").param("reason", "x")
+                .param("confirm", "yes")).andExpect(status().isNotFound());
     }
 
     @Test

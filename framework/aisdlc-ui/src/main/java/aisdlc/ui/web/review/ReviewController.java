@@ -8,7 +8,11 @@ import aisdlc.core.TextFiles;
 import aisdlc.engine.DocBlocks;
 import aisdlc.engine.Engine;
 import aisdlc.engine.HumanActions;
+import aisdlc.engine.KnowledgeLayers;
 import aisdlc.engine.ReviewComments;
+import aisdlc.plan.PlanCheck;
+import aisdlc.plan.PlanDoc;
+import aisdlc.questions.ClarificationsDoc;
 import aisdlc.questions.NewQuestion;
 import aisdlc.questions.Question;
 import aisdlc.runner.RunView;
@@ -237,8 +241,40 @@ public class ReviewController {
         boolean hasComments = Files.isRegularFile(commentsFile) && !TextFiles.read(commentsFile).isBlank();
         String sent = "plan".equals(c.doc()) ? state.plan.commentsSha256 : state.clarify.commentsSha256;
         boolean alreadySent = hasComments && Ids.sha256(commentsFile).equals(sent);
-        return ReviewPage.of(c.repo(), c.feature(), c.doc(), c.file(), Files.isRegularFile(docFile), state,
-                rc.review(c.feature(), c.file()), hasComments, alreadySent);
+        ReviewComments.Review review = rc.review(c.feature(), c.file());
+        return ReviewPage.of(c.repo(), c.feature(), c.doc(), c.file(), Files.isRegularFile(docFile), state, review,
+                hasComments, alreadySent).withKnowledge(knowledge(c, state, review, docFile));
+    }
+
+    /**
+     * The knowledge the page shows (slice 2, 8.7): the feature's matches on {@code clarifications.md}; each task's skills
+     * and the {@code check plan} warnings on {@code plan.md}, when the catalogue holds a skill. Null for a feature with no
+     * knowledge (the state's {@code knowledge} is null), so the page is as before. It reads only; knowledge that cannot be
+     * read shows nothing.
+     */
+    private static ReviewKnowledge knowledge(Ctx c, FeatureState state, ReviewComments.Review review, Path docFile) {
+        if (state.knowledge == null) {
+            return null;
+        }
+        try {
+            if ("clarifications".equals(c.doc())) {
+                return ReviewKnowledge.clarifications(state, review.blocks());
+            }
+            if (!Files.isRegularFile(docFile)) {
+                return null;
+            }
+            KnowledgeLayers layers = new KnowledgeLayers(c.engine());
+            if (!layers.any()) {
+                return null;
+            }
+            Path clarFile = c.engine().paths().clarificationsMd(c.feature());
+            ClarificationsDoc clar = Files.isRegularFile(clarFile) ? ClarificationsDoc.parse(TextFiles.read(clarFile))
+                    : null;
+            PlanCheck.Result check = PlanCheck.check(c.engine().root(), c.feature(), layers.planKnowledge(c.feature()));
+            return ReviewKnowledge.plan(state, PlanDoc.read(docFile), clar, layers, check.warnings());
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private ModelAndView redirect(Ctx c, String code) {

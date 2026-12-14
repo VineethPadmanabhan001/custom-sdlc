@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!--
+  The knowledge parts of the review pages (slice 2, 8.7; DD-28). Every text goes out with th:text or th:value. Each Waive
+  is a form that works without JavaScript: data-confirm asks in the browser, and without confirm=yes the server shows
+  its confirmation page (B-12). The forms post to .../knowledge/waive with back= the page they are on.
+-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- clarifications.md: one skill the jar matched for the feature, with Waive for the whole feature -->
+<div th:fragment="skill(ks, base)" class="knowledge-skill" th:attr="data-skill=${ks.id}">
+  <p class="muted">
+    <span th:text="${'Matched for the feature by ' + ks.matchedBy + ' (source ' + ks.source + '): ' + ks.where}">Matched by alias (source team): where</span>
+    <span class="badge warn" th:if="${ks.late}">new knowledge since the clarifications</span>
+  </p>
+  <p class="muted drift" th:if="${ks.drift}" th:text="${ks.drift}">the artifact is at another major version</p>
+  <p class="waived" th:if="${ks.waived != null}" th:text="${'waived: ' + ks.waived}">waived: a false match</p>
+  <details class="waive" th:if="${ks.waived == null}">
+    <summary>Waive</summary>
+    <form method="post" action="#" th:action="@{${base + '/knowledge/waive'}}" class="waive-skill"
+          data-confirm="Waive this skill for the whole feature? It leaves every brief, and your reason is recorded.">
+      <input type="hidden" name="confirm" value="">
+      <input type="hidden" name="id" th:value="${ks.id}">
+      <input type="hidden" name="back" value="clarifications">
+      <label th:for="${'waive-' + ks.id}">Why is this match wrong for the feature?</label>
+      <input type="text" name="reason" required size="60" th:id="${'waive-' + ks.id}">
+      <button type="submit" class="danger">Waive</button>
+    </form>
+  </details>
+</div>
+
+<!-- plan.md: one task's skills, where each came from, Waive for this task, and the waivers that cover it -->
+<div th:fragment="task(tk, base)" class="knowledge-task" th:attr="data-task=${tk.task}">
+  <p class="muted" th:unless="${#lists.isEmpty(tk.skills)}">The skills its brief carries:</p>
+  <ul class="task-skills" th:unless="${#lists.isEmpty(tk.skills)}">
+    <li th:each="s : ${tk.skills}" th:attr="data-skill=${s.id},data-origin=${s.origin}">
+      <span class="mono" th:text="${s.id}">security.endpoint-auth</span>
+      <span th:text="${'(' + s.source + '), from ' + s.from + ': ' + s.where}">(team), from a rule: where</span>
+      <details class="waive">
+        <summary>Waive for this task</summary>
+        <form method="post" action="#" th:action="@{${base + '/knowledge/waive'}}" class="waive-task"
+              data-confirm="Waive this skill for this task? It leaves the task's brief, and your reason is recorded.">
+          <input type="hidden" name="confirm" value="">
+          <input type="hidden" name="id" th:value="${s.id}">
+          <input type="hidden" name="task" th:value="${tk.task}">
+          <input type="hidden" name="back" value="plan">
+          <label th:for="${'waive-' + tk.task + '-' + s.id}">Why does this task not need it?</label>
+          <input type="text" name="reason" required size="60" th:id="${'waive-' + tk.task + '-' + s.id}">
+          <button type="submit" class="danger">Waive</button>
+        </form>
+      </details>
+    </li>
+  </ul>
+  <ul class="task-waived" th:unless="${#lists.isEmpty(tk.waived)}">
+    <li th:each="w : ${tk.waived}" th:text="${'waived: ' + w.text()}">waived: resilience.timeouts for this task: why</li>
+  </ul>
+</div>
+
+</body>
+</html>

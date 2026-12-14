@@ -32,10 +32,27 @@ import java.util.function.Function;
  * @param planProblem  why the plan's titles are missing (no plan, or one that cannot be read), or null
  * @param resultText   the sentence of the result code in the address, or null
  * @param error        a refusal's one-line message, or null
+ * @param knowledge    each phase's skills, gaps and findings that cite a rule (slice 2, 8.7), or null for a feature with
+ *                     no knowledge
  */
 public record ProgressPage(String repoId, String feature, String mode, int stage, String stageName, boolean complete,
                            List<PhaseRow> phases, List<TaskRow> otherWork, RedUntil redUntil, FixRow fix, RunRow run,
-                           CheckRow lastCheck, String planProblem, String resultText, String error) {
+                           CheckRow lastCheck, String planProblem, String resultText, String error,
+                           ProgressKnowledge knowledge) {
+
+    /** The page as before slice 2: no knowledge. */
+    public ProgressPage(String repoId, String feature, String mode, int stage, String stageName, boolean complete,
+                        List<PhaseRow> phases, List<TaskRow> otherWork, RedUntil redUntil, FixRow fix, RunRow run,
+                        CheckRow lastCheck, String planProblem, String resultText, String error) {
+        this(repoId, feature, mode, stage, stageName, complete, phases, otherWork, redUntil, fix, run, lastCheck,
+                planProblem, resultText, error, null);
+    }
+
+    /** The same page with the feature's knowledge, built from its state and its phases' findings. */
+    ProgressPage withKnowledge(FeatureState state, Function<String, ReviewFindings> findings) {
+        return new ProgressPage(repoId, feature, mode, stage, stageName, complete, phases, otherWork, redUntil, fix, run,
+                lastCheck, planProblem, resultText, error, ProgressKnowledge.of(state, phases, findings));
+    }
 
     /** One phase: its branch, its PR, its review rounds, its open findings and its tasks. */
     public record PhaseRow(String id, String title, String branch, String prNumber, String prState, int reviewRounds,

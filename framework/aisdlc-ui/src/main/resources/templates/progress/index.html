@@ -73,6 +73,10 @@
     <th:block th:if="${!p.tasks.isEmpty()}">
       <table th:replace="~{progress/fragments :: tasks(${p.tasks}, ${base})}"></table>
     </th:block>
+    <!--/* slice 2, 8.7: each task's skills, gaps, waivers and the findings that cite a rule */-->
+    <th:block th:if="${page.knowledge != null and page.knowledge.phase(p.id) != null}">
+      <section th:replace="~{progress/fragments :: knowledge(${page.knowledge.phase(p.id)}, ${base})}"></section>
+    </th:block>
     <form method="post" th:if="${p.canPrecheck}" th:action="@{${base} + '/progress/precheck'}"
           data-confirm="Run the full Maven check on the tree again?">
       <input type="hidden" name="confirm" value="">
