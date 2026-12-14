@@ -39,6 +39,7 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
   - `Relies on`: the `C-`, `D-` and `A-` IDs the task builds on, or `none`. Required.
   - `Operations`: the operationIds (or `METHOD /path`) the task implements or tests.
   - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` task. Required. Write each entry as the exact class name the builder will create (for example `OmsClientTest`), with nothing else in it: the jar ticks the task only when every named test has run and passed.
+  - `Uses`: the microskills the task uses, each with its reason in brackets (below). Leave it out when the task uses none.
   - `Revision`: only in a revise run (below).
   - `Superseded by`: only when you split a task (below).
 
@@ -63,6 +64,17 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
 8. Cover every operation. Name each operation of the effective contract (the pinned one when contract tests are off) in the `Operations` of at least one task. A task that names an operation also tests every documented response code of it.
 9. Write `## Risks`: what could make the plan go wrong, in one line each. Real risks only: a downstream call with no sandbox, a deviation that may change, a task that touches shared code. If there are none, write `None.`.
 10. Keep to what the brief and the record say. Do not add features. Do not plan work the requirements do not ask for.
+
+## Microskills: the `Uses` key
+
+A microskill holds the team's standard for one concern, such as one back-end system or parallel calls. The jar matches some skills by its own rules. You add the skills that no rule can see.
+
+- The brief may list the knowledge applied to the feature, with the card of each skill. A card gives the skill's ID, what it covers, when to use it, and what it requires.
+- Give a task the key `Uses` for each skill the task uses. Write the ID and the reason: `Uses: concurrency.parallel-calls (three calls run side by side)`.
+- Use your judgement from the clarifications and the design. For example, calls that run side by side need the parallel-calls skill, and no rule sees that.
+- To find a skill that the brief does not list, run `aisdlc knowledge find <words>`. To read one card, run `aisdlc knowledge show <id>`.
+- You cannot remove a rule match. The jar adds each rule match to the task's brief, even when `Uses` leaves it out. Only the developer can waive one.
+- `check plan` warns about a task whose `Uses` lacks one of its rule matches, an unknown ID, and an applied skill that no task uses. A warning never fails the check. Fix it when the warning is right.
 
 ## Quick mode
 
@@ -104,6 +116,7 @@ The brief says "revision" and gives a `REV-` ID, the reason, the current phase, 
 - Each task has `Files`, `Requirements`, `Relies on` and `Tests`. Every unticked box is `- [ ]`.
 - Every FR ID and TR ID is covered or deferred. Every `D-` ID has a row, a matching `Side`, and a task.
 - Every operation is named. A phase is not above the task limit.
+- Each skill of `## Knowledge applied` is in the `Uses` of a task that needs it.
 - Every ID you wrote exists in `clarifications.md`.
 
 End with a short summary: how many phases and tasks, which deviations and operations each phase covers, and any question you raised. Do not repeat the plan.

@@ -45,6 +45,17 @@ Work in small steps. Each step is one behaviour, with its test.
 - Never weaken an assertion to get green. Never catch an exception to hide a failure.
 - Do not change `ContractTestBase`, the contract recorder or the contract properties, unless the task is the contract-setup task and the brief says so.
 
+## Microskills
+
+The brief may list the microskills of the work. The jar chose them from its rules, the plan's `Uses` and the skills they require.
+
+- Follow every `Must` rule of each skill in the brief. A `Must` rule is the team's standard, and the reviewer checks each one.
+- Use the `How` part for the approach: the library, its configuration and the pattern.
+- If a `Must` rule clashes with the clarifications, raise a question. Then build to the clarifications.
+- The brief names each reference file only. Read one with `aisdlc knowledge show <id> --ref <file>`.
+- If the work needs knowledge that the brief does not carry, run `aisdlc knowledge find <words>`. Then read a skill with `aisdlc knowledge show <id>`. The jar logs each read.
+- The brief marks a rule that the developer waived. You need not follow that rule.
+
 ## Dependencies and documentation
 
 - Never add a repository. Add a dependency only when the task needs it, from the platform's managed versions, and say so in your summary. Do not pin versions that the Spring Boot parent already manages.

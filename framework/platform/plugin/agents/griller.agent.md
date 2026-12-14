@@ -99,6 +99,12 @@ Make five checks, one at a time:
 
 Ask about a non-functional point only when a source raises it. Give each question its `notes` and `chunks`.
 
+The microskills in the brief:
+- The brief gives the `Questions` of each microskill that the jar matched for the feature, under the skill's ID.
+- Use each question as a prompt. Ask it only when the inputs leave it open, and word it for this feature.
+- When the inputs answer it, ask nothing. A TR with status `agreed` and `Source: skill <id>` records the answer later.
+- You may read a skill with `aisdlc knowledge show <id>`, or find one with `aisdlc knowledge find <words>`. The jar logs each read.
+
 ## Clarifications record (stage 5)
 
 Write `clarifications.md` in the feature folder. Keep the exact structure the brief gives: the same section headings, in the same order, and items as `### C-001: title` with `- Key: value` lines. Keep a section even if it has no items; then write `None.` under it.
@@ -114,6 +120,7 @@ Write `clarifications.md` in the feature folder. Keep the exact structure the br
 - Deferred: what is left out on purpose, and why.
 - Requirements: one line for every design requirement ID (FR-01, FR-02, and so on) found in the requirements chunk, with its requirement in your own words and the clarifications, deviations or assumptions that change it. Do not leave an ID out, and do not add one the design does not have.
 - Technical requirements: only when the brief asks for the section. One item `### TR-01: statement` for each technical requirement. Give its `Source`, its `Status` (`agreed`, `assumption` or `open`) and its `Answerer` when it is not agreed. Trace every note to a TR. When a question settled a point, the answer becomes a TR with status `agreed`.
+- Knowledge applied: only when the brief asks for the section. Copy the lines the brief gives, one for each skill the jar matched: `- <id> (<source>): <where it matched>`. Do not add a skill. Do not leave one out.
 - Add acceptance scenarios (WHEN and SHALL form) only if the brief asks for them. Otherwise do not.
 
 Use only facts from the design, the findings and the recorded answers. Do not invent an answer. If the brief lists failures from the jar's check, fix exactly those, then end.
