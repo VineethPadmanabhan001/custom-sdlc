@@ -30,6 +30,8 @@ $CommandFlags = @('-command', '-c', '/c', '/k', 'iex', 'invoke-expression')
 $RxAisdlcExe = '^aisdlc(-[a-z0-9._-]+)?(\.(cmd|bat|exe|ps1|jar))?$'
 # The program's own names: a word with one of them is an aisdlc call wherever it stands (A1).
 $RxAisdlcName = '^aisdlc(\.(cmd|bat|exe|ps1))?$'
+# A word that ends in the documents folder docs/aisdlc: a folder, not the program.
+$RxDocsFolder = '(^|[/\s])docs/aisdlc$'
 # Words that run a string as code. A segment that holds one is cut and read as before, quoted text included.
 $CodeRunners = @('iex', 'invoke-expression', 'icm', 'invoke-command', 'start-process', 'saps', 'start', 'start-job', 'sajb', 'add-type', 'cmd', 'powershell', 'pwsh', 'bash', 'sh', 'wsl', '-command', '-c', '/c', '/k', '/r', '-encodedcommand', '-scriptblock', '-argumentlist')
 $RxCodeRunnerText = 'scriptblock|invokescript|invokecommand'
@@ -345,8 +347,7 @@ function Test-NamesAisdlc($Tokens, [int]$I) {
     $b = Get-BaseName $Tokens[$I]
     if (($I -gt 0) -and ($Tokens[$I - 1] -eq '-jar') -and ($b -match $RxAisdlcExe)) { return $true }
     $t = $Tokens[$I].Replace('\', '/').ToLowerInvariant()
-    $docsFolder = (($t -eq 'docs/aisdlc') -or $t.EndsWith('/docs/aisdlc'))
-    if (($b -match $RxAisdlcName) -and (-not $docsFolder)) { return $true }
+    if (($b -match $RxAisdlcName) -and ($t -notmatch $RxDocsFolder)) { return $true }
     if ($b -notmatch $RxAisdlcExe) { return $false }
     for ($j = 0; $j -lt $I; $j++) {
         if ($Wrappers -notcontains $Tokens[$j].ToLowerInvariant()) { return $false }

@@ -62,6 +62,8 @@ public final class GuardRules {
     private static final Pattern AISDLC_EXE = Pattern.compile("^aisdlc(-[a-z0-9._-]+)?(\\.(cmd|bat|exe|ps1|jar))?$");
     /** The program's own names: a word with one of them is an aisdlc call wherever it stands (A1). */
     private static final Pattern AISDLC_NAME = Pattern.compile("^aisdlc(\\.(cmd|bat|exe|ps1))?$");
+    /** A word that ends in the documents folder {@code docs/aisdlc}: a folder, not the program. */
+    private static final Pattern DOCS_FOLDER = Pattern.compile("(^|[/\\s])docs/aisdlc$");
     /** Words that run a string as code. A segment that holds one is cut and read as before, quoted text included. */
     private static final Set<String> CODE_RUNNERS = Set.of("iex", "invoke-expression", "icm", "invoke-command",
             "start-process", "saps", "start", "start-job", "sajb", "add-type", "cmd", "powershell", "pwsh", "bash", "sh",
@@ -412,8 +414,7 @@ public final class GuardRules {
             return true;
         }
         String t = tokens[i].replace('\\', '/').toLowerCase(Locale.ROOT);
-        boolean docsFolder = t.equals("docs/aisdlc") || t.endsWith("/docs/aisdlc");
-        if (AISDLC_NAME.matcher(b).matches() && !docsFolder) {
+        if (AISDLC_NAME.matcher(b).matches() && !DOCS_FOLDER.matcher(t).find()) {
             return true;
         }
         if (!AISDLC_EXE.matcher(b).matches()) {

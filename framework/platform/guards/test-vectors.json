@@ -10955,6 +10955,31 @@
         }
       },
       "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-question-ends-in-docs-folder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"Should the notes live in docs/aisdlc\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "quoted prose that ends in the documents folder"
+    },
+    {
+      "id": "rv-a1-ask-program-path-with-space",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$r = & \"C:\\Program Files\\aisdlc\\aisdlc\" state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
     }
   ]
 }
