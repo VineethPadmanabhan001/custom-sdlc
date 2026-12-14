@@ -102,6 +102,65 @@ class AllowListTest {
         assertThat(decide(list, shell("aisdlc status '$(not a substitution)'")).allowed()).as("single quotes are literal").isTrue();
     }
 
+    /** M5: what the reviewer's AllowProbe got approved, and more shapes of the same hole. */
+    @Test
+    void groupsScriptBlocksAndArraysOutsideSingleQuotesAreRefused() {
+        AllowList list = AllowList.parse(AllowList.DEFAULT);
+        for (String c : new String[] {"aisdlc status (Remove-Item -Recurse -Force C:\\x)", "aisdlc status @(java -version)",
+                "aisdlc status -x { Remove-Item x }", "aisdlc status (git push)", "aisdlc status ) ; ( x",
+                "aisdlc status @{a=1}", "aisdlc status } x"}) {
+            AllowList.Decision d = decide(list, shell(c));
+            assertThat(d.allowed()).as(c).isFalse();
+            assertThat(d.reason()).as(c).contains("substitution or a redirection");
+        }
+        assertThat(decide(list, shell("aisdlc questions add --why '(a) {b} @(c)'")).allowed()).as("single quotes are literal").isTrue();
+        assertThat(decide(list, shell("aisdlc questions add --why \"(a) {b} @(c)\"")).allowed()).as("double quotes hold brackets").isTrue();
+    }
+
+    @Test
+    void aBacktickInsideDoubleQuotesIsAnEscapeSoItIsRefused() {
+        AllowList list = AllowList.parse(AllowList.DEFAULT);
+        // PowerShell reads the backtick-quote as a literal quote, so the string runs on and the ';' is not a separator
+        // in our reading but is a command in the shell's: the list must not guess
+        AllowList.Decision d = decide(list, shell("aisdlc status \"a`\"\" ; Remove-Item x ; \"\""));
+        assertThat(d.allowed()).isFalse();
+        assertThat(decide(list, shell("aisdlc status \"a`nb\"")).allowed()).isFalse();
+        assertThat(decide(list, shell("aisdlc status 'a`b'")).allowed()).as("single quotes are literal").isTrue();
+    }
+
+    @Test
+    void aDollarExpansionInsideDoubleQuotesIsRefusedButSingleQuotesAndPlainDollarsAreNot() {
+        AllowList list = AllowList.parse(AllowList.DEFAULT);
+        for (String c : new String[] {"aisdlc status \"$env:GH_TOKEN\"", "aisdlc status \"a ${env:X} b\"", "aisdlc status \"$x\"",
+                "aisdlc status \"x $(whoami)\"", "aisdlc status \"$_\""}) {
+            assertThat(decide(list, shell(c)).allowed()).as(c).isFalse();
+        }
+        assertThat(decide(list, shell("aisdlc status '$env:GH_TOKEN'")).allowed()).isTrue();
+        assertThat(decide(list, shell("aisdlc status \"costs 5$\"")).allowed()).as("a dollar that expands nothing").isTrue();
+        assertThat(decide(list, shell("aisdlc status \"a $ b\"")).allowed()).isTrue();
+    }
+
+    @Test
+    void typographicQuotesAreRefusedBecauseTheShellMayReadThemAsQuotes() {
+        AllowList list = AllowList.parse(AllowList.DEFAULT);
+        for (String c : new String[] {"aisdlc status \"a\u201D ; Remove-Item x ; \"b\u201D", "aisdlc status \u2018a ; Remove-Item x ; b\u2019",
+                "aisdlc status 'a\u2019 ; Remove-Item x ; 'b'", "aisdlc status \u201Ca\u201D"}) {
+            AllowList.Decision d = decide(list, shell(c));
+            assertThat(d.allowed()).as(c).isFalse();
+            assertThat(d.reason()).as(c).contains("substitution or a redirection");
+        }
+    }
+
+    @Test
+    void theAllowProbesLegitimateCommandsStillPass() {
+        AllowList list = AllowList.parse(AllowList.DEFAULT);
+        for (String c : new String[] {"aisdlc status", "aisdlc.ps1 status", "aisdlc.cmd status",
+                "aisdlc status $env:GH_TOKEN"}) {
+            assertThat(decide(list, shell(c)).allowed()).as(c).isTrue();
+        }
+        assertThat(decide(list, shell("aisdlc status ; Remove-Item x")).allowed()).isFalse();
+    }
+
     @Test
     void aShellRequestWithNoCommandTextIsRefused() {
         AllowList list = AllowList.parse(List.of("shell"));

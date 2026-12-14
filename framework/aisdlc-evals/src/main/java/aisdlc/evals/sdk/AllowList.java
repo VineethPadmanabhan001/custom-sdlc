@@ -27,7 +27,8 @@ import java.util.regex.Pattern;
  * </ul>
  *
  * <p>A shell command made of several commands ({@code a; b}, {@code a && b}, pipes) is allowed only when <b>every</b> part
- * is. A command with a substitution ({@code $(...)}, a backtick) or a redirection the list cannot judge is refused. Anything
+ * is. A command with a substitution ({@code $(...)}, a backtick), a redirection, a group or script block
+ * ({@code ( ) { } @(}) outside single quotes, an expansion or backtick inside double quotes, or a typographic quote is refused. Anything
  * no pattern allows is refused, as {@code -p} refuses it. Nothing here approves for the session: each request is asked again.
  */
 public final class AllowList {
@@ -166,7 +167,8 @@ public final class AllowList {
         }
         List<String> parts = split(command);
         if (parts == null) {
-            return Decision.refuse("the command uses a substitution or a redirection that the allow list cannot judge");
+            return Decision.refuse("the command uses a substitution or a redirection that the allow list cannot judge (or a bracket, a brace, a backtick,"
+                    + " an expansion in double quotes or a typographic quote)");
         }
         if (parts.isEmpty()) {
             return Decision.refuse("the request holds no command text, so no pattern can allow it");
@@ -235,8 +237,13 @@ public final class AllowList {
     }
 
     /**
-     * The commands of a command line, split at {@code ; & | } and line ends outside quotes; null when the line has a
-     * substitution, a backtick, or a redirection outside quotes.
+     * The commands of a command line, split at {@code ; & | } and line ends outside quotes; null when the line holds anything
+     * the list cannot judge (M5), so it approves what the CLI's list approves and no more:
+     * outside quotes (and inside double quotes where noted) a substitution ({@code $(}), a backtick, a redirection, a bracket
+     * or brace ({@code ( ) { }}, which covers {@code @(}, {@code @{} and script blocks); inside double quotes a backtick
+     * (the shell's escape, which hides a quote) and a {@code $} that starts an expansion ({@code $name}, {@code ${...}},
+     * {@code $(...)}); anywhere, a typographic quote, which PowerShell reads as a quote and other shells do not. Single quotes
+     * are literal and hold anything else.
      */
     static List<String> split(String command) {
         List<String> out = new ArrayList<>();
@@ -244,12 +251,26 @@ public final class AllowList {
         char quote = 0;
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
-            if (quote != 0) {
-                if (c == quote) {
+            if (typographicQuote(c)) {
+                return null;
+            }
+            if (quote == '\'') {
+                if (c == '\'') {
                     quote = 0;
                 }
-                if (quote == '"' && c == '$' && i + 1 < command.length() && command.charAt(i + 1) == '(') {
+                cur.append(c);
+                continue;
+            }
+            if (quote == '"') {
+                if (c == '"') {
+                    quote = 0;
+                } else if (c == '`') {
                     return null;
+                } else if (c == '$' && i + 1 < command.length()) {
+                    char next = command.charAt(i + 1);
+                    if (!Character.isWhitespace(next) && next != '"') {
+                        return null;
+                    }
                 }
                 cur.append(c);
                 continue;
@@ -259,7 +280,7 @@ public final class AllowList {
                     quote = c;
                     cur.append(c);
                 }
-                case '`' -> {
+                case '`', '(', ')', '{', '}', '>', '<' -> {
                     return null;
                 }
                 case '$' -> {
@@ -267,9 +288,6 @@ public final class AllowList {
                         return null;
                     }
                     cur.append(c);
-                }
-                case '>', '<' -> {
-                    return null;
                 }
                 case ';', '&', '|', '\n', '\r' -> {
                     flush(cur, out);
@@ -279,6 +297,11 @@ public final class AllowList {
         }
         flush(cur, out);
         return out;
+    }
+
+    /** The curly quotes PowerShell treats as quotes: U+2018 to U+201F. */
+    private static boolean typographicQuote(char c) {
+        return c >= '\u2018' && c <= '\u201F';
     }
 
     private static void flush(StringBuilder cur, List<String> out) {
