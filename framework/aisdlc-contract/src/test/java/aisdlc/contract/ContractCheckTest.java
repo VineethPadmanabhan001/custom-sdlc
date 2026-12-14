@@ -35,7 +35,8 @@ class ContractCheckTest {
     void setUp() throws IOException {
         paths = new Paths(repo);
         check = new ContractCheck(repo, TestSupport.CLOCK);
-        yaml = TestSupport.resourceText(TestSupport.YAML);
+        // LF whatever the checkout: the tests edit the text by lines (a Windows checkout gives CRLF)
+        yaml = TestSupport.resourceText(TestSupport.YAML).replace("\r\n", "\n");
         TestSupport.startAndIngest(repo);
         TestSupport.pin(repo, yaml);
     }
