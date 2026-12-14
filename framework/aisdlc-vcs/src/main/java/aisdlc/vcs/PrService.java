@@ -164,8 +164,9 @@ public final class PrService {
                     pr.merged == null ? null : pr.merged.commit, pr.outcome, rt == null ? null : rt.target,
                     pr.completedIntoPhaseBranch));
             if (pr.completedIntoPhaseBranch) {
-                warnings.add("PR " + label(pr) + " was completed into the phase branch " + pr.target
-                        + ". Phase branches have no branch policy, so no reviewer was required. Move the work onto "
+                warnings.add("PR " + label(pr) + " was completed into the "
+                        + (isPhaseBranch(written, pr.target) ? "phase branch " : "feature's branch ") + pr.target
+                        + ". The feature's branches have no branch policy, so no reviewer was required. Move the work onto "
                         + "the base branch through a PR the policy accepts (aisdlc restack --onto <base>).");
             }
             if (pr.number == null) {
@@ -281,12 +282,42 @@ public final class PrService {
         if (pr.merged == null || pr.target == null || pr.completedIntoPhaseBranch) {
             return;
         }
+        if (isFeatureBranch(s, pr.target)) {
+            pr.completedIntoPhaseBranch = true;
+        }
+    }
+
+    /**
+     * True when the branch is one of the feature's own: a phase branch, the plan branch, or any branch under
+     * {@code <prefix>/<feature>/} (review finding A25). None of them has a branch policy.
+     */
+    private static boolean isFeatureBranch(FeatureState s, String branch) {
+        List<String> own = new ArrayList<>();
+        if (s.branches.get("plan") != null) {
+            own.add(s.branches.get("plan"));
+        }
         for (FeatureState.Phase p : s.phases) {
-            if (pr.target.equals(p.branch)) {
-                pr.completedIntoPhaseBranch = true;
-                return;
+            if (p.branch != null) {
+                own.add(p.branch);
             }
         }
+        String mark = "/" + s.feature + "/";
+        for (String b : own) {
+            int at = b.lastIndexOf(mark);
+            if (branch.equals(b) || at > 0 && branch.startsWith(b.substring(0, at + mark.length()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPhaseBranch(FeatureState s, String branch) {
+        for (FeatureState.Phase p : s.phases) {
+            if (branch.equals(p.branch)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static FeatureState.Pr lastFor(FeatureState s, String branch) {

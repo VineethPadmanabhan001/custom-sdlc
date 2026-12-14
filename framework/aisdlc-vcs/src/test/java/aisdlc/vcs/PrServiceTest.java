@@ -195,6 +195,36 @@ class PrServiceTest {
     }
 
     @Test
+    void aPhaseOnePrCompletedIntoThePlanBranchIsFlagged() throws Exception {
+        // Review finding A25: P1's PR targets the plan branch, which has no branch policy either.
+        f.pr("plan", null, Fixture.PLAN, "main", 100);
+        f.pr("phase", "P1", f.branch(1), Fixture.PLAN, 101);
+        var other = f.otherClone("other", Fixture.PLAN);
+        java.nio.file.Files.writeString(other.root().resolve("m.txt"), "m\n");
+        other.add("m.txt");
+        other.commit("Merged PR 101: First phase");
+        other.run("push", "-q", "origin", Fixture.PLAN);
+
+        PrService.StatusReport report = prs.status(Fixture.FEATURE);
+        assertThat(report.rows().get(1).state()).isEqualTo("merged");
+        assertThat(report.rows().get(1).completedIntoPhaseBranch()).isTrue();
+        assertThat(report.warnings()).anyMatch(w -> w.contains("101") && w.contains(Fixture.PLAN) && w.contains("no branch policy"));
+        // the plan PR, completed into main, is not flagged
+        assertThat(f.state().prs.get(0).completedIntoPhaseBranch).isFalse();
+    }
+
+    @Test
+    void anyMergeIntoABranchUnderTheFeaturesPrefixIsFlaggedButNotIntoMain() {
+        f.pr("phase", "P2", f.branch(2), "aisdlc/order-status/scratch", 102);
+        f.pr("phase", "P3", f.branch(3), "main", 103);
+        f.pr("phase", "P1", f.branch(1), "aisdlc/other-feature/plan", 104);
+        prs.merged(Fixture.FEATURE, 102, "as-is");
+        prs.merged(Fixture.FEATURE, 103, "as-is");
+        prs.merged(Fixture.FEATURE, 104, "as-is");
+        assertThat(f.state().prs).extracting(p -> p.completedIntoPhaseBranch).containsExactly(true, false, false);
+    }
+
+    @Test
     void aDeveloperRecordedMergeIntoAPhaseBranchIsFlaggedToo() {
         f.pr("phase", "P2", f.branch(2), f.branch(1), 102);
         prs.merged(Fixture.FEATURE, 102, "as-is");
