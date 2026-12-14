@@ -93,6 +93,8 @@ public final class GuardRules {
             "(?<![\\w\\-])\\.aisdlc/(config\\.yaml|templates)(?![\\w.\\-])|(?<![\\w.\\-])\\.mvn(?![\\w.\\-])"
                     + "|(?<![\\w.\\-])mvnw(\\.cmd)?(?![\\w.\\-])");
     private static final String BUILD_SETTINGS = "the build settings (.aisdlc/config.yaml, .aisdlc/templates, .mvn, mvnw)";
+    /** A feature folder named in a command's text: {@code docs/aisdlc/<name>}. */
+    private static final Pattern FEATURE_TEXT = Pattern.compile("docs/aisdlc/([^/\\s\"'`;|&<>(){},=]+)");
     private static final Pattern ROOTED = Pattern.compile("^([a-z]:)?/.*");
 
     /**
@@ -603,6 +605,13 @@ public final class GuardRules {
                 }
             }
         }
+        if (writes && step != null) {
+            String other = otherFeatureIn(flat, step);
+            if (other != null) {
+                return deny("shell writes to another feature's documents (docs/aisdlc/" + other + ") are not allowed during"
+                        + " an agent step.");
+            }
+        }
         if (role.explicit() && role.name().equals("reviewer")
                 && WRITE_VERB.matcher(NULL_REDIRECT.matcher(code).replaceAll(" ")).find()) {
             return deny("a reviewer step may not write anything; shell commands with a write verb are refused.");
@@ -637,6 +646,19 @@ public final class GuardRules {
         }
         if (GIT_ALWAYS_DENIED.contains(sub)) {
             return deny("`git " + sub + "` is not allowed during an aisdlc run.");
+        }
+        if (sub.equals("submodule")) {
+            String action = "";
+            for (String r : rest) {
+                if (!r.startsWith("-")) {
+                    action = r;
+                    break;
+                }
+            }
+            if (!action.isEmpty() && !action.equals("status") && !action.equals("summary")) {
+                return deny("`git submodule " + action + "` is not allowed during an aisdlc run: like `git clone`, it can"
+                        + " reach a remote.");
+            }
         }
         if (sub.equals("reset") && rest.contains("--hard")) {
             return deny("`git reset --hard` is not allowed during an aisdlc run.");
@@ -725,6 +747,40 @@ public final class GuardRules {
                 }
             } else if (role.equals("builder") && inFeature) {
                 return deny("a builder step may not edit the feature's documents (" + rel + ").");
+            } else if (otherFeature(rel, step) != null) {
+                return deny((role.isEmpty() ? "an agent" : "a " + role) + " step may not edit another feature's documents ("
+                        + rel + ").");
+            }
+        }
+        return null;
+    }
+
+    /** The other feature whose folder a repo-relative path lies in, or null (also with no step or no feature). */
+    private static String otherFeature(String rel, AgentStep step) {
+        String f = step == null || step.feature() == null ? "" : step.feature().toLowerCase(Locale.ROOT);
+        if (f.isEmpty() || !rel.startsWith("docs/aisdlc/")) {
+            return null;
+        }
+        String rest = rel.substring("docs/aisdlc/".length());
+        int slash = rest.indexOf('/');
+        if (slash <= 0) {
+            return null;
+        }
+        String name = rest.substring(0, slash);
+        return name.equals(f) || name.equals("contract") ? null : name;
+    }
+
+    /** The first other feature folder a command's text names, or null (also with no step or no feature). */
+    private static String otherFeatureIn(String flat, AgentStep step) {
+        String f = step == null || step.feature() == null ? "" : step.feature().toLowerCase(Locale.ROOT);
+        if (f.isEmpty()) {
+            return null;
+        }
+        java.util.regex.Matcher m = FEATURE_TEXT.matcher(flat);
+        while (m.find()) {
+            String name = m.group(1);
+            if (!name.equals(f) && !name.equals("contract")) {
+                return name;
             }
         }
         return null;

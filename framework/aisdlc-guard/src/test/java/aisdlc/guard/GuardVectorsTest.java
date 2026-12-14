@@ -50,7 +50,9 @@ class GuardVectorsTest {
                 // the branch and its commit stay put during an agent step (A21)
                 "rv-a21-deny-", "rv-a21-allow-",
                 // no agent step changes the build settings (A3)
-                "rv-a3-deny-edit-", "rv-a3-deny-shell-", "rv-a3-allow-")) {
+                "rv-a3-deny-edit-", "rv-a3-deny-shell-", "rv-a3-allow-",
+                // another feature's documents; git submodule reaches a remote
+                "rv-docs-deny-", "rv-docs-allow-", "rv-submodule-deny-", "rv-submodule-allow-")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }

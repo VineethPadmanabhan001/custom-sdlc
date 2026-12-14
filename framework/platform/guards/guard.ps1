@@ -47,6 +47,8 @@ $RxSettingsPath = '(^|/)\.github/copilot/settings\.local\.json$'
 $RxBuildSettingsPath = '^\.aisdlc/(config\.yaml$|templates(/|$))|(^|/)\.mvn(/|$)|(^|/)mvnw(\.cmd)?$'
 $RxBuildSettingsText = '(?<![\w\-])\.aisdlc/(config\.yaml|templates)(?![\w.\-])|(?<![\w.\-])\.mvn(?![\w.\-])|(?<![\w.\-])mvnw(\.cmd)?(?![\w.\-])'
 $BuildSettings = 'the build settings (.aisdlc/config.yaml, .aisdlc/templates, .mvn, mvnw)'
+# A feature folder named in a command's text: docs/aisdlc/<name>.
+$RxFeatureText = 'docs/aisdlc/([^/\s"''`;|&<>(){},=]+)'
 $RxRooted = '^([a-z]:)?/.*'
 
 function New-Decision([string]$Kind, [string]$Reason) {
@@ -536,6 +538,15 @@ function Test-GitRule($Tokens, [int]$From, [bool]$AgentStep) {
     $rest = @()
     for ($k = $j + 1; $k -lt $Tokens.Count; $k++) { $rest += $Tokens[$k].ToLowerInvariant() }
     if ($GitAlwaysDenied -contains $sub) { return (New-Deny ('`git ' + $sub + '` is not allowed during an aisdlc run.')) }
+    if ($sub -eq 'submodule') {
+        $action = ''
+        foreach ($r in $rest) {
+            if (-not $r.StartsWith('-')) { $action = $r; break }
+        }
+        if (($action -ne '') -and ($action -ne 'status') -and ($action -ne 'summary')) {
+            return (New-Deny ('`git submodule ' + $action + '` is not allowed during an aisdlc run: like `git clone`, it can reach a remote.'))
+        }
+    }
     if (($sub -eq 'reset') -and ($rest -contains '--hard')) { return (New-Deny '`git reset --hard` is not allowed during an aisdlc run.') }
     if ($AgentStep) {
         $stashRead = (($sub -eq 'stash') -and ($rest.Count -gt 0) -and (($rest[0] -eq 'list') -or ($rest[0] -eq 'show')))
@@ -597,6 +608,12 @@ function Test-GenericSegment($Seg, $State) {
             if ($flat.Contains($lp)) {
                 return (New-Deny ('`' + $lp + '` is locked; shell writes to it are not allowed. Only a run the aisdlc jar opens for a recorded reason may change it.'))
             }
+        }
+    }
+    if ($writes -and $State.hasStep) {
+        $other = Get-OtherFeatureInText $flat $State
+        if ($other) {
+            return (New-Deny ('shell writes to another feature''s documents (docs/aisdlc/' + $other + ') are not allowed during an agent step.'))
         }
     }
     $role = Get-Role $State
@@ -701,9 +718,38 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
             }
         } elseif (($role -eq 'builder') -and $inFeature) {
             return (New-Deny ('a builder step may not edit the feature''s documents (' + $rel + ').'))
+        } elseif ((Get-OtherFeature $rel $State) -ne '') {
+            $who = 'an agent'
+            if ($role -ne '') { $who = 'a ' + $role }
+            return (New-Deny ($who + ' step may not edit another feature''s documents (' + $rel + ').'))
         }
     }
     return $null
+}
+
+# The other feature whose folder a repo-relative path lies in, or '' (also with no step or no feature).
+function Get-OtherFeature([string]$Rel, $State) {
+    if (-not $State.hasStep) { return '' }
+    $f = ([string]$State.feature).ToLowerInvariant()
+    if (($f.Length -eq 0) -or (-not $Rel.StartsWith('docs/aisdlc/'))) { return '' }
+    $rest = $Rel.Substring(12)
+    $slash = $rest.IndexOf('/')
+    if ($slash -le 0) { return '' }
+    $name = $rest.Substring(0, $slash)
+    if (($name -eq $f) -or ($name -eq 'contract')) { return '' }
+    return $name
+}
+
+# The first other feature folder a command's text names, or '' (also with no step or no feature).
+function Get-OtherFeatureInText([string]$Flat, $State) {
+    if (-not $State.hasStep) { return '' }
+    $f = ([string]$State.feature).ToLowerInvariant()
+    if ($f.Length -eq 0) { return '' }
+    foreach ($m in [regex]::Matches($Flat, $RxFeatureText)) {
+        $name = $m.Groups[1].Value
+        if (($name -ne $f) -and ($name -ne 'contract')) { return $name }
+    }
+    return ''
 }
 
 # ---- the decision ----
