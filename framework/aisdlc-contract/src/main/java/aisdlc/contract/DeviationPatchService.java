@@ -43,6 +43,8 @@ public final class DeviationPatchService {
     public static final String OUTSIDE_LOCATIONS = "outside-locations";
     public static final String DOES_NOT_APPLY = "does-not-apply";
     public static final String INVALID_CONTRACT = "invalid-contract";
+    /** A location above a schema property or an operation (review finding A12). */
+    public static final String LOCATION_TOO_BROAD = "location-too-broad";
 
     private static final Pattern D_ID = Pattern.compile("^D-\\d+$");
     private static final Pattern Q_ID = Pattern.compile("GQ-\\d+");
@@ -188,7 +190,7 @@ public final class DeviationPatchService {
         for (int n = 0; n < patches.size(); n++) {
             DeviationPatches.Patch p = patches.get(n);
             List<Refusal> r = new ArrayList<>();
-            DeviationsFile.Entry entry = rules(feature, p, doc, questions, step, r);
+            DeviationsFile.Entry entry = rules(feature, p, doc, questions, step, pinned, r);
             if (p.deviation() != null && !seen.add(p.deviation())) {
                 r.add(new Refusal(DUPLICATE, "the patch file has a second patch for " + p.deviation()));
             }
@@ -263,7 +265,7 @@ public final class DeviationPatchService {
     }
 
     private DeviationsFile.Entry rules(String feature, DeviationPatches.Patch p, ClarificationsDoc doc, QuestionsFile questions,
-                                       String step, List<Refusal> out) {
+                                       String step, JsonNode pinned, List<Refusal> out) {
         for (String problem : p.problems()) {
             out.add(new Refusal(STRUCTURE, problem));
         }
@@ -323,6 +325,9 @@ public final class DeviationPatchService {
                     }
                 }
                 i++;
+            }
+            for (String problem : DeviationPatches.tooBroadLocations(pinned, p.locations(), p.ops())) {
+                out.add(new Refusal(LOCATION_TOO_BROAD, problem));
             }
         }
         if (!out.isEmpty()) {

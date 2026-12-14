@@ -106,7 +106,7 @@ class DeviationPatchServiceTest {
         q.answer = new aisdlc.questions.Answer("orderId", "api-designer", "developer, in chat", "2026-12-13T09:00:00Z", null);
         qf.questions.add(q);
         Json.write(paths.questionsJson(TestSupport.FEATURE), qf);
-        TestSupport.writePatches(repo, TestSupport.PATCH_C1, patchFor("D-003", "[/components/schemas/Shipment]",
+        TestSupport.writePatches(repo, TestSupport.PATCH_C1, patchFor("D-003", "[/components/schemas/Shipment/x-note]",
                 "[{op: add, path: /components/schemas/Shipment/x-note, value: assumed}]"));
         service.accept(TestSupport.FEATURE, null, null);
         DeviationsFile f = DeviationsFile.read(paths.deviationsFile());
@@ -176,9 +176,61 @@ class DeviationPatchServiceTest {
 
     @Test
     void refusesAPatchAfterWhichTheContractIsNotValid() throws IOException {
-        List<DeviationPatchService.Refusal> r = refusalsOf(patchFor("D-001", "[/paths]", "[{op: remove, path: /paths}]"));
+        // (removing /paths is now refused earlier, for its location: see refusesALocationAboveASchemaPropertyOrAnOperation)
+        List<DeviationPatchService.Refusal> r = refusalsOf(patchFor("D-001", "[/openapi]", "[{op: replace, path: /openapi, value: '2.5'}]"));
         assertThat(r).extracting(DeviationPatchService.Refusal::code).containsExactly("invalid-contract");
-        assertThat(r.get(0).message()).contains("no 'paths' object");
+        assertThat(r.get(0).message()).contains("openapi version 2.5");
+    }
+
+    // ---- review finding A12: a location above a schema property or an operation ----
+
+    @Test
+    void refusesALocationAboveASchemaPropertyOrAnOperation() throws IOException {
+        // the reviewer's case: the whole schema as the location, and an op that drops its required list
+        List<DeviationPatchService.Refusal> r = refusalsOf(patchFor("D-001", "[/components/schemas/OrderStatus]",
+                "[{op: remove, path: /components/schemas/OrderStatus/required}]"));
+        assertThat(r).extracting(DeviationPatchService.Refusal::code).containsExactly("location-too-broad");
+        assertThat(r.get(0).message()).contains("/components/schemas/OrderStatus").contains("schema properties");
+        // a whole path item, to change something inside one of its operations
+        List<DeviationPatchService.Refusal> r2 = refusalsOf(patchFor("D-001", "[\"/paths/~1v1~1orders~1{orderNumber}~1status\"]",
+                "[{op: remove, path: \"/paths/~1v1~1orders~1{orderNumber}~1status/get/responses/404\"}]"));
+        assertThat(r2).extracting(DeviationPatchService.Refusal::code).containsExactly("location-too-broad");
+        assertThat(r2.get(0).message()).contains("operations");
+        // all paths, and all schemas
+        assertThat(refusalsOf(patchFor("D-001", "[/paths]", "[{op: remove, path: /paths}]")))
+                .extracting(DeviationPatchService.Refusal::code).containsExactly("location-too-broad");
+        assertThat(refusalsOf(patchFor("D-001", "[/components/schemas]", "[{op: remove, path: /components/schemas/Shipment}]")))
+                .extracting(DeviationPatchService.Refusal::code).containsExactly("location-too-broad");
+        // a whole path item moved anywhere but to a new name beside it is not a rename
+        assertThat(refusalsOf(patchFor("D-001", "[\"/paths/~1v1~1orders~1{orderNumber}~1status\", /paths/~1other]",
+                "[{op: move, from: \"/paths/~1v1~1orders~1{orderNumber}~1status\", path: /paths/~1other/x}]")))
+                .extracting(DeviationPatchService.Refusal::code).contains("location-too-broad");
+    }
+
+    @Test
+    void acceptsFineLocationsANewPathAndAWholeRename() throws IOException {
+        // an operation and a schema keyword are fine places
+        TestSupport.writePatches(repo, patchFor("D-001",
+                "[\"/paths/~1v1~1orders~1{orderNumber}~1status/get\", /components/schemas/OrderStatus/required]",
+                "[{op: remove, path: \"/paths/~1v1~1orders~1{orderNumber}~1status/get/responses/404\"},"
+                        + " {op: add, path: /components/schemas/OrderStatus/required/-, value: customerReference}]"));
+        assertThat(service.review(TestSupport.FEATURE).verdicts().get(0).accepted()).isTrue();
+        // an endpoint the contract does not have yet: the location is new, so the patch can only add there
+        TestSupport.writePatches(repo, patchFor("D-001", "[\"/paths/~1v1~1orders~1{orderNumber}~1cancel\"]",
+                "[{op: add, path: \"/paths/~1v1~1orders~1{orderNumber}~1cancel\","
+                        + " value: {post: {operationId: cancelOrder, responses: {'204': {description: cancelled}}}}}]"));
+        assertThat(service.review(TestSupport.FEATURE).verdicts().get(0).accepted()).isTrue();
+        // a schema renamed as a whole, and a property renamed
+        TestSupport.writePatches(repo, patchFor("D-001",
+                "[/components/schemas/Shipment, /components/schemas/Delivery, /components/schemas/OrderStatus/properties/shipment,"
+                        + " /components/schemas/OrderStatus/properties/delivery]",
+                "[{op: move, from: /components/schemas/Shipment, path: /components/schemas/Delivery},"
+                        + " {op: move, from: /components/schemas/OrderStatus/properties/shipment,"
+                        + " path: /components/schemas/OrderStatus/properties/delivery},"
+                        + " {op: replace, path: /components/schemas/OrderStatus/properties/delivery/$ref, value: '#/components/schemas/Delivery'}]"));
+        DeviationPatchService.Verdict v = service.review(TestSupport.FEATURE).verdicts().get(0);
+        assertThat(v.accepted()).as(v.refusalText()).isTrue();
+        // and C1, which renames the path whole, is accepted (c1AndC5GiveOrderIdAndARequiredCustomerReference)
     }
 
     @Test
@@ -316,13 +368,20 @@ class DeviationPatchServiceTest {
         DeviationPatchService.Verdict v = service.review(TestSupport.FEATURE).verdicts().get(0);
         assertThat(v.accepted()).isTrue();
         String d = v.diff();
-        assertThat(d).startsWith("Deviation D-001: what the patch changes in the contract\n")
-                .contains("Location /components/schemas/OrderStatus/properties/orderNumber\n  Before this patch:\n    type: string\n  After this patch:\n    (absent)\n")
-                .contains("Location /components/schemas/OrderStatus/properties/orderId\n  Before this patch:\n    (absent)\n  After this patch:\n    type: string\n")
-                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch:\n    - orderNumber\n")
-                .contains("    - orderId\n");
-        // the effective side of the path locations
-        assertThat(d).contains("Location /paths/~1v1~1orders~1{orderNumber}~1status");
+        // review finding A12: the operations, then a line difference for each location (not two cut dumps)
+        assertThat(d).startsWith("Deviation D-001: what the patch changes in the contract\nOperations:\n"
+                        + "  1. move /components/schemas/OrderStatus/properties/orderNumber to /components/schemas/OrderStatus/properties/orderId\n"
+                        + "  2. test that /components/schemas/OrderStatus/required/0 is \"orderNumber\"\n"
+                        + "  3. replace /components/schemas/OrderStatus/required/0 with \"orderId\"\n")
+                .contains("Location /components/schemas/OrderStatus/properties/orderNumber\n  Before this patch: the lines marked -\n"
+                        + "  After this patch: (absent)\n    - type: string\n")
+                .contains("Location /components/schemas/OrderStatus/properties/orderId\n  Before this patch: (absent)\n"
+                        + "  After this patch: the lines marked +\n    + type: string\n")
+                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch: the lines marked -\n"
+                        + "  After this patch: the lines marked +\n    - - orderNumber\n    + - orderId\n      - status\n");
+        // the path locations: the old path goes whole, the new one comes whole, with its parameter renamed
+        assertThat(d).contains("Location /paths/~1v1~1orders~1{orderNumber}~1status\n  Before this patch: the lines marked -\n"
+                + "  After this patch: (absent)\n").contains("    +     - name: orderId\n");
     }
 
     @Test
@@ -335,29 +394,33 @@ class DeviationPatchServiceTest {
         String second = vs.get(1).diff();
         assertThat(first).startsWith("Deviation D-001:").doesNotContain("customerReference");
         assertThat(second).startsWith("Deviation D-002:")
-                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch:\n")
-                .doesNotContain("orderNumber");
-        String before = second.substring(second.indexOf("Before this patch:"), second.indexOf("After this patch:"));
-        String after = second.substring(second.indexOf("After this patch:"));
-        assertThat(before).contains("- orderId").doesNotContain("customerReference");
-        assertThat(after).contains("- orderId").contains("- customerReference");
+                .contains("Location /components/schemas/OrderStatus/required\n  Before this patch: the lines marked -\n")
+                .contains("      - orderId\n").contains("    + - customerReference\n")
+                .doesNotContain("orderNumber").doesNotContain("    - - ");
     }
 
     @Test
-    void theDiffCutsEachSideAtFortyLines() {
+    void theDiffShowsWhatChangesWithSomeContextAndIsNeverCut() {
+        // review finding A12: the 1b spec's cut at 40 lines a side hid what a patch changed; DD-22 N-9 wants the difference
         com.fasterxml.jackson.databind.node.ArrayNode big = Json.mapper().createArrayNode();
         for (int i = 0; i < 100; i++) {
             big.add("item-" + i);
         }
         JsonNode pinned = Json.mapper().createObjectNode().set("l", big);
-        JsonNode effective = Json.mapper().createObjectNode();
-        String d = PatchDiff.render(pinned, effective, "D-9", List.of("/l"), Json.parse("[{\"op\":\"remove\",\"path\":\"/l\"}]"));
-        String[] lines = d.split("\n");
-        int start = java.util.Arrays.asList(lines).indexOf("  Pinned contract:") + 1;
-        int end = java.util.Arrays.asList(lines).indexOf("  Effective contract:");
-        assertThat(end - start).isEqualTo(PatchDiff.MAX_LINES);
-        assertThat(lines[end - 1]).isEqualTo("    ... (61 more lines)");
-        assertThat(d).contains("Effective contract:\n    (absent)\n");
+        JsonNode changed = pinned.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ArrayNode) changed.get("l")).set(80, Json.mapper().getNodeFactory().textNode("changed"));
+        String d = PatchDiff.render(pinned, changed, "D-9", List.of("/l"),
+                Json.parse("[{\"op\":\"replace\",\"path\":\"/l/80\",\"value\":\"changed\"}]"));
+        assertThat(d).contains("Operations:\n  1. replace /l/80 with \"changed\"\n")
+                .contains("  Pinned contract: the lines marked -\n  Effective contract: the lines marked +\n    ...\n"
+                        + "      - item-77\n      - item-78\n      - item-79\n    - - item-80\n    + - changed\n"
+                        + "      - item-81\n      - item-82\n      - item-83\n    ...\n")
+                .doesNotContain("item-10\n");
+        // a removal shows every removed line, however many
+        String gone = PatchDiff.render(pinned, Json.mapper().createObjectNode(), "D-9", List.of("/l"),
+                Json.parse("[{\"op\":\"remove\",\"path\":\"/l\"}]"));
+        assertThat(gone).contains("  Effective contract: (absent)\n    - - item-0\n").contains("    - - item-99\n")
+                .doesNotContain("more lines");
     }
 
     @Test
