@@ -48,6 +48,8 @@ public final class GuardRules {
             "curl", "wget", "start-bitstransfer");
     private static final Set<String> GIT_ALWAYS_DENIED = Set.of("commit", "push", "merge", "rebase", "clean", "fetch",
             "pull", "remote", "clone", "ls-remote");
+    /** Git commands that move the branch or its commit: denied during an agent step (A21). */
+    private static final Set<String> GIT_STEP_DENIED = Set.of("switch", "reset", "revert", "cherry-pick", "stash");
     private static final Set<String> WRAPPERS = Set.of("call", "cmd", "cmd.exe", "/c", "/k", "powershell",
             "powershell.exe", "pwsh", "pwsh.exe", "-command", "-c", "-noprofile", "-nologo", "-noninteractive", "env",
             "time");
@@ -570,7 +572,7 @@ public final class GuardRules {
         for (int i = 0; i < tokens.length; i++) {
             String b = baseName(tokens[i]);
             if (b.equals("git") || b.equals("git.exe")) {
-                GuardDecision d = gitRule(tokens, i + 1);
+                GuardDecision d = gitRule(tokens, i + 1, step != null);
                 if (d != null) {
                     return d;
                 }
@@ -598,7 +600,12 @@ public final class GuardRules {
         return null;
     }
 
-    private static GuardDecision gitRule(String[] tokens, int from) {
+    /**
+     * The git rules. During an agent step (A21) the branch and its commit stay where the step found them: no
+     * {@code switch}, {@code reset}, {@code revert}, {@code cherry-pick} or {@code stash} (but {@code stash list} and
+     * {@code stash show}), and {@code checkout} only with {@code --} (restoring files).
+     */
+    private static GuardDecision gitRule(String[] tokens, int from, boolean agentStep) {
         int j = from;
         while (j < tokens.length) {
             String t = tokens[j];
@@ -623,6 +630,18 @@ public final class GuardRules {
         }
         if (sub.equals("reset") && rest.contains("--hard")) {
             return deny("`git reset --hard` is not allowed during an aisdlc run.");
+        }
+        if (agentStep) {
+            boolean stashRead = sub.equals("stash") && !rest.isEmpty()
+                    && (rest.get(0).equals("list") || rest.get(0).equals("show"));
+            if (GIT_STEP_DENIED.contains(sub) && !stashRead) {
+                return deny("`git " + sub + "` is not allowed during an agent step: the branch and its commit stay where"
+                        + " the step found them.");
+            }
+            if (sub.equals("checkout") && !rest.contains("--")) {
+                return deny("`git checkout` may only restore files during an agent step (`git checkout -- <file>`); it may"
+                        + " not change the branch or the commit.");
+            }
         }
         if (sub.equals("checkout") || sub.equals("restore")) {
             boolean force = sub.equals("checkout") && (rest.contains("-f") || rest.contains("--force"));

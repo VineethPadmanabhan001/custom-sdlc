@@ -9966,6 +9966,381 @@
       },
       "expect": "deny",
       "note": "quoted text is respected for the powershell tool only"
+    },
+    {
+      "id": "rv-a21-deny-switch",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git switch main",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "agent step"
+    },
+    {
+      "id": "rv-a21-deny-switch-create",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git switch -c other",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-checkout-branch",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout main",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-checkout-new-branch",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout -b tmp",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-checkout-commit",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-checkout-detach",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout --detach",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-reset-mixed",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-reset-soft",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset --soft HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-reset-path",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset -- src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-revert",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git revert --no-edit HEAD",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-cherry-pick",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git cherry-pick abc123",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-stash",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git stash",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-stash-pop",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git stash pop",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-stash-push",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git stash push -m x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-1a-step",
+      "guard": "builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout main",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-unknown-role",
+      "guard": "b1-unknown-role",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git switch main",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-with-option",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git -C . switch main",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-chained",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status; git checkout main",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-deny-assigned",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$x = git reset HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a21-allow-checkout-file",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout -- src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-checkout-file-from-head",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout HEAD -- src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-restore-staged",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git restore --staged src/main/java/App.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-stash-list",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git stash list",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-stash-show",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git stash show",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-branch-show",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git branch --show-current",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-run-no-step-switch",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git switch main",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "the driver's own run between agent steps"
+    },
+    {
+      "id": "rv-a21-allow-run-no-step-reset",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset HEAD~1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-idle-checkout",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-allow-expired-checkout",
+      "guard": "b1-reviewer-expired",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout main",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a21-still-deny-checkout-dot",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git checkout -- .",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "whole tree"
+    },
+    {
+      "id": "rv-a21-still-deny-reset-hard-run",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git reset --hard",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
     }
   ]
 }

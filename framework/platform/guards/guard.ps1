@@ -20,6 +20,8 @@ $DefaultWebTools = @('web_fetch', 'fetch_copilot_cli_documentation', 'github-mcp
 $EditTools = @('edit', 'create', 'write', 'str_replace', 'str_replace_editor', 'str_replace_based_edit_tool', 'apply_patch', 'multi_edit', 'multiedit', 'write_file', 'edit_file', 'insert', 'create_file', 'replace', 'patch')
 $NetworkWords = @('invoke-webrequest', 'invoke-restmethod', 'iwr', 'irm', 'curl', 'wget', 'start-bitstransfer')
 $GitAlwaysDenied = @('commit', 'push', 'merge', 'rebase', 'clean', 'fetch', 'pull', 'remote', 'clone', 'ls-remote')
+# Git commands that move the branch or its commit: denied during an agent step (A21).
+$GitStepDenied = @('switch', 'reset', 'revert', 'cherry-pick', 'stash')
 $Wrappers = @('call', 'cmd', 'cmd.exe', '/c', '/k', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', '-command', '-c', '-noprofile', '-nologo', '-noninteractive', 'env', 'time')
 
 $RxNoise = '[`(){},]'
@@ -515,7 +517,9 @@ function Get-MayRunText([string]$Role) {
     return '`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`'
 }
 
-function Test-GitRule($Tokens, [int]$From) {
+# The git rules. During an agent step (A21) the branch and its commit stay where the step found them: no switch, reset,
+# revert, cherry-pick or stash (but stash list and stash show), and checkout only with -- (restoring files).
+function Test-GitRule($Tokens, [int]$From, [bool]$AgentStep) {
     $j = $From
     while ($j -lt $Tokens.Count) {
         $t = $Tokens[$j]
@@ -529,6 +533,15 @@ function Test-GitRule($Tokens, [int]$From) {
     for ($k = $j + 1; $k -lt $Tokens.Count; $k++) { $rest += $Tokens[$k].ToLowerInvariant() }
     if ($GitAlwaysDenied -contains $sub) { return (New-Deny ('`git ' + $sub + '` is not allowed during an aisdlc run.')) }
     if (($sub -eq 'reset') -and ($rest -contains '--hard')) { return (New-Deny '`git reset --hard` is not allowed during an aisdlc run.') }
+    if ($AgentStep) {
+        $stashRead = (($sub -eq 'stash') -and ($rest.Count -gt 0) -and (($rest[0] -eq 'list') -or ($rest[0] -eq 'show')))
+        if (($GitStepDenied -contains $sub) -and (-not $stashRead)) {
+            return (New-Deny ('`git ' + $sub + '` is not allowed during an agent step: the branch and its commit stay where the step found them.'))
+        }
+        if (($sub -eq 'checkout') -and ($rest -notcontains '--')) {
+            return (New-Deny '`git checkout` may only restore files during an agent step (`git checkout -- <file>`); it may not change the branch or the commit.')
+        }
+    }
     if (($sub -eq 'checkout') -or ($sub -eq 'restore')) {
         $force = (($sub -eq 'checkout') -and (($rest -contains '-f') -or ($rest -contains '--force')))
         $whole = $false
@@ -561,7 +574,7 @@ function Test-GenericSegment($Seg, $State) {
     for ($i = 0; $i -lt $tokens.Count; $i++) {
         $b = Get-BaseName $tokens[$i]
         if (($b -eq 'git') -or ($b -eq 'git.exe')) {
-            $d = Test-GitRule $tokens ($i + 1)
+            $d = Test-GitRule $tokens ($i + 1) ([bool]$State.hasStep)
             if ($null -ne $d) { return $d }
         }
     }

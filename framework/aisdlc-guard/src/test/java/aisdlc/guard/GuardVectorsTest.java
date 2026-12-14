@@ -46,7 +46,9 @@ class GuardVectorsTest {
                 // WP41: the builder's aisdlc mkdir
                 "1b-mkdir-builder-allow", "1b-mkdir-planner-deny", "1b-mkdir-reviewer-deny", "1b-mkdir-griller-deny",
                 // review fixes: an aisdlc call anywhere (A1), quoted text (A16)
-                "rv-a1-ask-", "rv-a1-deny-", "rv-a1-allow-", "rv-a16-allow-", "rv-a16-deny-")) {
+                "rv-a1-ask-", "rv-a1-deny-", "rv-a1-allow-", "rv-a16-allow-", "rv-a16-deny-",
+                // the branch and its commit stay put during an agent step (A21)
+                "rv-a21-deny-", "rv-a21-allow-")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }
