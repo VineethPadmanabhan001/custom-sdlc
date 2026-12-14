@@ -171,6 +171,41 @@ class ResumeTest {
         }
     }
 
+    /** Review fix M3 (the reviewer's AskProbe): the question answered on the Q&A screen while the run needs Resume. */
+    @Test
+    void aQuestionAnsweredWhileTheRunNeedsResumeIsReportedAtOnceOnResume() throws Exception {
+        try (RunnerHarness h = new RunnerHarness(tmp)) {
+            h.env.readyForGrill();
+            RunView v = h.startAndSettle();
+            assertThat(v.status()).isEqualTo(RunView.Status.WAITING_FOR_DEVELOPER);
+            String stepId = v.stepId();
+            String qid = v.answer().ask.questionId;
+            h.restart();
+            assertThat(h.view().status()).isEqualTo(RunView.Status.NEEDS_RESUME);
+            // the Q&A screen records the answer; the runner does not hold the step, so nothing is reported yet
+            h.env.engine.questions(F).answer(qid, "Use the order's own currency.", null, aisdlc.questions.Answer.UI);
+            assertThat(h.runner().answered(F, stepId).status()).isEqualTo(RunView.Status.NEEDS_RESUME);
+
+            h.runner().resume(F);
+            v = h.settle();
+            assertThat(v.answerKind()).as(v.status() + ": " + v.reason()).isEqualTo("done");
+            assertThat(h.env.state().history).anyMatch(e -> "step.reported".equals(e.event)
+                    && stepId.equals(e.detail.get("id")) && qid.equals(e.detail.get("question")));
+        }
+    }
+
+    @Test
+    void aQuestionAnsweredWithoutTheRunnerHearingItIsReportedAtTheNextRun() throws Exception {
+        try (RunnerHarness h = new RunnerHarness(tmp)) {
+            h.env.readyForGrill();
+            RunView v = h.startAndSettle();
+            String qid = v.answer().ask.questionId;
+            h.env.questions().acceptRecommended(qid); // answered, but runner.answered never came
+            v = h.startAndSettle(); // Continue
+            assertThat(v.answerKind()).as(v.status() + ": " + v.reason()).isEqualTo("done");
+        }
+    }
+
     @Test
     void theLivePanelIsRebuiltFromTheClisSessionLogOnResume() throws Exception {
         Path copilotHome = tmp.resolve("copilot-home");

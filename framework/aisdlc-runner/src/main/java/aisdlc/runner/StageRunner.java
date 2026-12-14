@@ -822,8 +822,14 @@ public final class StageRunner implements AutoCloseable {
         }
     }
 
-    /** The {@link AskBroker} answers an ask (6.2); {@code WAIT} parks the run. */
+    /**
+     * The {@link AskBroker} answers an ask (6.2); {@code WAIT} parks the run. A question that already has an answer (the
+     * Q&A screen recorded it while the runner could not hear it, as after a restart) is reported at once (M3).
+     */
     private Answer carryAsk(Run run, Held h) {
+        if (h.question() && answeredAlready(run, h)) {
+            return reportAsk(run, h, AfterReport.NONE);
+        }
         AskReply reply;
         try {
             reply = asks.onAsk(run.feature, RunView.withoutToken(h.answer));
@@ -1147,6 +1153,15 @@ public final class StageRunner implements AutoCloseable {
 
     private QuestionService questions(Run run) {
         return repo.questions(run.feature);
+    }
+
+    /** True when the held question has an answer recorded; a read problem counts as none (the run then waits). */
+    private boolean answeredAlready(Run run, Held h) {
+        try {
+            return questions(run).get(questionOf(h)).map(q -> q.answer != null).orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private static String questionOf(Held h) {
