@@ -21,6 +21,8 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-watch</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-ingest</artifactId></dependency>
+      <!-- check 19: the dependency map's Maven calls (DD-29) -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-deps</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

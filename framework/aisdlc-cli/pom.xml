@@ -72,6 +72,10 @@
       <artifactId>aisdlc-probe</artifactId>
     </dependency>
     <dependency>
+      <groupId>aisdlc</groupId>
+      <artifactId>aisdlc-deps</artifactId>
+    </dependency>
+    <dependency>
       <groupId>info.picocli</groupId>
       <artifactId>picocli</artifactId>
     </dependency>

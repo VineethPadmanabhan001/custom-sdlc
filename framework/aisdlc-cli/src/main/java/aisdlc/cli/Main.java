@@ -61,6 +61,8 @@ public final class Main implements Runnable {
                 new aisdlc.report.cli.ReportCommand(),
                 // slice 1b: documentation and kits (A-12, A-13)
                 new aisdlc.docs.cli.DocsCommand(),
+                // slice 2: the internal dependency map (DD-29)
+                new aisdlc.deps.cli.DepsCommand(),
                 new aisdlc.lint.cli.LintKitCommand(),
                 // A-29: the plain-English rules for instructions to the models
                 new aisdlc.lint.cli.LintWritingCommand(),

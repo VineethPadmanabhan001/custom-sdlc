@@ -38,6 +38,7 @@
     <module>aisdlc-runner</module>
     <!-- slice 2 -->
     <module>aisdlc-knowledge</module>
+    <module>aisdlc-deps</module>
   </modules>
 
   <properties>
@@ -97,6 +98,7 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-runner</artifactId><version>${project.version}</version></dependency>
       <!-- slice 2 -->
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-knowledge</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-deps</artifactId><version>${project.version}</version></dependency>
       <!-- test-jars: the engine's fake agents (1a, 1b), the fake Copilot engine (13.1), the runner's test wiring -->
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><version>${project.version}</version><type>test-jar</type></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><version>${project.version}</version><type>test-jar</type></dependency>

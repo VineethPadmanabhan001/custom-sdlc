@@ -1,0 +1,5 @@
+com.acme.svc:orders:jar:1.0.0-SNAPSHOT
++- com.acme.lib:alpha:jar:2.1.0:compile
+|  \- com.acme.lib:beta:jar:1.4.0:compile
++- org.slf4j:slf4j-api:jar:2.0.9:compile
+\- com.acme.lib:gamma:jar:3.0.0:test

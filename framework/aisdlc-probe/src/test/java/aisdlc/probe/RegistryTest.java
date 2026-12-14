@@ -12,7 +12,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** WP25: the registry lists checks 1 to 18 with their modes (spec 15.3). */
+/** WP25: the registry lists checks 1 to 19 with their modes (spec 15.3; check 19 from slice 2, WP61). */
 class RegistryTest {
 
     private static final Map<String, Mode> MODES = new LinkedHashMap<>();
@@ -36,10 +36,11 @@ class RegistryTest {
         MODES.put("16", Mode.AUTO);
         MODES.put("17", Mode.AUTO);
         MODES.put("18", Mode.AUTO);
+        MODES.put("19", Mode.AUTO);
     }
 
     @Test
-    void theRegistryListsChecks1To18InOrderWithTheirModes() {
+    void theRegistryListsChecks1To19InOrderWithTheirModes() {
         List<Probe> all = Checks.all();
 
         Map<String, Mode> found = new LinkedHashMap<>();
@@ -60,6 +61,7 @@ class RegistryTest {
         expected.put("13", Set.of("precheck.inStep"));
         expected.put("16", Set.of("network.route"));
         expected.put("18", Set.of("watch.source"));
+        expected.put("19", Set.of("deps.api")); // slice 2, DD-29
 
         for (Probe p : Checks.all()) {
             assertThat(p.mayWrite()).as("check " + p.id()).isEqualTo(expected.getOrDefault(p.id(), Set.of()));

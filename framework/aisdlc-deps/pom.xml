@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aisdlc</groupId>
+    <artifactId>aisdlc-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>aisdlc-deps</artifactId>
+  <name>aisdlc-deps</name>
+  <description>The internal dependency map: Maven's graph under the internal prefixes, parents and imported BOMs, sources or signatures, deps map, show and find (DD-29, WP60)</description>
+  <dependencies>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
+      <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
+  </dependencies>
+</project>

@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * All eighteen probes, run for real against fakes, with a user name, a computer name, a company name and a mirror host
+ * All nineteen probes, run for real against fakes, with a user name, a computer name, a company name and a mirror host
  * sprinkled through everything the fakes say. Then every file the run wrote, and what it printed, is scanned.
  */
 class FullRunTest {
@@ -112,16 +112,16 @@ class FullRunTest {
     }
 
     @Test
-    void allEighteenChecksRunInOrderWithTheirModes(@TempDir Path tmp) throws Exception {
+    void allNineteenChecksRunInOrderWithTheirModes(@TempDir Path tmp) throws Exception {
         Fx fx = machine(tmp);
 
         fx.runner(Checks.all(), fx.options(true, null)).run();
 
         JsonNode checks = Json.readTree(fx.runFolder().resolve("results.json")).get("checks");
-        assertThat(checks).hasSize(18);
+        assertThat(checks).hasSize(19);
         List<String> ids = new ArrayList<>();
         checks.forEach(c -> ids.add(c.get("id").asText()));
-        assertThat(ids).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18");
+        assertThat(ids).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19");
         for (JsonNode c : checks) {
             assertThat(c.get("evidence").asText()).as("check " + c.get("id").asText()).isNotBlank()
                     .doesNotContain("the probe stopped with").doesNotContain("IllegalArgumentException");
@@ -133,6 +133,7 @@ class FullRunTest {
         assertThat(checks.get(10).get("status").asText()).isEqualTo("info");
         assertThat(checks.get(11).get("status").asText()).isEqualTo("manual");
         assertThat(checks.get(14).get("status").asText()).isEqualTo("manual");
+        assertThat(checks.get(18).get("status").asText()).isEqualTo("skipped"); // no deps.internalGroups on this machine
     }
 
     @Test

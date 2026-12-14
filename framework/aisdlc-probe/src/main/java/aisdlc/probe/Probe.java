@@ -9,7 +9,7 @@ import java.util.Set;
  */
 public interface Probe {
 
-    /** The check number of design section 9, as text: {@code "1"} to {@code "18"}. */
+    /** The check number of design section 9, as text: {@code "1"} to {@code "19"}. */
     String id();
 
     String title();
