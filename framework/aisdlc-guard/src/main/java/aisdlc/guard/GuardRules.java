@@ -30,6 +30,11 @@ import java.util.regex.Pattern;
  * <p>Two decisions beyond the written rules, both fail-safe: an unreadable guard file counts as a run in progress, and
  * the restriction on {@code aisdlc} commands applies only while an agent step is open (the main session must be able
  * to run {@code questions answer} and {@code step} between agent steps).
+ *
+ * <p>Review fixes: an {@code aisdlc} call counts wherever it stands in a segment (A1), and every segment is judged as
+ * a shell command too. For the {@code powershell} tool the command is cut only outside quoted text (A16), and quoted
+ * text with a space in it is prose, not commands. Where the quoting is not plain, or a segment runs a string as code,
+ * the command is cut at every separator as before.
  */
 public final class GuardRules {
 
@@ -51,8 +56,15 @@ public final class GuardRules {
     private static final Pattern SEGMENT_SPLIT = Pattern.compile("[;&|\\r\\n]+");
     private static final Pattern TOKEN = Pattern.compile("\"([^\"]*)\"|'([^']*)'|([^\\s\"']+)");
     private static final Pattern TOKEN_NOISE = Pattern.compile("[`(){},]");
-    private static final Set<String> COMMAND_FLAGS = Set.of("-command", "-c", "/c", "/k");
+    private static final Set<String> COMMAND_FLAGS = Set.of("-command", "-c", "/c", "/k", "iex", "invoke-expression");
     private static final Pattern AISDLC_EXE = Pattern.compile("^aisdlc(-[a-z0-9._-]+)?(\\.(cmd|bat|exe|ps1|jar))?$");
+    /** The program's own names: a word with one of them is an aisdlc call wherever it stands (A1). */
+    private static final Pattern AISDLC_NAME = Pattern.compile("^aisdlc(\\.(cmd|bat|exe|ps1))?$");
+    /** Words that run a string as code. A segment that holds one is cut and read as before, quoted text included. */
+    private static final Set<String> CODE_RUNNERS = Set.of("iex", "invoke-expression", "icm", "invoke-command",
+            "start-process", "saps", "start", "start-job", "sajb", "add-type", "cmd", "powershell", "pwsh", "bash", "sh",
+            "wsl", "-command", "-c", "/c", "/k", "/r", "-encodedcommand", "-scriptblock", "-argumentlist");
+    private static final Pattern CODE_RUNNER_TEXT = Pattern.compile("scriptblock|invokescript|invokecommand");
     private static final Pattern WRITE_VERB = Pattern.compile(">|(?<![\\w./\\-])(?:set-content|add-content|out-file"
             + "|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv"
             + "|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes"
@@ -116,9 +128,9 @@ public final class GuardRules {
         boolean isShell = !isEdit && !cmd.isBlank();
 
         List<List<String>> aisdlcCalls = new ArrayList<>();
-        List<String[]> generic = new ArrayList<>();
+        List<Segment> generic = new ArrayList<>();
         if (isShell) {
-            analyse(cmd, aisdlcCalls, generic);
+            analyse(tool, cmd, aisdlcCalls, generic);
             for (List<String> args : aisdlcCalls) {
                 if (humanOnly(args)) {
                     return GuardDecision.ask("`aisdlc " + String.join(" ", args)
@@ -168,27 +180,154 @@ public final class GuardRules {
 
     // ---- shell commands ----
 
-    /** Splits a command into segments; fills the aisdlc calls (argument lists) and the other segments (tokens, text). */
-    private static void analyse(String cmd, List<List<String>> aisdlcCalls, List<String[]> generic) {
+    /**
+     * One segment to judge: its words, its code text (quoted prose left out) and its whole text, both in lower case
+     * with forward slashes. The paths a write would touch are looked for in the whole text.
+     */
+    private record Segment(String[] tokens, String code, String flat) {
+    }
+
+    /** A segment of a PowerShell command cut outside quoted text; {@code full} and {@code code} as in {@link #scan}. */
+    record Piece(String raw, String full, String code) {
+    }
+
+    /**
+     * Splits a command into segments; fills the aisdlc calls (argument lists, A1: wherever the program stands) and the
+     * segments, every one of which is judged as a shell command too.
+     */
+    private static void analyse(String tool, String cmd, List<List<String>> aisdlcCalls, List<Segment> segments) {
         String cleaned = FD_REDIRECT.matcher(cmd).replaceAll(" ");
-        for (String seg : SEGMENT_SPLIT.split(cleaned)) {
-            if (seg.isBlank()) {
+        List<Piece> pieces = tool.equals("powershell") ? scan(cleaned) : null;
+        if (pieces == null) {
+            pieces = List.of(new Piece(cleaned, null, null));
+        }
+        for (Piece p : pieces) {
+            if (p.full() != null && !runsCode(p.code())) {
+                addSegment(p.full(), p.code(), aisdlcCalls, segments);
                 continue;
             }
-            String[] tokens = tokens(seg);
-            List<String> args = aisdlcArgs(tokens);
-            if (args != null) {
-                aisdlcCalls.add(args);
-            } else {
-                generic.add(new String[] {seg});
+            for (String seg : SEGMENT_SPLIT.split(p.raw())) {
+                addSegment(seg, seg, aisdlcCalls, segments);
             }
         }
     }
 
+    private static void addSegment(String full, String code, List<List<String>> aisdlcCalls, List<Segment> segments) {
+        if (full.isBlank()) {
+            return;
+        }
+        String[] tokens = tokens(full);
+        aisdlcCalls.addAll(callsIn(tokens));
+        segments.add(new Segment(tokens, code.toLowerCase(Locale.ROOT).replace('\\', '/'),
+                full.toLowerCase(Locale.ROOT).replace('\\', '/')));
+    }
+
+    /**
+     * Cuts a PowerShell command at {@code ; & |} and line breaks outside quoted text (A16). Each segment keeps its text
+     * ({@code raw}); in {@code full} each quoted text is one double-quoted word without inner quotes; in {@code code}
+     * a quoted text with a space in it is prose and left out, while a one-word quoted text stays (it may name a program,
+     * a verb or a type), without any {@code >}. A backtick inside double quotes escapes the next character, as do
+     * {@code ""} and {@code ''}. Returns null when the quoting is not plain: a backtick or {@code #} outside quotes, a
+     * here-string, {@code $(} inside double quotes (code that runs), an unclosed quote, or a character outside ASCII
+     * (typographic quotes close strings too). The caller then cuts at every separator, as before.
+     */
+    static List<Piece> scan(String text) {
+        List<Piece> out = new ArrayList<>();
+        StringBuilder raw = new StringBuilder();
+        StringBuilder full = new StringBuilder();
+        StringBuilder code = new StringBuilder();
+        int n = text.length();
+        int i = 0;
+        while (i < n) {
+            char c = text.charAt(i);
+            if (c > 126) {
+                return null;
+            }
+            if (c == '\'' || c == '"') {
+                StringBuilder content = new StringBuilder();
+                int j = i + 1;
+                boolean closed = false;
+                while (j < n) {
+                    char d = text.charAt(j);
+                    if (d > 126) {
+                        return null;
+                    }
+                    if (c == '"' && d == '`') {
+                        if (j + 1 >= n) {
+                            return null;
+                        }
+                        content.append(text.charAt(j + 1));
+                        j += 2;
+                        continue;
+                    }
+                    if (c == '"' && d == '$' && j + 1 < n && text.charAt(j + 1) == '(') {
+                        return null;
+                    }
+                    if (d == c) {
+                        if (j + 1 < n && text.charAt(j + 1) == c) {
+                            content.append(c);
+                            j += 2;
+                            continue;
+                        }
+                        closed = true;
+                        break;
+                    }
+                    content.append(d);
+                    j++;
+                }
+                if (!closed) {
+                    return null;
+                }
+                raw.append(text, i, j + 1);
+                String words = content.toString().replace("\"", "").replace("'", "");
+                full.append('"').append(words).append('"');
+                code.append('"').append(words.strip().matches("(?s).*\\s.*") ? "" : words.replace('>', ' ')).append('"');
+                i = j + 1;
+                continue;
+            }
+            if (c == '`' || c == '#' || (c == '@' && i + 1 < n && (text.charAt(i + 1) == '"' || text.charAt(i + 1) == '\''))) {
+                return null;
+            }
+            if (c == ';' || c == '&' || c == '|' || c == '\r' || c == '\n') {
+                out.add(new Piece(raw.toString(), full.toString(), code.toString()));
+                raw.setLength(0);
+                full.setLength(0);
+                code.setLength(0);
+                i++;
+                continue;
+            }
+            raw.append(c);
+            full.append(c);
+            code.append(c);
+            i++;
+        }
+        out.add(new Piece(raw.toString(), full.toString(), code.toString()));
+        return out;
+    }
+
+    /** Whether a segment's code runs a string as code ({@code iex}, {@code -Command}, {@code cmd /c}, a script block). */
+    private static boolean runsCode(String code) {
+        if (CODE_RUNNER_TEXT.matcher(code.toLowerCase(Locale.ROOT)).find()) {
+            return true;
+        }
+        for (String t : tokens(code)) {
+            String b = baseName(t);
+            if (b.endsWith(".exe")) {
+                b = b.substring(0, b.length() - 4);
+            }
+            if (CODE_RUNNERS.contains(t.toLowerCase(Locale.ROOT)) || CODE_RUNNERS.contains(b)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Words of a segment. A quoted string is one word (quotes removed); other words are split further at the
-     * characters in TOKEN_NOISE. The word after {@code -Command}, {@code -c}, {@code /c} or {@code /k} that holds
-     * spaces is split into words too, so that {@code powershell -Command "aisdlc state advance"} is seen.
+     * characters in TOKEN_NOISE. The word after {@code -Command}, {@code -c}, {@code /c}, {@code /k} or
+     * {@code Invoke-Expression} that holds spaces is split into words too, so that
+     * {@code powershell -Command "aisdlc state advance"} is seen; so is a double-quoted string that holds {@code $(}
+     * (code that PowerShell runs).
      */
     private static String[] tokens(String seg) {
         return tokens(seg, 0).toArray(new String[0]);
@@ -200,7 +339,9 @@ public final class GuardRules {
         while (m.find()) {
             String quoted = m.group(1) != null ? m.group(1) : m.group(2);
             if (quoted != null) {
-                if (!quoted.isBlank()) {
+                if (m.group(1) != null && quoted.contains("$(") && depth < 3) {
+                    out.addAll(tokens(quoted, depth + 1));
+                } else if (!quoted.isBlank()) {
                     out.add(quoted.trim());
                 }
             } else {
@@ -231,47 +372,72 @@ public final class GuardRules {
         return (i >= 0 ? token.substring(i + 1) : token).toLowerCase(Locale.ROOT);
     }
 
-    /** The arguments after the aisdlc program name in this segment (lower case, global options dropped), or null. */
+    /** The arguments of the first aisdlc call in this segment (lower case, global options dropped), or null. */
     static List<String> aisdlcArgs(String[] tokens) {
+        List<List<String>> calls = callsIn(tokens);
+        return calls.isEmpty() ? null : calls.get(0);
+    }
+
+    /**
+     * Every aisdlc call in a segment's words (A1), each as the arguments after the program name. A word names the
+     * program wherever it stands when its base name is {@code aisdlc}, {@code aisdlc.cmd}, {@code aisdlc.exe},
+     * {@code aisdlc.bat} or {@code aisdlc.ps1}, or an {@code aisdlc*.jar} after {@code -jar}. The documents folder
+     * {@code docs/aisdlc} is a folder, not the program, unless it stands first. The 1a rule stays for the wider names
+     * (such as {@code aisdlc-ui.cmd}): first in the segment, after wrappers only.
+     */
+    static List<List<String>> callsIn(String[] tokens) {
+        List<List<String>> calls = new ArrayList<>();
         for (int i = 0; i < tokens.length; i++) {
-            if (!AISDLC_EXE.matcher(baseName(tokens[i])).matches()) {
-                continue;
+            if (namesAisdlc(tokens, i)) {
+                calls.add(argsAfter(tokens, i));
             }
-            boolean atCommand = i > 0 && tokens[i - 1].equalsIgnoreCase("-jar");
-            if (!atCommand) {
-                atCommand = true;
-                for (int j = 0; j < i; j++) {
-                    if (!WRAPPERS.contains(tokens[j].toLowerCase(Locale.ROOT))) {
-                        atCommand = false;
-                        break;
-                    }
-                }
-            }
-            if (!atCommand) {
-                continue;
-            }
-            List<String> args = new ArrayList<>();
-            for (int k = i + 1; k < tokens.length; k++) {
-                args.add(tokens[k].toLowerCase(Locale.ROOT));
-            }
-            while (!args.isEmpty()) {
-                String a = args.get(0);
-                if (a.equals("--json")) {
-                    args.remove(0);
-                } else if (a.equals("--repo")) {
-                    args.remove(0);
-                    if (!args.isEmpty()) {
-                        args.remove(0);
-                    }
-                } else if (a.startsWith("--repo=")) {
-                    args.remove(0);
-                } else {
-                    break;
-                }
-            }
-            return args;
         }
-        return null;
+        return calls;
+    }
+
+    private static boolean namesAisdlc(String[] tokens, int i) {
+        String b = baseName(tokens[i]);
+        if (i > 0 && tokens[i - 1].equalsIgnoreCase("-jar") && AISDLC_EXE.matcher(b).matches()) {
+            return true;
+        }
+        String t = tokens[i].replace('\\', '/').toLowerCase(Locale.ROOT);
+        boolean docsFolder = t.equals("docs/aisdlc") || t.endsWith("/docs/aisdlc");
+        if (AISDLC_NAME.matcher(b).matches() && !docsFolder) {
+            return true;
+        }
+        if (!AISDLC_EXE.matcher(b).matches()) {
+            return false;
+        }
+        for (int j = 0; j < i; j++) {
+            if (!WRAPPERS.contains(tokens[j].toLowerCase(Locale.ROOT))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The words after position {@code i}, in lower case, without the leading global options. */
+    private static List<String> argsAfter(String[] tokens, int i) {
+        List<String> args = new ArrayList<>();
+        for (int k = i + 1; k < tokens.length; k++) {
+            args.add(tokens[k].toLowerCase(Locale.ROOT));
+        }
+        while (!args.isEmpty()) {
+            String a = args.get(0);
+            if (a.equals("--json")) {
+                args.remove(0);
+            } else if (a.equals("--repo")) {
+                args.remove(0);
+                if (!args.isEmpty()) {
+                    args.remove(0);
+                }
+            } else if (a.startsWith("--repo=")) {
+                args.remove(0);
+            } else {
+                break;
+            }
+        }
+        return args;
     }
 
     private static String arg(List<String> a, int i) {
@@ -362,7 +528,7 @@ public final class GuardRules {
         }
     }
 
-    private static GuardDecision shellRules(List<List<String>> aisdlcCalls, List<String[]> generic, AgentStep step) {
+    private static GuardDecision shellRules(List<List<String>> aisdlcCalls, List<Segment> generic, AgentStep step) {
         Role role = roleOf(step);
         if (step != null) {
             String mayRole = role.explicit() ? role.name() : "";
@@ -373,8 +539,8 @@ public final class GuardRules {
                 }
             }
         }
-        for (String[] g : generic) {
-            GuardDecision d = genericSegment(g[0], step, role);
+        for (Segment g : generic) {
+            GuardDecision d = genericSegment(g, step, role);
             if (d != null) {
                 return d;
             }
@@ -382,9 +548,10 @@ public final class GuardRules {
         return null;
     }
 
-    private static GuardDecision genericSegment(String seg, AgentStep step, Role role) {
-        String[] tokens = tokens(seg);
-        String flat = seg.toLowerCase(Locale.ROOT).replace('\\', '/');
+    private static GuardDecision genericSegment(Segment seg, AgentStep step, Role role) {
+        String[] tokens = seg.tokens();
+        String code = seg.code();
+        String flat = seg.flat();
         for (String t : tokens) {
             for (String part : t.split("=")) {
                 String b = baseName(part);
@@ -397,7 +564,7 @@ public final class GuardRules {
                 }
             }
         }
-        if (WEB_CLIENT_TEXT.matcher(flat).find()) {
+        if (WEB_CLIENT_TEXT.matcher(code).find()) {
             return deny("network commands are not allowed during an aisdlc run (a web client), whatever the host.");
         }
         for (int i = 0; i < tokens.length; i++) {
@@ -409,7 +576,7 @@ public final class GuardRules {
                 }
             }
         }
-        boolean writes = WRITE_VERB.matcher(flat).find();
+        boolean writes = WRITE_VERB.matcher(code).find();
         if (writes && LOCAL_TEXT.matcher(flat).find()) {
             return deny("shell writes to .aisdlc/local are not allowed during an aisdlc run.");
         }
@@ -425,7 +592,7 @@ public final class GuardRules {
             }
         }
         if (role.explicit() && role.name().equals("reviewer")
-                && WRITE_VERB.matcher(NULL_REDIRECT.matcher(flat).replaceAll(" ")).find()) {
+                && WRITE_VERB.matcher(NULL_REDIRECT.matcher(code).replaceAll(" ")).find()) {
             return deny("a reviewer step may not write anything; shell commands with a write verb are refused.");
         }
         return null;

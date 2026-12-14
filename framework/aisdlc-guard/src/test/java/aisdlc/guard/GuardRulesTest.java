@@ -65,13 +65,45 @@ class GuardRulesTest {
     }
 
     @Test
-    void aisdlcArgsFindsTheProgramOnlyAtCommandPosition() {
+    void aisdlcArgsFindsTheProgramWhereverItStands() {
         assertThat(GuardRules.aisdlcArgs(new String[] {"aisdlc", "state", "advance"})).containsExactly("state", "advance");
         assertThat(GuardRules.aisdlcArgs(new String[] {"java", "-jar", "x/aisdlc.jar", "STATUS"})).containsExactly("status");
-        assertThat(GuardRules.aisdlcArgs(new String[] {"echo", "aisdlc", "state"})).isNull();
+        // A1: after an assignment, as an argument, in a block
+        assertThat(GuardRules.aisdlcArgs(new String[] {"echo", "aisdlc", "state"})).containsExactly("state");
+        assertThat(GuardRules.aisdlcArgs(new String[] {"$r", "=", "C:\\t\\aisdlc.exe", "mode", "full"}))
+                .containsExactly("mode", "full");
+        assertThat(GuardRules.aisdlcArgs(new String[] {"$o", "=", "java", "-jar", "aisdlc-cli-1.0.jar", "status"}))
+                .containsExactly("status");
+        assertThat(GuardRules.callsIn(new String[] {"Write-Output", "aisdlc", "status", "aisdlc", "state", "advance"}))
+                .containsExactly(List.of("status", "aisdlc", "state", "advance"), List.of("state", "advance"));
+        // the documents folder is a folder, and the wider names count only first in the segment
         assertThat(GuardRules.aisdlcArgs(new String[] {"cd", "docs/aisdlc"})).isNull();
+        assertThat(GuardRules.aisdlcArgs(new String[] {"Get-ChildItem", "C:\\r\\docs\\aisdlc", "-Recurse"})).isNull();
+        assertThat(GuardRules.aisdlcArgs(new String[] {"Get-ChildItem", "docs/aisdlc-notes"})).isNull();
+        assertThat(GuardRules.aisdlcArgs(new String[] {"aisdlc-ui.cmd", "x"})).containsExactly("x");
         assertThat(GuardRules.aisdlcArgs(new String[] {"aisdlc", "--json", "--repo", "r", "status"})).containsExactly("status");
         assertThat(GuardRules.aisdlcArgs(new String[] {"aisdlc"})).isEmpty();
+    }
+
+    @Test
+    void theScannerCutsOutsideQuotedTextOnlyAndGivesUpOnQuotingItCannotRead() {
+        List<GuardRules.Piece> p = GuardRules.scan("aisdlc questions add --question \"a; b\" --why 'c | d'; git status");
+        assertThat(p).hasSize(2);
+        assertThat(p.get(0).full()).isEqualTo("aisdlc questions add --question \"a; b\" --why \"c | d\"");
+        assertThat(p.get(0).code()).isEqualTo("aisdlc questions add --question \"\" --why \"\"");
+        assertThat(p.get(1).raw()).isEqualTo(" git status");
+        // a one-word quoted text stays in the code, without a redirect
+        assertThat(GuardRules.scan("& \"Set-Content\" x").get(1).code()).isEqualTo(" \"Set-Content\" x");
+        assertThat(GuardRules.scan("Select-String \"=>\"").get(0).code()).isEqualTo("Select-String \"= \"");
+        // escapes inside quotes
+        assertThat(GuardRules.scan("x \"a`\" ; b\" ; y")).hasSize(2);
+        assertThat(GuardRules.scan("x 'it''s; ok' ; y")).hasSize(2);
+        assertThat(GuardRules.scan("x \"say \"\"hi\"\"; now\" ; y")).hasSize(2);
+        // not plain: the caller cuts at every separator
+        for (String s : List.of("x \"$(y; z)\"", "x \"open", "x 'open", "a `; b", "a # it's", "@\"\nx\n\"@",
+                "x \u201ca; b\u201d")) {
+            assertThat(GuardRules.scan(s)).as(s).isNull();
+        }
     }
 
     @Test

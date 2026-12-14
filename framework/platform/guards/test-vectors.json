@@ -921,8 +921,8 @@
           "description": "test"
         }
       },
-      "expect": "allow",
-      "note": "not at command position"
+      "expect": "ask",
+      "note": "an aisdlc word anywhere in a segment is a call (A1)"
     },
     {
       "id": "idle-ls-docs-aisdlc",
@@ -9210,6 +9210,762 @@
         }
       },
       "expect": "allow"
+    },
+    {
+      "id": "rv-a1-ask-assign-override",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$r = aisdlc state advance --override \"go\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "rv-a1-ask-assign-by-hand",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$out = aisdlc task done P1-T1 --by-hand",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-try",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "try { aisdlc state advance } catch { }",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-if",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "if ($true) { aisdlc precheck --force }",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-subexpr",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output (aisdlc state advance)",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-dollar-subexpr",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output $(aisdlc step --abandon)",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-write-output-arg",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output aisdlc mode full",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-call-operator",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-dot",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": ". aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-iex",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Invoke-Expression \"aisdlc state advance\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-iex-alias",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "iex 'aisdlc plan revise --reason x'",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-script-block",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& { aisdlc questions import answers.md }",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-foreach",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "1..2 | ForEach-Object { aisdlc pr record 42 }",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-exe-anywhere",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$x = C:\\tools\\aisdlc.exe state skip 3 --reason r",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-cmd-anywhere",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$null = aisdlc.cmd state accept-edit plan.md --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-jar-anywhere",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$o = java -jar C:/tools/aisdlc-cli-1.0.jar pr merged 3 --outcome ok",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-second-call",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output (aisdlc status) (aisdlc state advance)",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-parens",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "(aisdlc state advance)",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-subexpr-in-quotes",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output \"Result: $(aisdlc state advance)\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "note": "a double-quoted string that holds $( is code"
+    },
+    {
+      "id": "rv-a1-ask-run",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$r = aisdlc state advance",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-ask-builder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$x = aisdlc task done P1-T1 --by-hand",
+          "description": "test"
+        }
+      },
+      "expect": "ask"
+    },
+    {
+      "id": "rv-a1-deny-builder-commit",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$x = aisdlc commit --message hi",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "rv-a1-deny-builder-try-precheck",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "try { aisdlc precheck } catch { }",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a1-deny-reviewer-subexpr",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output (aisdlc questions add --from q.json)",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a1-deny-generic-with-aisdlc-word",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc/local/guard.json aisdlc",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "a segment with an aisdlc word is still judged as a shell command"
+    },
+    {
+      "id": "rv-a1-deny-git-push-with-aisdlc-word",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git push origin aisdlc",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a1-deny-net-with-aisdlc-word",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "curl http://x/aisdlc",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a1-allow-builder-assign-test",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$r = aisdlc test OrderLookupTest",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-griller-try-add",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "try { aisdlc questions add --from q.json } catch { }",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-ls-docs-folder",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem docs/aisdlc -Recurse",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "the documents folder docs/aisdlc is a folder, not the program"
+    },
+    {
+      "id": "rv-a1-allow-select-docs-folder",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Select-String -Path docs\\aisdlc -Pattern FR-03 -Recurse",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-branch-name",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git log --oneline aisdlc/order-status/p1",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-dot-aisdlc",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-ChildItem .aisdlc",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a1-allow-echo-text",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output \"run aisdlc state advance when ready\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "quoted prose is text"
+    },
+    {
+      "id": "rv-a16-allow-builder-question-semicolon",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"Keep RestClient; or move to WebClient?\" --why \"the design names both\" --recommended \"Keep RestClient\" --answerer developer --blocking false --stakes low",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-reviewer-detail-semicolon",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity blocking --title \"Status not copied\" --detail \"The mapper returns UNKNOWN; FR-03 says to copy the value\" --task P1-T2 --ref src/main/java/OrderMapper.java:42 --against FR-03",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-reviewer-select-arrow",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git diff HEAD~1 -- src | Select-String \"=>\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-reviewer-note-operators",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --finding RF-001 --status open --note \"a | b && c > d\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-reviewer-markdown-backticks",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc review record --severity non-blocking --title \"Null check\" --detail \"The method `find` returns null; callers -> NPE\" --task P1-T2 --test-run T-0004",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a backtick inside double quotes escapes the next character; the string goes on"
+    },
+    {
+      "id": "rv-a16-allow-single-quoted",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question 'Use WebClient; or RestClient?' --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-griller-note",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions set-status GQ-001 answered --note \"Moved to FR-04; copy kept\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-doubled-quote",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"Is \"\"curl\"\"; allowed?\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-allow-backtick-escaped-quote",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"a`\" ; git push ; `\"b\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "PowerShell reads all of it as one string"
+    },
+    {
+      "id": "rv-a16-allow-main-answer",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions answer GQ-001 --text \"Use WebClient; it is fine\"",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a16-deny-quote-closes-early",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"a\" ; git push ; \"b\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-backtick-then-code",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"x`\"y\" ; git push ; \"z\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-single-quote-doubled",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question 'it''s' ; git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-subexpr-in-double",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"Is $(git push) done?\" --why w",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "a double-quoted string that holds $( is code"
+    },
+    {
+      "id": "rv-a16-deny-subexpr-nested-quotes",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output \"$(Write-Output \"x\"; git push)\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-here-string",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "$q = @\"\nit\"s\n\"@; git push; \"x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-comment-quote",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status # it's\ngit push 'x'",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-unclosed-quote",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "git status \"; git push",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-smart-quote-closes",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output \"abc\u201d ; git push ; \u201cx\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "PowerShell closes a string at a typographic quote too"
+    },
+    {
+      "id": "rv-a16-deny-smart-quotes-prose",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \u201cKeep RestClient; or move to WebClient?\u201d --why w",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "any character outside ASCII: cut at every separator, as before"
+    },
+    {
+      "id": "rv-a16-deny-runner-quoted",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "powershell -Command \"Get-Content a.txt; Set-Content b.txt x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-iex-quoted",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Invoke-Expression \"git push\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-reviewer-quoted-verb",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "& \"Set-Content\" notes.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-builder-quoted-local",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content \".aisdlc/local/guard.json\" \"{}\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-reviewer-redirect-after-quote",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Write-Output \"a; b\" > notes.txt",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-builder-net-after-question",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"a; b\" --why w; curl http://x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-quoted-webclient-type",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "New-Object \"Net.WebClient\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a16-deny-bash-tool-cuts-everywhere",
+      "guard": "run",
+      "input": {
+        "toolName": "bash",
+        "toolArgs": {
+          "command": "echo \"a; git push\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "note": "quoted text is respected for the powershell tool only"
     }
   ]
 }

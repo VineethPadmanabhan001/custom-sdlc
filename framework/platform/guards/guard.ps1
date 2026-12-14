@@ -24,8 +24,13 @@ $Wrappers = @('call', 'cmd', 'cmd.exe', '/c', '/k', 'powershell', 'powershell.ex
 
 $RxNoise = '[`(){},]'
 $RxToken = '"([^"]*)"|''([^'']*)''|([^\s"'']+)'
-$CommandFlags = @('-command', '-c', '/c', '/k')
+$CommandFlags = @('-command', '-c', '/c', '/k', 'iex', 'invoke-expression')
 $RxAisdlcExe = '^aisdlc(-[a-z0-9._-]+)?(\.(cmd|bat|exe|ps1|jar))?$'
+# The program's own names: a word with one of them is an aisdlc call wherever it stands (A1).
+$RxAisdlcName = '^aisdlc(\.(cmd|bat|exe|ps1))?$'
+# Words that run a string as code. A segment that holds one is cut and read as before, quoted text included.
+$CodeRunners = @('iex', 'invoke-expression', 'icm', 'invoke-command', 'start-process', 'saps', 'start', 'start-job', 'sajb', 'add-type', 'cmd', 'powershell', 'pwsh', 'bash', 'sh', 'wsl', '-command', '-c', '/c', '/k', '/r', '-encodedcommand', '-scriptblock', '-argumentlist')
+$RxCodeRunnerText = 'scriptblock|invokescript|invokecommand'
 $RxWriteVerb = '>|(?<![\w./\-])(?:set-content|add-content|out-file|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes|appendalltext|appendallbytes)(?![\w\-])|\bsed\s+-\S*i'
 $RxLocalText = '\.aisdlc/local'
 $RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json|docs/aisdlc/[^/]+/(description\.md|reports/|reviews/p[0-9]+\.(json|md)(?![\w]))'
@@ -277,14 +282,17 @@ function Get-RelativePath([string]$Path, [string]$Cwd, [string]$RepoRoot) {
 # ---- shell commands ----
 
 # Words of a segment. A quoted string is one word (quotes removed); other words are split further at the characters
-# in RxNoise. The word after -Command, -c, /c or /k that holds spaces is split into words too.
+# in RxNoise. The word after -Command, -c, /c, /k or Invoke-Expression that holds spaces is split into words too; so is
+# a double-quoted string that holds $( (code that PowerShell runs).
 function Get-Tokens([string]$Segment, [int]$Depth = 0) {
     $out = @()
     foreach ($m in [regex]::Matches($Segment, $RxToken)) {
         if ($m.Groups[1].Success -or $m.Groups[2].Success) {
             $q = $m.Groups[1].Value
             if ($m.Groups[2].Success) { $q = $m.Groups[2].Value }
-            if ($q.Trim().Length -gt 0) { $out += $q.Trim() }
+            if ($m.Groups[1].Success -and $q.Contains('$(') -and ($Depth -lt 3)) {
+                $out += @(Get-Tokens $q ($Depth + 1))
+            } elseif ($q.Trim().Length -gt 0) { $out += $q.Trim() }
         } else {
             $w = ($m.Groups[3].Value -replace $RxNoise, ' ').Trim()
             if ($w.Length -gt 0) {
@@ -313,35 +321,136 @@ function Get-BaseName([string]$Token) {
     return $Token.ToLowerInvariant()
 }
 
-# The lower-case arguments after the aisdlc program name in this segment, or $null when it is not an aisdlc call.
-# Returns a hashtable { args = @(...) } so that an empty list is told apart from no call.
-function Get-AisdlcCall($Tokens) {
+# Every aisdlc call in a segment's words (A1), each as a hashtable { args = @(...) }: the lower-case arguments after
+# the program name. A word names the program wherever it stands when its base name is aisdlc, aisdlc.cmd, aisdlc.exe,
+# aisdlc.bat or aisdlc.ps1, or an aisdlc*.jar after -jar. The documents folder docs/aisdlc is a folder, not the
+# program, unless it stands first. The 1a rule stays for the wider names: first in the segment, after wrappers only.
+function Get-AisdlcCalls($Tokens) {
+    $calls = @()
     for ($i = 0; $i -lt $Tokens.Count; $i++) {
-        if ((Get-BaseName $Tokens[$i]) -notmatch $RxAisdlcExe) { continue }
-        $atCommand = (($i -gt 0) -and ($Tokens[$i - 1] -eq '-jar'))
-        if (-not $atCommand) {
-            $atCommand = $true
-            for ($j = 0; $j -lt $i; $j++) {
-                if ($Wrappers -notcontains $Tokens[$j].ToLowerInvariant()) { $atCommand = $false; break }
-            }
-        }
-        if (-not $atCommand) { continue }
-        $a = @()
-        for ($k = $i + 1; $k -lt $Tokens.Count; $k++) { $a += $Tokens[$k].ToLowerInvariant() }
-        while ($a.Count -gt 0) {
-            if ($a[0] -eq '--json') {
-                if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
-            } elseif ($a[0] -eq '--repo') {
-                if ($a.Count -le 2) { $a = @() } else { $a = @($a[2..($a.Count - 1)]) }
-            } elseif ($a[0] -like '--repo=*') {
-                if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
-            } else {
-                break
-            }
-        }
-        return @{ args = $a }
+        if (Test-NamesAisdlc $Tokens $i) { $calls += @{ args = @(Get-ArgsAfter $Tokens $i) } }
     }
-    return $null
+    return $calls
+}
+
+function Test-NamesAisdlc($Tokens, [int]$I) {
+    $b = Get-BaseName $Tokens[$I]
+    if (($I -gt 0) -and ($Tokens[$I - 1] -eq '-jar') -and ($b -match $RxAisdlcExe)) { return $true }
+    $t = $Tokens[$I].Replace('\', '/').ToLowerInvariant()
+    $docsFolder = (($t -eq 'docs/aisdlc') -or $t.EndsWith('/docs/aisdlc'))
+    if (($b -match $RxAisdlcName) -and (-not $docsFolder)) { return $true }
+    if ($b -notmatch $RxAisdlcExe) { return $false }
+    for ($j = 0; $j -lt $I; $j++) {
+        if ($Wrappers -notcontains $Tokens[$j].ToLowerInvariant()) { return $false }
+    }
+    return $true
+}
+
+# The words after position I, in lower case, without the leading global options.
+function Get-ArgsAfter($Tokens, [int]$I) {
+    $a = @()
+    for ($k = $I + 1; $k -lt $Tokens.Count; $k++) { $a += $Tokens[$k].ToLowerInvariant() }
+    while ($a.Count -gt 0) {
+        if ($a[0] -eq '--json') {
+            if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
+        } elseif ($a[0] -eq '--repo') {
+            if ($a.Count -le 2) { $a = @() } else { $a = @($a[2..($a.Count - 1)]) }
+        } elseif ($a[0] -like '--repo=*') {
+            if ($a.Count -eq 1) { $a = @() } else { $a = @($a[1..($a.Count - 1)]) }
+        } else {
+            break
+        }
+    }
+    return $a
+}
+
+# Cuts a PowerShell command at ; & | and line breaks outside quoted text (A16). Returns @{ pieces = @(...) }, each piece
+# @{ raw; full; code }. In full each quoted text is one double-quoted word without inner quotes. In code a quoted text
+# with a space in it is prose and left out; a one-word quoted text stays (it may name a program, a verb or a type),
+# without any >. A backtick inside double quotes escapes the next character, as do "" and ''. Returns $null when the
+# quoting is not plain: a backtick or # outside quotes, a here-string, $( inside double quotes (code that runs), an
+# unclosed quote, or a character outside ASCII (typographic quotes close strings too). The caller then cuts at every
+# separator, as before.
+function Split-QuotedCommand([string]$Text) {
+    $pieces = @()
+    $raw = ''
+    $full = ''
+    $code = ''
+    $n = $Text.Length
+    $i = 0
+    while ($i -lt $n) {
+        $c = [string]$Text[$i]
+        if ([int][char]$Text[$i] -gt 126) { return $null }
+        if (($c -eq "'") -or ($c -eq '"')) {
+            $content = ''
+            $j = $i + 1
+            $closed = $false
+            while ($j -lt $n) {
+                $d = [string]$Text[$j]
+                if ([int][char]$Text[$j] -gt 126) { return $null }
+                if (($c -eq '"') -and ($d -eq '`')) {
+                    if (($j + 1) -ge $n) { return $null }
+                    $content += [string]$Text[$j + 1]
+                    $j += 2
+                    continue
+                }
+                if (($c -eq '"') -and ($d -eq '$') -and (($j + 1) -lt $n) -and ([string]$Text[$j + 1] -eq '(')) { return $null }
+                if ($d -eq $c) {
+                    if ((($j + 1) -lt $n) -and ([string]$Text[$j + 1] -eq $c)) {
+                        $content += $c
+                        $j += 2
+                        continue
+                    }
+                    $closed = $true
+                    break
+                }
+                $content += $d
+                $j++
+            }
+            if (-not $closed) { return $null }
+            $raw += $Text.Substring($i, $j - $i + 1)
+            $words = $content.Replace('"', '').Replace("'", '')
+            $full += '"' + $words + '"'
+            if ($words.Trim() -match '\s') { $code += '""' } else { $code += '"' + $words.Replace('>', ' ') + '"' }
+            $i = $j + 1
+            continue
+        }
+        if (($c -eq '`') -or ($c -eq '#')) { return $null }
+        if (($c -eq '@') -and (($i + 1) -lt $n) -and (([string]$Text[$i + 1] -eq '"') -or ([string]$Text[$i + 1] -eq "'"))) { return $null }
+        if (($c -eq ';') -or ($c -eq '&') -or ($c -eq '|') -or ($c -eq "`r") -or ($c -eq "`n")) {
+            $pieces += @{ raw = $raw; full = $full; code = $code }
+            $raw = ''
+            $full = ''
+            $code = ''
+            $i++
+            continue
+        }
+        $raw += $c
+        $full += $c
+        $code += $c
+        $i++
+    }
+    $pieces += @{ raw = $raw; full = $full; code = $code }
+    return @{ pieces = $pieces }
+}
+
+# Whether a segment's code runs a string as code (iex, -Command, cmd /c, a script block).
+function Test-RunsCode([string]$Code) {
+    if ($Code.ToLowerInvariant() -match $RxCodeRunnerText) { return $true }
+    foreach ($t in @(Get-Tokens $Code)) {
+        $b = Get-BaseName $t
+        if ($b.EndsWith('.exe')) { $b = $b.Substring(0, $b.Length - 4) }
+        if (($CodeRunners -contains $t.ToLowerInvariant()) -or ($CodeRunners -contains $b)) { return $true }
+    }
+    return $false
+}
+
+# Adds one segment to judge, and the aisdlc calls in it. Code and flat are in lower case with forward slashes.
+function Add-Segment($Acc, [string]$Full, [string]$Code) {
+    if ($Full.Trim().Length -eq 0) { return }
+    $tokens = @(Get-Tokens $Full)
+    foreach ($call in @(Get-AisdlcCalls $tokens)) { $Acc.calls += , @($call.args) }
+    $Acc.segs += @{ tokens = $tokens; code = $Code.ToLowerInvariant().Replace('\', '/'); flat = $Full.ToLowerInvariant().Replace('\', '/') }
 }
 
 function Get-Arg($A, [int]$I) {
@@ -431,9 +540,12 @@ function Test-GitRule($Tokens, [int]$From) {
     return $null
 }
 
-function Test-GenericSegment([string]$Segment, $State) {
-    $tokens = @(Get-Tokens $Segment)
-    $flat = $Segment.ToLowerInvariant().Replace('\', '/')
+# Judges one segment as a shell command. Seg: @{ tokens; code; flat } from Add-Segment. The paths a write would touch are
+# looked for in the whole text (flat); verbs, redirects and web clients in the code text.
+function Test-GenericSegment($Seg, $State) {
+    $tokens = @($Seg.tokens)
+    $code = [string]$Seg.code
+    $flat = [string]$Seg.flat
     foreach ($t in $tokens) {
         foreach ($part in ($t -split '=')) {
             $b = Get-BaseName $part
@@ -443,7 +555,7 @@ function Test-GenericSegment([string]$Segment, $State) {
             }
         }
     }
-    if ($flat -match $RxWebClient) {
+    if ($code -match $RxWebClient) {
         return (New-Deny 'network commands are not allowed during an aisdlc run (a web client), whatever the host.')
     }
     for ($i = 0; $i -lt $tokens.Count; $i++) {
@@ -453,7 +565,7 @@ function Test-GenericSegment([string]$Segment, $State) {
             if ($null -ne $d) { return $d }
         }
     }
-    $writes = ($flat -match $RxWriteVerb)
+    $writes = ($code -match $RxWriteVerb)
     if ($writes -and ($flat -match $RxLocalText)) {
         return (New-Deny 'shell writes to .aisdlc/local are not allowed during an aisdlc run.')
     }
@@ -469,7 +581,7 @@ function Test-GenericSegment([string]$Segment, $State) {
     }
     $role = Get-Role $State
     if ($role.explicit -and ($role.name -eq 'reviewer')) {
-        $flatRev = ($flat -replace $RxNullRedirect, ' ')
+        $flatRev = ($code -replace $RxNullRedirect, ' ')
         if ($flatRev -match $RxWriteVerb) {
             return (New-Deny 'a reviewer step may not write anything; shell commands with a write verb are refused.')
         }
@@ -582,16 +694,25 @@ function Get-Decision($In, $State, [string]$RepoRoot) {
     $isEdit = ($EditTools -contains $tool)
     $isShell = ((-not $isEdit) -and ($cmd.Trim().Length -gt 0))
 
-    $calls = @()
-    $generic = @()
+    # every segment is judged as a shell command; the aisdlc calls in it are found wherever they stand (A1)
+    $acc = @{ calls = @(); segs = @() }
     if ($isShell) {
         $cleaned = $cmd -replace '[0-9]*>&[0-9]', ' '
-        foreach ($seg in ($cleaned -split '[;&|\r\n]+')) {
-            if ($seg.Trim().Length -eq 0) { continue }
-            $tokens = @(Get-Tokens $seg)
-            $call = Get-AisdlcCall $tokens
-            if ($null -ne $call) { $calls += , @($call.args) } else { $generic += $seg }
+        $split = $null
+        if ($tool -eq 'powershell') { $split = Split-QuotedCommand $cleaned }
+        $pieces = @(@{ raw = $cleaned; full = $null; code = $null })
+        if ($null -ne $split) { $pieces = @($split.pieces) }
+        foreach ($p in $pieces) {
+            if (($null -ne $p.full) -and (-not (Test-RunsCode $p.code))) {
+                Add-Segment $acc $p.full $p.code
+                continue
+            }
+            foreach ($seg in ([string]$p.raw -split '[;&|\r\n]+')) { Add-Segment $acc $seg $seg }
         }
+    }
+    $calls = $acc.calls
+    $generic = $acc.segs
+    if ($isShell) {
         foreach ($a in $calls) {
             if (Test-HumanOnly $a) {
                 return (New-Decision 'ask' ('`aisdlc ' + ($a -join ' ') + '` is a command only the developer may run. Confirm to run it.'))
