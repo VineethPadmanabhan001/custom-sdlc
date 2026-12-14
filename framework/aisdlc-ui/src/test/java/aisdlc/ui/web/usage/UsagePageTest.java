@@ -205,6 +205,37 @@ class UsagePageTest {
     }
 
     @Test
+    void briefSizesAreShownPerStageWithTheOnesOverTheLimit() throws Exception {
+        // slice 2 (DD-31 rule 4): from step.issued's briefChars and the brief.large warnings
+        w.env.engine.store().update(FEATURE, s -> {
+            s.history.removeIf(h -> "step.issued".equals(h.event) || "brief.large".equals(h.event));
+            for (Object[] b : new Object[][] {{"B-1", 4, 1200}, {"B-2", 4, 70000}, {"B-3", 8, 5000}}) {
+                java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("id", b[0]);
+                d.put("kind", "agent");
+                d.put("stage", b[1]);
+                d.put("agent", "aisdlc:griller");
+                d.put("briefChars", b[2]);
+                d.put("briefLines", 40);
+                s.history.add(new aisdlc.core.FeatureState.HistoryEntry("2026-12-13T10:00:00Z", "step.issued", d));
+            }
+            s.history.add(new aisdlc.core.FeatureState.HistoryEntry("2026-12-13T10:00:00Z", "brief.large",
+                    new java.util.LinkedHashMap<>(java.util.Map.of("id", "B-2", "briefChars", 70000, "maxChars", 60000))));
+        });
+        String html = page();
+        assertThat(html).contains("id=\"brief-sizes\"").doesNotContain("id=\"no-briefs\"");
+        String table = html.substring(html.indexOf("id=\"brief-sizes\""), html.indexOf("id=\"terminal-runs\""));
+        assertThat(table).contains("<td>2</td>", "<td>71200</td>", "<td>70000</td>", "<td>1</td>", "<td>5000</td>");
+        BriefSizes sizes = BriefSizes.of(w.env.engine.store().read(FEATURE));
+        assertThat(sizes.rows()).extracting(BriefSizes.Row::stage).containsExactly(4, 8);
+        assertThat(sizes.rows().get(0).overLimit()).isEqualTo(1);
+        assertThat(sizes.rows().get(1).overLimit()).isZero();
+        w.env.engine.store().update(FEATURE, s -> s.history.removeIf(h -> "step.issued".equals(h.event)
+                || "brief.large".equals(h.event)));
+        assertThat(page()).contains("id=\"no-briefs\"");
+    }
+
+    @Test
     void withNoUsageFileThePageSaysSoAndWritesNothing() throws Exception {
         String html = page();
         assertThat(html).contains("id=\"no-usage\"").doesNotContain("feature-total");

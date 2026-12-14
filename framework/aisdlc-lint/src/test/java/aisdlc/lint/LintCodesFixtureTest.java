@@ -79,6 +79,26 @@ class LintCodesFixtureTest {
         assertThat(r.ok()).isTrue();
     }
 
+    @Test
+    void anInstructionFileOverItsLinesWarnsAndNeverFails(@TempDir Path tmp) {
+        Path kit = Fixture.teamKit(tmp.resolve("kit"));
+        Path platform = Fixture.platformPlugin(tmp.resolve("platform"));
+        StringBuilder sb = new StringBuilder("# Team rules\n\n");
+        for (int i = 1; sb.toString().split("\n", -1).length <= LintCodes.INSTRUCTION_LINES + 1; i++) {
+            sb.append("Keep each method short.\n\n");
+        }
+        Fixture.write(kit.resolve("instructions/team.instructions.md"), sb.toString());
+        LintResult r = new KitLinter().lint(kit, Fixture.team(platform));
+        assertThat(r.ok()).as("failures: %s", r.failures()).isTrue();
+        assertThat(r.warnings()).extracting(LintFinding::code).containsExactly(LintCodes.INSTRUCTIONS_BUDGET);
+        assertThat(r.warnings().get(0).message()).contains("microskill");
+        assertThat(LintCodes.ALL).doesNotContain(LintCodes.INSTRUCTIONS_BUDGET);
+        // the platform's own files are far under the cap (DD-31 rule 6: the two are 75 lines together)
+        Path real = Path.of("..", "platform").toAbsolutePath().normalize();
+        LintResult own = new KitLinter().lint(real, LintOptions.defaults());
+        assertThat(own.warnings()).extracting(LintFinding::code).doesNotContain(LintCodes.INSTRUCTIONS_BUDGET);
+    }
+
     @ParameterizedTest
     @MethodSource("codes")
     void eachBrokenKitFailsWithItsCode(String code, @TempDir Path tmp) {

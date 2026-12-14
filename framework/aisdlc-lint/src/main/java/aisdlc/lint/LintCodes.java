@@ -24,6 +24,18 @@ public final class LintCodes {
     /** A-29: an instruction file scores below the minimum of {@link WritingCheck}. */
     public static final String WRITING = "writing";
 
+    /**
+     * Slice 2 (DD-31 rule 4, O-110): an instruction file over {@link #INSTRUCTION_LINES} lines. A warning only, so it is
+     * not in {@link #ALL}: a conditional standard belongs in a microskill, and the warning names the rule.
+     */
+    public static final String INSTRUCTIONS_BUDGET = "instructions-budget";
+
+    /** The line count over which {@link #INSTRUCTIONS_BUDGET} warns. */
+    public static final int INSTRUCTION_LINES = 150;
+
+    /** The codes that only warn. */
+    public static final List<String> WARNINGS = List.of(INSTRUCTIONS_BUDGET);
+
     /** Every code, in the order of the spec's table. */
     public static final List<String> ALL = List.of(PLUGIN_JSON, FRONTMATTER, NAME_MISMATCH, DUPLICATE_NAME, AGENT_MODEL,
             AGENT_INSTRUCTIONS, AGENT_WEB_TOOL, AGENT_NOT_BRIEF_LIMITED, SKILL_MODEL_INVOCABLE, MISSING_FILE,

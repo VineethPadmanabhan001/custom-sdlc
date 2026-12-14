@@ -44,6 +44,7 @@ public class UsageController {
         mav.addObject("repoId", repo);
         mav.addObject("feature", feature);
         mav.addObject("table", UsageTable.of(new UsageRecorder(engine.paths()).read(feature)));
+        mav.addObject("briefs", BriefSizes.of(engine.store().read(feature)));
         mav.addObject("terminal", terminal.find(r.root(), engine.paths()));
         return mav;
     }

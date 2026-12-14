@@ -301,7 +301,7 @@ One item for each technical requirement. Write `None.` when the feature has no t
 - **Brief sizes.** `StepContext.agent` reads the brief it hands out and records `briefChars` and `briefLines` in the step's data and its `step.issued` history detail. Over `briefs.maxChars`, the answer's message gains one line ("the brief is <n> characters, over briefs.maxChars <m>") and the history records `brief.large`. Nothing refuses.
 - **The measures** (`aisdlc report --measures`): a `briefs` block per stage: `{ runs, totalChars, maxChars }`; and a `usage` block per stage from `.aisdlc/local/usage/<f>.jsonl` (UI runs): `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `aiCredits`. Terminal runs are not in the measures (their session logs are read by the usage page only, best effort, O-79).
 - **The usage page:** a brief-size table per stage (from the state's history), and cache read and write tokens per step beside premium requests and AI credits.
-- **The cache lifetime fields** (T-26): read the session logs already on the laptop (`~/.copilot/session-state/*/events.jsonl`, no new run) for `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt`; record what CLI 1.0.96 writes. `UsageRecorder` keeps the fields in the usage line when present.
+- **The cache lifetime fields** (T-26): read the session logs already on the laptop (`~/.copilot/session-state/*/events.jsonl`, no new run) for `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt`; record what CLI 1.0.96 writes. `UsageRecorder` keeps the fields in the usage line when present. **Found:** CLI 1.0.96 writes `cacheTtlSeconds` (always 300) and `cacheExpiresAt` under `data.usage` of every `session.usage_record` event (114 of 114 sessions with usage), and never `cachePolicyTtlSeconds`; CLI 1.0.112 writes all three. Whether the SDK's `assistant.usage` events carry them is deferred (13.3, item 10). `UsageRecorder` reads them at the event's top level or under `usage`, and keeps the last values reported.
 - **`lint-kit` caps each instruction file** (rule 4): code `instructions-budget`, a warning over 150 lines (O-110). The platform's two files are 75 lines together.
 - The briefs keep their order (D-078).
 
@@ -500,6 +500,7 @@ Recorded in the build journal, and repeated in each step's entry:
 7. The full build eval with `-WithKnowledge`.
 8. The laptop UI run with the Inputs and Retro screens (1c section 17's run, finished).
 9. `doctor --probe` check 9 with `--allow-model-calls`.
+10. Whether SDK 1.0.34's `assistant.usage` events carry `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt` on CLI 1.0.96 (its session log does; section 7).
 
 ## 14. Packaging
 

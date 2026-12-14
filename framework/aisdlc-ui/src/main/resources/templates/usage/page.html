@@ -82,6 +82,26 @@
     </table>
   </section>
 
+  <section class="panel" id="brief-sizes">
+    <h2>Brief sizes</h2>
+    <p class="muted">The brief each agent step was given, per stage: a measure of how much context the jar hands out. A brief over briefs.maxChars is counted as over the limit; nothing is refused.</p>
+    <p th:if="${briefs.empty()}" id="no-briefs">No agent step of this feature has a measured brief yet.</p>
+    <table th:unless="${briefs.empty()}">
+      <thead>
+        <tr><th>Stage</th><th>Briefs</th><th>Characters in all</th><th>Largest</th><th>Over the limit</th></tr>
+      </thead>
+      <tbody>
+        <tr th:each="b : ${briefs.rows}">
+          <td><span th:text="${b.stage}">4</span>: <span th:text="${b.name}">grill</span></td>
+          <td th:text="${b.briefs}">0</td>
+          <td th:text="${b.totalChars}">0</td>
+          <td th:text="${b.largest}">0</td>
+          <td th:text="${b.overLimit}">0</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
   <section class="panel" id="terminal-runs">
     <h2>Terminal runs</h2>
     <p class="muted">From the CLI's session log: the repo's Copilot sessions that the UI did not run, whatever their feature. Best effort.</p>

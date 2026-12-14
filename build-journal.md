@@ -484,3 +484,21 @@ What was built, what the lead decided on the user's behalf, and what is still op
   8. the laptop UI run with the Inputs and Retro screens;
   9. `doctor --probe` check 9 with `--allow-model-calls`;
   10. whether SDK 1.0.34's `assistant.usage` events carry `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt` on CLI 1.0.96 (the session log does).
+
+### Slice 2, step 2: the context measures (DD-31)
+- **Built:**
+  - **Brief sizes.** Every agent step's `step.issued` record carries `briefChars` and `briefLines` (the brief file as the agent reads it). A brief over `briefs.maxChars` (60,000) adds one line to the step's message ("The brief is N characters, over briefs.maxChars M.") and a history event `brief.large`. Nothing refuses.
+  - **The measures** (`aisdlc report --measures`) gain `briefs` per stage (`runs`, `totalChars`, `maxChars`) and `usage` per stage from the UI's usage lines (input, output, cache read and cache write tokens; AI credits when a line has them).
+  - **The usage line keeps the cache's lifetime** (`cacheTtlSeconds`, `cachePolicyTtlSeconds`, `cacheExpiresAt`) when an event reports it; lines without them are written exactly as before.
+  - **`lint-kit` warns `instructions-budget`** for an instruction file over 150 lines (the platform's two are 47 and 28).
+  - **The usage page** gains a "Brief sizes" table per stage (briefs, characters in all, the largest, how many were over the limit). It already showed cache read and write tokens per step (1c, B-21).
+- **Decisions for review** (the lead's calls):
+  - The sizes go into the `step.issued` history record only, not also into the open step's engine data as spec section 7 says: the history is what the measures and the UI read, and the open step's data is gone when the step ends.
+  - A brief's line count is the editor's count: a final line end does not start another line.
+  - The measures' two blocks are keyed by stage number, in stage order, and are always present (empty when there is nothing). The report module reads `usage.jsonl` as plain JSON, because it cannot depend on the runner.
+  - The usage recorder reads the cache lifetime at the event's top level or under `usage`, and keeps the last values a session reported.
+  - `instructions-budget` checks the files under a kit's `instructions/` folder (a team kit's and the platform's) and only warns. It is not in `LintCodes.ALL` (the failure codes); a new list, `LintCodes.WARNINGS`, holds it.
+  - The usage page's new table is plain, in today's style (the user's UI redesign runs in its own session).
+- **Step 3 started early.** Three of step 3's packages (the samples and template, the eval material, the knowledge module and its lint) were built in their own worktrees while step 2 finished. Nothing of step 3 reaches `main` before step 2 is committed with the full suite green.
+- **Tests at the end of step 2:** the full build on the step's branch (`mvn -B -o clean verify`) ran **3,646 tests, 0 failures, 0 errors, 1 skipped**. The skipped one is `RealDistTest`, which needs `aisdlc-dist/target/dist` and skips in a fresh tree, where the install module runs before the dist module; in the main checkout an earlier dist was present, so step 1 showed it run. The guards did not change in step 2, so the PowerShell suite was not run again (936 of 936 at step 1).
+- **Deferred model checks:** unchanged; the list is in step 1's entry (items 1 to 10).

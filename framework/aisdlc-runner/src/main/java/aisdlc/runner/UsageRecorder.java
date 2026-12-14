@@ -106,6 +106,9 @@ public final class UsageRecorder {
         private boolean creditsSeen;
         private int events;
         private String reportedModel;
+        private Long cacheTtlSeconds;
+        private Long cachePolicyTtlSeconds;
+        private String cacheExpiresAt;
 
         /** Takes one session event; anything but {@code assistant.usage} is ignored. Never throws. */
         public synchronized void event(JsonNode event) {
@@ -125,10 +128,30 @@ public final class UsageRecorder {
                 creditsSeen = true;
             }
             events++;
+            cacheLifetime(d);
             JsonNode parent = d.get("parentToolCallId");
             String model = d.path("model").asText("");
             if ((parent == null || parent.isNull() || parent.asText().isBlank()) && !model.isBlank()) {
                 reportedModel = model;
+            }
+        }
+
+        /**
+         * The cache's lifetime (slice 2, DD-31 rule 8; T-26): the last values an event reported, at the event's top level
+         * or under {@code usage}. CLI 1.0.96 writes {@code cacheTtlSeconds} and {@code cacheExpiresAt} in its session
+         * log; whether the SDK's events carry them is a deferred model check.
+         */
+        private void cacheLifetime(JsonNode d) {
+            for (JsonNode n : new JsonNode[] {d, d.path("usage")}) {
+                if (n.path("cacheTtlSeconds").isNumber()) {
+                    cacheTtlSeconds = n.path("cacheTtlSeconds").asLong();
+                }
+                if (n.path("cachePolicyTtlSeconds").isNumber()) {
+                    cachePolicyTtlSeconds = n.path("cachePolicyTtlSeconds").asLong();
+                }
+                if (n.path("cacheExpiresAt").isTextual() && !n.path("cacheExpiresAt").asText().isBlank()) {
+                    cacheExpiresAt = n.path("cacheExpiresAt").asText();
+                }
             }
         }
 
@@ -155,7 +178,7 @@ public final class UsageRecorder {
             return new UsageLine(at, feature, stage, step, work, agent, sdkSession,
                     reportedModel != null ? reportedModel : configuredModel, inputTokens, outputTokens,
                     cacheReadTokens, cacheWriteTokens, reasoningTokens, cost, credits(), events, durationMs, "ui",
-                    outcome);
+                    outcome, cacheTtlSeconds, cachePolicyTtlSeconds, cacheExpiresAt);
         }
     }
 }

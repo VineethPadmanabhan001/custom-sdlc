@@ -24,7 +24,7 @@ class MeasuresTest {
     void theJsonHasTheKeysOfSection67InOrder() throws Exception {
         JsonNode m = measures(Fx.full(tmp));
         assertThat(m.fieldNames()).toIterable().containsExactly("schema", "feature", "generatedAt", "mode", "contractTests",
-                "rebuilt", "skippedStages", "leadTime", "prs", "counts", "tasks", "warnings");
+                "rebuilt", "skippedStages", "leadTime", "prs", "counts", "tasks", "briefs", "usage", "warnings");
         assertThat(m.get("schema").asInt()).isEqualTo(1);
         assertThat(m.get("mode").asText()).isEqualTo("full");
         assertThat(m.get("contractTests").asText()).isEqualTo("on");
@@ -36,6 +36,48 @@ class MeasuresTest {
         assertThat(m.get("counts").fieldNames()).toIterable().containsExactly("findings", "questions",
                 "questionsByAnswerer", "attempts", "failedAttempts", "escalations", "overrides", "revisions",
                 "reviewRounds", "reviewFindings", "docsFetches", "handTasks", "partialTasks", "stops");
+    }
+
+    @Test
+    void briefSizesAndUsageArePerStage() throws Exception {
+        // slice 2 (DD-31 rules 4 and 8): sizes from step.issued, tokens from the UI's usage lines
+        Fx f = Fx.full(tmp);
+        f.store.update(Fx.FEATURE, s -> {
+            for (int[] b : new int[][] {{4, 1200}, {4, 1800}, {8, 5000}}) {
+                java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("id", "B-" + b[1]);
+                d.put("kind", "agent");
+                d.put("stage", b[0]);
+                d.put("agent", "aisdlc:griller");
+                d.put("briefChars", b[1]);
+                d.put("briefLines", 40);
+                s.history.add(entry("step.issued", d));
+            }
+        });
+        Path usage = f.root.resolve(".aisdlc/local/usage/" + Fx.FEATURE + ".jsonl");
+        Files.createDirectories(usage.getParent());
+        Files.writeString(usage, String.join("\n",
+                "{\"stage\":4,\"inputTokens\":100,\"outputTokens\":10,\"cacheReadTokens\":50,\"cacheWriteTokens\":20,\"aiCredits\":1.5}",
+                "not json",
+                "{\"stage\":4,\"inputTokens\":1,\"outputTokens\":1,\"cacheReadTokens\":1,\"cacheWriteTokens\":1}",
+                "{\"stage\":8,\"inputTokens\":7,\"outputTokens\":0,\"cacheReadTokens\":0,\"cacheWriteTokens\":0}") + "\n");
+        JsonNode m = measures(f);
+        assertThat(m.get("briefs").fieldNames()).toIterable().containsExactly("4", "8");
+        assertThat(m.get("briefs").get("4").get("runs").asLong()).isEqualTo(2);
+        assertThat(m.get("briefs").get("4").get("totalChars").asLong()).isEqualTo(3000);
+        assertThat(m.get("briefs").get("4").get("maxChars").asLong()).isEqualTo(1800);
+        assertThat(m.get("usage").get("4").get("cacheReadTokens").asLong()).isEqualTo(51);
+        assertThat(m.get("usage").get("4").get("aiCredits").asDouble()).isEqualTo(1.5);
+        assertThat(m.get("usage").get("8").has("aiCredits")).isFalse();
+        assertThat(measures(Fx.full(tmp.resolve("empty"))).get("usage").size()).as("no usage file").isZero();
+    }
+
+    private static aisdlc.core.FeatureState.HistoryEntry entry(String event, java.util.Map<String, Object> detail) {
+        aisdlc.core.FeatureState.HistoryEntry h = new aisdlc.core.FeatureState.HistoryEntry();
+        h.at = "2026-12-11T09:00:00Z";
+        h.event = event;
+        h.detail = detail;
+        return h;
     }
 
     @Test

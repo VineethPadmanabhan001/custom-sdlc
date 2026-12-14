@@ -99,6 +99,32 @@ class UsageRecorderTest {
     }
 
     @Test
+    void theCacheLifetimeIsKeptWhenAnEventReportsItAndAbsentOtherwise() throws Exception {
+        // slice 2 (DD-31 rule 8; T-26): SDK 1.0.34's usage event has the fields; CLI 1.0.96's log nests them under usage
+        UsageRecorder.Tally t = new UsageRecorder.Tally();
+        t.event(event("assistant.usage", Map.of("model", "m", "cacheReadTokens", 10, "cacheTtlSeconds", 300,
+                "cachePolicyTtlSeconds", 300, "cacheExpiresAt", "2026-12-13T10:05:00.000Z")));
+        t.event(event("assistant.usage", Map.of("model", "m", "usage", Map.of("cacheTtlSeconds", 600,
+                "cacheExpiresAt", "2026-12-13T10:15:00.000Z"))));
+        UsageLine line = t.line("t", "cache-f", 8, "S-1", "P1-T1", "aisdlc:builder", "s", "m", 10, "idle");
+        assertThat(line.cacheTtlSeconds()).as("the last value reported").isEqualTo(600L);
+        assertThat(line.cachePolicyTtlSeconds()).isEqualTo(300L);
+        assertThat(line.cacheExpiresAt()).isEqualTo("2026-12-13T10:15:00.000Z");
+        assertThat(line.json()).endsWith("\"outcome\":\"idle\",\"cacheTtlSeconds\":600,\"cachePolicyTtlSeconds\":300,"
+                + "\"cacheExpiresAt\":\"2026-12-13T10:15:00.000Z\"}");
+
+        UsageRecorder.Tally none = new UsageRecorder.Tally();
+        none.event(event("assistant.usage", Map.of("model", "m", "cost", 1.0)));
+        UsageLine plain = none.line("t", "cache-f", 8, "S-2", null, "a", "s", "m", 0, "idle");
+        assertThat(plain.json()).doesNotContain("cacheTtlSeconds").doesNotContain("cacheExpiresAt");
+
+        UsageRecorder r = new UsageRecorder(new Paths(tmp));
+        r.record(line);
+        r.record(plain);
+        assertThat(r.read("cache-f")).containsExactly(line, plain);
+    }
+
+    @Test
     void aLineIsAppendedInTheOrderOfSection11AndReadBack() throws Exception {
         UsageRecorder r = new UsageRecorder(new Paths(tmp));
         UsageLine a = new UsageLine("2026-12-13T10:00:00Z", "order-status", 4, "S-1", null, "aisdlc:griller", "s-1",

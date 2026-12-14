@@ -506,11 +506,19 @@ public final class KitLinter {
                 throw new UncheckedIOException(e);
             }
         }
+        Path instructions = layout.kitRoot().resolve("instructions").toAbsolutePath().normalize();
         for (Path file : files) {
-            WritingCheck.Score score = WritingCheck.score(TextFiles.read(file));
+            String text = TextFiles.read(file);
+            WritingCheck.Score score = WritingCheck.score(text);
             if (!score.meets(options.minWritingScore())) {
                 out.add(LintFinding.fail(LintCodes.WRITING, rel(layout.kitRoot(), file), writingMessage(score,
                         options.minWritingScore())));
+            }
+            int lines = countLines(text);
+            if (file.toAbsolutePath().normalize().startsWith(instructions) && lines > LintCodes.INSTRUCTION_LINES) {
+                out.add(LintFinding.warn(LintCodes.INSTRUCTIONS_BUDGET, rel(layout.kitRoot(), file), lines
+                        + " lines, over " + LintCodes.INSTRUCTION_LINES + ": every brief inlines this file in full. Write a "
+                        + "standard that holds only for some features as a microskill instead (DD-31, rule 6)"));
             }
         }
     }

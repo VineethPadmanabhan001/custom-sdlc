@@ -114,10 +114,81 @@ public final class Measures {
             tasks.add(o);
         }
         m.put("tasks", tasks);
+        m.put("briefs", briefs(s));
+        m.put("usage", usage(feature));
         if (!warnings.isEmpty()) {
             m.put("warnings", warnings);
         }
         return m;
+    }
+
+    // ---- context measures (slice 2, DD-31 rules 4 and 8) ----
+
+    /**
+     * Brief sizes per stage, from each agent step's {@code step.issued} record: {@code {"<stage>": {runs, totalChars,
+     * maxChars}}}, in stage order. Steps issued before slice 2 carry no size and are not counted.
+     */
+    static Map<String, Object> briefs(FeatureState s) {
+        Map<Integer, long[]> by = new java.util.TreeMap<>();
+        for (FeatureState.HistoryEntry h : s.history) {
+            if (!"step.issued".equals(h.event) || h.detail == null || !(h.detail.get("briefChars") instanceof Number n)) {
+                continue;
+            }
+            int stage = h.detail.get("stage") instanceof Number st ? st.intValue() : -1;
+            long[] a = by.computeIfAbsent(stage, k -> new long[3]);
+            a[0]++;
+            a[1] += n.longValue();
+            a[2] = Math.max(a[2], n.longValue());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<Integer, long[]> e : by.entrySet()) {
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("runs", e.getValue()[0]);
+            o.put("totalChars", e.getValue()[1]);
+            o.put("maxChars", e.getValue()[2]);
+            out.put(String.valueOf(e.getKey()), o);
+        }
+        return out;
+    }
+
+    /**
+     * Token use per stage from the UI's usage lines ({@code .aisdlc/local/usage/<feature>.jsonl}); terminal runs are not
+     * in it. {@code aiCredits} only when a line reported credits. A line that cannot be read is skipped.
+     */
+    Map<String, Object> usage(String feature) {
+        Path file = env.paths().usageFile(feature);
+        Map<Integer, Map<String, Object>> by = new java.util.TreeMap<>();
+        if (!Files.isRegularFile(file)) {
+            return new LinkedHashMap<>();
+        }
+        for (String line : TextFiles.read(file).split("\n")) {
+            if (line.isBlank()) {
+                continue;
+            }
+            JsonNode n;
+            try {
+                n = Json.parse(line);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            Map<String, Object> o = by.computeIfAbsent(n.path("stage").asInt(-1), k -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                for (String key : List.of("inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")) {
+                    m.put(key, 0L);
+                }
+                return m;
+            });
+            for (String key : List.of("inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens")) {
+                o.put(key, (Long) o.get(key) + n.path(key).asLong(0));
+            }
+            if (n.path("aiCredits").isNumber()) {
+                double before = o.get("aiCredits") instanceof Double d ? d : 0.0;
+                o.put("aiCredits", before + n.path("aiCredits").asDouble());
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        by.forEach((stage, o) -> out.put(String.valueOf(stage), o));
+        return out;
     }
 
     /** The measures as indented JSON (section 6.7). */

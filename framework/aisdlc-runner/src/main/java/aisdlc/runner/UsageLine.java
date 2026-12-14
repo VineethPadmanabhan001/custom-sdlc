@@ -25,11 +25,28 @@ import java.util.Map;
  * @param durationMs       from the prompt to the end of the turn
  * @param frontEnd         {@code ui}
  * @param outcome          {@code idle}, {@code error}, {@code aborted}, {@code timeout} or {@code engine-stopped}
+ * @param cacheTtlSeconds  the cache's lifetime the last usage event reported (slice 2, T-26), or null
+ * @param cachePolicyTtlSeconds the cache policy's lifetime the last usage event reported, or null
+ * @param cacheExpiresAt   when the cache expires, as the last usage event reported it, or null
  */
 public record UsageLine(String at, String feature, int stage, String step, String work, String agent, String sdkSession,
                         String model, long inputTokens, long outputTokens, long cacheReadTokens, long cacheWriteTokens,
                         long reasoningTokens, double cost, Double aiCredits, int usageEvents, long durationMs,
-                        String frontEnd, String outcome) {
+                        String frontEnd, String outcome, Long cacheTtlSeconds, Long cachePolicyTtlSeconds,
+                        String cacheExpiresAt) {
+
+    /**
+     * A line without the cache's lifetime (slice 2, DD-31 rule 8; T-26): the engine reported none, or the line was
+     * written before slice 2.
+     */
+    public UsageLine(String at, String feature, int stage, String step, String work, String agent, String sdkSession,
+                     String model, long inputTokens, long outputTokens, long cacheReadTokens, long cacheWriteTokens,
+                     long reasoningTokens, double cost, Double aiCredits, int usageEvents, long durationMs,
+                     String frontEnd, String outcome) {
+        this(at, feature, stage, step, work, agent, sdkSession, model, inputTokens, outputTokens, cacheReadTokens,
+                cacheWriteTokens, reasoningTokens, cost, aiCredits, usageEvents, durationMs, frontEnd, outcome, null, null,
+                null);
+    }
 
     /** A line with no AI credits (lines written before B-21, and engines that report none). */
     public UsageLine(String at, String feature, int stage, String step, String work, String agent, String sdkSession,
@@ -70,6 +87,15 @@ public record UsageLine(String at, String feature, int stage, String step, Strin
         m.put("durationMs", durationMs);
         m.put("frontEnd", frontEnd);
         m.put("outcome", outcome);
+        if (cacheTtlSeconds != null) {
+            m.put("cacheTtlSeconds", cacheTtlSeconds);
+        }
+        if (cachePolicyTtlSeconds != null) {
+            m.put("cachePolicyTtlSeconds", cachePolicyTtlSeconds);
+        }
+        if (cacheExpiresAt != null) {
+            m.put("cacheExpiresAt", cacheExpiresAt);
+        }
         return m;
     }
 
@@ -86,7 +112,13 @@ public record UsageLine(String at, String feature, int stage, String step, Strin
                 n.path("cacheWriteTokens").asLong(0), n.path("reasoningTokens").asLong(0), n.path("cost").asDouble(0),
                 n.path("aiCredits").isNumber() ? n.path("aiCredits").asDouble() : null,
                 n.path("usageEvents").asInt(0), n.path("durationMs").asLong(0), text(n, "frontEnd"),
-                text(n, "outcome"));
+                text(n, "outcome"), number(n, "cacheTtlSeconds"), number(n, "cachePolicyTtlSeconds"),
+                text(n, "cacheExpiresAt"));
+    }
+
+    private static Long number(JsonNode n, String field) {
+        JsonNode v = n.get(field);
+        return v != null && v.isNumber() ? v.asLong() : null;
     }
 
     private static String text(JsonNode n, String field) {

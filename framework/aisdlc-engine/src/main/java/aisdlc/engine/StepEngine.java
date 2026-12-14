@@ -677,6 +677,13 @@ public final class StepEngine {
         if (a.id == null) {
             a.id = Ids.stepId();
         }
+        int[] size = briefSize(a);
+        int maxChars = engine.config().getInt("briefs.maxChars", 60000);
+        boolean large = size != null && maxChars > 0 && size[0] > maxChars;
+        if (large) {
+            String line = "The brief is " + size[0] + " characters, over briefs.maxChars " + maxChars + ".";
+            a.message = a.message == null || a.message.isBlank() ? line : a.message + "\n" + line;
+        }
         Map<String, Object> shown = StepContext.asMap(a);
         shown.put(OpenStepView.ENGINE_KEY, OpenStepView.enginePart(ctx.owner(), role, data));
         String lease = engine.clock().isoPlusMinutes(leaseMinutes());
@@ -718,6 +725,10 @@ public final class StepEngine {
                 if (a.agent.work != null) {
                     d.put("work", a.agent.work);
                 }
+                if (size != null) {
+                    d.put("briefChars", size[0]);
+                    d.put("briefLines", size[1]);
+                }
             }
             if (a.ask != null) {
                 if (a.ask.questionId != null) {
@@ -728,6 +739,14 @@ public final class StepEngine {
                 }
             }
             st.record(engine.clock(), "step.issued", d);
+            if (large) {
+                Map<String, Object> b = new LinkedHashMap<>();
+                b.put("id", a.id);
+                b.put("brief", a.agent.brief);
+                b.put("briefChars", size[0]);
+                b.put("maxChars", maxChars);
+                st.record(engine.clock(), BRIEF_LARGE, b);
+            }
             if (extra != null) {
                 extra.accept(st, a);
             }
@@ -735,6 +754,26 @@ public final class StepEngine {
         guards.write(written.run, agentStep);
         a.token = token;
         return a;
+    }
+
+    /** History event: a brief over {@code briefs.maxChars} (slice 2, DD-31 rule 4). It warns; nothing refuses. */
+    public static final String BRIEF_LARGE = "brief.large";
+
+    /**
+     * The size of the brief an agent answer hands out, {@code [characters, lines]}, or null when the answer has no brief
+     * file (slice 2, DD-31 rule 4). The characters are those of the file as the agent reads it.
+     */
+    private int[] briefSize(Answer a) {
+        if (a.agent == null || a.agent.brief == null) {
+            return null;
+        }
+        java.nio.file.Path file = engine.root().resolve(a.agent.brief);
+        if (!java.nio.file.Files.isRegularFile(file)) {
+            return null;
+        }
+        String text = aisdlc.core.TextFiles.read(file);
+        int lines = text.isEmpty() ? 0 : (int) text.chars().filter(c -> c == '\n').count() + (text.endsWith("\n") ? 0 : 1);
+        return new int[] {text.length(), lines};
     }
 
     private Answer openAnswer(String feature, FeatureState s) {
