@@ -19,6 +19,7 @@ import aisdlc.engine.Lifecycle;
 import aisdlc.engine.OpenStepView;
 import aisdlc.engine.StepEngine;
 import aisdlc.engine.StepRegistry;
+import aisdlc.guard.GuardState;
 import aisdlc.questions.QuestionService;
 import aisdlc.runner.activity.AgentView;
 import aisdlc.runner.activity.BuildFeed;
@@ -315,7 +316,8 @@ public final class StageRunner implements AutoCloseable {
     /**
      * <b>Retry</b> (6.5): a new session for the same open agent step (the engine is started again if its CLI exited); a
      * turn that ended idle but whose report failed is reported again; a held ask is asked again. With nothing held, as
-     * {@link #start}.
+     * {@link #start}. An agent step's lease is renewed first; a step whose lease already ran out is not run again: the
+     * run ends, and <b>Run</b> starts afresh (B2).
      */
     public RunView retry(String feature) {
         Run run = run(feature);
@@ -330,8 +332,11 @@ public final class StageRunner implements AutoCloseable {
                 lostStep(run, gone);
                 return;
             }
-            if (h.agent()) {
-                drive(run, h.turnDone ? report(run, h) : runAgent(run, h, null));
+            if (h.agent() && h.turnDone) {
+                String over = renew(run, h);
+                drive(run, over != null ? lostStep(run, over) : report(run, h));
+            } else if (h.agent()) {
+                drive(run, runAgent(run, h, null));
             } else {
                 drive(run, carryAsk(run, h));
             }
@@ -621,11 +626,18 @@ public final class StageRunner implements AutoCloseable {
         return null;
     }
 
-    /** One agent step in one session (6.2), resumed first when {@code resumeSessionId} is given (6.4). */
+    /**
+     * One agent step in one session (6.2), resumed first when {@code resumeSessionId} is given (6.4). The step's lease is
+     * renewed first, and while the turn runs (B2); a step whose lease already ran out does not run.
+     */
     private Answer runAgent(Run run, Held h, String resumeSessionId) {
         String feature = run.feature;
         Answer a = h.answer;
         String agentName = h.agentName();
+        String over = renew(run, h);
+        if (over != null) {
+            return lostStep(run, over);
+        }
         h.turnDone = false;
         setView(run, RunView.Status.STEPPING, a, agentName, null, "starting " + agentName, null);
         CopilotEngine engine;
@@ -766,7 +778,8 @@ public final class StageRunner implements AutoCloseable {
     /**
      * While an agent step runs: an abort that was asked for is sent again on every tick until the turn ends (an abort
      * that reaches the session just before its turn has begun does nothing), and the step is checked to be still open
-     * (a terminal may abandon it, 6.3).
+     * (a terminal may abandon it, 6.3). Its lease is renewed once less than half of it is left (B2); a lease that ran
+     * out stops the turn.
      */
     private PollScheduler.Handle watch(Run run, Held h, AgentSession session) {
         try {
@@ -779,6 +792,9 @@ public final class StageRunner implements AutoCloseable {
                     return;
                 }
                 String why = goneReason(run.feature, h);
+                if (why == null && run.session == session) {
+                    why = renewIfDue(run, h);
+                }
                 if (why != null && run.session == session) {
                     run.lost = why;
                     session.abort();
@@ -959,10 +975,12 @@ public final class StageRunner implements AutoCloseable {
                                 + " front end since " + os.issuedAt() + " (lease until " + os.leaseUntil() + ")", null);
             }
             Held h = run.held;
-            if (h != null && h.id.equals(os.id()) && tokenMatches(h, s.openStep) && mem != null) {
+            boolean expired = repo.clock().isExpired(os.leaseUntil());
+            // B2: a step held here whose lease ran out is over too; Retry would not run it
+            if (!expired && h != null && h.id.equals(os.id()) && tokenMatches(h, s.openStep) && mem != null) {
                 return mem;
             }
-            if (repo.clock().isExpired(os.leaseUntil())) {
+            if (expired) {
                 return view(feature, mem, RunView.Status.IDLE, null, null, null, "the lease of step " + os.id()
                         + " ran out; Run starts afresh", null);
             }
@@ -1012,6 +1030,64 @@ public final class StageRunner implements AutoCloseable {
             return "the lease of step " + h.id + " ran out";
         }
         return "step " + h.id + " is no longer open";
+    }
+
+    /**
+     * Renews the held step's lease, the run's and {@code guard.json}'s (B2). Null when renewed, or when the renewal failed
+     * for a passing reason (the state lock was busy: the watch tries again). Else why the step can no longer run: it is
+     * gone, or its lease ran out ("Run starts afresh").
+     */
+    private String renew(Run run, Held h) {
+        try {
+            engineCall(run, () -> steps.renewLease(run.feature, h.id, h.token, pid));
+            return null;
+        } catch (AisdlcException e) {
+            String gone = goneReason(run.feature, h);
+            if (gone != null) {
+                return gone;
+            }
+            FeatureState s = tryRead(run.feature);
+            if (s != null && s.openStep != null && repo.clock().isExpired(s.openStep.leaseUntil)) {
+                return "the lease of step " + h.id + " ran out; Run starts afresh";
+            }
+            log(Level.INFO, run.feature + ": the lease of step " + h.id + " was not renewed (" + firstLine(e)
+                    + "); it is tried again while the agent works");
+            return null;
+        }
+    }
+
+    /**
+     * While a turn runs: renews the lease once less than half of it is left, in the state or in {@code guard.json}
+     * (B2). Null, or why the step is over.
+     */
+    private String renewIfDue(Run run, Held h) {
+        FeatureState s = tryRead(run.feature);
+        if (s == null || s.openStep == null) {
+            return null; // goneReason has looked already
+        }
+        GuardState.Run guard;
+        try {
+            guard = GuardState.read(repo.root()).run();
+        } catch (RuntimeException e) {
+            guard = null;
+        }
+        boolean due = leaseDue(s.openStep.leaseUntil) || s.run == null || leaseDue(s.run.leaseUntil) || guard == null
+                || leaseDue(guard.leaseUntil());
+        return due ? renew(run, h) : null;
+    }
+
+    /** True when less than half of {@code steps.leaseMinutes} is left before {@code leaseUntil}, or it is unreadable. */
+    private boolean leaseDue(String leaseUntil) {
+        if (leaseUntil == null || leaseUntil.isBlank()) {
+            return true;
+        }
+        try {
+            long lease = Math.max(1, repo.config().getInt("steps.leaseMinutes", 240));
+            Duration left = Duration.between(repo.clock().now(), Instant.parse(leaseUntil));
+            return left.toSeconds() < lease * 60 / 2;
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private static boolean tokenMatches(Held h, FeatureState.OpenStep os) {

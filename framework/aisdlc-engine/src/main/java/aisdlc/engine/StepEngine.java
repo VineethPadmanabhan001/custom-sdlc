@@ -444,6 +444,45 @@ public final class StepEngine {
     }
 
     /**
+     * Renews the lease of the open UI step while the UI's stage runner works on it (review fix B2): the step's lease and
+     * the run's start again, and {@code guard.json} is written again with the new lease and the same agent step. So the
+     * guards never stand down while an agent of the UI still works. The runner calls this when it starts, retries or
+     * resumes an agent turn, and again while the turn runs. Nothing is added to the history.
+     *
+     * <p>Refused (exit 3) unless {@code stepId} is the open step, leased to front end {@code ui}, with this token, and
+     * not held by another UI process that is still running. Refused too once the step's lease has run out: the step is
+     * over, and the next {@link #step} ends it and starts afresh. Nothing is written then. No command calls this, so an
+     * agent cannot reach it.
+     *
+     * @param token the step's token, which only the runner that holds the step has
+     * @param pid   the process of the UI that holds the step (its own)
+     * @return the new end of the lease
+     */
+    public String renewLease(String feature, String stepId, String token, long pid) {
+        String lease = engine.clock().isoPlusMinutes(leaseMinutes());
+        FeatureState written = engine.store().update(feature, st -> {
+            FeatureState.OpenStep os = requireUiHolder(feature, st.openStep, stepId == null ? "" : stepId, pid,
+                    "renewed");
+            if (token == null || token.isBlank() || !Ids.sha256(token).equals(os.tokenSha256)) {
+                throw AisdlcException.refused("the token is wrong or missing; the lease of step " + os.id
+                        + " is not renewed");
+            }
+            if (engine.clock().isExpired(os.leaseUntil)) {
+                throw AisdlcException.refused("the lease of step " + os.id + " ran out at " + os.leaseUntil
+                        + "; Run starts afresh");
+            }
+            os.leaseUntil = lease;
+            if (st.run != null) {
+                st.run.leaseUntil = lease;
+            }
+        });
+        if (written.run != null) {
+            guards.write(written.run, guardStepOf(written));
+        }
+        return lease;
+    }
+
+    /**
      * The open step when the UI process {@code pid} may take it: it is open ({@code id} null: any; else that one), leased
      * to front end {@code ui}, and not held by another UI process that still runs. Otherwise exit 3, with what holds it.
      */
