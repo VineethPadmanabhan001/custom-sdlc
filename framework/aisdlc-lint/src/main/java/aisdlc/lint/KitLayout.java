@@ -6,7 +6,8 @@ import java.nio.file.Path;
 /**
  * The two folders of what {@code lint-kit} is given. A team kit has {@code team.yaml}, {@code instructions/},
  * {@code templates/} and {@code plugin/}; the platform home has {@code plugin/} too. A plugin folder has
- * {@code plugin.json}, {@code skills/} and {@code agents/}.
+ * {@code plugin.json}, {@code skills/} and {@code agents/}. From slice 2 a kit may hold {@code knowledge/} beside
+ * {@code plugin/} (design section 14.4.7); a knowledge-only repo has {@code knowledge/} and no plugin at all.
  *
  * @param kitRoot    the folder that was given; {@code team.yaml} and {@code lint-budget.json} are looked for here
  * @param pluginRoot {@code kitRoot/plugin} when that is a folder, else {@code kitRoot}
@@ -14,6 +15,8 @@ import java.nio.file.Path;
 public record KitLayout(Path kitRoot, Path pluginRoot) {
 
     public static final String BUDGET_FILE = "lint-budget.json";
+    /** The microskills' folder, at the kit's root (DD-28). */
+    public static final String KNOWLEDGE_DIR = "knowledge";
 
     public static KitLayout of(Path dir) {
         Path root = dir.toAbsolutePath().normalize();
@@ -29,5 +32,19 @@ public record KitLayout(Path kitRoot, Path pluginRoot) {
         }
         Path inPlugin = pluginRoot.resolve(BUDGET_FILE);
         return Files.isRegularFile(inPlugin) ? inPlugin : inKit;
+    }
+
+    /** {@code <kit root>/knowledge}: the microskills (DD-28). */
+    public Path knowledgeRoot() {
+        return kitRoot.resolve(KNOWLEDGE_DIR);
+    }
+
+    /**
+     * True for a knowledge-only repo: {@code knowledge/} at the root, and no {@code plugin/} folder and no
+     * {@code plugin.json}. Only the knowledge rules apply to it.
+     */
+    public boolean knowledgeOnly() {
+        return Files.isDirectory(knowledgeRoot()) && pluginRoot.equals(kitRoot)
+                && !Files.isRegularFile(kitRoot.resolve("plugin.json"));
     }
 }

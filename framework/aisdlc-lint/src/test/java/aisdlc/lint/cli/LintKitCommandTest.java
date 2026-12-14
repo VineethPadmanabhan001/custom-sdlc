@@ -148,4 +148,84 @@ class LintKitCommandTest {
         JsonNode budget = Json.readTree(p.resolve("lint-budget.json"));
         assertThat(budget.get("files").get("skills/foo/SKILL.md").asInt()).isEqualTo(6);
     }
+
+    // ---- slice 2: knowledge sources and --strict (section 8.4) ----
+
+    private static final String SKILL_MD = """
+            ---
+            name: resilience-timeouts
+            description: Set timeouts on calls to other systems.
+            metadata:
+              aisdlc-id: resilience.timeouts
+              aisdlc-kind: practice
+              aisdlc-requires: "security.token-service"
+            ---
+            ## Use when
+            The service calls another system.
+
+            ## Questions
+            - How long may one call take?
+
+            ## Must
+            M1. Set a timeout on every client.
+
+            ## How
+            Set it in the client configuration.
+
+            ## Check
+            M1: Each client sets a timeout.
+            """;
+
+    @Test
+    void aKnowledgeOnlyRepoSaysSoAndWarnsWithoutFailing(@TempDir Path tmp) {
+        Path repo = tmp.resolve("shared");
+        write(repo.resolve("knowledge/resilience-timeouts/SKILL.md"), SKILL_MD);
+        Run r = run(Locations.of(null, null), repo.toString());
+        assertThat(r.exit()).isZero();
+        assertThat(r.out()).contains("WARN knowledge-requires  knowledge/resilience-timeouts/SKILL.md: requires"
+                + " 'security.token-service'").contains("(knowledge source): OK - 0 failure(s), 1 warning(s)");
+    }
+
+    @Test
+    void strictFailsOnAWarning(@TempDir Path tmp) {
+        Path repo = tmp.resolve("shared");
+        write(repo.resolve("knowledge/resilience-timeouts/SKILL.md"), SKILL_MD);
+        Run r = run(Locations.of(null, null), repo.toString(), "--strict");
+        assertThat(r.exit()).isEqualTo(1);
+        assertThat(r.out()).contains("FAIL knowledge-requires").contains("(knowledge source) (strict): FAILED");
+        JsonNode j = Json.parse(run(Locations.of(null, null), repo.toString(), "--strict", "--json").out());
+        assertThat(j.get("knowledgeOnly").asBoolean()).isTrue();
+        assertThat(j.get("strict").asBoolean()).isTrue();
+        assertThat(j.get("ok").asBoolean()).isFalse();
+        assertThat(j.get("failures").findValuesAsText("code")).containsExactly("knowledge-requires");
+    }
+
+    @Test
+    void aRequiresOnTheTeamKitsSkillResolves(@TempDir Path tmp) {
+        Path repo = tmp.resolve("shared");
+        write(repo.resolve("knowledge/resilience-timeouts/SKILL.md"), SKILL_MD);
+        Path kit = tmp.resolve("kit");
+        write(kit.resolve("knowledge/security-token-service/SKILL.md"), SKILL_MD
+                .replace("resilience-timeouts", "security-token-service")
+                .replace("aisdlc-id: resilience.timeouts", "aisdlc-id: security.token-service")
+                .replace("  aisdlc-requires: \"security.token-service\"\n", ""));
+        Run r = run(Locations.of(null, kit), repo.toString(), "--strict");
+        assertThat(r.exit()).as(r.out()).isZero();
+        assertThat(r.out()).contains("OK - 0 failure(s), 0 warning(s)");
+        // the team kit linted by itself does not count its own skills twice
+        Run own = run(Locations.of(null, kit), kit.toString(), "--json");
+        assertThat(Json.parse(own.out()).get("warnings")).isEmpty();
+    }
+
+    @Test
+    void aSafetyProblemFailsWithoutStrict(@TempDir Path tmp) {
+        Path repo = tmp.resolve("shared");
+        write(repo.resolve("knowledge/resilience-timeouts/SKILL.md"), SKILL_MD.replace("  aisdlc-requires: \"security.token-service\"\n", ""));
+        write(repo.resolve("knowledge/resilience-timeouts/setup.ps1"), "x");
+        Run r = run(Locations.of(null, null), repo.toString(), "--json");
+        assertThat(r.exit()).isEqualTo(1);
+        JsonNode j = Json.parse(r.out());
+        assertThat(j.get("strict").asBoolean()).isFalse();
+        assertThat(j.get("failures").findValuesAsText("code")).containsExactly("knowledge-script");
+    }
 }

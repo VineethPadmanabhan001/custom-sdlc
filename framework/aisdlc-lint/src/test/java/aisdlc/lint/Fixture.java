@@ -59,6 +59,96 @@ final class Fixture {
         return dir;
     }
 
+    // ---- slice 2: microskills (DD-28) ----
+
+    static final String TIMEOUTS = """
+            ---
+            name: resilience-timeouts
+            description: Set timeouts on calls to other systems.
+            metadata:
+              aisdlc-id: resilience.timeouts
+              aisdlc-kind: practice
+              aisdlc-aliases: "call timeouts, read timeout"
+            ---
+            # Timeouts
+
+            ## Use when
+            The service calls another system over the network.
+
+            ## Questions
+            - How long may one call take?
+            - How many times may the service try a call again?
+
+            ## Must
+            M1. Set a connect timeout and a read timeout on every client.
+            M2. Retry only calls that are safe to repeat.
+
+            ## How
+            Set the timeouts in the client configuration.
+
+            ## Check
+            M1: Each client sets both timeouts.
+            M2: Each retry is on a call that is safe to repeat.
+            """;
+
+    static final String CARRIER = """
+            ---
+            name: integration-carrier-gateway
+            description: Call the Carrier Gateway to book and track shipments.
+            metadata:
+              aisdlc-id: integration.carrier-gateway
+              aisdlc-kind: integration
+              aisdlc-aliases: "carrier gateway, cgw"
+              aisdlc-artifacts: "com.acme:carrier-client:2"
+              aisdlc-requires: "resilience.timeouts"
+              aisdlc-owner: "integration team"
+            ---
+            ## Use when
+            The service books or tracks a shipment with a carrier.
+
+            ## Questions
+            - What does the service return when the gateway is down?
+
+            ## Must
+            M1. Use the carrier client library.
+            M2. Send the order number with each call.
+
+            ## How
+            Create one client for the whole service.
+
+            ## Check
+            M1: The code calls the gateway through the client library.
+            M2: Each call carries the order number.
+
+            ## References
+            - references/example.md
+            """;
+
+    /** Two clean microskills in {@code <root>/knowledge}: the carrier gateway, which requires the timeouts. */
+    static Path knowledge(Path root) {
+        write(root.resolve("knowledge/resilience-timeouts/SKILL.md"), TIMEOUTS);
+        write(root.resolve("knowledge/integration-carrier-gateway/SKILL.md"), CARRIER);
+        write(root.resolve("knowledge/integration-carrier-gateway/references/example.md"), "An example call.\n");
+        return root;
+    }
+
+    static String read(Path file) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Replaces text in a file; the text must be there. */
+    static void edit(Path file, String from, String to) {
+        String text = read(file);
+        if (!text.contains(from)) {
+            throw new IllegalArgumentException("not in " + file + ": " + from);
+        }
+        write(file, text.replace(from, to));
+    }
+
     static LintOptions team(Path platformPlugin) {
         return LintOptions.defaults().asTeam(platformPlugin);
     }

@@ -15,6 +15,7 @@
   <description>lint-kit (WP23)</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-knowledge</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

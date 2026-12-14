@@ -24,6 +24,7 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-vcs</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-report</artifactId></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-knowledge</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 

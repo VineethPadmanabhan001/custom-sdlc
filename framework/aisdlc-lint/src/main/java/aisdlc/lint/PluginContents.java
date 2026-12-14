@@ -26,9 +26,12 @@ public record PluginContents(List<String> allowed, List<Violation> violations) {
 
     /** File kinds a skill or an agent may keep as references. */
     private static final Set<String> REFERENCE_KINDS = Set.of("md", "txt", "json", "yaml", "yml", "csv");
-    /** Top-level entries of a kit that has no {@code plugin/} folder: they belong to the kit, not to the plugin. */
+    /**
+     * Top-level entries of a kit that has no {@code plugin/} folder: they belong to the kit, not to the plugin. The
+     * {@code knowledge/} folder is the kit's (slice 2): its own rules check it, and it is never copied into the plugin.
+     */
     private static final Set<String> KIT_ENTRIES = Set.of(".git", "team.yaml", "instructions", "templates",
-            KitLayout.BUDGET_FILE, ".gitignore", ".gitattributes");
+            KitLayout.BUDGET_FILE, ".gitignore", ".gitattributes", KitLayout.KNOWLEDGE_DIR);
 
     public static PluginContents of(KitLayout layout) {
         Path root = layout.pluginRoot();

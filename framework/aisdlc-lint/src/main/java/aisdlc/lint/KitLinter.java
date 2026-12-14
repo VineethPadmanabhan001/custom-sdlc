@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * {@code lint-kit}: checks a plugin or a team kit (spec section 15.6). It reads files only, and it never runs
- * anything.
+ * {@code lint-kit}: checks a plugin or a team kit (spec section 15.6), and from slice 2 the kit's {@code knowledge/}
+ * folder or a knowledge-only repo ({@link KnowledgeLint}). It reads files only, and it never runs anything.
  */
 public final class KitLinter {
 
@@ -53,6 +53,11 @@ public final class KitLinter {
     public LintResult lint(Path dir, LintOptions options) {
         KitLayout layout = layoutOf(dir);
         List<LintFinding> out = new ArrayList<>();
+        if (layout.knowledgeOnly()) {
+            // a knowledge-only repo (design section 14.4.7): no plugin, so only the knowledge rules
+            KnowledgeLint.check(layout, options, out);
+            return result(layout, options, out, true);
+        }
 
         ObjectNode pluginJson = checkPluginJson(layout, out);
         List<Unit> units = scan(layout);
@@ -70,7 +75,18 @@ public final class KitLinter {
             checkPlatformNames(units, pluginJson, layout, options, out);
             checkTeamYaml(layout, out);
         }
-        return new LintResult(layout.kitRoot(), options.team(), List.copyOf(out));
+        KnowledgeLint.check(layout, options, out);
+        return result(layout, options, out, false);
+    }
+
+    /** With {@code --strict}, every warning becomes a failure (slice 2 spec section 8.4). */
+    private static LintResult result(KitLayout layout, LintOptions options, List<LintFinding> out, boolean knowledgeOnly) {
+        List<LintFinding> findings = out;
+        if (options.strict()) {
+            findings = out.stream().map(f -> f.severity() == LintFinding.Severity.WARN
+                    ? LintFinding.fail(f.code(), f.file(), f.message()) : f).toList();
+        }
+        return new LintResult(layout.kitRoot(), options.team(), List.copyOf(findings), knowledgeOnly);
     }
 
     // ---- plugin.json -------------------------------------------------------------------------------------------
