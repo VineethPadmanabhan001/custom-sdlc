@@ -51,8 +51,12 @@ public class AddCommand extends QuestionsBase {
     @Option(names = "--finding", description = "A finding ID the question covers (repeat for more).")
     List<String> findings = new ArrayList<>();
 
-    @Option(names = "--from", description = "A JSON array of questions, in a file inside the feature folder.")
+    @Option(names = "--from", description = "A JSON array of questions, in a file inside the feature folder. It is "
+            + "deleted once the questions are recorded.")
     Path from;
+
+    /** The --from file as read, deleted once its questions are recorded. */
+    private Path fromFile;
 
     @Override
     protected int run() {
@@ -70,6 +74,14 @@ public class AddCommand extends QuestionsBase {
                     stakes, chunks, findings));
         }
         List<Question> added = new QuestionService(root, name).add(items);
+        if (fromFile != null) {
+            // the file has done its job; left behind, it would go into the documents commit (review, FP2)
+            try {
+                Files.deleteIfExists(fromFile);
+            } catch (IOException e) {
+                println("Could not delete " + from + ": " + e.getMessage() + ". Delete it before the documents are committed.");
+            }
+        }
         if (json) {
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("feature", name);
@@ -116,6 +128,7 @@ public class AddCommand extends QuestionsBase {
         if (!real.startsWith(dir)) {
             throw AisdlcException.usage("--from file must be inside the feature folder (" + paths.rel(dir) + ")");
         }
+        fromFile = real;
         JsonNode root0 = Json.parse(TextFiles.read(real));
         JsonNode array = root0.isObject() ? Json.mapper().createArrayNode().add(root0) : root0;
         if (!array.isArray() || array.isEmpty()) {

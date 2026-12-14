@@ -254,6 +254,22 @@ class ClarifyPatchesTest {
         assertThat(stop.reason).contains("outside-locations");
     }
 
+    /** Review A12 (FP4): quick mode refuses a location too broad, as full mode does, and shows each patch's own change. */
+    @Test
+    void quickModeRefusesALocationTooBroadAndShowsThePatchsOwnChange() throws IOException {
+        quick("yes");
+        Answer a = step();
+        patches("patches:\n  - deviation: D-001\n    locations: [/components/schemas/OrderStatus]\n    ops:\n"
+                + "      - { op: add, path: /components/schemas/OrderStatus/properties/note, value: { type: string } }\n");
+        Answer second = after(a);
+        assertThat(second.kind).isEqualTo("agent");
+        assertThat(TextFiles.read(env.briefFile(second))).contains("patch D-001 is refused").contains("location-too-broad");
+        patches(DocsFixture.PATCH_C1);
+        Answer ask = after(second);
+        assertThat(ask.kind).isEqualTo("ask");
+        assertThat(ask.ask.detail).contains("Before this patch").contains("After this patch");
+    }
+
     @Test
     void quickModeReportsAPatchFileThatCannotBeRead() throws IOException {
         quick("yes");

@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -230,6 +231,10 @@ final class PatchWork {
                     }
                     i++;
                 }
+                // review A12 (FP4): the same location-too-broad rule as full mode
+                for (String problem : DeviationPatches.tooBroadLocations(pinned, p.locations(), p.ops())) {
+                    r.add(new DeviationPatchService.Refusal(DeviationPatchService.LOCATION_TOO_BROAD, problem));
+                }
             }
             refusals.add(r);
             if (r.isEmpty()) {
@@ -253,6 +258,7 @@ final class PatchWork {
         pending.keySet().forEach(all::remove);
         all.putAll(pending);
         JsonNode tree = pinned.deepCopy();
+        Map<String, JsonNode[]> change = new HashMap<>(); // each accepted patch: the tree just before and just after it
         Map<String, List<DeviationPatchService.Refusal>> failed = new LinkedHashMap<>();
         for (Map.Entry<String, DeviationsFile.Entry> e : all.entrySet()) {
             if (!e.getValue().isActive() || !pending.containsKey(e.getKey())) {
@@ -272,6 +278,7 @@ final class PatchWork {
                     failed.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(new DeviationPatchService.Refusal(
                             DeviationPatchService.INVALID_CONTRACT, "after the patch the contract is not valid: " + String.join("; ", bad)));
                 } else {
+                    change.put(e.getKey(), new JsonNode[] {tree, next});
                     tree = next;
                 }
             } catch (AisdlcException ex) {
@@ -287,8 +294,11 @@ final class PatchWork {
                 r.addAll(failed.get(keys[n]));
             }
             if (r.isEmpty()) {
-                out.add(new DeviationPatchService.Verdict(p.deviation(), keys[n], true, List.of(),
-                        PatchDiff.render(pinned, tree, p), pending.get(keys[n])));
+                // review A12 (FP4): the patch's own change, as in full mode
+                JsonNode[] c = change.get(keys[n]);
+                String diff = c != null ? PatchDiff.renderChange(c[0], c[1], p) : PatchDiff.render(pinned, tree, p);
+                out.add(new DeviationPatchService.Verdict(p.deviation(), keys[n], true, List.of(), diff,
+                        pending.get(keys[n])));
             } else {
                 out.add(new DeviationPatchService.Verdict(p.deviation(), keys[n], false, r, null, null));
             }
