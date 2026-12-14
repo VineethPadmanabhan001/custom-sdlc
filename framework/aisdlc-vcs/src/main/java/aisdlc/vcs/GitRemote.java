@@ -13,17 +13,29 @@ import java.util.regex.Pattern;
 public final class GitRemote {
 
     private static final Pattern SAFE_REF = Pattern.compile("^[A-Za-z0-9_][A-Za-z0-9._/-]*$");
+    /** A plain remote name such as {@code origin}: no URL, no path, no option (review finding A3). */
+    private static final Pattern REMOTE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*$");
 
     private final GitCli git;
     private final String remote;
     private final String prefix;
     private final String feature;
 
+    /** Exit 2 when {@code remote} (the config key {@code branches.remote}) is not a plain remote name. */
     public GitRemote(GitCli git, String remote, String branchPrefix, String feature) {
         this.git = git;
-        this.remote = remote;
+        this.remote = requireRemoteName(remote);
         this.prefix = branchPrefix;
         this.feature = feature;
+    }
+
+    /** The name itself; exit 2 when it is a URL, a path or anything but a plain git remote name. */
+    public static String requireRemoteName(String remote) {
+        if (remote == null || !REMOTE_NAME.matcher(remote).matches() || remote.contains("..")) {
+            throw AisdlcException.usage("config key branches.remote must be the name of a git remote, such as origin, not a "
+                    + "URL or a path: '" + remote + "'");
+        }
+        return remote;
     }
 
     public String remoteName() {

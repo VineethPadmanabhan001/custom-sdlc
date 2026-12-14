@@ -45,6 +45,28 @@ class GitRemoteTest {
     }
 
     @Test
+    void theRemoteMustBeAPlainRemoteNameNotAUrlOrAPath() {
+        // Review finding A3: branches.remote comes from config an agent could edit; a URL or path would push anywhere.
+        List<ProcessRunner.Request> seen = new ArrayList<>();
+        ProcessRunner fake = r -> {
+            seen.add(r);
+            return ProcessRunner.Result.success("");
+        };
+        for (String bad : List.of("https://evil.example/repo.git", "git@evil.example:x/y.git", "C:\\temp\\bare", "/tmp/bare",
+                "../bare", ".", "..", "-q", "--receive-pack=calc", "ext::sh -c calc", "file:///tmp/x", "origin/x", "a b", "")) {
+            assertThatThrownBy(() -> new GitRemote(new GitCli(tmp, fake), bad, "aisdlc", "order-status")).as(bad)
+                    .isInstanceOfSatisfying(AisdlcException.class, e -> {
+                        assertThat(e.exitCode()).isEqualTo(2);
+                        assertThat(e.getMessage()).contains("branches.remote");
+                    });
+        }
+        assertThat(seen).isEmpty();
+        for (String good : List.of("origin", "upstream", "ado-main", "team_1", "my.remote")) {
+            assertThat(new GitRemote(new GitCli(tmp, fake), good, "aisdlc", "order-status").remoteName()).isEqualTo(good);
+        }
+    }
+
+    @Test
     void aFailedPushCarriesGitsMessage() throws Exception {
         Fixture f = Fixture.of(tmp, 0);
         GitRemote broken = new GitRemote(new GitCli(f.root, ProcessRunner.system()), "nowhere", "aisdlc", Fixture.FEATURE);
