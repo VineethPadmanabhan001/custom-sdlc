@@ -25,7 +25,8 @@ import picocli.CommandLine.Command;
 
 /**
  * The knowledge story (slice 2, step 3, DD-28; spec 8.3): the sample feature with a team kit that holds the five sample
- * microskills, from stage 0 through the review of both phases and their PRs, with fake agents.
+ * microskills, from stage 0 through the review of both phases, their PRs, and the retro (stage 12) to completion, with
+ * fake agents.
  *
  * <ul>
  *   <li>Layer 1: the sample design names the Carrier Gateway, so {@code integration.carrier-gateway} matches, with
@@ -53,7 +54,8 @@ class EndToEndKnowledgeTest {
     /** The commands the developer and the fake agents run, as the jar runs them. */
     @Command(name = "aisdlc", subcommands = {aisdlc.questions.cli.QuestionsCommand.class, aisdlc.engine.cli.CheckCommand.class,
         aisdlc.engine.cli.StatusCommand.class, aisdlc.engine.cli.ReviewCommand.class, aisdlc.vcs.cli.PrCommand.class,
-        aisdlc.engine.cli.KnowledgeCommand.class})
+        aisdlc.engine.cli.KnowledgeCommand.class, aisdlc.engine.cli.RetroCommand.class,
+        aisdlc.report.cli.ReportCommand.class})
     static class Root {
     }
 
@@ -415,6 +417,47 @@ class EndToEndKnowledgeTest {
         assertThat(p2Text).contains("Knowledge gaps:").contains("P2-T1: security.endpoint-auth (team), files");
         String p2Report = env.git.run("show", SampleStory.P2 + ":docs/aisdlc/order-status/reports/p2.md").out();
         assertThat(p2Report).contains("### Knowledge gaps").contains("| P2-T1 | security.endpoint-auth | team | files");
+        ok("pr", "record", "103");
+        assertThat(step().kind).isEqualTo("done");
+        advance();
+        assertThat(step().message).contains("move on to stage 12, the retro");
+        advance();
+
+        // ---- stage 12, the retro (slice 2, step 5, DD-32): the waivers, the gap and the rule findings are signals ----
+        Answer retro = step();
+        assertThat(retro.kind).isEqualTo("agent");
+        assertThat(retro.agent.name).isEqualTo("aisdlc:retro");
+        assertThat(retro.stage).isEqualTo(12);
+        RetroEvidence.Gathered g = new RetroEvidence(env.engine).gather(TestEnv.FEATURE);
+        assertThat(g.signalKeys()).containsExactly("gap:P2-T1:security.endpoint-auth",
+                "waiver:security.endpoint-auth:P1-T2:M6", "waiver:security.endpoint-auth:P1-T2:M2", "finding:RF-001",
+                "finding:RF-002");
+        assertThat(retro.message).contains("5 new signals of 5");
+        assertThat(brief(retro)).contains("the gateway guards this API").contains("Every request is open")
+                .contains("### security.endpoint-auth (source team, owner tech-lead)")
+                .contains("### resilience.timeouts (source team, owner tech-lead)").endsWith(KIT_LINE);
+        // the retro's own reads are not evidence
+        ok("knowledge", "find", "no", "such", "skill");
+        ok("knowledge", "show", "security.endpoint-auth", "--section", "check");
+        assertThat(new RetroEvidence(env.engine).gather(TestEnv.FEATURE).signalKeys()).hasSize(5);
+        TextFiles.write(env.featureDir().resolve("retro-suggestions.json"), """
+                [{ "skill": "security.endpoint-auth", "kind": "rule-wrong", "evidence": ["waiver:security.endpoint-auth:P1-T2:M2", "finding:RF-001"],
+                   "proposed": "M2. An API behind the gateway may leave the scope check to the gateway.", "confidence": "medium" }]
+                """);
+        ok("retro", "suggest", "--from", "docs/aisdlc/order-status/retro-suggestions.json");
+        assertThat(out).contains("Recorded 1 suggestion for order-status");
+        Answer retroDone = after(retro);
+        assertThat(retroDone.kind).isEqualTo("done");
+        assertThat(retroDone.message).contains("the retro has reviewed each signal").contains("to complete the feature");
+        String report = TextFiles.read(env.root.resolve(".aisdlc/local/retro/order-status.md"));
+        assertThat(report).contains("### RS-1: security.endpoint-auth (rule-wrong)").contains("- Source: team (owner: tech-lead)");
+        Lifecycle.Moved complete = advance();
+        assertThat(complete.complete()).isTrue();
+        assertThat(env.state().stage).isEqualTo(13);
+        ok("retro");
+        assertThat(out).contains("Nothing new to review");
+        ok("report", "--measures", "--json");
+        assertThat(Json.parse(out).path("retro").path("suggestions").asInt()).isEqualTo(1);
 
         // ---- the matches, the state and the briefs ----
         ok("knowledge", "matches", "--json");

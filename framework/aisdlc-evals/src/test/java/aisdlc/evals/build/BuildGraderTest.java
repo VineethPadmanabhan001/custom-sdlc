@@ -211,6 +211,21 @@ class BuildGraderTest {
     }
 
     @Test
+    void onStateSchema3StageTwelveIsTheRetroAndThirteenIsComplete(@TempDir Path dir) throws IOException {
+        BuildFixture f = fixture(dir, b -> b.notComplete = true);
+        java.nio.file.Path state = f.workspace.resolve(".aisdlc/local/" + BuildFixture.FEATURE + ".json");
+        com.fasterxml.jackson.databind.node.ObjectNode n =
+                (com.fasterxml.jackson.databind.node.ObjectNode) aisdlc.core.Json.readTree(state);
+        n.put("schema", 3);
+        n.put("stage", 12);
+        aisdlc.core.Json.write(state, n);
+        assertThat(check(grade(f, 0), "run-completed").lines()).anyMatch(l -> l.contains("stage 12, not complete (stage 13)"));
+        n.put("stage", 13);
+        aisdlc.core.Json.write(state, n);
+        assertThat(failed(grade(f, 0))).doesNotContain("run-completed");
+    }
+
+    @Test
     void aNotCompleteFeatureOrAStoppedWorkFailsTheCompletionCheck(@TempDir Path dir) throws IOException {
         BuildResult open = grade(fixture(dir.resolve("a"), b -> b.notComplete = true), 0);
         assertThat(failed(open)).containsExactly("run-completed");

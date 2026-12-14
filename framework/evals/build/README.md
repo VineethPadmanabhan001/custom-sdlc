@@ -41,7 +41,7 @@ It runs the planner, then the builder and the reviewer for phase 1 only, records
 
 ## The full run (the done-when test)
 
-The same two commands without `-MaxPhases`. The grader then grades every phase of the plan, and also that the feature is complete (stage 12).
+The same two commands without `-MaxPhases`. The grader then grades every phase of the plan, and also that the feature is complete (stage 13; stage 12 on a state written before slice 2).
 
 ## What a run costs
 
@@ -104,7 +104,7 @@ The order of the run:
 1. `plan` run, `state advance`.
 2. Stage 7 in the jar: `aisdlc step`, then `aisdlc pr record 101` as the human, `step` again, `state advance`.
 3. For each phase N: `build-pN` run, `state advance`; `review-pN` run, `state advance`; stage 10 in the jar with `pr record 101+N`; `state advance`.
-4. After the last phase: stage 11 in the jar (`step`), `state advance` to complete.
+4. After the last phase: stage 11 in the jar (`step`), `state advance` to stage 12, the retro. With no new signal (`aisdlc retro --evidence`), the jar alone (`step`); with one, a model run of the retro skill. Then `state advance` to complete.
 5. `aisdlc precheck --force` on the top branch, as the human; the newest precheck result is saved as `final-precheck.json`.
 6. The grader.
 
@@ -145,7 +145,7 @@ It runs read-only git on the workspace and on the bare origin, reads the state, 
 | `effective-contract` | On the top branch the effective contract has `orderId` and `customerReference` required and the renamed path (C1, C5), and still has `NEW`, `carrierCode` and `amount` as a number with format `double` (C2 to C4). The checks are listed in `expect.yaml`. |
 | `patches` | `deviation-patches.yaml` and `deviations.yaml` hold exactly D-001 and D-005, active. |
 | `last-pr-deviations` | The last PR file has a line for each of D-001 to D-005 that also names its side and its owner. |
-| `run-completed` | No work is `stopped`, no model run failed or timed out, the script did not halt, and (in a full run) the feature is at stage 12. |
+| `run-completed` | No work is `stopped`, no model run failed or timed out, the script did not halt, and (in a full run) the feature is complete: stage 13 (stage 12 on a schema-2 state), or `completedAt` set. |
 
 Reported, not judged: attempts, failed attempts, escalated attempts, stops, tasks done by hand, accepted skips, overrides, the review rounds and findings of each phase, and the cost from the usage files.
 

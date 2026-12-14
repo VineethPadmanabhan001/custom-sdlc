@@ -15,7 +15,9 @@ The run, in order (the script is "the developer" for everything that is not an a
   stage 8   model run "build-pN"                       -> state advance
   stage 9   model run "review-pN"                      -> state advance
   stage 10  jar only: step, pr record 101+N            -> state advance
-  stage 11  jar only: step                             -> state advance (complete)
+  stage 11  jar only: step                             -> state advance
+  stage 12  the retro: jar only (step) when "retro --evidence" shows no new signal; else model run "retro"
+                                                         -> state advance (complete)
   then      aisdlc precheck --force on the top branch (as the human), and the grader.
 After each model run the script runs "aisdlc step" once, as the developer would, and needs "done" before it advances.
 Between stages it runs "aisdlc state advance" without --override: a stage whose exit check fails ends the eval.
@@ -175,6 +177,7 @@ if ($DryRun) {
         Write-Step ('copilot ' + ((Get-CliArgs $pair[0] $plugin) -join ' '))
     }
     Write-Step 'full run: plan, then build-pN and review-pN for every phase (1 + 2 x phases premium requests); -MaxPhases 1 is 3'
+    Write-Step 'then the retro at stage 12: no model run without a new signal, else one more premium request'
     return
 }
 
@@ -280,6 +283,21 @@ function Invoke-JarStage([int]$PrIndex) {
 
 # The human step "export-questions", as the developer does it: export the raised questions for the BA or the API designer.
 # Nobody answers them during the eval.
+# Stage 12, the retro (slice 2, DD-32): the jar gathers the evidence first. With no new signal the retro calls no model and
+# "step" answers done. With a new signal (a knowledge gap, a waiver, a finding on a Must rule, ...; usually only with
+# -WithKnowledge) the retro agent runs once, as a model run of the retro skill (one more premium request).
+function Invoke-RetroStage {
+    $evidence = ConvertFrom-AnswerLines (Invoke-Aisdlc @('retro', '--evidence', '--json', '--feature', $Feature))
+    $new = [int](Get-Prop $evidence 'newSignals')
+    if ($new -gt 0) {
+        Write-Step ('the retro has ' + $new + ' new signal(s): one model run')
+        Invoke-ModelStage 'retro' 'retro'
+    }
+    else {
+        Invoke-JarStage 0
+    }
+}
+
 function Invoke-QuestionExport {
     Invoke-Aisdlc @('questions', 'export', '--format', 'md', '--to', ('docs/aisdlc/' + $Feature + '/questions-export.md'),
         '--feature', $Feature) | Out-Null
@@ -361,6 +379,8 @@ try {
             else {
                 Step-Advance $Feature                     # to stage 11
                 Invoke-JarStage 0                         # stage 11: the audit summary (no PR to record)
+                Step-Advance $Feature                     # to stage 12
+                Invoke-RetroStage                         # stage 12: the retro (a model run only on a new signal)
                 Step-Advance $Feature                     # complete
             }
         }

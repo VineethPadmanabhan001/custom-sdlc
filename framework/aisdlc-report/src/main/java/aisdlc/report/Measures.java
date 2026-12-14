@@ -116,6 +116,7 @@ public final class Measures {
         m.put("tasks", tasks);
         m.put("briefs", briefs(s));
         m.put("usage", usage(feature));
+        m.put("retro", retro(feature, s));
         if (!warnings.isEmpty()) {
             m.put("warnings", warnings);
         }
@@ -189,6 +190,37 @@ public final class Measures {
         Map<String, Object> out = new LinkedHashMap<>();
         by.forEach((stage, o) -> out.put(String.valueOf(stage), o));
         return out;
+    }
+
+    /**
+     * The retro (slice 2, DD-32; spec 10.3): the reported retro runs, the suggestions in
+     * {@code .aisdlc/local/retro/<feature>.json}, and how many of them rest only on the model's memory. Zeros when no retro
+     * ran; a report that cannot be read counts no suggestion.
+     */
+    Map<String, Object> retro(String feature, FeatureState s) {
+        long runs = s.retro == null ? 0 : s.retro.runs.stream().filter(r -> r.reportedAt != null).count();
+        int suggestions = 0;
+        int memory = 0;
+        Path file = env.paths().retroJson(feature);
+        if (Files.isRegularFile(file)) {
+            try {
+                JsonNode list = Json.readTree(file).path("suggestions");
+                for (JsonNode x : list) {
+                    suggestions++;
+                    if (x.path("fromMemory").asBoolean(false)) {
+                        memory++;
+                    }
+                }
+            } catch (RuntimeException e) {
+                suggestions = 0;
+                memory = 0;
+            }
+        }
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("runs", runs);
+        o.put("suggestions", suggestions);
+        o.put("fromModelMemory", memory);
+        return o;
     }
 
     /** The measures as indented JSON (section 6.7). */
@@ -436,6 +468,10 @@ public final class Measures {
             }
         }
         sb.append('\n');
+        if (m.get("retro") instanceof Map<?, ?> r && r.get("runs") instanceof Number runs && runs.longValue() > 0) {
+            sb.append("Retro: ").append(runs).append(" run(s), ").append(r.get("suggestions")).append(" suggestion(s), ")
+                    .append(r.get("fromModelMemory")).append(" from model memory\n");
+        }
         Object warnings = m.get("warnings");
         if (warnings instanceof List<?> w) {
             for (Object x : w) {

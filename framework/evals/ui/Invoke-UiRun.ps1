@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Plays the developer through the aisdlc UI for the laptop run of slice 1c (spec section 17, item 1): it starts the UI of a
-sandbox, and takes the sample feature from Start to the end (stage 12) with the same form posts a browser sends. Then it
+sandbox, and takes the sample feature from Start to the end (stage 13) with the same form posts a browser sends. Then it
 grades the workspace. -DryRun prints the commands and the policy and starts nothing.
 
 .DESCRIPTION
@@ -37,7 +37,7 @@ The policy (the developer):
   - One review comment sent back on clarifications.md at stage 5 and one on plan.md at stage 6; then the revise run finishes.
   - export-questions: Export on the Q&A screen (nobody answers).
   - open-pr: record the stub numbers FirstPrNumber, then +1, ... on the PR panel, with confirm=yes.
-  - Next when a stage is done; stop at stage 12 (complete).
+  - Next when a stage is done; stage 12 is the retro (no knowledge: no signal, no model call); stop at stage 13 (complete).
   - Any stop, any refusal (422) the policy did not expect, a run in error, MaxAgentSteps or the timeout: the run is stopped, everything
     is kept, and the reason is reported. It never presses Go on anyway.
 
@@ -242,7 +242,7 @@ $policy = @(
     'stage 6 done: one review comment on plan.md, sent back (POST .../review/plan/comments, then send-back, confirm=yes); the revise run finishes',
     'human action export-questions: Export on the Q&A screen (POST .../questions/export); then each open BA or API-designer question is answered with "Answer for" (POST .../questions/<id>/answer-for: by = "<role> (UI run stand-in)", text = the recommended answer), as their replies coming back',
     ('human action open-pr: record the stub numbers ' + $FirstPrNumber + ', ' + ($FirstPrNumber + 1) + ', ... on the PR panel (POST .../pr/record, confirm=yes)'),
-    'a stage done: Next (POST .../next, confirm=yes); at stage 12 (complete) the run ends',
+    'a stage done: Next (POST .../next, confirm=yes); at stage 13 (complete) the run ends',
     ('any stop, any 422 the policy did not expect, a run in error, more than ' + $MaxAgentSteps + ' agent steps or ' + $TimeoutMinutes +
         ' minutes: the run is stopped (Stop agent if one runs), everything is kept, the reason is reported; Go on anyway is never pressed')
 )
@@ -812,7 +812,7 @@ function Get-Timeline {
     $html = Get-Page ($script:Base + '/')
     $tl = Read-Timeline $html
     if ($tl.Stage -ge 0) { $script:Stage = $tl.Stage }
-    if ($tl.Complete) { $script:Stage = 12 }
+    if ($tl.Complete) { $script:Stage = 13 }
     $script:LastStatus = $tl.Status
     $script:LastHtml = $html
     return $tl
@@ -1420,7 +1420,7 @@ try {
             }
         }
         Save-AgentRows
-        Add-Event 'the feature is complete (stage 12)' ''
+        Add-Event 'the feature is complete (stage 13)' ''
     }
     catch {
         $script:Halted = $_.Exception.Message

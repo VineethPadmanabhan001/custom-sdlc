@@ -24,7 +24,9 @@ class MeasuresTest {
     void theJsonHasTheKeysOfSection67InOrder() throws Exception {
         JsonNode m = measures(Fx.full(tmp));
         assertThat(m.fieldNames()).toIterable().containsExactly("schema", "feature", "generatedAt", "mode", "contractTests",
-                "rebuilt", "skippedStages", "leadTime", "prs", "counts", "tasks", "briefs", "usage", "warnings");
+                "rebuilt", "skippedStages", "leadTime", "prs", "counts", "tasks", "briefs", "usage", "retro", "warnings");
+        assertThat(m.get("retro").fieldNames()).toIterable().containsExactly("runs", "suggestions", "fromModelMemory");
+        assertThat(m.get("retro").get("suggestions").asInt()).as("no retro ran").isZero();
         assertThat(m.get("schema").asInt()).isEqualTo(1);
         assertThat(m.get("mode").asText()).isEqualTo("full");
         assertThat(m.get("contractTests").asText()).isEqualTo("on");

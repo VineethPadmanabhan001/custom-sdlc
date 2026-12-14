@@ -812,10 +812,12 @@ public final class BuildGrader {
                     + o.maxPhases() + " of " + planPhases + " phase(s)");
         }
         int stage = state.path("stage").asInt(0);
-        if (stage >= 12 || state.path("completedAt").isTextual()) {
+        // state schema 3 (slice 2, O-114): stage 12 is the retro and 13 is complete; a schema-2 state completed at 12
+        int complete = state.path("schema").asInt(1) >= 3 ? 13 : 12;
+        if (stage >= complete || state.path("completedAt").isTextual()) {
             notes.add("the feature is complete (stage " + stage + ")");
         } else {
-            problems.add("the feature is at stage " + stage + ", not complete (stage 12)");
+            problems.add("the feature is at stage " + stage + ", not complete (stage " + complete + ")");
         }
         return result(id, title, problems, notes, "no stop, no failed run, the feature is complete");
     }

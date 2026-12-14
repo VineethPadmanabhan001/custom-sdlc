@@ -1,6 +1,6 @@
 # UI run (`evals/ui`): the laptop run of slice 1c
 
-This is the kit for the one real run of slice 1c on the laptop (slice 1c spec section 17, item 1, and the checks L1 to L14 of section 13.4). `Invoke-UiRun.ps1` plays the developer through the UI's own screens, over HTTP: the same form posts a browser sends, with the cookie, the `Host` header and the `Origin` header. It takes the sample feature from **Start** to stage 12 (complete), then grades the workspace and writes the evidence for the laptop checks.
+This is the kit for the one real run of slice 1c on the laptop (slice 1c spec section 17, item 1, and the checks L1 to L14 of section 13.4). `Invoke-UiRun.ps1` plays the developer through the UI's own screens, over HTTP: the same form posts a browser sends, with the cookie, the `Host` header and the `Origin` header. It takes the sample feature from **Start** to stage 13 (complete), then grades the workspace and writes the evidence for the laptop checks.
 
 **It starts the real UI and the real Copilot CLI, and it uses premium requests: about 20 to 30 premium requests for the whole run** (the sessions of the stages; the checks L3, L6 and L10 add about 3 more when you do them by hand). Run `-DryRun` first. **The script has never run against a real UI before the first laptop run** (it was tested against a stand-in server that serves pages shaped like the UI's templates, never against `aisdlc-ui`). Read `ui-run.log` and `out\halt-page.html` first when it stops.
 
@@ -70,7 +70,7 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 | Stage 6 done | one comment on `plan.md`, sent back; the revise run finishes; then Next |
 | `export-questions` | **Export** on the Q&A screen, then **Answer for** each open BA or API-designer question with its recommended answer and a stand-in name for the role (their replies coming back); then Continue |
 | `open-pr` | records the stub numbers `FirstPrNumber`, then +1, ... on the PR panel (`confirm=yes`); then Continue |
-| A stage is done | **Next** (`confirm=yes`); at stage 12 the run ends |
+| A stage is done | **Next** (`confirm=yes`); stage 12 is the retro; at stage 13 (complete) the run ends |
 | Anything else | the run stops: any `stop`, any 422 the policy did not expect, a run in error, a human action it does not know, more than `-MaxAgentSteps` agent steps, the timeout. A running agent gets **Stop agent**; nothing is abandoned; everything is kept. It never presses **Go on anyway**. |
 
 After every click that starts something (Run, Continue, Next, Send back, an answer) the script waits until the timeline shows something else, so a slow redirect never makes it press twice.

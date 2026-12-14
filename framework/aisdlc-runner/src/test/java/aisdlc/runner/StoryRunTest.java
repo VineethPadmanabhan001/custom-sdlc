@@ -23,7 +23,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The runner rows of 13.2, end to end: the sample story through the {@link StageRunner} and the fake engine, stages 0
- * to 11 in full mode, and quick mode with and without an API change, each to {@code done} and stage 12. Every agent
+ * to 12 in full mode, and quick mode with and without an API change, each to {@code done} and stage 13 (stage 12 is the
+ * retro since slice 2, O-114; with no knowledge it has no signal and calls no model). Every agent
  * step runs in a session of the fake engine; every {@code ask} waits for the developer, except decisions, which the
  * broker accepts; every human step is done through {@code HumanActions}; <b>Next</b> advances and starts the next stage
  * (O-87). No token appears in any event, log line, view, item or file.
@@ -118,13 +119,16 @@ class StoryRunTest {
             h.actions.prRecord(RunnerHarness.FEATURE, 103, null, false);
             assertThat(h.startAndSettle().answerKind()).isEqualTo("done");
 
-            // stage 11, then complete
+            // stage 11, stage 12 (the retro: no signal, no model call), then complete
             v = h.next();
             assertThat(v.answer().message).contains("Audit summary for order-status");
             v = h.next();
+            assertThat(v.answerKind()).isEqualTo("done");
+            assertThat(v.answer().message).contains("Stage 12 (retro): nothing to review");
+            v = h.next();
             assertThat(v.answer().message).contains("The feature is complete");
             FeatureState s = env.state();
-            assertThat(s.stage).isEqualTo(12);
+            assertThat(s.stage).isEqualTo(13);
             assertThat(s.completedAt).isNotNull();
             assertThat(s.openStep).isNull();
             assertThat(s.run).isNull();
@@ -224,9 +228,10 @@ class StoryRunTest {
         h.actions.prRecord(RunnerHarness.FEATURE, pr, null, false);
         assertThat(h.startAndSettle().answerKind()).isEqualTo("done");
         assertThat(h.next().answerKind()).isEqualTo("done"); // stage 11
+        assertThat(h.next().answer().message).contains("Stage 12 (retro): nothing to review"); // stage 12
         h.next();
         FeatureState s = h.env.state();
-        assertThat(s.stage).isEqualTo(12);
+        assertThat(s.stage).isEqualTo(13);
         assertThat(s.prs).singleElement().satisfies(p -> assertThat(p.number).isEqualTo(pr));
         assertThat(PlanDoc.read(h.env.featureDir().resolve("plan.md")).tasks())
                 .allSatisfy(t -> assertThat(t.ticked()).isTrue());
