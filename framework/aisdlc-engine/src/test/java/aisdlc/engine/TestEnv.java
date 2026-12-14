@@ -37,6 +37,8 @@ public final class TestEnv {
     public final StepEngine steps;
     public final Lifecycle lifecycle;
     public final Git git;
+    /** The dependency map's builder (slice 2, DD-29): a fake Maven, so no engine test starts Maven. */
+    public final FakeDeps deps;
 
     public TestEnv(Path tmp) throws IOException {
         this(tmp, false);
@@ -68,7 +70,8 @@ public final class TestEnv {
         TextFiles.write(root.resolve("README.md"), "# repo\n");
         git.add("README.md");
         git.commit("initial");
-        this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar);
+        this.deps = new FakeDeps(tmp.resolve("deps-fake"), clock);
+        this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar).useDepsBuilder(deps);
         this.steps = new StepEngine(engine);
         this.lifecycle = new Lifecycle(engine);
     }
@@ -96,7 +99,15 @@ public final class TestEnv {
     }
 
     public Engine engineWithTeam(Path team) {
-        return new Engine(root, Locations.of(platformHome, team), clock, jar);
+        return new Engine(root, Locations.of(platformHome, team), clock, jar).useDepsBuilder(deps);
+    }
+
+    /** Sets {@code deps.internalGroups} (committed) and writes the service's {@code pom.xml} (slice 2, DD-29). */
+    public void internalGroups() {
+        config("deps:\n  internalGroups: [\"com.acme.\"]\n");
+        FakeDeps.writePom(root);
+        git.add("pom.xml");
+        git.commit("pom");
     }
 
     // ---- setup helpers ----

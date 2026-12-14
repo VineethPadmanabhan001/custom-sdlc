@@ -66,6 +66,13 @@ public final class PlanStage implements StageHandler {
         String feature = ctx.feature();
         FeatureState s = ctx.state();
         KnowledgeLayers knowledge = new KnowledgeLayers(engine);
+        if (FeatureState.MODE_QUICK.equals(s.mode) && s.documents.plan.lockedAt == null && s.plan.attempts == 0) {
+            // slice 2, DD-29, T-34: quick mode has no stage 1, so the dependency map is built here, before the matches
+            DepsSteps.Built map = new DepsSteps(engine).buildIfDue(feature, DepsSteps.MOMENT_QUICK_PLAN);
+            if (map != null && map.warning()) {
+                ctx.warn(map.line());
+            }
+        }
         if (s.documents.plan.lockedAt == null && s.plan.attempts == 0) {
             knowledge.refresh(feature, true, true); // slice 2, DD-28: the feature's matches before the planner, TRs too
             s = ctx.state();
@@ -193,7 +200,7 @@ public final class PlanStage implements StageHandler {
         v.put("notes", ctx.briefs().notes(feature));
         v.put("technicalChunks", Briefs.bullets(ctx.briefs().inputChunks(feature, "technical")));
         v.putAll(new KnowledgeBriefs(engine).technical(feature)); // slice 2, DD-28: the matched skills' Questions
-        v.put("depsMap", "(none)");
+        v.put("depsMap", new DepsSteps(engine).briefLine()); // slice 2, DD-29: the map's path, for check 5
         v.put("failures", Briefs.bullets(failures));
         v.put("clarificationsFile", engine.paths().rel(clar));
         String brief = ctx.briefs().write("quick-technical", feature, v);

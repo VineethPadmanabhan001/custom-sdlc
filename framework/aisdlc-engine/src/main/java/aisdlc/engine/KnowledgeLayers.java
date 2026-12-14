@@ -2,7 +2,6 @@ package aisdlc.engine;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
-import aisdlc.core.Json;
 import aisdlc.core.TextFiles;
 import aisdlc.ingest.DesignModel;
 import aisdlc.ingest.InputModel;
@@ -14,7 +13,6 @@ import aisdlc.plan.PlanKnowledge;
 import aisdlc.questions.ClarificationsDoc;
 import aisdlc.questions.Notes;
 import aisdlc.questions.TechnicalSources;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,7 +38,8 @@ import org.w3c.dom.NodeList;
  * <ul>
  *   <li><b>Layer 1, the feature's matches</b> ({@link #refresh}): names and aliases in the design's chunks, the extra
  *       sources' chunks, the active notes and (before the planner) the TRs; artifacts in the root {@code pom.xml} and in
- *       the dependency map ({@code .aisdlc/local/deps.json}, when it exists). The {@code requires} chain is followed.
+ *       the dependency map's artifacts (a built or partial map, {@link DepsSteps#artifactCoordinates}; a stored map whose
+ *       POM changed is built again first, spec 9.4). The {@code requires} chain is followed.
  *       They are stored in {@code knowledge.applied}: replaced before the first grilling round and before the planner,
  *       and only added to at every other moment. A skill first matched after the clarifications is new knowledge
  *       (T-22): it goes into the briefs of the tasks built after it, and {@code status} names it.</li>
@@ -71,7 +70,6 @@ public final class KnowledgeLayers {
     public static final String EVENT_MATCHED = "knowledge.matched";
 
     private static final Pattern SKILL_SOURCE = Pattern.compile("(?i)\\bskill\\s+`?([a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*)`?");
-    private static final Pattern COORDINATE = Pattern.compile("^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(:[^:\\s]+)*$");
 
     private final Engine engine;
     private Catalogue catalogue;
@@ -168,7 +166,7 @@ public final class KnowledgeLayers {
         for (Matcher.Match m : Matcher.artifacts(c, pom, "pom.xml")) {
             direct.putIfAbsent(m.id(), found(c, m, "artifact " + m.what() + " in " + m.where()));
         }
-        List<String> deps = depsCoordinates(engine.paths().depsJson());
+        List<String> deps = new DepsSteps(engine).artifactCoordinates(); // slice 2, DD-29: a built or partial map only
         for (Matcher.Match m : Matcher.artifacts(c, deps, "the dependency map")) {
             direct.putIfAbsent(m.id(), found(c, m, "artifact " + m.what() + " in " + m.where()));
         }
@@ -221,6 +219,7 @@ public final class KnowledgeLayers {
         if (!any()) {
             return before;
         }
+        new DepsSteps(engine).rebuildIfStale(feature); // spec 9.4: the POM changed since the map was built (DD-29)
         List<Found> found = match(feature, withTrs);
         List<String> beforeIds = before.stream().map(a -> a.id).toList();
         List<FeatureState.Applied> next = new ArrayList<>();
@@ -726,54 +725,6 @@ public final class KnowledgeLayers {
     private static String text(Element e, String name) {
         Element c = child(e, name);
         return c == null ? null : c.getTextContent().strip();
-    }
-
-    /**
-     * The coordinates in the dependency map ({@code .aisdlc/local/deps.json}, step 4), read leniently: every object
-     * with {@code groupId} (or {@code group}) and {@code artifactId} (or {@code artifact}), with its {@code version};
-     * and every text that has the form {@code group:artifact[:...:version]}. Empty when the file is missing or not JSON.
-     */
-    static List<String> depsCoordinates(Path depsJson) {
-        List<String> out = new ArrayList<>();
-        if (depsJson == null || !Files.isRegularFile(depsJson)) {
-            return out;
-        }
-        try {
-            walk(Json.readTree(depsJson), out);
-        } catch (RuntimeException e) {
-            return List.of();
-        }
-        return out;
-    }
-
-    private static void walk(JsonNode n, List<String> out) {
-        if (n == null) {
-            return;
-        }
-        if (n.isObject()) {
-            String g = n.hasNonNull("groupId") ? n.get("groupId").asText() : n.hasNonNull("group") ? n.get("group").asText() : null;
-            String a = n.hasNonNull("artifactId") ? n.get("artifactId").asText()
-                    : n.hasNonNull("artifact") ? n.get("artifact").asText() : null;
-            if (g != null && a != null && !g.isBlank() && !a.isBlank() && !a.contains(":")) {
-                String v = n.hasNonNull("version") ? n.get("version").asText() : null;
-                String c = g + ":" + a + (v == null || v.isBlank() ? "" : ":" + v);
-                if (!out.contains(c)) {
-                    out.add(c);
-                }
-            }
-            n.fields().forEachRemaining(e -> walk(e.getValue(), out));
-        } else if (n.isArray()) {
-            n.forEach(x -> walk(x, out));
-        } else if (n.isTextual()) {
-            String t = n.asText().strip();
-            if (COORDINATE.matcher(t).matches()) {
-                String[] p = t.split(":");
-                String c = p.length >= 3 ? p[0] + ":" + p[1] + ":" + p[p.length - 1] : t;
-                if (!out.contains(c)) {
-                    out.add(c);
-                }
-            }
-        }
     }
 
     // ---- files ----

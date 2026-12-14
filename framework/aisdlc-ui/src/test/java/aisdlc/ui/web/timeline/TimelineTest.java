@@ -11,6 +11,8 @@ import aisdlc.core.TextFiles;
 import aisdlc.questions.Notes;
 import aisdlc.engine.Answer;
 import aisdlc.engine.BuildFakes;
+import aisdlc.engine.DepsSteps;
+import aisdlc.engine.FakeDeps;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.IngestStage;
 import aisdlc.engine.StepEngine;
@@ -326,6 +328,25 @@ class TimelineTest {
         env.setStage(1);
         Files.delete(env.engine.paths().designManifest(F));
         assertThat(stage(page(base + "/"), 3)).doesNotContain("no design mapping table");
+    }
+
+    /** Slice 2, DD-29 (spec 9.5; WP62): the badge "dependency map not built", with the fake map builder of the engine. */
+    @Test
+    void theTimelineShowsTheBadgeWhileTheDependencyMapIsNotBuilt() throws Exception {
+        env.setStage(1);
+        env.ingest();
+        env.inputDone();
+        assertThat(page(base + "/")).as("no deps.internalGroups: no badge").doesNotContain("deps-map-badge");
+        env.internalGroups();
+        assertThat(page(base + "/")).contains("<p id=\"deps-map-badge\"><span class=\"badge warn\">dependency map not "
+                + "built</span></p>");
+        env.deps.mode = FakeDeps.Mode.FAILED;
+        new DepsSteps(env.engine).buildIfDue(F, DepsSteps.MOMENT_GATHER_INPUTS);
+        assertThat(page(base + "/")).as("a failed map").contains("dependency map not built");
+        env.deps.mode = FakeDeps.Mode.BUILT;
+        TextFiles.write(env.root.resolve("pom.xml"), FakeDeps.SERVICE_POM.replace("1.2.0", "1.3.0"));
+        new DepsSteps(env.engine).buildIfDue(F, DepsSteps.MOMENT_GATHER_INPUTS);
+        assertThat(page(base + "/")).as("a built map").doesNotContain("deps-map-badge");
     }
 
     @Test

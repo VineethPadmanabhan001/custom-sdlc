@@ -197,7 +197,7 @@ public final class Briefs {
         v.put("functionalQuestions", functionalQuestions(feature));
         v.put("answeredQuestions", questions(feature, false, aisdlc.questions.Question.TECHNICAL));
         v.putAll(new KnowledgeBriefs(engine).technical(feature)); // slice 2, DD-28: the matched skills' Questions
-        v.put("depsMap", "(none)");
+        v.put("depsMap", new DepsSteps(engine).briefLine()); // slice 2, DD-29: the map's path, for check 5
         return write1a("grill-technical", feature, round, null, v);
     }
 

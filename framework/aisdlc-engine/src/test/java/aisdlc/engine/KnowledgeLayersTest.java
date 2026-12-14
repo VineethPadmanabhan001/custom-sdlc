@@ -150,7 +150,7 @@ class KnowledgeLayersTest {
     }
 
     @Test
-    void thePomAndTheDependencyMapAreReadLeniently() throws IOException {
+    void thePomIsReadLeniently() throws IOException {
         Path pom = tmp.resolve("pom.xml");
         TextFiles.write(pom, POM);
         assertThat(KnowledgeLayers.pomCoordinates(pom)).containsExactly(
@@ -159,20 +159,14 @@ class KnowledgeLayersTest {
         TextFiles.write(pom, "<!DOCTYPE project [<!ENTITY x SYSTEM \"file:///c:/windows/win.ini\">]><project>&x;</project>");
         assertThat(KnowledgeLayers.pomCoordinates(pom)).as("no DTD is read").isEmpty();
         assertThat(KnowledgeLayers.pomCoordinates(tmp.resolve("none.xml"))).isEmpty();
-        Path deps = tmp.resolve("deps.json");
-        TextFiles.write(deps, "{\"artifacts\":[{\"groupId\":\"com.acme\",\"artifactId\":\"order-store-client\","
-                + "\"version\":\"2.4.0\"}],\"edges\":[\"com.acme:util-x:jar:1.0\"],\"note\":\"not a coordinate\"}");
-        assertThat(KnowledgeLayers.depsCoordinates(deps)).containsExactly("com.acme:order-store-client:2.4.0",
-                "com.acme:util-x:1.0");
-        TextFiles.write(deps, "not json");
-        assertThat(KnowledgeLayers.depsCoordinates(deps)).isEmpty();
     }
 
     @Test
     void theDependencyMapMatchesAnArtifact() throws IOException {
         TestEnv env = env(true);
-        TextFiles.write(env.root.resolve(".aisdlc/local/deps.json"), "{\"artifacts\":[{\"group\":\"com.acme\","
-                + "\"artifact\":\"order-store-client\",\"version\":\"2.4.0\"}]}");
+        env.internalGroups();
+        assertThat(new DepsSteps(env.engine).buildIfDue(F, DepsSteps.MOMENT_GATHER_INPUTS).result().outcome())
+                .isEqualTo(aisdlc.deps.DepsMap.Outcome.BUILT);
         List<FeatureState.Applied> applied = new KnowledgeLayers(env.engine).refresh(F, true, false);
         FeatureState.Applied store = applied.stream().filter(a -> a.id.equals("integration.order-store")).findFirst()
                 .orElseThrow();

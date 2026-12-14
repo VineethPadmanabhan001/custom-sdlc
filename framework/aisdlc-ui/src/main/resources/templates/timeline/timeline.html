@@ -11,6 +11,8 @@
       th:with="base=${'/r/' + repoId + '/f/' + feature}">
   <h1><span th:text="${feature}">feature</span> <span class="badge info" th:text="${'mode ' + mode}">mode full</span></h1>
   <p class="muted quick-description" th:if="${quick}" th:text="${'Quick change: ' + quick}">Quick change</p>
+  <!-- slice 2, DD-29 (WP62): the dependency map was not built; the workflow goes on without it -->
+  <p id="deps-map-badge" th:if="${depsMapNotBuilt}"><span class="badge warn" th:text="${depsMapNotBuilt}">dependency map not built</span></p>
 
   <th:block th:switch="${result}">
     <p class="result ok" th:case="'started'">The run started.</p>

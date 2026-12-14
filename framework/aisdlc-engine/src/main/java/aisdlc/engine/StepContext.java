@@ -39,12 +39,15 @@ public final class StepContext {
     private final String owner;
     /** Shared between the copies {@link #withOwner} makes: the branch the N-10 checks passed for in this call. */
     private final String[] checkedBranch;
+    /** Shared between the copies: lines for the message of the answer this call ends with ({@link #warn}). */
+    private final List<String> warnings;
 
     StepContext(StepEngine steps, String feature, String front, boolean batch, String owner) {
-        this(steps, feature, front, batch, owner, new String[1]);
+        this(steps, feature, front, batch, owner, new String[1], new ArrayList<>());
     }
 
-    private StepContext(StepEngine steps, String feature, String front, boolean batch, String owner, String[] checked) {
+    private StepContext(StepEngine steps, String feature, String front, boolean batch, String owner, String[] checked,
+                        List<String> warnings) {
         this.steps = steps;
         this.engine = steps.engine();
         this.feature = feature;
@@ -52,11 +55,32 @@ public final class StepContext {
         this.batch = batch;
         this.owner = owner;
         this.checkedBranch = checked;
+        this.warnings = warnings;
     }
 
     /** The same context, with the steps it issues owned by {@code ownerKey}. */
     public StepContext withOwner(String ownerKey) {
-        return new StepContext(steps, feature, front, batch, ownerKey, checkedBranch);
+        return new StepContext(steps, feature, front, batch, ownerKey, checkedBranch, warnings);
+    }
+
+    /**
+     * A warning line for the answer this call ends with, whatever its kind (slice 2: a dependency map that was not
+     * built, DD-29). It is added to the answer's message once, on its own line. It never changes the answer.
+     */
+    public void warn(String line) {
+        if (line != null && !line.isBlank()) {
+            warnings.add(line.strip());
+        }
+    }
+
+    /** The message with the waiting warning lines after it; the lines are then cleared. */
+    private String withWarnings(String message) {
+        if (warnings.isEmpty()) {
+            return message;
+        }
+        String lines = String.join("\n", warnings);
+        warnings.clear();
+        return message == null || message.isBlank() ? lines : message + "\n" + lines;
     }
 
     // ---- what there is ----
@@ -238,7 +262,7 @@ public final class StepContext {
 
     /** {@code done}: the stage is complete. */
     public Answer done(String message) {
-        return steps.terminal(feature, Answer.DONE, message, null);
+        return steps.terminal(feature, Answer.DONE, withWarnings(message), null);
     }
 
     /** {@code human}: only the developer can do this. */
@@ -250,12 +274,12 @@ public final class StepContext {
     }
 
     public Answer human(Answer.Human human, String message) {
-        return steps.terminal(feature, Answer.HUMAN, message, human);
+        return steps.terminal(feature, Answer.HUMAN, withWarnings(message), human);
     }
 
     /** {@code stop} with a reason and no kind (1a's form). */
     public Answer stop(String message, String reason) {
-        Answer a = steps.terminal(feature, Answer.STOP, message, null);
+        Answer a = steps.terminal(feature, Answer.STOP, withWarnings(message), null);
         a.reason = reason;
         return a;
     }
@@ -272,6 +296,7 @@ public final class StepContext {
 
     /** Ends the run with an answer built elsewhere ({@code human}, {@code stop} or {@code done}); sets its ID. */
     public Answer end(Answer a) {
+        a.message = withWarnings(a.message);
         a.feature = feature;
         if (a.stage == null) {
             a.stage = state().stage;
@@ -294,7 +319,7 @@ public final class StepContext {
             }
         }
         FeatureState s = state();
-        Answer a = Answer.of(Answer.AGENT, feature, s.stage, call.message);
+        Answer a = Answer.of(Answer.AGENT, feature, s.stage, withWarnings(call.message));
         a.agent = new Answer.Agent();
         a.agent.name = call.agent;
         a.agent.model = call.model != null ? call.model : briefs().model(call.agent);
@@ -319,7 +344,8 @@ public final class StepContext {
      */
     public Answer askQuestion(Question q, Consumer<FeatureState> onIssue) {
         FeatureState s = state();
-        Answer a = Answer.of(Answer.ASK, feature, s.stage, "Ask the developer " + q.id + " and record the answer.");
+        Answer a = Answer.of(Answer.ASK, feature, s.stage,
+                withWarnings("Ask the developer " + q.id + " and record the answer."));
         a.ask = new Answer.Ask();
         a.ask.questionId = q.id;
         a.ask.question = q.question;
@@ -341,7 +367,7 @@ public final class StepContext {
      */
     public Answer askChoice(ChoiceCall call) {
         FeatureState s = state();
-        Answer a = Answer.of(Answer.ASK, feature, s.stage, call.message);
+        Answer a = Answer.of(Answer.ASK, feature, s.stage, withWarnings(call.message));
         a.ask = new Answer.Ask();
         a.ask.type = call.type;
         a.ask.prompt = call.prompt;

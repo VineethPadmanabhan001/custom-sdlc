@@ -2,6 +2,7 @@ package aisdlc.ui.web.timeline;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
+import aisdlc.engine.DepsSteps;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.HumanActions;
 import aisdlc.engine.Lifecycle;
@@ -100,6 +101,7 @@ public class TimelineController {
         boolean gather = box.human() != null && box.human().kind() == TimelineModel.HumanKind.GATHER_INPUTS;
         model.addAttribute("inputsSoFar", gather ? inputsSoFar(t) : List.of());
         model.addAttribute("inputsDoneAt", s.inputs == null ? null : s.inputs.doneAt);
+        model.addAttribute("depsMapNotBuilt", depsMapNotBuilt(t, s));
         model.addAttribute("view", view);
         model.addAttribute("box", box);
         model.addAttribute("refusal", refusal);
@@ -135,6 +137,19 @@ public class TimelineController {
             return new GatherInputs(t.engine()).summary(t.feature());
         } catch (AisdlcException e) {
             return List.of("The inputs could not be read: " + FeaturesController.oneLine(e.getMessage()));
+        }
+    }
+
+    /**
+     * The badge "dependency map not built" (slice 2, DD-29, spec 9.5; WP62): {@code deps.internalGroups} is set, the repo
+     * has a {@code pom.xml}, the map's moment has passed, and there is no map or it failed. Null otherwise. The page
+     * reads only; a configuration it cannot read shows no badge.
+     */
+    private static String depsMapNotBuilt(FeatureTargets.Target t, FeatureState s) {
+        try {
+            return new DepsSteps(t.engine()).notBuilt(s) ? DepsSteps.NOT_BUILT : null;
+        } catch (AisdlcException e) {
+            return null;
         }
     }
 

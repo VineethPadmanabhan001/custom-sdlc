@@ -65,6 +65,7 @@ public final class StatusService {
         runLines(s, m, lines);
         inputLines(feature, s, m, lines);
         knowledgeLines(s, m, lines);
+        depsLines(s, m, lines);
         questionLines(feature, m, lines);
         findingLines(feature, m, lines);
         buildLines(s, m, lines);
@@ -168,6 +169,23 @@ public final class StatusService {
         }
         for (FeatureState.Gap g : k.gaps) {
             lines.add("Knowledge gap in " + g.task + ": " + g.id + " (" + g.where + ")");
+        }
+    }
+
+    /**
+     * Slice 2 (DD-29, spec 9.1): the dependency map, "not built" or "partial" once its moment has passed. Nothing is
+     * added without {@code deps.internalGroups}, so the report is as before.
+     */
+    private void depsLines(FeatureState s, Map<String, Object> m, List<String> lines) {
+        DepsSteps deps = new DepsSteps(engine);
+        Map<String, Object> x = deps.statusData(s);
+        if (x == null) {
+            return;
+        }
+        m.put("depsMap", x);
+        String line = deps.statusLine(s);
+        if (line != null) {
+            lines.add(line);
         }
     }
 

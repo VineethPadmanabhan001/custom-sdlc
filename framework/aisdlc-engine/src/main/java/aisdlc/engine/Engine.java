@@ -7,9 +7,12 @@ import aisdlc.core.FeatureState;
 import aisdlc.core.Git;
 import aisdlc.core.Locations;
 import aisdlc.core.Paths;
+import aisdlc.core.ProcessRunner;
 import aisdlc.core.StateStore;
 import aisdlc.core.Templates;
 import aisdlc.core.UserHome;
+import aisdlc.deps.DepsMap;
+import aisdlc.deps.Maven;
 import aisdlc.guard.GuardInstaller;
 import aisdlc.questions.QuestionService;
 import java.nio.file.Path;
@@ -30,6 +33,17 @@ public final class Engine {
     private final StateStore store;
     private final Git git;
     private final UserHome userHome;
+    private volatile DepsBuilder depsBuilder;
+
+    /**
+     * Builds and writes the dependency map of a repo (slice 2, DD-29): {@code DepsMap} over the repo's Maven for real.
+     * Tests replace it with a fake ({@link #useDepsBuilder}), so no test starts Maven. Like {@code DepsMap.build}, it
+     * returns a result for a Maven failure and does not throw.
+     */
+    @FunctionalInterface
+    public interface DepsBuilder {
+        DepsMap.Result build(Path repoRoot, Config config);
+    }
 
     /** An engine that records nothing in a user-level folder ({@code repos.json} is not written): for tests and tools. */
     public Engine(Path repoRoot, Locations locations, Clock clock, Path jar) {
@@ -49,6 +63,7 @@ public final class Engine {
         this.paths = new Paths(root);
         this.store = new StateStore(root, clock);
         this.git = new Git(root);
+        this.depsBuilder = this::realDeps;
     }
 
     /**
@@ -102,6 +117,27 @@ public final class Engine {
 
     public QuestionService questions(String feature) {
         return new QuestionService(root, feature, clock, templates());
+    }
+
+    /** What builds the dependency map ({@link DepsSteps} calls it). */
+    public DepsBuilder depsBuilder() {
+        return depsBuilder;
+    }
+
+    /** Replaces what builds the dependency map (tests pass a fake); null restores the real one. Returns this engine. */
+    public Engine useDepsBuilder(DepsBuilder builder) {
+        this.depsBuilder = builder != null ? builder : this::realDeps;
+        return this;
+    }
+
+    /**
+     * The real map: the repo's Maven through the system's process runner, the user home's cache
+     * ({@code <user home>\cache\deps}), this engine's clock, {@code .aisdlc/local} for the tree's file.
+     */
+    private DepsMap.Result realDeps(Path repoRoot, Config config) {
+        UserHome home = userHome != null ? userHome : UserHome.fromEnvironment();
+        return new DepsMap(repoRoot, DepsMap.Settings.of(config), Maven.forRepo(repoRoot, config, ProcessRunner.system()),
+                home.depsCacheDir(), clock, new Paths(repoRoot).localDir()).build();
     }
 
     /** The feature's state; exit 2 when it has none. */
