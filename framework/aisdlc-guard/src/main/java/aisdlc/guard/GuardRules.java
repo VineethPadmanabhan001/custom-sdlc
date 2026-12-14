@@ -86,6 +86,13 @@ public final class GuardRules {
             "(^|/)docs/aisdlc/[^/]+/(questions\\.(json|md)|findings\\.(json|md)|design/manifest\\.json|description\\.md"
                     + "|reviews/p[0-9]+\\.(json|md)|reports/.+)$");
     private static final Pattern SETTINGS_PATH = Pattern.compile("(^|/)\\.github/copilot/settings\\.local\\.json$");
+    /** The settings that decide how the work is built and judged (A3): no agent step may change them. */
+    private static final Pattern BUILD_SETTINGS_PATH = Pattern.compile(
+            "^\\.aisdlc/(config\\.yaml$|templates(/|$))|(^|/)\\.mvn(/|$)|(^|/)mvnw(\\.cmd)?$");
+    private static final Pattern BUILD_SETTINGS_TEXT = Pattern.compile(
+            "(?<![\\w\\-])\\.aisdlc/(config\\.yaml|templates)(?![\\w.\\-])|(?<![\\w.\\-])\\.mvn(?![\\w.\\-])"
+                    + "|(?<![\\w.\\-])mvnw(\\.cmd)?(?![\\w.\\-])");
+    private static final String BUILD_SETTINGS = "the build settings (.aisdlc/config.yaml, .aisdlc/templates, .mvn, mvnw)";
     private static final Pattern ROOTED = Pattern.compile("^([a-z]:)?/.*");
 
     /**
@@ -585,6 +592,9 @@ public final class GuardRules {
         if (writes && JAR_OWNED_TEXT.matcher(flat).find()) {
             return deny("shell writes to files the aisdlc jar owns are not allowed during an aisdlc run.");
         }
+        if (writes && step != null && BUILD_SETTINGS_TEXT.matcher(flat).find()) {
+            return deny("shell writes to " + BUILD_SETTINGS + " are not allowed during an agent step.");
+        }
         if (writes && step != null) {
             for (String path : lockedNow(step)) {
                 if (flat.contains(path)) {
@@ -676,6 +686,9 @@ public final class GuardRules {
             if (LOCAL_TEXT.matcher(flat).find() || JAR_OWNED_TEXT.matcher(flat).find()) {
                 return deny("this edit may touch files the aisdlc jar owns, and the guard cannot tell which file.");
             }
+            if (step != null && BUILD_SETTINGS_TEXT.matcher(flat).find()) {
+                return deny("this edit may touch " + BUILD_SETTINGS + ", and the guard cannot tell which file.");
+            }
             if (!role.isEmpty() && !role.equals("builder")) {
                 return deny("the guard cannot tell which file this edit changes, and a " + role + " step is open.");
             }
@@ -692,6 +705,9 @@ public final class GuardRules {
             }
             if (SETTINGS_PATH.matcher(rel).find()) {
                 return deny("the repo's local Copilot settings (guards) cannot be edited during an aisdlc run.");
+            }
+            if (step != null && BUILD_SETTINGS_PATH.matcher(rel).find()) {
+                return deny("`" + rel + "` is one of " + BUILD_SETTINGS + "; an agent step may not change it.");
             }
             if (locked.contains(rel)) {
                 return deny("`" + rel + "` is locked. Only a run the aisdlc jar opens for a recorded reason may change it;"

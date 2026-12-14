@@ -10341,6 +10341,381 @@
         }
       },
       "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "settings"
+    },
+    {
+      "id": "rv-a3-deny-create-template",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/templates/briefs/build-task.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-template-backslash",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}\\.aisdlc\\templates\\briefs\\review.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-maven-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.mvn/maven.config",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-create-extensions",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/.mvn/extensions.xml",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-wrapper-props",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.mvn/wrapper/maven-wrapper.properties",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-mvnw",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/mvnw",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-mvnw-cmd",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/mvnw.cmd",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-mvnw-mixed-case",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/MVNW.CMD",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-mvnw-in-module",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/service/mvnw.cmd",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-config-relative",
+      "guard": "b1-unknown-role",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": ".aisdlc/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-edit-config-1a",
+      "guard": "builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-apply-patch",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "apply_patch",
+        "toolArgs": {
+          "input": "*** Begin Patch\n*** Update File: .mvn/maven.config\n@@\n-a\n+b\n*** End Patch"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc/config.yaml \"precheck: {}\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "settings"
+    },
+    {
+      "id": "rv-a3-deny-shell-maven-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "\"-DskipTests\" | Out-File .mvn/maven.config",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-template",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Copy-Item x.md .aisdlc\\templates\\briefs\\review.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-mvnw",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Add-Content mvnw \"echo hi\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-redirect-mvn",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x > .mvn/extensions.xml",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-remove-mvn",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item -Recurse .mvn",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-deny-shell-griller",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc/config.yaml x",
+          "description": "test"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "id": "rv-a3-allow-read-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content .aisdlc/config.yaml",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-read-maven-config",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "cat .mvn/maven.config",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-run-mvnw",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "./mvnw -q -o compile",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-view-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "view",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/config.yaml"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-run-no-step-edit-config",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "the driver's own run between agent steps"
+    },
+    {
+      "id": "rv-a3-allow-idle-edit-config",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/.aisdlc/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-idle-shell-config",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content .aisdlc/config.yaml x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-edit-lookalike",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/resources/mvnw-notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-edit-other-config",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/resources/config.yaml",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "rv-a3-allow-shell-lookalike",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content src/main/resources/mvnw-notes.txt x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
     }
   ]
 }

@@ -43,6 +43,10 @@ $RxContractPath = '(^|/)docs/aisdlc/contract(/|$)'
 $RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json|description\.md|reviews/p[0-9]+\.(json|md)|reports/.+)$'
 $Roles = @('griller', 'planner', 'builder', 'reviewer')
 $RxSettingsPath = '(^|/)\.github/copilot/settings\.local\.json$'
+# The settings that decide how the work is built and judged (A3): no agent step may change them.
+$RxBuildSettingsPath = '^\.aisdlc/(config\.yaml$|templates(/|$))|(^|/)\.mvn(/|$)|(^|/)mvnw(\.cmd)?$'
+$RxBuildSettingsText = '(?<![\w\-])\.aisdlc/(config\.yaml|templates)(?![\w.\-])|(?<![\w.\-])\.mvn(?![\w.\-])|(?<![\w.\-])mvnw(\.cmd)?(?![\w.\-])'
+$BuildSettings = 'the build settings (.aisdlc/config.yaml, .aisdlc/templates, .mvn, mvnw)'
 $RxRooted = '^([a-z]:)?/.*'
 
 function New-Decision([string]$Kind, [string]$Reason) {
@@ -585,6 +589,9 @@ function Test-GenericSegment($Seg, $State) {
     if ($writes -and ($flat -match $RxJarOwnedText)) {
         return (New-Deny 'shell writes to files the aisdlc jar owns are not allowed during an aisdlc run.')
     }
+    if ($writes -and $State.hasStep -and ($flat -match $RxBuildSettingsText)) {
+        return (New-Deny ('shell writes to ' + $BuildSettings + ' are not allowed during an agent step.'))
+    }
     if ($writes -and $State.hasStep) {
         foreach ($lp in @(Get-LockedNow $State)) {
             if ($flat.Contains($lp)) {
@@ -657,6 +664,9 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
         if (($flat -match $RxLocalText) -or ($flat -match $RxJarOwnedText)) {
             return (New-Deny 'this edit may touch files the aisdlc jar owns, and the guard cannot tell which file.')
         }
+        if ($State.hasStep -and ($flat -match $RxBuildSettingsText)) {
+            return (New-Deny ('this edit may touch ' + $BuildSettings + ', and the guard cannot tell which file.'))
+        }
         if (($role -ne '') -and ($role -ne 'builder')) {
             return (New-Deny ('the guard cannot tell which file this edit changes, and a ' + $role + ' step is open.'))
         }
@@ -673,6 +683,9 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
         }
         if ($rel -match $RxSettingsPath) {
             return (New-Deny 'the repo''s local Copilot settings (guards) cannot be edited during an aisdlc run.')
+        }
+        if ($State.hasStep -and ($rel -match $RxBuildSettingsPath)) {
+            return (New-Deny ('`' + $rel + '` is one of ' + $BuildSettings + '; an agent step may not change it.'))
         }
         if ($locked -contains $rel) {
             return (New-Deny ('`' + $rel + '` is locked. Only a run the aisdlc jar opens for a recorded reason may change it; raise a mismatch with `aisdlc questions add` instead.'))
