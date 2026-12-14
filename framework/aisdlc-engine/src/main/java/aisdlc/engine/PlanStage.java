@@ -65,6 +65,12 @@ public final class PlanStage implements StageHandler {
     public Answer decide(StepContext ctx) {
         String feature = ctx.feature();
         FeatureState s = ctx.state();
+        if (FeatureState.MODE_QUICK.equals(s.mode) && s.documents.plan.lockedAt == null) {
+            Optional<Answer> technical = quickTechnical(ctx, s);
+            if (technical.isPresent()) {
+                return technical.get();
+            }
+        }
         if (s.plan.attempts == 0) {
             return run(ctx, s, List.of(), false);
         }
@@ -125,6 +131,79 @@ public final class PlanStage implements StageHandler {
     /** The open step's data key that marks a comments run. */
     static final String D_COMMENTS = "comments";
 
+    // ---- quick mode's technical run (slice 2, DD-27, D-074, O-113) ----
+
+    /** The open step's data key that marks the quick technical run. */
+    static final String D_QUICK_TECHNICAL = "quickTechnical";
+
+    /**
+     * Quick mode has no grilling round. With a technical source (an active note, or a document of kind technical or
+     * both), one griller run writes the technical requirements before the planner, and again after a technical source
+     * changed; it asks nothing. Its section is checked; a failure gives one more run, then {@code stop}. Without a
+     * technical source, nothing happens, so quick mode runs as before.
+     */
+    private Optional<Answer> quickTechnical(StepContext ctx, FeatureState s) {
+        String feature = ctx.feature();
+        Tracks tracks = new Tracks(engine, feature);
+        if (!tracks.hasTechnical()) {
+            return Optional.empty();
+        }
+        FeatureState.Track t = s.grill.tracks.get(Tracks.TECHNICAL);
+        boolean changed = tracks.sourcesChanged(s, Tracks.TECHNICAL);
+        List<String> failures = new ArrayList<>();
+        Path clar = engine.paths().clarificationsMd(feature);
+        if (!changed && t != null && t.reportedAt != null) {
+            if (Files.isRegularFile(clar)) {
+                aisdlc.questions.ClarificationsDoc doc = aisdlc.questions.ClarificationsDoc.parse(TextFiles.read(clar));
+                for (aisdlc.questions.ClarificationsCheck.Failure f : aisdlc.questions.ClarificationsCheck.technical(doc,
+                        tracks.technical())) {
+                    failures.add(f.message());
+                }
+            } else {
+                failures.add("clarifications.md is missing after the technical run");
+            }
+            if (failures.isEmpty()) {
+                return Optional.empty();
+            }
+            if (t.attempts >= ATTEMPTS) {
+                return Optional.of(ctx.stop(Answer.STOP_CHECK_FAILED, "The technical requirements still fail their check after "
+                        + ATTEMPTS + " runs.", "these failures remain: " + String.join("; ", failures) + ". Fix "
+                        + engine.paths().rel(clar) + " by hand, then run `aisdlc step` again.", null, List.of()));
+            }
+        }
+        Optional<Answer> pre = ctx.checkBeforeAgent();
+        if (pre.isPresent()) {
+            return pre;
+        }
+        if (!Files.isRegularFile(clar)) {
+            TextFiles.write(clar, "# Clarifications: " + feature + "\n\n## " + aisdlc.questions.ClarificationsDoc.TECHNICAL
+                    + "\n\nNone.\n");
+        }
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("description", s.quick == null || s.quick.description == null ? "" : s.quick.description);
+        v.put("notes", ctx.briefs().notes(feature));
+        v.put("technicalChunks", Briefs.bullets(ctx.briefs().inputChunks(feature, "technical")));
+        v.put("knowledgeQuestions", "(none)");
+        v.put("depsMap", "(none)");
+        v.put("failures", Briefs.bullets(failures));
+        v.put("clarificationsFile", engine.paths().rel(clar));
+        String brief = ctx.briefs().write("quick-technical", feature, v);
+        String agent = engine.config().getString("agents.grill", "aisdlc:griller");
+        String sources = tracks.sources(Tracks.TECHNICAL);
+        boolean retry = !changed && t != null && t.reportedAt != null;
+        StepContext.AgentCall call = new StepContext.AgentCall(agent, "griller", brief, "Run the " + agent + " agent on the "
+                + "brief: write the technical requirements of the quick change in " + engine.paths().rel(clar) + ".")
+                .hideRole()
+                .onIssue((st, a) -> {
+                    FeatureState.Track x = st.grill.tracks.computeIfAbsent(Tracks.TECHNICAL, k -> new FeatureState.Track());
+                    x.issuedAt = engine.clock().iso();
+                    x.sources = sources;
+                    x.attempts = retry ? x.attempts + 1 : 1;
+                });
+        call.data(D_QUICK_TECHNICAL, true).data(GrillStage.D_TRACK, Tracks.TECHNICAL);
+        return Optional.of(ctx.agent(call));
+    }
+
     /**
      * An abandoned comments run (or one whose lease ran out) clears {@code plan.commentsSha256}, so the next {@code step}
      * issues the comments run again and the UI's <b>Send back</b> works after an abandon (slice 1c B-9, lead's call;
@@ -147,6 +226,12 @@ public final class PlanStage implements StageHandler {
     /** The planner has no check of its own here: {@link #decide} runs {@code check plan} at the next step. */
     @Override
     public String afterAgent(StepContext ctx, OpenStepView step, AfterReport report) {
+        if ("true".equals(step.dataString(D_QUICK_TECHNICAL))) {
+            ctx.update(st -> st.grill.tracks.computeIfAbsent(Tracks.TECHNICAL, k -> new FeatureState.Track()).reportedAt =
+                    engine.clock().iso());
+            return Files.isRegularFile(engine.paths().clarificationsMd(ctx.feature())) ? null
+                    : "clarifications.md is missing after the technical run";
+        }
         if (!Files.isRegularFile(engine.paths().planMd(ctx.feature()))) {
             return "plan.md is missing after the planner run";
         }
@@ -177,6 +262,15 @@ public final class PlanStage implements StageHandler {
         } else if (doc != null) {
             for (ClarificationsDoc.Requirement r : doc.requirements()) {
                 reqs.add(r.id() + ": " + Briefs.oneLine(r.text()));
+            }
+        }
+        if (doc != null) { // slice 2 (DD-27): technical requirements are requirements too; one in another repo is not
+            for (ClarificationsDoc.Item tr : doc.technical()) {
+                String repo = tr.key("Repo");
+                if (repo.isBlank() || repo.equalsIgnoreCase("none")) {
+                    String statement = tr.key("Statement").isBlank() ? tr.title() : tr.key("Statement");
+                    reqs.add(tr.id() + " (technical, " + tr.key("Status") + "): " + Briefs.oneLine(statement));
+                }
             }
         }
         v.put("requirements", Briefs.bullets(reqs));

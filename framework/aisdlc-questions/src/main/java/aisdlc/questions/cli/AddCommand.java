@@ -25,7 +25,7 @@ import picocli.CommandLine.Option;
 public class AddCommand extends QuestionsBase {
 
     private static final Set<String> FIELDS = Set.of("question", "why", "recommended", "answerer", "blocking", "stakes",
-            "chunks", "findings", "refs");
+            "chunks", "findings", "refs", "notes", "track");
 
     @Option(names = "--question", description = "The question, in plain words.")
     String question;
@@ -36,7 +36,7 @@ public class AddCommand extends QuestionsBase {
     @Option(names = "--recommended", description = "The answer to build on if nobody replies.")
     String recommended;
 
-    @Option(names = "--answerer", description = "developer, ba or api-designer.")
+    @Option(names = "--answerer", description = "developer, ba, api-designer or tech-lead.")
     String answerer;
 
     @Option(names = "--blocking", description = "true or false.")
@@ -50,6 +50,13 @@ public class AddCommand extends QuestionsBase {
 
     @Option(names = "--finding", description = "A finding ID the question covers (repeat for more).")
     List<String> findings = new ArrayList<>();
+
+    @Option(names = "--note", description = "A developer note ID (DN-001) the question is about (repeat for more).")
+    List<String> notes = new ArrayList<>();
+
+    @Option(names = "--track", description = "functional (the default) or technical. In a griller run the jar sets the "
+            + "run's own track.")
+    String track;
 
     @Option(names = "--from", description = "A JSON array of questions, in a file inside the feature folder. It is "
             + "deleted once the questions are recorded.")
@@ -65,13 +72,13 @@ public class AddCommand extends QuestionsBase {
         List<NewQuestion> items;
         if (from != null) {
             if (question != null || why != null || recommended != null || answerer != null || blocking != null
-                    || stakes != null || !chunks.isEmpty() || !findings.isEmpty()) {
+                    || stakes != null || !chunks.isEmpty() || !findings.isEmpty() || !notes.isEmpty() || track != null) {
                 throw AisdlcException.usage("use either --from or the question flags, not both");
             }
             items = readFile(root, name);
         } else {
             items = List.of(new NewQuestion(question, why, recommended, answerer, parseBool(blocking, "--blocking"),
-                    stakes, chunks, findings));
+                    stakes, chunks, findings, notes, track));
         }
         List<Question> added = new QuestionService(root, name).add(items);
         if (fromFile != null) {
@@ -90,7 +97,7 @@ public class AddCommand extends QuestionsBase {
             printJson(o);
         } else {
             for (Question q : added) {
-                println("Added " + q.id + " (round " + q.round + ", " + q.answerer + ", "
+                println("Added " + q.id + " (round " + q.round + ", " + (q.track == null ? "" : q.track + ", ") + q.answerer + ", "
                         + (q.blocking ? "blocking" : "not blocking") + ", stakes " + q.stakes + ")");
             }
         }
@@ -155,10 +162,12 @@ public class AddCommand extends QuestionsBase {
         });
         List<String> chunks = new ArrayList<>(strings(n.get("chunks"), label + ": chunks"));
         List<String> findings = new ArrayList<>(strings(n.get("findings"), label + ": findings"));
+        List<String> notes = new ArrayList<>(strings(n.get("notes"), label + ": notes"));
         JsonNode refs = n.get("refs");
         if (refs != null && refs.isObject()) {
             chunks.addAll(strings(refs.get("chunks"), label + ": refs.chunks"));
             findings.addAll(strings(refs.get("findings"), label + ": refs.findings"));
+            notes.addAll(strings(refs.get("notes"), label + ": refs.notes"));
         }
         JsonNode b = n.get("blocking");
         boolean blocking;
@@ -170,7 +179,7 @@ public class AddCommand extends QuestionsBase {
             blocking = parseBool(b.asText(), label + ": blocking");
         }
         return new NewQuestion(text(n, "question"), text(n, "why"), text(n, "recommended"), text(n, "answerer"),
-                blocking, text(n, "stakes"), chunks, findings);
+                blocking, text(n, "stakes"), chunks, findings, notes, text(n, "track"));
     }
 
     private static String text(JsonNode n, String field) {

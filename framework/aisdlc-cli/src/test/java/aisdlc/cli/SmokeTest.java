@@ -94,7 +94,7 @@ class SmokeTest {
         StringWriter o = new StringWriter();
         assertThat(Main.run(new String[] {"--help"}, new PrintWriter(o), new PrintWriter(new StringWriter()))).isZero();
         for (String c : List.of("config", "ingest", "contract", "questions", "guard", "check", "start", "step", "status", "state",
-                "mode", "close", "plugin", "watch")) {
+                "mode", "close", "plugin", "watch", "input", "note")) {
             assertThat(plain(o.toString())).containsPattern("(?m)^\\s+" + c + "\\s");
         }
     }
@@ -125,9 +125,12 @@ class SmokeTest {
         // stage 1
         JsonNode human = step();
         assertThat(human.path("kind").asText()).isEqualTo("human");
-        assertThat(human.path("human").path("command").asText()).startsWith("aisdlc ingest");
+        assertThat(human.path("human").path("action").asText()).isEqualTo("gather-inputs");
+        assertThat(human.path("human").path("command").asText()).startsWith("aisdlc input done");
         assertThat(run("ingest", resource("order-status-api-design.docx").toString())).as(err).isZero();
         assertThat(out).contains("chunks: 13");
+        assertThat(step().path("kind").asText()).as("stage 1 waits for input done (T-28)").isEqualTo("human");
+        assertThat(run("input", "done")).as(out + err).isZero();
         assertThat(step().path("kind").asText()).isEqualTo("done");
         assertThat(run("state", "advance")).as(out + err).isZero();
 

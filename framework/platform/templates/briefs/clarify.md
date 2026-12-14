@@ -17,7 +17,7 @@ Use this exact structure. The jar's check reads it. The title is `# Clarificatio
 - `## Deviations from the contract`: items `### D-001: title`.
 - `## Assumptions`: items `### A-001: title`.
 - `## Deferred`: items `### X-001: title`.
-- `## Requirements`: one line for each FR ID: `- FR-01: the requirement in your own words. Changed by: C-001, D-001.`
+- `## Requirements`: one line for each FR ID: `- FR-01: the requirement in your own words. Changed by: C-001, D-001.`{{technicalRecord}}
 
 Each item holds `- Key: value` lines. Keys: `Questions`, `Chunks`, `Findings`, `Decision`, `Source`, `Owner`, `Side`, `Question`, `Stakes`, `Assumed`, `Build`, `Reason`, `Revisit`. A section with no items says `None.`. If `{{featureDir}}/clarifications.md` exists already, edit it. If not, create it.
 
@@ -41,7 +41,7 @@ Design chunks (read the requirements chunk for the FR IDs, and every chunk an an
 
 Findings from the contract check (every open one must be named by some item):
 
-{{findings}}
+{{findings}}{{technicalInputs}}
 
 Questions with their answers and statuses (use only these facts; invent no answer):
 

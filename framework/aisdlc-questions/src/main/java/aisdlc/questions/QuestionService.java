@@ -208,6 +208,7 @@ public final class QuestionService {
         }
         FeatureState state = stateStore.read(feature);
         int round = Math.max(1, state.grill.round);
+        String runTrack = openGrillTrack(state);
         return mutate(f -> {
             if (f.round(round) == null) {
                 f.rounds.add(new Round(round, clock.iso(), state.grill.batch));
@@ -226,12 +227,29 @@ public final class QuestionService {
                 q.blocking = n.blocking();
                 q.stakes = n.stakes();
                 q.refs = new Refs(new ArrayList<>(new LinkedHashSet<>(n.chunks())),
-                        new ArrayList<>(new LinkedHashSet<>(n.findings())));
+                        new ArrayList<>(new LinkedHashSet<>(n.findings())), new ArrayList<>(new LinkedHashSet<>(n.notes())));
+                q.track = Question.storedTrack(runTrack != null ? runTrack : n.track());
                 f.questions.add(q);
                 added.add(q);
             }
             return added;
         });
+    }
+
+    /**
+     * The track of the griller run open now (slice 2, DD-27): the jar sets every question a run adds to that run's track,
+     * whatever the file says. Null when no griller run with a track is open (the file's track then counts).
+     */
+    static String openGrillTrack(FeatureState state) {
+        if (state.openStep == null || state.openStep.answer == null) {
+            return null;
+        }
+        Object engine = state.openStep.answer.get("_engine");
+        if (engine instanceof Map<?, ?> e && e.get("data") instanceof Map<?, ?> d && d.get("track") instanceof String t
+                && Question.TRACKS.contains(t)) {
+            return t;
+        }
+        return null;
     }
 
     /** Sets a status the griller may set. Does not touch the answer. */
@@ -431,6 +449,12 @@ public final class QuestionService {
                 "design chunk changed or removed: " + String.join(", ", chunkIds));
     }
 
+    /** Marks questions that point to any of the notes stale (a withdrawn note, slice 2). Returns the IDs marked. */
+    public List<String> markStaleByNote(Collection<String> noteIds) {
+        return markStale(q -> q.refs.notes != null && q.refs.notes.stream().anyMatch(noteIds::contains),
+                "note withdrawn: " + String.join(", ", noteIds));
+    }
+
     /** Marks questions that point to any of the findings stale. Returns the IDs marked. */
     public List<String> markStaleByFinding(Collection<String> findingIds) {
         return markStale(q -> q.refs.findings.stream().anyMatch(findingIds::contains),
@@ -473,10 +497,23 @@ public final class QuestionService {
     private void checkRefs(NewQuestion n, String label) {
         String p = label.isEmpty() ? "" : label + ": ";
         Path chunks = paths.chunksDir(feature);
-        if (Files.isDirectory(chunks)) {
-            for (String c : n.chunks()) {
-                if (!Files.isRegularFile(paths.chunkFile(feature, c))) {
-                    throw AisdlcException.usage(p + "no design chunk '" + c + "' (see design/chunks/)");
+        for (String c : n.chunks()) {
+            int slash = c.indexOf('/');
+            if (slash > 0) {
+                Path file = paths.inputDir(feature, c.substring(0, slash)).resolve("chunks").resolve(c.substring(slash + 1) + ".md");
+                if (!Files.isRegularFile(file)) {
+                    throw AisdlcException.usage(p + "no chunk '" + c + "' (see inputs/" + c.substring(0, slash) + "/chunks/)");
+                }
+            } else if (Files.isDirectory(chunks) && !Files.isRegularFile(paths.chunkFile(feature, c))) {
+                throw AisdlcException.usage(p + "no design chunk '" + c + "' (see design/chunks/)");
+            }
+        }
+        if (!n.notes().isEmpty()) {
+            Path notes = paths.notesMd(feature);
+            String text = Files.isRegularFile(notes) ? aisdlc.core.TextFiles.read(notes) : "";
+            for (String x : n.notes()) {
+                if (!java.util.regex.Pattern.compile("(?m)^## " + java.util.regex.Pattern.quote(x) + "\\s*$").matcher(text).find()) {
+                    throw AisdlcException.usage(p + "no note '" + x + "' in notes.md");
                 }
             }
         }

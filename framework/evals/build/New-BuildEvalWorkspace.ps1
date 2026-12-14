@@ -228,6 +228,7 @@ if (-not $NoFeature) {
         Invoke-Aisdlc @('start', $Feature) | Out-Null
         Step-AdvanceTo 1
         Invoke-Aisdlc @('ingest', ('source\' + $docxName), '--feature', $Feature) | Out-Null
+        Invoke-Aisdlc @('input', 'done', '--feature', $Feature) | Out-Null   # stage 1 ends on the developer's word (slice 2, T-28)
         Step-AdvanceTo 2
         Invoke-Aisdlc @('contract', 'pin', ('source\' + $contractFileName), '--name', $contractName) | Out-Null
         Step-AdvanceTo 3

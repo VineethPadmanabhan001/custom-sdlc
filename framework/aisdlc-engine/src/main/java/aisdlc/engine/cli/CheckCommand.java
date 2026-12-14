@@ -34,8 +34,8 @@ public class CheckCommand implements Runnable {
      * {@code check state}: was a state file changed outside the jar, and do the plan's ticks match the state's work
      * records ({@link CheckboxCheck}, section 8.9; DD-5).
      */
-    @Command(name = "state", description = "Report a state file changed outside the jar, one that cannot be read, or a "
-            + "plan.md whose ticks do not match the state (a tick made by hand).")
+    @Command(name = "state", description = "Report a state file changed outside the jar, one that cannot be read, a "
+            + "plan.md whose ticks do not match the state (a tick made by hand), or notes.md or an input changed by hand.")
     public static class State extends EngineCommand {
 
         @Override
@@ -50,6 +50,10 @@ public class CheckCommand implements Runnable {
                 List<String> problems = new ArrayList<>(c.problems());
                 if (c.ok()) {
                     problems.addAll(new CheckboxCheck(engine).problems(f));
+                    for (String file : new aisdlc.engine.InputWatch(engine).changed(f, store.read(f))) {
+                        problems.add(file + " changed outside the jar (the notes and the inputs are written only by the jar; "
+                                + "put it back, or run aisdlc state accept-edit " + file + " --reason <why>)");
+                    }
                 }
                 boolean fine = problems.isEmpty();
                 ok &= fine;

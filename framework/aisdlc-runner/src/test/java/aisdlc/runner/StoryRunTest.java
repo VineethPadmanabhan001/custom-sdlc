@@ -65,8 +65,9 @@ class StoryRunTest {
             // stage 0; stages 1 and 2 are the developer's: ingest and pin through the buttons' services
             assertThat(h.startAndSettle().answerKind()).isEqualTo("done");
             RunView v = h.next();
-            assertThat(v.answer().human.action).isEqualTo("run-command");
+            assertThat(v.answer().human.action).isEqualTo("gather-inputs");
             h.actions.ingest(RunnerHarness.FEATURE, env.resource("order-status-api-design.docx"));
+            h.actions.inputDone(RunnerHarness.FEATURE); // the Inputs complete button (slice 2, T-28)
             assertThat(h.startAndSettle().answerKind()).isEqualTo("done");
             v = h.next();
             assertThat(v.answerKind()).isEqualTo("human");

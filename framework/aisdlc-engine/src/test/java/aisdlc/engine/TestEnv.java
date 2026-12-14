@@ -119,6 +119,11 @@ public final class TestEnv {
         setStage(4);
     }
 
+    /** {@code input done} (slice 2, T-28): stage 1 no longer ends by itself. */
+    public void inputDone() {
+        new GatherInputs(engine).done(FEATURE);
+    }
+
     public void setStage(int stage) {
         engine.store().update(FEATURE, s -> s.stage = stage);
     }

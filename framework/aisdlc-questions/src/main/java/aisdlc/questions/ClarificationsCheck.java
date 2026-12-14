@@ -45,8 +45,16 @@ public final class ClarificationsCheck {
     private ClarificationsCheck() {
     }
 
-    /** Reads the feature's files and checks {@code clarifications.md}. */
+    /** Reads the feature's files and checks {@code clarifications.md}; the technical track from the files (no knowledge). */
     public static Result check(Path repoRoot, String feature) {
+        return check(repoRoot, feature, TechnicalSources.read(repoRoot, feature));
+    }
+
+    /**
+     * As {@link #check(Path, String)}, with the technical track given (slice 2, DD-27). The TR checks run only when the
+     * feature has a technical source, so a feature without one is checked exactly as before.
+     */
+    public static Result check(Path repoRoot, String feature, TechnicalSources technical) {
         Paths paths = new Paths(repoRoot);
         Path file = paths.clarificationsMd(feature);
         if (!Files.isRegularFile(file)) {
@@ -57,6 +65,11 @@ public final class ClarificationsCheck {
         }
         Result r = check(TextFiles.read(file), openFindingIds(paths.findingsJson(feature)),
                 designRequirementIds(paths.chunksDir(feature)));
+        if (technical.any()) {
+            List<Failure> all = new ArrayList<>(r.failures());
+            all.addAll(technical(ClarificationsDoc.parse(TextFiles.read(file)), technical));
+            r = new Result(all);
+        }
         List<Failure> stale = staleItems(paths, feature);
         if (stale.isEmpty()) {
             return r;
@@ -150,6 +163,75 @@ public final class ClarificationsCheck {
             }
         }
         return new Result(out);
+    }
+
+    private static final List<String> TR_STATUSES = List.of("agreed", "assumption", "open");
+    private static final Pattern NOTE = Pattern.compile("DN-\\d{3,}");
+    private static final Pattern SOURCE_CHUNK = Pattern.compile("\\b([a-z0-9][a-z0-9-]*)/[a-z0-9][a-z0-9-]*\\b");
+
+    /**
+     * The technical requirements (DD-27, slice 2 spec 6.4): the section; each TR's source, status and answerer; every
+     * active note traced to a TR (a withdrawn note is the developer's rejection, O-106); no TR resting on a withdrawn
+     * note or a removed source; and every skill the jar matched listed under {@code ## Knowledge applied} (DD-28).
+     */
+    public static List<Failure> technical(ClarificationsDoc doc, TechnicalSources t) {
+        List<Failure> out = new ArrayList<>();
+        if (!doc.sections().contains(ClarificationsDoc.TECHNICAL)) {
+            out.add(new Failure("missing-section", ClarificationsDoc.TECHNICAL, "the section '## "
+                    + ClarificationsDoc.TECHNICAL + "' is missing; the feature has technical sources"));
+        }
+        Set<String> cited = new LinkedHashSet<>();
+        for (ClarificationsDoc.Item tr : doc.technical()) {
+            String id = tr.id();
+            if (tr.title().toUpperCase().startsWith("EXAMPLE")) {
+                out.add(new Failure("example-left", id, id + " is still the template's example; replace or remove it"));
+            }
+            String source = tr.key("Source");
+            if (source.isBlank()) {
+                out.add(new Failure("tr-source", id, "technical requirement " + id + " has no Source (a note, a source's "
+                        + "chunk, a skill or a dependency)"));
+            }
+            String status = tr.key("Status").toLowerCase();
+            if (!TR_STATUSES.contains(status)) {
+                out.add(new Failure("tr-status", id, "technical requirement " + id
+                        + (status.isEmpty() ? " has no Status" : " has Status '" + tr.key("Status") + "'")
+                        + "; it must be agreed, assumption or open"));
+            } else if (!"agreed".equals(status) && !Question.ANSWERERS.contains(tr.key("Answerer").toLowerCase())) {
+                out.add(new Failure("tr-answerer", id, "technical requirement " + id + " is " + status
+                        + " but names no Answerer (" + String.join(", ", Question.ANSWERERS) + ")"));
+            }
+            Matcher n = NOTE.matcher(source);
+            while (n.find()) {
+                cited.add(n.group());
+                if (t.withdrawnNotes().contains(n.group())) {
+                    out.add(new Failure("tr-stale", id, "technical requirement " + id + " rests on note " + n.group()
+                            + ", which was withdrawn"));
+                }
+            }
+            Matcher c = SOURCE_CHUNK.matcher(source);
+            while (c.find()) {
+                if (!t.sources().containsKey(c.group(1)) && !source.contains("dependency") ) {
+                    out.add(new Failure("tr-stale", id, "technical requirement " + id + " rests on source '" + c.group(1)
+                            + "', which the feature no longer has"));
+                }
+            }
+        }
+        for (String note : t.activeNotes()) {
+            if (!cited.contains(note)) {
+                out.add(new Failure("note-untraced", note, "note " + note + " is traced to no technical requirement (name "
+                        + "it in a TR's Source, or the developer withdraws it)"));
+            }
+        }
+        if (!t.knowledge().isEmpty()) {
+            Set<String> listed = new LinkedHashSet<>(doc.knowledgeApplied());
+            for (String skill : t.knowledge()) {
+                if (!listed.contains(skill)) {
+                    out.add(new Failure("knowledge-unlisted", skill, "skill " + skill + " matched the feature but is not "
+                            + "listed under '## " + ClarificationsDoc.KNOWLEDGE + "'"));
+                }
+            }
+        }
+        return out;
     }
 
     private static void deviation(ClarificationsDoc.Item item, List<Failure> out) {

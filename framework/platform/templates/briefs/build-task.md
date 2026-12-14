@@ -65,7 +65,7 @@ aisdlc mkdir <folder>
 Raise a mismatch between the code, the clarifications and the contract. Do not fix either side:
 
 ```text
-aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>
+aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer|tech-lead> --blocking <true|false> --stakes <high|medium|low>
 ```
 
 Keep `;`, `&`, `|` and line breaks out of the quoted text. A guard splits a command at them.

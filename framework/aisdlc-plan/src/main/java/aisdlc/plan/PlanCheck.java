@@ -30,10 +30,25 @@ public final class PlanCheck {
     public record Failure(String code, String item, String message) {
     }
 
-    /** The result; the check passes when there are no failures. */
-    public record Result(List<Failure> failures) {
+    /**
+     * The result; the check passes when there are no failures. {@code warnings} (slice 2, O-109) only warn: they never
+     * start a planner retry, never fail a revise run, and need no override.
+     */
+    public record Result(List<Failure> failures, List<Failure> warnings) {
+        public Result(List<Failure> failures) {
+            this(failures, List.of());
+        }
+
         public boolean ok() {
             return failures.isEmpty();
+        }
+
+        public List<String> warningMessages() {
+            List<String> out = new ArrayList<>();
+            for (Failure f : warnings) {
+                out.add(f.message());
+            }
+            return out;
         }
 
         public List<String> messages() {
@@ -271,9 +286,19 @@ public final class PlanCheck {
 
     private static void requirements(PlanDoc plan, PlanInputs in, List<PlanDoc.Task> live, List<Failure> out) {
         Set<String> known = new LinkedHashSet<>();
+        Set<String> elsewhere = new HashSet<>();
         if (in.clarifications() != null) {
             for (ClarificationsDoc.Requirement r : in.clarifications().requirements()) {
                 known.add(r.id());
+            }
+            // slice 2 (DD-27): technical requirements are covered as FRs are; one with a Repo belongs to a linked
+            // feature in that repo (DD-30) and is not this plan's to cover
+            for (ClarificationsDoc.Item tr : in.clarifications().technical()) {
+                if (tr.key("Repo").isBlank() || tr.key("Repo").equalsIgnoreCase("none")) {
+                    known.add(tr.id());
+                } else {
+                    elsewhere.add(tr.id());
+                }
             }
         }
         if (in.quick()) {
@@ -283,7 +308,7 @@ public final class PlanCheck {
         Set<String> reported = new HashSet<>();
         for (PlanDoc.Task t : plan.tasks()) {
             for (String r : t.requirements()) {
-                if (!known.contains(r)) {
+                if (!known.contains(r) && !elsewhere.contains(r)) {
                     if (reported.add(t.id() + "/" + r)) {
                         out.add(new Failure("requirement-unknown", t.id(), "task " + t.id() + " names requirement " + r
                                 + ", which clarifications.md does not have"));

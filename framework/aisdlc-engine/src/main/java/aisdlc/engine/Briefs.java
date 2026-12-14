@@ -155,10 +155,126 @@ public final class Briefs {
         v.put("answeredQuestions", questions(feature, template.contains("clarify")));
         v.put("failures", failures == null || failures.isEmpty() ? "(none)" : bullets(failures));
         v.put("changedChunks", "(none)"); // a grill round after a re-ingest names the changed chunks (A13)
+        v.put("inputChunks", ""); // slice 2: the functional run's optional section of extra documents
+        v.put("technicalRecord", ""); // slice 2: the clarify brief's technical sections, only with technical sources
+        v.put("technicalInputs", "");
         if (extra != null) {
             v.putAll(extra);
         }
         return render(template, v);
+    }
+
+    // ---- slice 2: the two grilling tracks (DD-27) ----
+
+    /**
+     * The functional run's brief: 1a's {@code grill-round}, with the chunk index of the extra documents of kind
+     * functional or both as one optional section ({@code inputChunks}), empty when there are none, so a feature without
+     * them gets the brief it got before slice 2. Answered questions are the functional track's only.
+     */
+    String writeFunctional(String feature, int round, Map<String, String> extra) {
+        Map<String, String> v = new LinkedHashMap<>();
+        List<String> chunks = inputChunks(feature, "functional");
+        v.put("inputChunks", chunks.isEmpty() ? "" : "\n\nOther documents (kind functional or both). Read each chunk that "
+                + "bears on the feature:\n\n" + bullets(chunks));
+        if (hasTechnicalQuestions(feature)) {
+            v.put("answeredQuestions", questions(feature, false, aisdlc.questions.Question.FUNCTIONAL));
+        }
+        if (extra != null) {
+            v.putAll(extra);
+        }
+        return write1a("grill-round", feature, round, null, v);
+    }
+
+    /**
+     * The technical run's brief ({@code grill-technical}): the notes in full, the chunk index of the technical and both
+     * documents, the design's chunk index, every functional question (so none is asked again), the answered technical
+     * questions, and the knowledge and the dependency map once they exist (slice 2 steps 3 and 4).
+     */
+    String writeTechnical(String feature, int round) {
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("notes", notes(feature));
+        v.put("technicalChunks", bullets(inputChunks(feature, "technical")));
+        v.put("functionalQuestions", functionalQuestions(feature));
+        v.put("answeredQuestions", questions(feature, false, aisdlc.questions.Question.TECHNICAL));
+        v.put("knowledgeQuestions", "(none)");
+        v.put("depsMap", "(none)");
+        return write1a("grill-technical", feature, round, null, v);
+    }
+
+    /** The active notes in full, each under its ID; {@code (none)} without notes. */
+    String notes(String feature) {
+        List<aisdlc.questions.Notes.Note> active = aisdlc.questions.Notes.load(engine.root(), feature).active();
+        if (active.isEmpty()) {
+            return "(none)";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (aisdlc.questions.Notes.Note n : active) {
+            if (sb.length() > 0) {
+                sb.append("\n\n");
+            }
+            sb.append("### ").append(n.id()).append(" (").append(n.source()).append(", ").append(n.addedAt()).append(")\n\n")
+                    .append(n.text().strip());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * The clarify brief's slice 2 values (DD-27): with a technical source, the {@code ## Technical requirements} section
+     * to write and the notes and technical documents to read; without one, both empty, so the brief is as before.
+     */
+    Map<String, String> technicalRecord(String feature) {
+        Map<String, String> v = new LinkedHashMap<>();
+        if (!aisdlc.questions.TechnicalSources.read(engine.root(), feature).any()) {
+            v.put("technicalRecord", "");
+            v.put("technicalInputs", "");
+            return v;
+        }
+        v.put("technicalRecord", "\n- `## Technical requirements`: items `### TR-01: statement`. Keys: `Statement`, `Source` (a "
+                + "note `DN-001`, a document chunk `<source>/<chunk>`, `skill <id>` or `dependency <group:artifact>`), "
+                + "`Status` (`agreed`, `assumption` or `open`), `Answerer` (when the status is not `agreed`), `Questions`, "
+                + "and `Repo` (only for work in another repo). Trace every note below to a TR.");
+        List<String> chunks = inputChunks(feature, "technical");
+        v.put("technicalInputs", "\n\nThe developer's notes (each one must be traced to a technical requirement):\n\n"
+                + notes(feature) + "\n\nTechnical documents (kind technical or both):\n\n" + bullets(chunks));
+        return v;
+    }
+
+    /** One line per chunk of the extra sources feeding a track: {@code `path`: heading (id, status)}. */
+    List<String> inputChunks(String feature, String track) {
+        List<String> lines = new ArrayList<>();
+        for (aisdlc.ingest.InputModel.Source s : aisdlc.ingest.InputModel.load(engine.root(), feature)) {
+            boolean f = "functional".equals(s.kind()) || "both".equals(s.kind());
+            boolean t = "technical".equals(s.kind()) || "both".equals(s.kind());
+            if ("functional".equals(track) ? !f : !t) {
+                continue;
+            }
+            for (aisdlc.ingest.InputModel.Chunk c : s.chunks()) {
+                lines.add("`" + c.file() + "`: " + c.heading() + " (" + c.id() + ", " + s.format() + ", " + c.status() + ")");
+            }
+        }
+        return lines;
+    }
+
+    private boolean hasTechnicalQuestions(String feature) {
+        if (!Files.isRegularFile(engine.paths().questionsJson(feature))) {
+            return false;
+        }
+        return engine.questions(feature).all().stream()
+                .anyMatch(q -> aisdlc.questions.Question.TECHNICAL.equals(q.track()));
+    }
+
+    /** Every functional question, answered or not, one line each, so the technical run asks none of them again. */
+    private String functionalQuestions(String feature) {
+        if (!Files.isRegularFile(engine.paths().questionsJson(feature))) {
+            return "(none)";
+        }
+        List<String> lines = new ArrayList<>();
+        for (Question q : engine.questions(feature).all()) {
+            if (aisdlc.questions.Question.FUNCTIONAL.equals(q.track())) {
+                lines.add(q.id + " [" + q.status + "; for " + q.answerer + "] " + oneLine(q.question));
+            }
+        }
+        return bullets(lines);
     }
 
     /** Slice 1a's form of {@link #write1a} without extras. */
@@ -246,12 +362,20 @@ public final class Briefs {
      * has an answer or a status other than open.
      */
     private String questions(String feature, boolean all) {
+        return questions(feature, all, null);
+    }
+
+    /** As {@link #questions(String, boolean)}, for one track only when {@code track} is given (slice 2). */
+    private String questions(String feature, boolean all, String track) {
         if (!Files.isRegularFile(engine.paths().questionsJson(feature))) {
             return "(none)";
         }
         QuestionService svc = engine.questions(feature);
         List<String> lines = new ArrayList<>();
         for (Question q : svc.all()) {
+            if (track != null && !track.equals(q.track())) {
+                continue;
+            }
             boolean answered = q.answer != null;
             if (!answered && !(all && !Question.OPEN.equals(q.status))) {
                 continue;
@@ -273,6 +397,9 @@ public final class Briefs {
             }
             if (!q.refs.findings.isEmpty()) {
                 sb.append("\n  Findings: ").append(String.join(", ", q.refs.findings));
+            }
+            if (q.refs.notes != null && !q.refs.notes.isEmpty()) {
+                sb.append("\n  Notes: ").append(String.join(", ", q.refs.notes));
             }
             if (q.statusNote != null) {
                 sb.append("\n  Note: ").append(oneLine(q.statusNote));

@@ -148,6 +148,9 @@ public class FeatureState {
         if (grill != null && grill.tracks == null) {
             grill.tracks = new LinkedHashMap<>();
         }
+        if (grill != null && grill.due == null) {
+            grill.due = new ArrayList<>();
+        }
         if (inputs != null && inputs.hashes == null) {
             inputs.hashes = new LinkedHashMap<>();
         }
@@ -521,16 +524,22 @@ public class FeatureState {
          */
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         public Map<String, Track> tracks = new LinkedHashMap<>();
+        /** Slice 2: the tracks of the round under way that have not reported yet, in order; empty between rounds. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public List<String> due = new ArrayList<>();
     }
 
     /** The last run of one grilling track (DD-27). */
-    @JsonPropertyOrder({"round", "issuedAt", "reportedAt", "sources"})
+    @JsonPropertyOrder({"round", "issuedAt", "reportedAt", "sources", "attempts"})
     public static class Track {
         public int round;
         public String issuedAt;
         public String reportedAt;
         /** A SHA-256 over the track's sources as the run saw them; another value means a new or changed source. */
         public String sources;
+        /** Quick mode's technical run: the runs on the same sources (a failed check gives one more, O-113). */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+        public int attempts;
     }
 
     /** Slice 2 (DD-26): stage 1's end, and the hashes of the jar-written input files (T-35). */

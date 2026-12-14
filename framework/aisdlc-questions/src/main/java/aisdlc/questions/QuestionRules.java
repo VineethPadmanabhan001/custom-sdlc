@@ -15,7 +15,10 @@ public final class QuestionRules {
 
     public static final Pattern ID = Pattern.compile("^GQ-\\d{3,}$");
     public static final Pattern FINDING_ID = Pattern.compile("^F-\\d+$");
-    public static final Pattern CHUNK_ID = Pattern.compile("^[a-z0-9][a-z0-9-]*$");
+    /** A design chunk ID, or an extra source's {@code <source>/<chunk>} (slice 2, T-7). */
+    public static final Pattern CHUNK_ID = Pattern.compile("^([a-z0-9][a-z0-9-]*/)?[a-z0-9][a-z0-9-]*$");
+    /** A developer note's ID (slice 2, DD-26). */
+    public static final Pattern NOTE_ID = Pattern.compile("^DN-\\d{3,}$");
 
     /** Blocking first, then stakes high to low, then the ID's number. */
     public static final Comparator<Question> ORDER = Comparator
@@ -36,7 +39,8 @@ public final class QuestionRules {
     }
 
     public static boolean isExternal(Question q) {
-        return Question.BA.equals(q.answerer) || Question.API_DESIGNER.equals(q.answerer);
+        return Question.BA.equals(q.answerer) || Question.API_DESIGNER.equals(q.answerer)
+                || Question.TECH_LEAD.equals(q.answerer);
     }
 
     static int stakesRank(String stakes) {
@@ -105,6 +109,9 @@ public final class QuestionRules {
         if (!Question.STAKES.contains(q.stakes)) {
             out.add(p + "stakes '" + q.stakes + "' is not one of " + Question.STAKES);
         }
+        if (q.track != null && !Question.TRACKS.contains(q.track)) {
+            out.add(p + "track '" + q.track + "' is not one of " + Question.TRACKS);
+        }
         if (!Question.STATUSES.contains(q.status)) {
             out.add(p + "status '" + q.status + "' is not one of " + Question.STATUSES);
         }
@@ -119,6 +126,11 @@ public final class QuestionRules {
             for (String x : q.refs.findings) {
                 if (x == null || !FINDING_ID.matcher(x).matches()) {
                     out.add(p + "bad finding ID '" + x + "'");
+                }
+            }
+            for (String x : q.refs.notes == null ? List.<String>of() : q.refs.notes) {
+                if (x == null || !NOTE_ID.matcher(x).matches()) {
+                    out.add(p + "bad note ID '" + x + "'");
                 }
             }
         }

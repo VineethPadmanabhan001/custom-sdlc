@@ -76,7 +76,7 @@ Write the question as a JSON array in `{{featureDir}}/new-questions.json`. Use y
 aisdlc questions add --from {{featureDir}}/new-questions.json
 ```
 
-Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking` and `stakes`. The answerer is `developer`, `ba` or `api-designer`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Never put the question text on a command line: a shell can change it.
+Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking` and `stakes`. The answerer is `developer`, `ba`, `api-designer` or `tech-lead`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Never put the question text on a command line: a shell can change it.
 
 ```json
 [{ "question": "<question>", "why": "<why it matters>", "recommended": "<recommended answer>", "answerer": "developer", "blocking": true, "stakes": "high" }]

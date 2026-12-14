@@ -81,8 +81,8 @@ public class StateCommand implements Runnable {
             + "reason; for plan.md the revise checks run first.")
     public static class AcceptEdit extends EngineCommand {
 
-        @Parameters(index = "0", paramLabel = "<file>", description = "plan.md, clarifications.md or deviation-patches.yaml "
-                + "(with or without its folder).")
+        @Parameters(index = "0", paramLabel = "<file>", description = "plan.md, clarifications.md, deviation-patches.yaml, "
+                + "notes.md or a file under inputs/ (with or without its folder).")
         String file;
 
         @Option(names = "--reason", required = true, paramLabel = "<reason>", description = "Why the edit is kept; recorded.")
@@ -102,7 +102,9 @@ public class StateCommand implements Runnable {
                 printJson(o);
                 return 0;
             }
-            println("Accepted the edit of " + a.document() + " as revision " + a.revision() + ".");
+            if (a.revision() != null) {
+                println("Accepted the edit of " + a.document() + " as revision " + a.revision() + ".");
+            }
             a.notes().forEach(n -> println("  " + n));
             if (!a.warnings().isEmpty()) {
                 println("check plan warns about the accepted plan:");

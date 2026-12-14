@@ -45,6 +45,9 @@ final class QuestionsMarkdown {
     private static void block(StringBuilder sb, Question q) {
         sb.append("\n### ").append(q.id).append(": ").append(oneLine(q.question, 90)).append("\n\n");
         sb.append("- Status: ").append(q.status).append("\n");
+        if (q.track != null) {
+            sb.append("- Track: ").append(q.track()).append("\n");
+        }
         sb.append("- Who should answer: ").append(q.answerer).append("\n");
         sb.append("- Blocking: ").append(q.blocking ? "yes" : "no").append("; stakes: ").append(q.stakes).append("\n");
         if (!q.refs.chunks.isEmpty()) {
@@ -52,6 +55,9 @@ final class QuestionsMarkdown {
         }
         if (!q.refs.findings.isEmpty()) {
             sb.append("- Findings: ").append(String.join(", ", q.refs.findings)).append("\n");
+        }
+        if (q.refs.notes != null && !q.refs.notes.isEmpty()) {
+            sb.append("- Notes: ").append(String.join(", ", q.refs.notes)).append("\n");
         }
         if (q.statusNote != null && !q.statusNote.isBlank()) {
             sb.append("- Note: ").append(oneLine(q.statusNote, 400)).append("\n");

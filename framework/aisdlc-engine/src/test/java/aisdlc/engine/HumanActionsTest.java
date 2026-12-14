@@ -71,7 +71,9 @@ class HumanActionsTest {
             entry("plan revise --reason <reason>", "planRevise"),
             entry("plan revise --split <task> --reason <reason>", "planSplit"),
             entry("pr record <n>", "prRecord"),
-            entry("pr merged <n> --outcome <outcome>", "prMerged"));
+            entry("pr merged <n> --outcome <outcome>", "prMerged"),
+            entry("knowledge waive <id> --reason <reason>", "knowledgeWaive"),  // slice 2, DD-28
+            entry("needs done <task>", "needsDone"));                         // slice 2, DD-30
 
     @TempDir
     Path tmp;
@@ -111,6 +113,8 @@ class HumanActionsTest {
         // and nothing else: every public method is a button (or the engine it works on)
         List<String> all = new ArrayList<>(BUTTONS.values());
         all.addAll(List.of("ingest", "contractPin", "restack", "engine"));
+        // slice 2's stage 1 buttons (DD-26): the developer's commands, not human-only
+        all.addAll(List.of("inputAdd", "inputAddUrl", "inputRemove", "inputDone", "noteAdd", "noteWithdraw"));
         for (Method m : HumanActions.class.getDeclaredMethods()) {
             if (Modifier.isPublic(m.getModifiers())) {
                 assertThat(all).as("public method " + m.getName()).contains(m.getName());

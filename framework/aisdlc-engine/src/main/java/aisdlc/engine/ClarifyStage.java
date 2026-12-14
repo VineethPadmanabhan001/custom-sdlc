@@ -108,6 +108,11 @@ public final class ClarifyStage implements StageHandler {
         Path clar = engine.paths().clarificationsMd(feature);
         if (!Files.isRegularFile(clar)) {
             String template = engine.templates().read("clarifications.md");
+            if (aisdlc.questions.TechnicalSources.read(engine.root(), feature).any()) {
+                // slice 2 (DD-27): the technical section only for a feature with a technical source, so the record of a
+                // feature without one starts exactly as before
+                template = template.stripTrailing() + "\n" + engine.templates().read("clarifications-technical.md");
+            }
             TextFiles.write(clar, template.replace("# Clarifications: <feature>", "# Clarifications: " + feature));
         }
         String agent = engine.config().getString("agents.clarify", "aisdlc:griller");
@@ -123,6 +128,7 @@ public final class ClarifyStage implements StageHandler {
             failures.addAll(check.messages());
         }
         Map<String, String> extra = patches.briefValues(feature, s);
+        extra.putAll(ctx.briefs().technicalRecord(feature)); // slice 2: the technical requirements (DD-27)
         if (ranBefore && !patchFailures.isEmpty()) {
             extra.put("patchFailures", Briefs.bullets(patchFailures));
         }

@@ -393,10 +393,15 @@ public final class DocumentLocks implements StepInterceptor {
      * {@code Revision} key (section 8.9); a failure refuses the acceptance and changes nothing.
      */
     public Accepted acceptEdit(String feature, String file, String reason) {
+        if (InputWatch.covers(file)) {
+            // slice 2 (T-35): notes.md and inputs/ are watched as the locked documents are; no plan revision
+            String note = new InputWatch(engine).acceptEdit(feature, file, reason);
+            return new Accepted(feature, "inputs", null, List.of(), List.of(note));
+        }
         String doc = docNamed(file);
         if (doc == null) {
             throw AisdlcException.usage("'" + file + "' is not a locked document; accept-edit takes plan.md, "
-                    + "clarifications.md or deviation-patches.yaml");
+                    + "clarifications.md, deviation-patches.yaml, notes.md or a file under inputs/");
         }
         if (reason == null || reason.isBlank()) {
             throw AisdlcException.usage("state accept-edit needs --reason <why>");

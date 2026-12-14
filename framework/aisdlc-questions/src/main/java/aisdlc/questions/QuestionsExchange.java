@@ -42,6 +42,9 @@ final class QuestionsExchange {
             sb.append("Why it matters: ").append(flat(q.why)).append("\n");
             sb.append("Recommended answer: ").append(flat(q.recommended)).append("\n");
             sb.append("Who should answer: ").append(q.answerer).append("\n");
+            if (q.track != null) {
+                sb.append("Track: ").append(q.track()).append("\n");
+            }
             sb.append("Answer:\n");
             sb.append("Answered by:\n");
         }
@@ -110,7 +113,7 @@ final class QuestionsExchange {
     }
 
     private static final Pattern OTHER = Pattern.compile(
-            "^\\s*[*_]*\\s*(Question|Why it matters|Recommended answer|Who should answer)\\s*:.*$", Pattern.CASE_INSENSITIVE);
+            "^\\s*[*_]*\\s*(Question|Why it matters|Recommended answer|Who should answer|Track)\\s*:.*$", Pattern.CASE_INSENSITIVE);
 
     private static boolean isOtherLabel(String line) {
         return OTHER.matcher(line).matches();

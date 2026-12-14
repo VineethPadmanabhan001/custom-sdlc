@@ -30,6 +30,8 @@ public final class Main implements Runnable {
                 new ConfigCommand(),
                 // slice 1a: stages 0 to 5
                 new aisdlc.engine.cli.IngestCommand(),
+                new aisdlc.engine.cli.InputCommand(),     // slice 2, DD-26
+                new aisdlc.engine.cli.NoteCommand(),
                 new aisdlc.contract.cli.ContractCommand(),
                 new aisdlc.questions.cli.QuestionsCommand(),
                 new aisdlc.guard.cli.GuardCommand(),

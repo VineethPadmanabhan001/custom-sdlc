@@ -18,6 +18,7 @@ import aisdlc.vcs.GitRemote;
 import aisdlc.vcs.PrService;
 import aisdlc.vcs.Restack;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -306,5 +307,53 @@ public final class HumanActions {
                 cfg.getString("branches.prefix", "aisdlc"), feature);
         Restack r = new Restack(engine.store(), cli, engine.git(), remote);
         return onto == null ? r.restack(feature) : r.restackOnto(feature, onto);
+    }
+
+    // ---- slice 2, stage 1: the developer's inputs (DD-26; spec 6.8). Not human-only, but the UI's buttons ----
+
+    /** {@code input add <file|folder>... [--kind] [--name]}: paths on this machine, as the design's path field (T-27). */
+    public aisdlc.ingest.InputService.AddResult inputAdd(String feature, List<String> paths, String kind, String name) {
+        return new GatherInputs(engine).addFiles(feature, paths, kind, name, Path.of("").toAbsolutePath());
+    }
+
+    /** {@code input add <url>}: an allow-listed page, fetched through {@code docs web}. */
+    public aisdlc.ingest.InputService.Added inputAddUrl(String feature, String url, String kind, String name) {
+        return new GatherInputs(engine).addUrl(feature, url, kind, name,
+                aisdlc.docs.DocsWeb.forConfig(engine.root(), engine.config(), aisdlc.core.ProcessRunner.system()));
+    }
+
+    /** {@code input remove <name>}. */
+    public aisdlc.ingest.InputService.Removed inputRemove(String feature, String name) {
+        return new GatherInputs(engine).remove(feature, name);
+    }
+
+    /** {@code input done}: the <b>Inputs complete</b> button (T-28). */
+    public String inputDone(String feature) {
+        return new GatherInputs(engine).done(feature);
+    }
+
+    /** The UI's notes box: the words go to the jar as typed, so no shell touches them (D-061); source "in the UI". */
+    public aisdlc.questions.Notes.Note noteAdd(String feature, String text) {
+        return new GatherInputs(engine).noteAdd(feature, text, aisdlc.questions.Notes.UI);
+    }
+
+    /** {@code note withdraw <DN-id> --reason}. */
+    public aisdlc.questions.Notes.Note noteWithdraw(String feature, String id, String reason) {
+        return new GatherInputs(engine).noteWithdraw(feature, id, reason);
+    }
+
+    // ---- slice 2's human-only commands (DD-5): built in their steps ----
+
+    /**
+     * {@code knowledge waive <id> --reason <text> [--task <task>] [--rule <Mn>]} (DD-28, human-only). Built with the
+     * knowledge base (slice 2, step 3); until then it is refused.
+     */
+    public String knowledgeWaive(String feature, String id, String reason, String task, String rule) {
+        throw aisdlc.core.AisdlcException.refused("knowledge waive comes with the knowledge base (slice 2, step 3)");
+    }
+
+    /** {@code needs done <task>} (DD-30, human-only). Built with linked features (slice 2, step 6); until then refused. */
+    public String needsDone(String feature, String task, String reason) {
+        throw aisdlc.core.AisdlcException.refused("needs done comes with linked features (slice 2, step 6)");
     }
 }

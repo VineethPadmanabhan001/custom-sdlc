@@ -21,9 +21,16 @@ public final class ContractStage implements StageHandler {
         return 3;
     }
 
+    /** The message of stage 3 for a feature without a design (slice 2, T-7). */
+    static final String NO_DESIGN = "no design mapping table";
+
     @Override
     public Answer decide(StepContext ctx) {
         String feature = ctx.feature();
+        if (!Files.isRegularFile(engine.paths().designManifest(feature))) {
+            return ctx.done("Stage 3 (contract) is done: " + NO_DESIGN + " (the feature has no design document), so there "
+                    + "is nothing to compare with the contract. " + ctx.nextHint());
+        }
         if (!Files.isRegularFile(engine.paths().pinFile())) {
             return ctx.human("run-command", "aisdlc contract pin <path-to-contract.yaml>",
                     "There is no pinned contract yet. Pin it first.");
@@ -45,6 +52,9 @@ public final class ContractStage implements StageHandler {
     @Override
     public List<String> exitCheck(String feature, FeatureState s) {
         List<String> out = new ArrayList<>();
+        if (!Files.isRegularFile(engine.paths().designManifest(feature))) {
+            return out; // no design, no mapping table: nothing to check (T-7)
+        }
         if (!Files.isRegularFile(engine.paths().findingsJson(feature))) {
             out.add("the contract check has not run (no findings.json); run: aisdlc check contract");
         } else if (!ContractCheck.isUpToDate(engine.root(), feature)) {

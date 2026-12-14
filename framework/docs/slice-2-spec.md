@@ -601,4 +601,22 @@ The design was corrected in each case (design section 14, with a note in section
 
 What the lead found or decided while building. A later package follows these where they differ from the sections above.
 
-*(None yet.)*
+- **C-1, the guards for every step at once (WP48; lead's call).** WP48 built the guard rules of all six steps in step 1, so the PowerShell suite (about 30 minutes) runs fewer times:
+  - `notes.md` and `inputs/` are jar-owned for every role (the reviewer is refused first by its own "may not edit anything" rule; its shell writes get the jar-owned reason);
+  - the reads `input list`, `note list`, `knowledge find|show` and `deps show|find` for the griller, the planner, the builders and the reviewer;
+  - the new role `retro` (also `step`, which every role needs to report), editing only `retro-suggestions.json`;
+  - `knowledge waive` and `needs done` human-only. Until steps 3 and 6, `HumanActions.knowledgeWaive` and `needsDone` exist and refuse, so the button map stays complete.
+  - 80 new vectors (936 in all). Seven 1b vectors used `notes.md` as "an ordinary file"; they now use `working-notes.md`, with their expectations unchanged.
+- **C-2, a feature with no new input stays byte for byte (WP46, WP47; lead's calls).**
+  - A question stores `track` only when it is `technical` (null reads as functional), and `refs.notes` only when not empty, so `questions.json` of a feature without technical sources is as before.
+  - The technical section of the record is a separate template, `templates/clarifications-technical.md`, appended to the copied record only when the feature has a technical source; `clarifications.md`'s template is unchanged. The clarify brief's two new placeholders render empty without one.
+  - `grill.run.completed` and the `tracks` detail of `grill.round.completed` are recorded only when the technical track takes part.
+- **C-3, rounds and runs (WP47; lead's calls).**
+  - `grill.due` holds the runs of the round under way. A run abandoned before any run of its round reported clears it, so the next step opens a new round, as before slice 2. One abandoned after a run of the round reported is issued again in the same round.
+  - A re-ingest of the design runs a functional round only (A13's path is unchanged).
+  - A new or changed source runs its track even past `grill.maxRounds`, as a re-ingest does (D-068 (6)); the track's sources digest then matches, so it runs once.
+  - The jar sets every question a griller run adds to that run's track, through the open step's `track` data.
+- **C-4, notes and late inputs (WP45, WP46; lead's calls).**
+  - The notes model, parser and writer (`aisdlc.questions.Notes`) live in the questions module, beside the questions; the engine's `GatherInputs` writes the file. A note line starting `## DN-` is indented by one space, so a note cannot fake another note.
+  - A late input's raised question is non-blocking, stakes `medium`, for the developer, on the technical track for a note and on the source's track otherwise.
+  - `input add <url>` refuses `dev.azure.com` and `*.visualstudio.com` before any fetch.

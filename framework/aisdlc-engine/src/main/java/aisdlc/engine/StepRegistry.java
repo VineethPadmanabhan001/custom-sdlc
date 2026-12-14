@@ -44,6 +44,7 @@ public final class StepRegistry {
                 new MechanicalStep(engine),     // 1. a precheck is running                      (WP17)
                 new PendingChecks(engine),      // 2. a reported attempt has a pending check     (WP17)
                 new DocumentLocks(engine),      // 3. a locked document was edited by hand       (WP18)
+                new InputWatch(engine),         // 3b. notes.md or inputs/ edited by hand        (slice 2, T-35)
                 new FixPath(engine),            // 4. a phase fix is pending                     (WP21)
                 new LateAnswers(engine),        // 5. late answers                               (WP18)
                 new ReviseRuns(engine),         // 6. a revise run is pending                    (WP18)

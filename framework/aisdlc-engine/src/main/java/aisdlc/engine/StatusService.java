@@ -63,6 +63,7 @@ public final class StatusService {
         lines.add("Branch: " + plan + (plan != null && !plan.equals(current) ? " (you are on " + current + ")" : ""));
 
         runLines(s, m, lines);
+        inputLines(feature, s, m, lines);
         questionLines(feature, m, lines);
         findingLines(feature, m, lines);
         buildLines(s, m, lines);
@@ -98,6 +99,47 @@ public final class StatusService {
         m.put("next", next);
         lines.add("Next: " + next);
         return new Report(m, lines);
+    }
+
+    /**
+     * Slice 2 (DD-26): the extra sources and the notes, each source "changed since it was added" when its file changed,
+     * and whether stage 1 was ended. Nothing is added for a feature with neither, so its report is as before.
+     */
+    private void inputLines(String feature, FeatureState s, Map<String, Object> m, List<String> lines) {
+        GatherInputs gi = new GatherInputs(engine);
+        List<aisdlc.ingest.InputModel.Source> sources = gi.list(feature);
+        List<aisdlc.questions.Notes.Note> notes = gi.notes(feature).all();
+        if (sources.isEmpty() && notes.isEmpty() && s.inputs == null) {
+            return;
+        }
+        Map<String, Object> x = new LinkedHashMap<>();
+        x.put("doneAt", s.inputs == null ? null : s.inputs.doneAt);
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (aisdlc.ingest.InputModel.Source src : sources) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("name", src.name());
+            e.put("kind", src.kind());
+            e.put("format", src.format());
+            e.put("chunks", src.chunks().size());
+            e.put("changed", src.changed());
+            list.add(e);
+            lines.add("Input " + src.name() + " (" + src.format() + ", " + src.kind() + ", " + src.chunks().size()
+                    + " chunk(s))" + (src.changed() == null ? "" : ": " + src.changed()
+                    + "; add it again to bring the change in"));
+        }
+        x.put("sources", list);
+        long active = notes.stream().filter(aisdlc.questions.Notes.Note::active).count();
+        x.put("notes", active);
+        x.put("withdrawnNotes", notes.size() - active);
+        if (!notes.isEmpty()) {
+            lines.add("Notes: " + active + " active" + (notes.size() > active ? ", " + (notes.size() - active) + " withdrawn" : ""));
+        }
+        List<String> changed = new InputWatch(engine).changed(feature, s);
+        if (!changed.isEmpty()) {
+            x.put("changedOutsideTheJar", changed);
+            lines.add("Changed outside the jar: " + String.join(", ", changed));
+        }
+        m.put("inputs", x);
     }
 
     /** Phases, work, PRs, the fix path and "red until" (slice 1b; section 17 names these keys for the UI). */

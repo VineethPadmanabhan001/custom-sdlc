@@ -70,14 +70,20 @@ class StepEngineTest {
     }
 
     @Test
-    void stage1AsksForTheIngestUntilTheManifestExists() throws IOException {
+    void stage1GathersInputsUntilTheDeveloperSaysTheyAreComplete() throws IOException {
         env.start();
         env.setStage(1);
         Answer a = step();
         assertThat(a.kind).isEqualTo("human");
-        assertThat(a.human.action).isEqualTo("run-command");
-        assertThat(a.human.command).startsWith("aisdlc ingest ");
+        assertThat(a.human.action).isEqualTo("gather-inputs");
+        assertThat(a.human.command).startsWith("aisdlc input done");
+        assertThat(a.message).contains("aisdlc ingest <design.docx>").contains("aisdlc input add").contains("aisdlc note add")
+                .contains("Inputs so far: none");
         env.ingest();
+        Answer still = step();
+        assertThat(still.kind).as("stage 1 no longer ends by itself (T-28)").isEqualTo("human");
+        assertThat(still.message).contains("the design (order-status-api-design.docx)");
+        env.inputDone();
         assertThat(step().kind).isEqualTo("done");
     }
 
@@ -144,10 +150,24 @@ class StepEngineTest {
     }
 
     @Test
-    void stage3StopsWithTheReasonWhenTheCheckCannotRun() throws IOException {
+    void stage3IsDoneWithNoMappingTableWhenTheFeatureHasNoDesign() throws IOException {
         env.start();
         env.pin();
-        env.setStage(3); // no design ingested
+        env.setStage(3); // no design ingested (slice 2, T-7)
+        Answer a = step();
+        assertThat(a.kind).isEqualTo("done");
+        assertThat(a.message).contains("no design mapping table");
+        assertThat(env.featureDir().resolve("findings.json")).doesNotExist();
+        assertThat(env.lifecycle.advance(TestEnv.FEATURE, null).ok()).as("its exit check passes").isTrue();
+    }
+
+    @Test
+    void stage3StopsWithTheReasonWhenTheCheckCannotRun() throws IOException {
+        env.start();
+        env.ingest();
+        env.pin();
+        TextFiles.write(env.root.resolve("docs/aisdlc/contract/orders-api.yaml"), "not: [an, openapi");
+        env.setStage(3);
         Answer a = step();
         assertThat(a.kind).isEqualTo("stop");
         assertThat(a.reason).isNotBlank();

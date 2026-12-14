@@ -103,7 +103,7 @@ class LifecycleTest {
         env.setStage(1);
         Lifecycle.Moved m = env.lifecycle.advance(TestEnv.FEATURE, null);
         assertThat(m.status()).isEqualTo("failed");
-        assertThat(m.failures()).anyMatch(f -> f.contains("not been ingested"));
+        assertThat(m.failures()).anyMatch(f -> f.contains("the feature has no input"));
         assertThat(env.state().stage).isEqualTo(1);
         assertThat(env.state().overrides).isEmpty();
     }
@@ -120,7 +120,7 @@ class LifecycleTest {
         assertThat(s.overrides).hasSize(1);
         assertThat(s.overrides.get(0).stage).isEqualTo(1);
         assertThat(s.overrides.get(0).reason).isEqualTo("no design document yet");
-        assertThat(s.overrides.get(0).check).contains("exit check of stage 1").contains("not been ingested");
+        assertThat(s.overrides.get(0).check).contains("exit check of stage 1").contains("the feature has no input");
         assertThat(s.overrides.get(0).at).isEqualTo("2026-12-13T10:00:00Z");
     }
 
@@ -322,6 +322,7 @@ class LifecycleTest {
     void exitCheckOfStage1PassesOnTheSampleAndSeesDamage() throws IOException {
         env.start();
         env.ingest();
+        env.inputDone();
         ExitChecks checks = new ExitChecks(env.engine);
         assertThat(checks.run(TestEnv.FEATURE, env.state(), 1)).isEmpty();
 

@@ -17,7 +17,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Stage 1, ingest: {@code human} "run {@code aisdlc ingest}" until {@code design/manifest.json} exists, then {@code done}. */
+/**
+ * Stage 1, "Gather inputs" (slice 2, DD-26, T-28, D-077; before that, "Ingest"). The developer adds the design
+ * ({@code aisdlc ingest}), other documents ({@code aisdlc input add}) and notes ({@code aisdlc note add}); the stage
+ * answers {@code human} {@code gather-inputs}, listing what was added, until the developer says the inputs are complete
+ * ({@code aisdlc input done}). Its name in the history and the configuration stays {@code ingest} (O-96).
+ */
 public final class IngestStage implements StageHandler {
 
     private static final Pattern TABLE_SEPARATOR = Pattern.compile("^\\s*\\|?(\\s*:?-{3,}:?\\s*\\|)+(\\s*:?-{3,}:?\\s*)?\\s*$");
@@ -35,23 +40,52 @@ public final class IngestStage implements StageHandler {
         return 1;
     }
 
+    /** The {@code human} action of stage 1 while the developer adds inputs. */
+    public static final String ACTION = "gather-inputs";
+
     @Override
     public Answer decide(StepContext ctx) {
-        if (Files.isRegularFile(engine.paths().designManifest(ctx.feature()))) {
-            return ctx.done("Stage 1 (ingest) is done: the design is in " + ctx.featureRel() + "design/. " + ctx.nextHint());
+        FeatureState s = ctx.state();
+        GatherInputs inputs = new GatherInputs(engine);
+        if (s.inputs != null && s.inputs.doneAt != null) {
+            return ctx.done("Stage 1 (gather inputs) is done: " + inputs.sourceCount(ctx.feature()) + " source(s). "
+                    + ctx.nextHint());
         }
-        return ctx.human("run-command", "aisdlc ingest <path-to-design.docx>",
-                "Ingest the design: save it as .docx and run the command.");
+        List<String> so = inputs.summary(ctx.feature());
+        String f = ctx.featureFlag();
+        String message = "Gather the inputs, then say they are complete. Inputs so far: "
+                + (so.isEmpty() ? "none" : String.join("; ", so)) + ". Add the design with `aisdlc ingest <design.docx>" + f
+                + "`, another document, a folder or an allow-listed URL with `aisdlc input add <file|folder|url> "
+                + "[--kind functional|technical|both]" + f + "`, and a note with `aisdlc note add --from <file>" + f
+                + "`. When the inputs are complete: `aisdlc input done" + f + "`.";
+        return ctx.human(ACTION, "aisdlc input done" + f, message);
     }
 
-    /** Every heading and table accounted for; images listed. */
+    /**
+     * At least one source; the developer said the inputs are complete; the design's own checks when there is a design
+     * (every heading and table accounted for, images listed); each extra source's chunks against its manifest.
+     */
     @Override
     public List<String> exitCheck(String feature, FeatureState state) {
         Paths paths = engine.paths();
         List<String> out = new ArrayList<>();
+        GatherInputs inputs = new GatherInputs(engine);
+        if (inputs.sourceCount(feature) == 0) {
+            out.add("the feature has no input: add the design (aisdlc ingest <docx>), a document (aisdlc input add <file>) "
+                    + "or a note (aisdlc note add --from <file>)");
+        }
+        if (state.inputs == null || state.inputs.doneAt == null) {
+            out.add("the developer has not said the inputs are complete (aisdlc input done)");
+        }
+        for (aisdlc.ingest.InputModel.Source src : inputs.list(feature)) {
+            for (aisdlc.ingest.InputModel.Chunk c : src.chunks()) {
+                if (!Files.isRegularFile(engine.root().resolve(c.file()))) {
+                    out.add("source " + src.name() + ": chunk " + c.id() + " has no file " + c.file());
+                }
+            }
+        }
         Path manifestFile = paths.designManifest(feature);
         if (!Files.isRegularFile(manifestFile)) {
-            out.add("the design has not been ingested (no design/manifest.json); run: aisdlc ingest <docx>");
             return out;
         }
         Manifest m;

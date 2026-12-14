@@ -171,6 +171,7 @@ try {
     Invoke-Aisdlc @('start', $Feature, '--mode', 'understand') | Out-Null
     Move-ToStage 1
     Invoke-Aisdlc @('ingest', ('source\' + $docxName), '--feature', $Feature) | Out-Null
+    Invoke-Aisdlc @('input', 'done', '--feature', $Feature) | Out-Null   # stage 1 ends on the developer's word (slice 2, T-28)
     Move-ToStage 2
     Invoke-Aisdlc @('contract', 'pin', ('source\' + $contractFileName), '--name', $contractName) | Out-Null
     Move-ToStage 3

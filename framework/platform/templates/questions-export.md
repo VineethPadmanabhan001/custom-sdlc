@@ -6,6 +6,6 @@ Please answer each question below in its `Answer:` line, and write your name in 
 Question: The question, in plain words.
 Why it matters: What goes wrong without an answer.
 Recommended answer: The answer the developer will build on if you do not reply.
-Who should answer: ba | api-designer
+Who should answer: ba | api-designer | tech-lead
 Answer:
 Answered by:

@@ -186,7 +186,7 @@ class StageRunnerTest {
             v = h.next();
             assertThat(v.status()).isEqualTo(RunView.Status.IDLE);
             assertThat(v.answerKind()).isEqualTo("human");
-            assertThat(v.answer().human.action).isEqualTo("run-command");
+            assertThat(v.answer().human.action).isEqualTo("gather-inputs");
             assertThat(h.permissions.runsEnded()).containsExactly(F, F);
             assertThat(h.view().answerKind()).isEqualTo("human");
         }

@@ -16,7 +16,7 @@ The feature folder is `{{featureDir}}`. Write only inside it.
 
 Design chunks (read every one):
 
-{{designChunks}}
+{{designChunks}}{{inputChunks}}
 
 Design chunks the last ingest changed (most rounds have none):
 
@@ -40,7 +40,7 @@ Add one question for each real issue. Write them as a JSON array in `{{featureDi
 aisdlc questions add --from {{featureDir}}/new-questions.json
 ```
 
-Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking`, `stakes`, `chunks` and `findings`. The answerer is `developer`, `ba` or `api-designer`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Chunks and findings are lists of IDs. Never put the question text on a command line: a shell can change it.
+Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking`, `stakes`, `chunks` and `findings`. The answerer is `developer`, `ba`, `api-designer` or `tech-lead`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Chunks and findings are lists of IDs. Never put the question text on a command line: a shell can change it.
 
 ```json
 [{ "question": "<question>", "why": "<why it matters>", "recommended": "<recommended answer>", "answerer": "developer", "blocking": true, "stakes": "high", "chunks": ["<chunk-id>"], "findings": ["<F-id>"] }]

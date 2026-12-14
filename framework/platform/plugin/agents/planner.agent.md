@@ -35,7 +35,7 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
 - Keys:
   - `Kind`: `code` (the default; leave it out) or `contract-setup`.
   - `Files`: the paths or globs the task may change. Forward slashes, relative to the repo root, no `..`. Never `docs/aisdlc/` or `.aisdlc/`. Required.
-  - `Requirements`: the FR IDs the task covers, exactly as `clarifications.md` has them (`QR-01` in quick mode), or `none`. Required.
+  - `Requirements`: the FR and TR IDs the task covers, exactly as `clarifications.md` has them (`QR-01` in quick mode), or `none`. Required.
   - `Relies on`: the `C-`, `D-` and `A-` IDs the task builds on, or `none`. Required.
   - `Operations`: the operationIds (or `METHOD /path`) the task implements or tests.
   - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` task. Required. Write each entry as the exact class name the builder will create (for example `OmsClientTest`), with nothing else in it: the jar ticks the task only when every named test has run and passed.
@@ -56,7 +56,7 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
    - Put the test classes of the task in `Tests`. Name the contract test class when the task covers an operation.
    - Keep `Files` as narrow as the task allows. The jar compares the builder's changes to these globs. A task that needs a shared file (a mapper, a configuration class) lists it.
    - When one task builds on another, order them in the file. The builder takes tasks in file order.
-6. Cover every requirement. Each FR ID in `clarifications.md` is named by at least one task, or it appears in `## Deferred and waived`.
+6. Cover every requirement. Each FR ID and each TR ID in `clarifications.md` is named by at least one task, or it appears in `## Deferred and waived`. Skip a TR that names another `Repo`: a linked feature covers it.
    - Put an item in that table only when `clarifications.md` already defers it, or the brief says it is waived. Fill `Agreed by` from the record (`developer`, or the name the record gives).
    - If you think a requirement should be deferred and the record does not say so, plan it, and raise a question.
 7. Handle every deviation. In `## Deviations`, write one row for each `D-` item of `clarifications.md`, with its exact ID and its exact `Side` (`contract`, `design` or `assumption`). `Handling` says how the build treats it: for `design` and `assumption`, build to the answer and let the contract tests validate against the effective contract; for `contract`, build to the contract. `Tasks` names the tasks that rely on it, and each of those tasks names the `D-` ID in `Relies on`. A deviation no task relies on must be deferred or waived.
@@ -102,7 +102,7 @@ The brief says "revision" and gives a `REV-` ID, the reason, the current phase, 
 - Every section is there, in order, and `Chosen:` is filled.
 - Phases are numbered 1 to n. Task IDs match their phase and are unique.
 - Each task has `Files`, `Requirements`, `Relies on` and `Tests`. Every unticked box is `- [ ]`.
-- Every FR ID is covered or deferred. Every `D-` ID has a row, a matching `Side`, and a task.
+- Every FR ID and TR ID is covered or deferred. Every `D-` ID has a row, a matching `Side`, and a task.
 - Every operation is named. A phase is not above the task limit.
 - Every ID you wrote exists in `clarifications.md`.
 

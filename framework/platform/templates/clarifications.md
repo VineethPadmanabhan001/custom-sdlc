@@ -44,7 +44,7 @@ Recommended answers carried while the real answer is awaited.
 - Question: GQ-004
 - Stakes: high | medium | low
 - Assumed: The recommended answer that is built on.
-- Answerer: developer | ba | api-designer
+- Answerer: developer | ba | api-designer | tech-lead
 - Findings: F-002 (only if it covers a finding)
 
 ## Deferred
