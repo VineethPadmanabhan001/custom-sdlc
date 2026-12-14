@@ -195,9 +195,46 @@ public final class Git {
         run(args.toArray(new String[0]));
     }
 
-    /** {@code git commit -m <message>} of what is staged; returns the new commit. */
+    /**
+     * {@code git commit -F <file>} of what is staged; returns the new commit. The message goes through a UTF-8 file,
+     * never {@code -m}: on Windows an argument with a double quote is split, so a title such as
+     * {@code Return "not found"} would become a pathspec (A7).
+     */
     public String commit(String message) {
-        run("commit", "-q", "--allow-empty", "-m", message);
+        return commitWith(message, "--allow-empty");
+    }
+
+    /**
+     * {@code git commit -F <file> -- <paths>}: commits only those paths, with the message from a UTF-8 file (never
+     * {@code -m}, see {@link #commit}); returns the new commit.
+     */
+    public String commitOnly(String message, String... paths) {
+        List<String> args = new ArrayList<>(List.of("--"));
+        args.addAll(List.of(paths));
+        return commitWith(message, args.toArray(new String[0]));
+    }
+
+    private String commitWith(String message, String... more) {
+        Path file;
+        try {
+            file = Files.createTempFile("aisdlc-commit-", ".txt");
+        } catch (IOException e) {
+            throw AisdlcException.internal("cannot write the commit message to a file: " + e.getMessage(), e);
+        }
+        try {
+            Files.writeString(file, message, StandardCharsets.UTF_8);
+            List<String> args = new ArrayList<>(List.of("commit", "-q", "-F", file.toAbsolutePath().toString()));
+            args.addAll(List.of(more));
+            run(args.toArray(new String[0]));
+        } catch (IOException e) {
+            throw AisdlcException.internal("cannot write the commit message to a file: " + e.getMessage(), e);
+        } finally {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                // a temp file left behind is harmless
+            }
+        }
         return headCommit();
     }
 

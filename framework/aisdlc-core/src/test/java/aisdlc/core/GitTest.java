@@ -49,6 +49,18 @@ class GitTest {
     }
 
     @Test
+    void aCommitMessageKeepsQuotesDollarsAndLinesExactly() throws Exception {
+        String message = "P1-T2: Return \"not found\" for an unknown order; keep $HOME & 50% 'as is'\n\n"
+                + "AI-Assisted: yes\nAI-Task: P1-T2";
+        file("src/A.java", "class A {}\n");
+        git.add("src/A.java");
+        String sha = git.commit(message);
+        assertThat(git.headCommit()).isEqualTo(sha);
+        assertThat(git.exec("log", "-1", "--format=%B", "HEAD").out().strip()).isEqualTo(message);
+        assertThat(git.exec("status", "--porcelain").out()).as("nothing left staged").isBlank();
+    }
+
+    @Test
     void createFromNullUsesCurrentCommit() {
         git.createAndCheckout("topic", null);
         assertThat(git.currentBranch()).isEqualTo("topic");
