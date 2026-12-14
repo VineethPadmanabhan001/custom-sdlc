@@ -52,7 +52,9 @@ class GuardVectorsTest {
                 // no agent step changes the build settings (A3)
                 "rv-a3-deny-edit-", "rv-a3-deny-shell-", "rv-a3-allow-",
                 // another feature's documents; git submodule reaches a remote
-                "rv-docs-deny-", "rv-docs-allow-", "rv-submodule-deny-", "rv-submodule-allow-")) {
+                "rv-docs-deny-", "rv-docs-allow-", "rv-submodule-deny-", "rv-submodule-allow-",
+                // no agent runs contract effective; build settings created by an agent (FP4's two items)
+                "rv-fp4-deny-", "rv-fp4-allow-")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }
