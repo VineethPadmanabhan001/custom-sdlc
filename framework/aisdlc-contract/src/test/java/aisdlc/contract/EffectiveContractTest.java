@@ -56,6 +56,51 @@ class EffectiveContractTest {
                 "# applied: order-status/D-001, order-status/D-002");
     }
 
+    // ---- verify (review finding A19) ----
+
+    private EffectiveContract eff() {
+        return new EffectiveContract(repo, TestSupport.CLOCK, TestSupport.config());
+    }
+
+    @Test
+    void aGeneratedEffectiveContractVerifiesAlsoWithCrLfLineEndings() throws IOException {
+        TestSupport.writePatches(repo, TestSupport.PATCH_C1);
+        new DeviationPatchService(repo, TestSupport.CLOCK, TestSupport.config()).accept(TestSupport.FEATURE, null, null);
+        assertThat(eff().verify()).isEmpty();
+        // a checkout with core.autocrlf rewrites every text file with CRLF: still the same files
+        for (Path p : java.util.List.of(paths.effectiveContract("orders-api"), paths.deviationsFile(), paths.contractFile("orders-api"))) {
+            Files.writeString(p, Files.readString(p).replace("\n", "\r\n"));
+        }
+        assertThat(eff().verify()).isEmpty();
+        assertThat(new ContractPin(repo, TestSupport.CLOCK, TestSupport.config()).verify()).isEmpty();
+        // with contract tests off there is nothing to check
+        Files.writeString(paths.effectiveContract("orders-api"), "edited\n");
+        assertThat(new EffectiveContract(repo, TestSupport.CLOCK, TestSupport.config("off")).verify()).isEmpty();
+    }
+
+    @Test
+    void aHandEditedEffectiveContractDoesNotVerify() throws IOException {
+        Path file = paths.effectiveContract("orders-api");
+        Files.writeString(file, TextFiles.read(file).replace("maxLength: 12", "maxLength: 120"));
+        assertThat(eff().verify()).singleElement().asString().contains("edited by hand").contains("orders-api.effective.yaml");
+    }
+
+    @Test
+    void aDeviationsFileThatNoLongerMatchesTheHashTheEffectiveContractNamesDoesNotVerify() throws IOException {
+        TestSupport.writePatches(repo, TestSupport.PATCH_C1);
+        new DeviationPatchService(repo, TestSupport.CLOCK, TestSupport.config()).accept(TestSupport.FEATURE, null, null);
+        // an extra entry, hand-written: the effective contract was not generated from it
+        Files.writeString(paths.deviationsFile(), TextFiles.read(paths.deviationsFile()).replace(
+                "    locations:\n", "    locations:\n      - /components/schemas/OrderStatus\n"));
+        assertThat(eff().verify()).singleElement().asString().contains("deviations.yaml changed");
+    }
+
+    @Test
+    void anEffectiveContractWithNoPinDoesNotVerify() throws IOException {
+        Files.delete(paths.pinFile());
+        assertThat(eff().verify()).singleElement().asString().contains("pin.json is missing");
+    }
+
     @Test
     void anEntryThatIsNotActiveIsNotApplied() throws IOException {
         TestSupport.writePatches(repo, TestSupport.PATCH_C5);

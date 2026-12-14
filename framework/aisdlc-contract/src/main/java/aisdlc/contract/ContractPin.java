@@ -183,7 +183,9 @@ public final class ContractPin {
             problems.add("the pinned file " + pin.file + " is missing in " + paths.rel(paths.contractDir()));
             return problems;
         }
-        if (!Ids.sha256(file).equals(pin.sha256)) {
+        // the pin hashes the file as written, with LF line endings; a checkout with CRLF is the same file
+        if (!Ids.sha256(file).equals(pin.sha256)
+                && !Ids.sha256(TextFiles.normalizeNewlines(TextFiles.read(file))).equals(pin.sha256)) {
             problems.add(pin.file + " changed after it was pinned; pin it again");
         }
         try {
