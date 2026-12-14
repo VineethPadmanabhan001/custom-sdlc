@@ -234,7 +234,9 @@ class ApprovalsTest {
         assertThat(replies.get(0).kind()).isEqualTo(PermissionReply.Kind.REJECT);
         assertThat(replies.get(0).feedback()).startsWith(PermissionPolicy.REFUSED).contains(GuardToolGate.HUMAN_ONLY.strip());
         assertThat(outcomes.get(0).denied()).isTrue();
-        assertThat(states).containsExactly(PendingPermission.State.REFUSED_BY_GUARD);
+        // one for the request, one for the tool call (review m12: the gate's denials are reported too)
+        assertThat(states).containsExactly(PendingPermission.State.REFUSED_BY_GUARD,
+                PendingPermission.State.REFUSED_BY_GUARD);
         assertThat(broker.pending(repo, F)).isEmpty();
         assertThat(approvals.count()).isZero();
         String html = page(base + "/live");

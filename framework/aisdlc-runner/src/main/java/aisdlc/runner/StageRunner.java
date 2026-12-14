@@ -5,6 +5,9 @@ import aisdlc.copilot.CopilotEngine;
 import aisdlc.copilot.EngineException;
 import aisdlc.copilot.EngineListener;
 import aisdlc.copilot.SessionSpec;
+import aisdlc.copilot.ToolCall;
+import aisdlc.copilot.ToolDecision;
+import aisdlc.copilot.ToolGate;
 import aisdlc.copilot.TurnResult;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.ConflictException;
@@ -656,7 +659,7 @@ public final class StageRunner implements AutoCloseable {
         SessionSpec spec;
         String prompt;
         try {
-            spec = specs.forAgent(a, toolGate, policy.gate(feature));
+            spec = specs.forAgent(a, reportingGate(feature), policy.gate(feature));
             prompt = HandOff.prompt(a.agent.brief);
         } catch (RuntimeException e) {
             return problem(run, h, firstLine(e));
@@ -1270,6 +1273,53 @@ public final class StageRunner implements AutoCloseable {
             sb.append(": ").append(v.reason());
         }
         return sb.toString();
+    }
+
+    /**
+     * The guards' tool gate for one feature's session. Each call it denies is reported as a {@link PendingPermission}
+     * in state {@code REFUSED_BY_GUARD} (review m12), as a refused permission request is: the live panel shows it, and
+     * the evals log it {@code by: guard}. On an engine thread: returns at once; the report never changes the decision.
+     */
+    private ToolGate reportingGate(String feature) {
+        AtomicInteger calls = new AtomicInteger();
+        return call -> {
+            ToolDecision d = toolGate.decide(call);
+            if (d != null && d.denied()) {
+                try {
+                    permissionSeen(feature, guardRefusal(feature, call, d, "guard-" + Ids.randomHex(6) + "-"
+                            + calls.incrementAndGet()));
+                } catch (RuntimeException e) {
+                    // the decision is what matters
+                }
+            }
+            return d;
+        };
+    }
+
+    /** A tool call the guard denied, as a request refused by the guard: its kind, command, path or URL, and the reason. */
+    private PendingPermission guardRefusal(String feature, ToolCall call, ToolDecision d, String id) {
+        JsonNode args = call.toolArgs();
+        return new PendingPermission(id, feature, call.sessionId(), null, toolKind(call.toolName()), call.toolName(),
+                text(args, "command"), text(args, "path"), text(args, "url"), null, List.of(),
+                PendingPermission.State.REFUSED_BY_GUARD, PermissionPolicy.REFUSED + (d.reason() == null ? "" : d.reason()),
+                repo.clock().now());
+    }
+
+    /** The permission kind a tool stands for: the reverse of {@code PermissionPolicy.toolName}; else {@code tool}. */
+    static String toolKind(String toolName) {
+        String t = toolName == null ? "" : toolName.strip().toLowerCase(java.util.Locale.ROOT);
+        return switch (t) {
+            case "powershell", "bash", "shell" -> "shell";
+            case "edit", "create", "write" -> "write";
+            case "view", "read" -> "read";
+            case "web_fetch", "fetch" -> "url";
+            default -> "tool";
+        };
+    }
+
+    private static String text(JsonNode args, String field) {
+        JsonNode v = args == null ? null : args.get(field);
+        return v == null || v.isNull() || !v.isValueNode() ? null : v.asText();
     }
 
     /** A permission request of a run: the event, and {@code WAITING_FOR_APPROVAL} while one waits (on any thread). */

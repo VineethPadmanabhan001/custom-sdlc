@@ -68,6 +68,7 @@ class PermissionRunTest {
             assertThat(outcomes.get(3).reply().kind()).isEqualTo(PermissionReply.Kind.ALLOW_ONCE);
             assertThat(h.permissions.requests()).hasSize(1);
             assertThat(h.events.permissions()).extracting(PendingPermission::state).containsExactly(
+                    PendingPermission.State.REFUSED_BY_GUARD, PendingPermission.State.REFUSED_BY_GUARD, // the two calls
                     PendingPermission.State.WAITING, PendingPermission.State.ALLOWED_FOR_RUN,
                     PendingPermission.State.ALLOWED_BY_CHOICE);
             assertThat(h.events.statuses(F)).containsSubsequence(RunView.Status.AGENT_RUNNING,
@@ -80,6 +81,44 @@ class PermissionRunTest {
             assertThat(h.settle().answerKind()).isEqualTo("done");
             assertThat(h.runner().permissions().remembered(F)).isEmpty();
             assertThat(h.permissions.runsEnded()).containsExactly(F);
+        }
+    }
+
+    /**
+     * Review m12 (asked by FP6): a tool call the guard denies is reported as a request refused by the guard, with its
+     * kind, command or path and the reason, so the evals log it {@code by: guard} and the live panel shows it. It never
+     * waits for the developer.
+     */
+    @Test
+    void aCallTheGuardDeniesIsReportedAsRefusedByTheGuard() throws Exception {
+        try (RunnerHarness h = new RunnerHarness(tmp)) {
+            h.env.readyForGrill();
+            String local = h.env.root.resolve(".aisdlc/local/state/x.json").toString();
+            FakeCopilotEngine.Script story = StoryAgents.script(h.env);
+            h.copilot().agent("aisdlc:griller", turn -> {
+                turn.tool("powershell").arg("command", "git push origin main").run();
+                turn.tool("edit").arg("path", local).run();
+                turn.tool("view").arg("path", "README.md").run(); // allowed: not reported
+                story.play(turn);
+            });
+            RunView v = h.startAndSettle();
+            assertThat(v.status()).isEqualTo(RunView.Status.WAITING_FOR_DEVELOPER);
+            List<PendingPermission> refused = h.events.permissions();
+            assertThat(refused).hasSize(2).allSatisfy(p -> {
+                assertThat(p.state()).isEqualTo(PendingPermission.State.REFUSED_BY_GUARD);
+                assertThat(p.feature()).isEqualTo(F);
+                assertThat(p.sessionId()).isEqualTo(h.copilot().lastSession().id());
+                assertThat(p.note()).startsWith(PermissionPolicy.REFUSED);
+                assertThat(p.requestId()).isNotBlank();
+            });
+            assertThat(refused.get(0).kind()).isEqualTo("shell");
+            assertThat(refused.get(0).toolName()).isEqualTo("powershell");
+            assertThat(refused.get(0).command()).isEqualTo("git push origin main");
+            assertThat(refused.get(1).kind()).isEqualTo("write");
+            assertThat(refused.get(1).path()).isEqualTo(local);
+            assertThat(refused.get(0).requestId()).isNotEqualTo(refused.get(1).requestId());
+            assertThat(h.permissions.requests()).as("nothing reached the screen").isEmpty();
+            assertThat(h.events.statuses(F)).doesNotContain(RunView.Status.WAITING_FOR_APPROVAL);
         }
     }
 
