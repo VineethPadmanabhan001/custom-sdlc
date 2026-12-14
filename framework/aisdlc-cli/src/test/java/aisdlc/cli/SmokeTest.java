@@ -43,11 +43,14 @@ class SmokeTest {
         // the powershell form needs no jar, and this test does not run from one
         Files.writeString(yaml, Files.readString(yaml).replace("form: java ", "form: powershell "));
         System.setProperty("AISDLC_HOME", home.toString());
+        // start lists the repo in <user home>/repos.json: keep it in the test's folder, not the developer's real one
+        System.setProperty("AISDLC_USER_HOME", tmp.resolve("user-home").toString());
     }
 
     @AfterEach
     void tearDown() {
         System.clearProperty("AISDLC_HOME");
+        System.clearProperty("AISDLC_USER_HOME");
     }
 
     private static void copyTree(Path from, Path to) throws IOException {
@@ -117,6 +120,7 @@ class SmokeTest {
         assertThat(repo.resolve(".github/copilot/settings.local.json")).exists();
         assertThat(repo.resolve(".aisdlc/local/guard.json")).exists();
         assertThat(run("start", "order-status")).as("a second start is refused").isEqualTo(3);
+        assertThat(tmp.resolve("user-home/repos.json")).as("the repo is listed in the test's user home").exists();
 
         // stage 0
         assertThat(step().path("kind").asText()).isEqualTo("done");
