@@ -161,6 +161,21 @@ class IngestServiceTest {
     }
 
     @Test
+    void theDesignManifestHasNoneOfTheExtraSourceKeys() {
+        service.ingest(docx, "order-status");
+        com.fasterxml.jackson.databind.JsonNode m = Json.readTree(paths.designManifest("order-status"));
+        List<String> keys = new java.util.ArrayList<>();
+        m.fieldNames().forEachRemaining(keys::add);
+        assertThat(keys).containsExactly("schema", "source", "ingestedAt", "chunks", "removedChunks", "images");
+        String text = TextFiles.read(paths.designManifest("order-status"));
+        assertThat(text).startsWith("{\n  \"schema\": 1,\n  \"source\": {\n    \"fileName\": \"order-status-api-design.docx\",")
+                .doesNotContain("\"origin\"").doesNotContain("\"kind\"").doesNotContain("\"format\"")
+                .doesNotContain("\"repoPath\"").doesNotContain("\"name\"");
+        assertThat(manifest().name).isNull();
+        assertThat(manifest().origin).isNull();
+    }
+
+    @Test
     void writesNoBomAndLfOnly() throws IOException {
         service.ingest(docx, "order-status");
         for (Path p : List.of(paths.designMarkdown("order-status"), paths.designManifest("order-status"),

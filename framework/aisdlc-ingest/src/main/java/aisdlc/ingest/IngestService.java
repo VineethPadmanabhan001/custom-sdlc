@@ -8,16 +8,12 @@ import aisdlc.core.Ids;
 import aisdlc.core.Json;
 import aisdlc.core.Paths;
 import aisdlc.core.StateStore;
-import aisdlc.core.TextFiles;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /** {@code aisdlc ingest}: a Word design into {@code docs/aisdlc/<feature>/design/} (DD-12). */
 public final class IngestService {
@@ -81,49 +77,20 @@ public final class IngestService {
         String sourceSha = Ids.sha256(docx);
         Manifest previous = readPrevious(feature);
 
-        List<Doc.Block> blocks = doc.blocks();
-        List<Sections.Section> sections = Sections.split(blocks);
-        List<String> chunkTexts = new ArrayList<>();
-        List<ChunkMatcher.Candidate> candidates = new ArrayList<>();
-        for (Sections.Section s : sections) {
-            String text = Markdown.render(blocks.subList(s.start(), s.end()), "../images");
-            chunkTexts.add(text);
-            candidates.add(new ChunkMatcher.Candidate(s.idBase(), s.heading(), s.level(), s.parent(), Ids.sha256(text)));
-        }
-        ChunkMatcher.Result match = ChunkMatcher.match(candidates, previous == null ? List.of() : previous.chunks);
-
+        SourceFiles.Built built = SourceFiles.build(doc, previous == null ? List.of() : previous.chunks);
         Manifest m = new Manifest();
         m.source.fileName = docx.getFileName().toString();
         m.source.sha256 = sourceSha;
         m.ingestedAt = clock.iso();
-        int tableCount = 0;
-        for (int i = 0; i < sections.size(); i++) {
-            Sections.Section s = sections.get(i);
-            Manifest.ChunkEntry e = new Manifest.ChunkEntry();
-            e.id = match.ids().get(i);
-            e.heading = s.heading();
-            e.level = s.level();
-            e.parent = s.parent() >= 0 ? match.ids().get(s.parent()) : null;
-            e.file = "chunks/" + e.id + ".md";
-            e.sha256 = candidates.get(i).sha256();
-            e.status = match.statuses().get(i);
-            int index = 0;
-            for (int b = s.start(); b < s.ownEnd(); b++) {
-                if (blocks.get(b) instanceof Doc.Table t) {
-                    e.tables.add(tableEntry(++index, t));
-                }
-            }
-            tableCount += e.tables.size();
-            m.chunks.add(e);
-        }
-        m.removedChunks.addAll(match.removed().stream()
-                .filter(id -> m.chunks.stream().noneMatch(c -> c.id.equals(id))).toList());
-        m.images.addAll(imageEntries(doc, sections, match.ids()));
+        m.chunks.addAll(built.chunks());
+        m.removedChunks.addAll(built.removed());
+        m.images.addAll(built.images());
 
-        write(feature, doc, chunkTexts, m);
+        SourceFiles.write(paths.designDir(feature), paths.designMarkdown(feature), paths.designManifest(feature), doc,
+                built.chunkTexts(), m);
         boolean recorded = recordState(feature, docx, sourceSha, m);
         return new Result(feature, m.source.fileName, sourceSha, paths.rel(paths.designDir(feature)), m.chunks,
-                m.removedChunks, tableCount, m.images, recorded);
+                m.removedChunks, built.tables(), m.images, recorded);
     }
 
     private Manifest readPrevious(String feature) {
@@ -142,87 +109,6 @@ public final class IngestService {
             throw AisdlcException.usage(paths.rel(file) + " has schema " + old.schema + "; this jar reads " + Manifest.SCHEMA);
         }
         return old;
-    }
-
-    private static Manifest.TableEntry tableEntry(int index, Doc.Table t) {
-        Manifest.TableEntry te = new Manifest.TableEntry();
-        te.index = index;
-        for (Doc.Cell c : t.rows().get(0)) {
-            te.header.add(c.plain());
-        }
-        Map<String, Integer> seen = new HashMap<>();
-        for (int r = 1; r < t.rows().size(); r++) {
-            List<String> cells = t.rows().get(r).stream().map(Doc.Cell::plain).toList();
-            Manifest.RowEntry re = new Manifest.RowEntry();
-            String key = cells.get(0).isBlank() ? "row-" + r : cells.get(0);
-            int n = seen.merge(key, 1, Integer::sum);
-            re.key = n == 1 ? key : key + "#" + n;
-            re.cells.addAll(cells);
-            re.sha256 = Ids.sha256(String.join("\u001f", cells));
-            te.rows.add(re);
-        }
-        return te;
-    }
-
-    /** One entry per picture, owned by the chunk whose own text first shows it. */
-    private static List<Manifest.ImageEntry> imageEntries(Doc doc, List<Sections.Section> sections, List<String> ids) {
-        Map<Integer, String> owner = new LinkedHashMap<>();
-        for (int b = 0; b < doc.blocks().size(); b++) {
-            String chunk = null;
-            for (int i = 0; i < sections.size(); i++) {
-                if (b >= sections.get(i).start() && b < sections.get(i).ownEnd()) {
-                    chunk = ids.get(i);
-                }
-            }
-            for (int n : doc.blocks().get(b).images()) {
-                owner.putIfAbsent(n, chunk);
-            }
-        }
-        List<Manifest.ImageEntry> out = new ArrayList<>();
-        for (Doc.Image img : doc.images()) {
-            Manifest.ImageEntry e = new Manifest.ImageEntry();
-            e.file = "images/" + img.fileName();
-            e.sha256 = img.sha256();
-            e.chunk = owner.get(img.number());
-            e.needsDescription = true;
-            out.add(e);
-        }
-        return out;
-    }
-
-    private void write(String feature, Doc doc, List<String> chunkTexts, Manifest m) {
-        TextFiles.write(paths.designMarkdown(feature), Markdown.render(doc.blocks(), "images"));
-        Path chunks = paths.chunksDir(feature);
-        clearFiles(chunks);
-        for (int i = 0; i < m.chunks.size(); i++) {
-            TextFiles.write(paths.chunkFile(feature, m.chunks.get(i).id), chunkTexts.get(i));
-        }
-        Path images = paths.imagesDir(feature);
-        clearFiles(images);
-        try {
-            if (!doc.images().isEmpty()) {
-                Files.createDirectories(images);
-            }
-            for (Doc.Image img : doc.images()) {
-                Files.write(images.resolve(img.fileName()), img.data());
-            }
-        } catch (IOException e) {
-            throw AisdlcException.internal("cannot write images to " + images + ": " + e.getMessage(), e);
-        }
-        Json.write(paths.designManifest(feature), m);
-    }
-
-    private static void clearFiles(Path dir) {
-        if (!Files.isDirectory(dir)) {
-            return;
-        }
-        try (Stream<Path> s = Files.list(dir)) {
-            for (Path p : s.filter(Files::isRegularFile).toList()) {
-                Files.delete(p);
-            }
-        } catch (IOException e) {
-            throw AisdlcException.internal("cannot clear " + dir + ": " + e.getMessage(), e);
-        }
     }
 
     /** Records the ingest in the feature's state, when the feature has one. */
