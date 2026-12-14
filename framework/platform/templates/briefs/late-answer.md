@@ -42,10 +42,20 @@ aisdlc questions set-status <GQ-id> <answered|follow-up|assumption|deferred> --d
 aisdlc questions set-status <GQ-id> <answered|follow-up|assumption|deferred> --as-assumed --note "<why it is the same>"
 ```
 
-Use `--differs` or `--as-assumed` only for an answer that has no such mark yet. If an answer is partial or raises a new issue, set `follow-up` and add a question:
+Keep each note to a few plain words. Keep `;`, `&`, `|` and line breaks out of it.
+
+Use `--differs` or `--as-assumed` only for an answer that has no such mark yet. If an answer is partial or raises a new issue, set `follow-up` and add a question.
+
+Write the question as a JSON array in `{{featureDir}}/new-questions.json`. Use your file-creation tool. Then run:
 
 ```text
-aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>
+aisdlc questions add --from {{featureDir}}/new-questions.json
+```
+
+Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking` and `stakes`. The answerer is `developer`, `ba` or `api-designer`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Never put the question text on a command line: a shell can change it.
+
+```json
+[{ "question": "<question>", "why": "<why it matters>", "recommended": "<recommended answer>", "answerer": "developer", "blocking": true, "stakes": "high" }]
 ```
 
 ## What to change in the files

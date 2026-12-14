@@ -67,6 +67,7 @@ aisdlc review record --severity blocking|non-blocking --title "<short title>" --
 
 - `--title` is short and plain. `--detail` says what is wrong, what was asked, and what the code does. A builder will read it with no other context, so it must stand alone.
 - `--task` names the task the finding belongs to, when it belongs to one.
+- Keep `;`, `&`, `|` and line breaks out of `--title`, `--detail` and `--note`. A guard splits a command at them.
 - Ask one finding for one issue. Do not merge two issues. Do not split one.
 
 ## Later rounds

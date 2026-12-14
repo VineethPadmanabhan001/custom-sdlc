@@ -18,6 +18,12 @@ Design chunks (read every one):
 
 {{designChunks}}
 
+Design chunks the last ingest changed (most rounds have none):
+
+{{changedChunks}}
+
+Read each changed chunk again. Ask about what changed. A stale question points to a changed chunk or finding. Set its status again.
+
 Findings from the contract check (each open one is a possible question):
 
 {{findings}}
@@ -28,19 +34,25 @@ Questions already answered, with the developer's words (empty in round 1). Set e
 
 ## Commands to record results
 
-Add one question for each real issue:
+Add one question for each real issue. Write them as a JSON array in `{{featureDir}}/new-questions.json`. Use your file-creation tool. Then run:
 
 ```text
-aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low> --chunk <chunk-id> --finding <F-id>
+aisdlc questions add --from {{featureDir}}/new-questions.json
 ```
 
-Repeat `--chunk` and `--finding` as needed. For many questions, write a JSON array of the same fields in a file inside `{{featureDir}}` and run `aisdlc questions add --from <that file>`.
+Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking`, `stakes`, `chunks` and `findings`. The answerer is `developer`, `ba` or `api-designer`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Chunks and findings are lists of IDs. Never put the question text on a command line: a shell can change it.
+
+```json
+[{ "question": "<question>", "why": "<why it matters>", "recommended": "<recommended answer>", "answerer": "developer", "blocking": true, "stakes": "high", "chunks": ["<chunk-id>"], "findings": ["<F-id>"] }]
+```
 
 Set the status of an answered question (later rounds):
 
 ```text
 aisdlc questions set-status <GQ-id> <answered|follow-up|assumption|deferred> --note "<why>"
 ```
+
+Keep the note to a few plain words. Keep `;`, `&`, `|` and line breaks out of it.
 
 ## Do not
 

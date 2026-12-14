@@ -43,6 +43,8 @@ If a comment asks for something that clashes with the clarifications or the cont
 aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>
 ```
 
+Keep `;`, `&`, `|` and line breaks out of the quoted text. A guard splits a command at them.
+
 ## What the jar checks
 
 After you end, the jar runs the full build and the tests. When they are green it commits the fix, refreshes the phase's audit report in the same commit, and pushes the branch. Then the developer restacks the phases above. A red build counts as a failed attempt. After four failed attempts the developer finishes by hand.

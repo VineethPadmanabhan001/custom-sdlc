@@ -52,11 +52,15 @@ Record a finding, proven by a file, a line and an ID (`FR-xx`, `C-xxx`, `D-xxx`,
 aisdlc review record --severity <blocking|non-blocking> --title "<short title>" --detail "<what is wrong, what was asked, what the code does>" --task <task id> --ref <file>:<line> --against <ID>
 ```
 
+Keep `;`, `&`, `|` and line breaks out of the title and the detail. A guard splits a command at them.
+
 Set the status of an earlier finding (later rounds):
 
 ```text
 aisdlc review record --finding <RF-id> --status <open|resolved> --note "<why>"
 ```
+
+Keep the note to a few plain words, with no `;`, `&`, `|` or line break.
 
 ## What the jar checks
 

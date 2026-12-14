@@ -56,7 +56,7 @@ Work in small steps. Each step is one behaviour, with its test.
 
 If the clarifications, the contract and the design cannot all be true (a field the contract lacks, a status the record does not map, a rule that clashes with another), do not fix either side and do not pick silently.
 
-1. Record it: `aisdlc questions add --question "<question>" --why "<why>" --recommended "<answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>`. Add `--chunk` for a design chunk and `--finding` for a finding, when they apply. Ask one question for one issue.
+1. Record it: `aisdlc questions add --question "<question>" --why "<why>" --recommended "<answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>`. Add `--chunk` for a design chunk and `--finding` for a finding, when they apply. Keep `;`, `&`, `|` and line breaks out of the quoted text. Ask one question for one issue.
 2. Then build to the clarification that applies, or to your recommended answer if the record is silent. Say which in your summary.
 3. If you cannot build anything useful without the answer, end with no change and say so. The jar counts an attempt that changes nothing, so use this only when it is true.
 

@@ -71,7 +71,7 @@ The contract is the OpenAPI file pinned for the service. The findings list the d
 - `stakes`: `high` if a wrong guess breaks consumers or data, `medium` if it costs rework, `low` if it is cosmetic.
 - References: `--chunk <id>` for each design chunk it is about, and `--finding <id>` for each finding it covers.
 
-Write each question with `aisdlc questions add`, in the form the brief gives. For several questions, write one JSON array file inside the feature folder and use `--from`. When all are recorded, end with a short summary: how many questions, how many block, and who they are for. Do not list them again.
+Write the questions as one JSON array file inside the feature folder. Record them with `aisdlc questions add --from <that file>`, as the brief shows. Never put question text on a command line. When all are recorded, end with a short summary: how many questions, how many block, and who they are for. Do not list them again.
 
 ## Later rounds
 

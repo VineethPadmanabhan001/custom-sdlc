@@ -43,6 +43,8 @@ If a finding exposes a mismatch you cannot settle (the clarifications and the co
 aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>
 ```
 
+Keep `;`, `&`, `|` and line breaks out of the quoted text. A guard splits a command at them.
+
 ## What the jar checks
 
 After you end, the jar runs the full build and the tests. When they are green it commits your fix, runs the tests that proved each finding, and starts the next review round. A finding that a passing test proves is resolved by the jar. A finding that rests on a reference stays open until the reviewer reads the code again. A red build counts as a failed attempt.

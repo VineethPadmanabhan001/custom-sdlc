@@ -53,10 +53,18 @@ If the check fails, you get one more run with the failures. After that the jar p
 
 ## Commands to record questions
 
-If something is missing, plan on the recommended answer and record the question:
+If something is missing, plan on the recommended answer and record the question.
+
+Write the question as a JSON array in `{{featureDir}}/new-questions.json`. Use your file-creation tool. Then run:
 
 ```text
-aisdlc questions add --question "<question>" --why "<why it matters>" --recommended "<recommended answer>" --answerer <developer|ba|api-designer> --blocking <true|false> --stakes <high|medium|low>
+aisdlc questions add --from {{featureDir}}/new-questions.json
+```
+
+Give each item the fields `question`, `why`, `recommended`, `answerer`, `blocking` and `stakes`. The answerer is `developer`, `ba` or `api-designer`. Blocking is `true` or `false`. Stakes are `high`, `medium` or `low`. Never put the question text on a command line: a shell can change it.
+
+```json
+[{ "question": "<question>", "why": "<why it matters>", "recommended": "<recommended answer>", "answerer": "developer", "blocking": true, "stakes": "high" }]
 ```
 
 ## Do not
