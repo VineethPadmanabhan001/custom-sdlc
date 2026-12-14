@@ -157,4 +157,55 @@ class GuardRulesTest {
         assertThat(GuardRules.agentMayRun("", List.of("review", "record"))).as("1a list").isTrue();
         assertThat(GuardRules.agentMayRun("", List.of("mkdir", "x"))).as("mkdir is the builder role's only (WP41)").isFalse();
     }
+
+    /** Slice 2 (WP48): every role's reads, the retro role, and the developer's commands no agent may run. */
+    @Test
+    void slice2CommandsPerRole() {
+        List<String> reads = List.of("input list", "input list --json", "note list", "knowledge find order status",
+                "knowledge show java.logging --section must", "deps show", "deps find OrderClient --max 5");
+        List<String> developerOnly = List.of("input add spec.md", "input remove spec", "input done", "note add --from n.md",
+                "note withdraw DN-001 --reason x", "deps map", "knowledge list", "knowledge matches");
+        for (String role : List.of("griller", "planner", "builder", "reviewer")) {
+            for (String c : reads) {
+                assertThat(GuardRules.agentMayRun(role, List.of(c.split(" ")))).as(role + ": " + c).isTrue();
+            }
+            for (String c : developerOnly) {
+                assertThat(GuardRules.agentMayRun(role, List.of(c.split(" ")))).as(role + ": " + c).isFalse();
+            }
+            assertThat(GuardRules.agentMayRun(role, List.of("retro", "suggest"))).as(role + ": retro suggest").isFalse();
+        }
+        for (String c : List.of("retro suggest --from docs/aisdlc/f/retro-suggestions.json", "knowledge find logging",
+                "knowledge show java.logging", "deps show", "deps find OrderClient", "docs api x", "docs web u", "status",
+                "config get a.b", "--help", "-v", "step --after S-1 --token t")) {
+            assertThat(GuardRules.agentMayRun("retro", List.of(c.split(" ")))).as("retro: " + c).isTrue();
+        }
+        List<String> retroRefused = new java.util.ArrayList<>(developerOnly);
+        retroRefused.addAll(List.of("input list", "note list", "retro", "questions add", "questions set-status GQ-1 x", "test",
+                "review record", "check plan", "mkdir x", "precheck"));
+        for (String c : retroRefused) {
+            assertThat(GuardRules.agentMayRun("retro", List.of(c.split(" ")))).as("retro: " + c).isFalse();
+        }
+        // the 1a list (no role) is as before
+        for (String c : List.of("input list", "knowledge find x", "deps show", "retro suggest")) {
+            assertThat(GuardRules.agentMayRun("", List.of(c.split(" ")))).as("1a: " + c).isFalse();
+        }
+        for (String c : List.of("knowledge waive java.logging --reason x", "needs done P1-T1", "needs done P1-T1 --reason x")) {
+            assertThat(GuardRules.humanOnly(List.of(c.split(" ")))).as(c).isTrue();
+        }
+    }
+
+    @Test
+    void aRetroStepMayEditOnlyItsSuggestionsFile() {
+        GuardState.write(repo, new GuardState.Run("R-1", "2026-12-13T12:00:00Z", new GuardState.AgentStep("aisdlc:retro",
+                "retro", 12, "order-status", null, List.of("plan.md"), List.of())), null);
+        String root = repo.toAbsolutePath().normalize().toString().replace('\\', '/');
+        assertThat(decide(HookInput.of("create", "", List.of(root + "/docs/aisdlc/order-status/retro-suggestions.json"), ""))
+                .isAllow()).isTrue();
+        for (String p : List.of("docs/aisdlc/order-status/research.md", "docs/aisdlc/order-status/design/retro-suggestions.json",
+                "docs/aisdlc/beta/retro-suggestions.json", "src/main/java/A.java", "retro-suggestions.json")) {
+            GuardDecision d = decide(HookInput.of("edit", "", List.of(root + "/" + p), ""));
+            assertThat(d.kind()).as(p).isEqualTo(GuardDecision.Kind.DENY);
+            assertThat(d.reason()).as(p).contains("a retro step may edit only");
+        }
+    }
 }

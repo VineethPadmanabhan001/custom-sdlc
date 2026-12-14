@@ -27,6 +27,13 @@ import java.util.regex.Pattern;
  * <p>WP41 lets the builder run {@code aisdlc mkdir}: Copilot CLI's {@code create} tool refuses a file whose folder is
  * missing, and a shell {@code mkdir} needs an approval nobody can give in batch mode.
  *
+ * <p>Slice 2 (WP48) adds: the jar-owned {@code notes.md} and {@code inputs/} of a feature folder (DD-26, T-6); the
+ * read commands every role may run ({@code input list}, {@code note list}, {@code knowledge find|show},
+ * {@code deps show|find}); the retro role, which may run {@code retro suggest} and those reads and may edit only its
+ * feature's {@code retro-suggestions.json}; and the human-only {@code knowledge waive} and {@code needs done}. The
+ * developer's {@code input add|remove|done}, {@code note add|withdraw}, {@code deps map}, {@code knowledge list} and
+ * {@code knowledge matches} are no agent's, so they are refused while an agent step is open.
+ *
  * <p>Two decisions beyond the written rules, both fail-safe: an unreadable guard file counts as a run in progress, and
  * the restriction on {@code aisdlc} commands applies only while an agent step is open (the main session must be able
  * to run {@code questions answer} and {@code step} between agent steps).
@@ -76,17 +83,22 @@ public final class GuardRules {
     private static final Pattern LOCAL_TEXT = Pattern.compile("\\.aisdlc/local");
     private static final Pattern JAR_OWNED_TEXT = Pattern.compile("docs/aisdlc/contract|(?<![\\w\\-])questions\\.(json|md)"
             + "(?![\\w])|(?<![\\w\\-])findings\\.(json|md)(?![\\w])|(?<![\\w\\-])manifest\\.json|settings\\.local\\.json"
-            + "|docs/aisdlc/[^/]+/(description\\.md|reports/|reviews/p[0-9]+\\.(json|md)(?![\\w]))");
+            + "|docs/aisdlc/[^/]+/(description\\.md|reports/|reviews/p[0-9]+\\.(json|md)(?![\\w]))"
+            // slice 2 (DD-26, T-6): notes.md and the inputs folder right inside a feature folder; the feature's name
+            // holds no space or quote, so a path elsewhere in the command does not count
+            + "|docs/aisdlc/[^/\\s\"'`;|&<>(){},=]+/(notes\\.md(?![\\w])|inputs(?![\\w.\\-]))");
     /** A redirect to the null device: harmless, so the reviewer's no-write rule lets it pass. */
     private static final Pattern NULL_REDIRECT = Pattern.compile("[0-9]*>>?\\s*(\\$null|/dev/null|nul)(?![\\w./])");
-    private static final Set<String> ROLES = Set.of("griller", "planner", "builder", "reviewer");
+    private static final Set<String> ROLES = Set.of("griller", "planner", "builder", "reviewer", "retro");
+    /** The one file a retro step may write, in its feature folder (slice 2, 10.3). */
+    private static final String RETRO_SUGGESTIONS = "retro-suggestions.json";
     private static final Pattern WEB_CLIENT_TEXT = Pattern.compile("webclient|httpclient");
 
     private static final Pattern LOCAL_PATH = Pattern.compile("(^|/)\\.aisdlc/local(/|$)");
     private static final Pattern CONTRACT_PATH = Pattern.compile("(^|/)docs/aisdlc/contract(/|$)");
     private static final Pattern JAR_FILE_PATH = Pattern.compile(
             "(^|/)docs/aisdlc/[^/]+/(questions\\.(json|md)|findings\\.(json|md)|design/manifest\\.json|description\\.md"
-                    + "|reviews/p[0-9]+\\.(json|md)|reports/.+)$");
+                    + "|reviews/p[0-9]+\\.(json|md)|reports/.+|notes\\.md|inputs(/.+)?)$");
     private static final Pattern SETTINGS_PATH = Pattern.compile("(^|/)\\.github/copilot/settings\\.local\\.json$");
     /** The settings that decide how the work is built and judged (A3): no agent step may change them. */
     private static final Pattern BUILD_SETTINGS_PATH = Pattern.compile(
@@ -118,7 +130,10 @@ public final class GuardRules {
             "plan revise --reason <reason>",
             "plan revise --split <task> --reason <reason>",
             "pr record <n>",
-            "pr merged <n> --outcome <outcome>");
+            "pr merged <n> --outcome <outcome>",
+            // slice 2: a waiver of a knowledge rule (DD-28), and a linked feature's need confirmed (DD-30)
+            "knowledge waive <id> --reason <reason>",
+            "needs done <task>");
 
     private GuardRules() {
     }
@@ -472,7 +487,9 @@ public final class GuardRules {
                 || (c0.equals("precheck") && a.contains("--force"))
                 || (c0.equals("task") && c1.equals("done") && a.contains("--by-hand"))
                 || (c0.equals("plan") && c1.equals("revise"))
-                || (c0.equals("pr") && (c1.equals("record") || c1.equals("merged")));
+                || (c0.equals("pr") && (c1.equals("record") || c1.equals("merged")))
+                || (c0.equals("knowledge") && c1.equals("waive"))
+                || (c0.equals("needs") && c1.equals("done"));
     }
 
     /** The commands an agent of a 1a step (no role field) may run while its step is open, and the token-gated step. */
@@ -491,8 +508,10 @@ public final class GuardRules {
     }
 
     /**
-     * The commands one role may run while its step is open (section 7 of the 1b spec). {@code step} and help are for
-     * all. An empty or unknown role gets the 1a list.
+     * The commands one role may run while its step is open (section 7 of the 1b spec; slice 2 sections 5.1, 8.2, 9.2
+     * and 10.3). {@code step} and help are for all. An empty or unknown role gets the 1a list. The developer's slice 2
+     * commands ({@code input add|remove|done}, {@code note add|withdraw}, {@code deps map}, {@code knowledge list},
+     * {@code knowledge matches}) are on no list.
      */
     static boolean agentMayRun(String role, List<String> a) {
         String c0 = arg(a, 0);
@@ -501,20 +520,30 @@ public final class GuardRules {
         boolean status = c0.equals("status");
         boolean configGet = c0.equals("config") && c1.equals("get");
         boolean docs = c0.equals("docs");
+        // slice 2: the knowledge base and the dependency map, read only (8.2, 9.2)
+        boolean knowledgeRead = c0.equals("knowledge") && (c1.equals("find") || c1.equals("show"));
+        boolean depsRead = c0.equals("deps") && (c1.equals("show") || c1.equals("find"));
+        // slice 2: the reads of the four 1b roles; the sources and the notes are read only too (5.1)
+        boolean reads = knowledgeRead || depsRead || (c0.equals("input") && c1.equals("list"))
+                || (c0.equals("note") && c1.equals("list"));
         switch (role) {
             case "griller":
                 return a.isEmpty() || isHelpOrStep(c0) || questionsAdd
-                        || (c0.equals("questions") && c1.equals("set-status")) || status || configGet || docs;
+                        || (c0.equals("questions") && c1.equals("set-status")) || status || configGet || docs || reads;
             case "planner":
                 return a.isEmpty() || isHelpOrStep(c0) || questionsAdd || status || configGet || docs
-                        || (c0.equals("check") && c1.equals("plan"));
+                        || (c0.equals("check") && c1.equals("plan")) || reads;
             case "builder":
                 // mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
                 return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || c0.equals("mkdir") || docs || questionsAdd
-                        || status || configGet;
+                        || status || configGet || reads;
             case "reviewer":
                 return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs
-                        || (c0.equals("review") && c1.equals("record")) || status || configGet;
+                        || (c0.equals("review") && c1.equals("record")) || status || configGet || reads;
+            case "retro":
+                // slice 2 (10.3): its suggestions, and the knowledge base and the map; not the sources or the notes
+                return a.isEmpty() || isHelpOrStep(c0) || (c0.equals("retro") && c1.equals("suggest")) || knowledgeRead
+                        || depsRead || docs || status || configGet;
             default:
                 return agentMayRun(a);
         }
@@ -524,16 +553,23 @@ public final class GuardRules {
         return c0.equals("-h") || c0.equals("--help") || c0.equals("-v") || c0.equals("--version") || c0.equals("step");
     }
 
+    /** The slice 2 reads of the four 1b roles, put first in each role's text. */
+    private static final String READS_TEXT = "`input list`, `note list`, `knowledge find`, `knowledge show`, `deps show`,"
+            + " `deps find`, ";
+
     private static String mayRunText(String role) {
         switch (role) {
             case "griller":
-                return "`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`";
+                return READS_TEXT + "`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`";
             case "planner":
-                return "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`";
+                return READS_TEXT + "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`";
             case "builder":
-                return "`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`";
+                return READS_TEXT + "`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`";
             case "reviewer":
-                return "`test`, `docs`, `review record`, `status`, `config get` and `step`";
+                return READS_TEXT + "`test`, `docs`, `review record`, `status`, `config get` and `step`";
+            case "retro":
+                return "`retro suggest`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, `docs`, `status`,"
+                        + " `config get` and `step`";
             default:
                 return "`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record`"
                         + " and `step`";
@@ -737,7 +773,13 @@ public final class GuardRules {
                         + " raise a mismatch with `aisdlc questions add` instead.");
             }
             boolean inFeature = rel.startsWith(folder);
-            if (role.equals("griller") || role.equals("planner")) {
+            if (role.equals("retro")) {
+                // slice 2 (10.3): the retro agent writes its suggestions file and nothing else
+                if (!rel.equals(folder + RETRO_SUGGESTIONS)) {
+                    return deny("a retro step may edit only its suggestions file `" + folder + RETRO_SUGGESTIONS + "` ("
+                            + rel + ").");
+                }
+            } else if (role.equals("griller") || role.equals("planner")) {
                 if (!inFeature) {
                     return deny("a " + role + " step may edit files only inside its feature folder `" + folder + "` (" + rel
                             + ").");

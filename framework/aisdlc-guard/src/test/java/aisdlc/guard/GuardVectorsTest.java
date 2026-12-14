@@ -54,7 +54,17 @@ class GuardVectorsTest {
                 // another feature's documents; git submodule reaches a remote
                 "rv-docs-deny-", "rv-docs-allow-", "rv-submodule-deny-", "rv-submodule-allow-",
                 // no agent runs contract effective; build settings created by an agent (FP4's two items)
-                "rv-fp4-deny-", "rv-fp4-allow-")) {
+                "rv-fp4-deny-", "rv-fp4-allow-",
+                // slice 2 (WP48): notes.md and inputs/ are the jar's, with lookalikes allowed
+                "s2-griller-deny-edit-notes-md", "s2-planner-deny-edit-inputs-chunk", "s2-builder-deny-shell-write-inputs",
+                "s2-retro-deny-edit-notes-md", "s2-run-deny-shell-", "s2-griller-allow-edit-design-",
+                "s2-run-allow-shell-inputs-elsewhere", "s2-griller-allow-edit-knowledge-flags",
+                // slice 2: the reads per role, the developer's commands refused, the retro role, human-only
+                "s2-griller-allow-knowledge-find", "s2-builder-allow-", "s2-reviewer-allow-", "s2-builder-opus-",
+                "s2-griller-deny-input-", "s2-builder-deny-input-", "s2-builder-deny-deps-map",
+                "s2-griller-deny-knowledge-", "s2-retro-allow-", "s2-retro-deny-input-done",
+                "s2-retro-allow-edit-retro-suggestions", "s2-retro-deny-edit-", "s2-any-ask-knowledge-waive",
+                "s2-any-ask-needs-done")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
     }

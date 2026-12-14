@@ -474,6 +474,48 @@
         "agentStep": null
       },
       "configurable": {}
+    },
+    "s2-retro": {
+      "schema": 1,
+      "run": {
+        "id": "R-12",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:retro",
+          "role": "retro",
+          "stage": 12,
+          "feature": "order-status",
+          "work": "retro",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
+    },
+    "s2-builder-opus": {
+      "schema": 1,
+      "run": {
+        "id": "R-9",
+        "leaseUntil": "2026-12-13T12:00:00Z",
+        "agentStep": {
+          "agent": "aisdlc:builder-opus",
+          "role": "builder",
+          "stage": 8,
+          "feature": "order-status",
+          "work": "P1-T2",
+          "locked": [
+            "plan.md",
+            "clarifications.md",
+            "deviation-patches.yaml"
+          ],
+          "unlocked": []
+        }
+      },
+      "configurable": {}
     }
   },
   "cases": [
@@ -7350,11 +7392,12 @@
       "input": {
         "toolName": "powershell",
         "toolArgs": {
-          "command": "Set-Content docs/aisdlc/order-status/notes.md x",
+          "command": "Set-Content docs/aisdlc/order-status/working-notes.md x",
           "description": "test"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-griller-allow-write-shell",
@@ -7374,13 +7417,14 @@
       "input": {
         "toolName": "edit",
         "toolArgs": {
-          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "path": "{repo}/docs/aisdlc/order-status/working-notes.md",
           "old_str": "a",
           "new_str": "b"
         }
       },
       "expect": "deny",
-      "reasonContains": "builder step may not edit"
+      "reasonContains": "builder step may not edit",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-builder-deny-edit-feature-doc-team",
@@ -7388,13 +7432,14 @@
       "input": {
         "toolName": "edit",
         "toolArgs": {
-          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "path": "{repo}/docs/aisdlc/order-status/working-notes.md",
           "old_str": "a",
           "new_str": "b"
         }
       },
       "expect": "deny",
-      "reasonContains": "builder step may not edit"
+      "reasonContains": "builder step may not edit",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-builder-deny-edit-contract",
@@ -7571,12 +7616,13 @@
       "input": {
         "toolName": "edit",
         "toolArgs": {
-          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "path": "{repo}/docs/aisdlc/order-status/working-notes.md",
           "old_str": "a",
           "new_str": "b"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-planner-allow-edit-relative",
@@ -8176,12 +8222,13 @@
       "input": {
         "toolName": "edit",
         "toolArgs": {
-          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "path": "{repo}/docs/aisdlc/order-status/working-notes.md",
           "old_str": "a",
           "new_str": "b"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-lock-planner-allow-plan-lookalike",
@@ -8380,12 +8427,13 @@
       "input": {
         "toolName": "edit",
         "toolArgs": {
-          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "path": "{repo}/docs/aisdlc/order-status/working-notes.md",
           "old_str": "a",
           "new_str": "b"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-lock-griller-deny-outside",
@@ -8586,11 +8634,12 @@
       "input": {
         "toolName": "powershell",
         "toolArgs": {
-          "command": "Set-Content docs/aisdlc/order-status/notes.md x",
+          "command": "Set-Content docs/aisdlc/order-status/working-notes.md x",
           "description": "test"
         }
       },
-      "expect": "allow"
+      "expect": "allow",
+      "note": "WP48: notes.md is the jar's file in slice 2 (DD-26), so this case keeps its point with another file name."
     },
     {
       "id": "1b-lock-shell-allow-revise-plan",
@@ -11153,6 +11202,1044 @@
         }
       },
       "expect": "deny"
+    },
+    {
+      "id": "s2-griller-deny-edit-notes-md",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "s2-griller-deny-edit-notes-relative-cwd",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        },
+        "cwd": "{repo}/docs/aisdlc/order-status"
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar",
+      "note": "a path relative to a cwd inside the feature folder"
+    },
+    {
+      "id": "s2-griller-deny-create-inputs-manifest",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/inputs/api-guide/manifest.json",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "s2-griller-deny-create-file-named-inputs",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/inputs",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar",
+      "note": "a file in place of the inputs folder"
+    },
+    {
+      "id": "s2-griller-deny-shell-mkdir-inputs",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "New-Item -ItemType Directory docs/aisdlc/order-status/inputs/new-source",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns"
+    },
+    {
+      "id": "s2-planner-deny-edit-inputs-chunk",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/inputs/api-guide/chunks/auth.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "s2-planner-deny-shell-write-notes",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/notes.md x",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns"
+    },
+    {
+      "id": "s2-builder-deny-edit-notes-md",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "s2-builder-deny-shell-write-inputs",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content src/a.md | Out-File docs/aisdlc/order-status/inputs/api-guide/text.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns"
+    },
+    {
+      "id": "s2-builder-deny-shell-redirect-notes",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "echo x >> docs\\aisdlc\\order-status\\notes.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns",
+      "note": "backslashes and an append redirect"
+    },
+    {
+      "id": "s2-builder-opus-deny-create-inputs",
+      "guard": "s2-builder-opus",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/inputs/api-guide/chunks/new.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar",
+      "note": "the escalation builder shares the builder role"
+    },
+    {
+      "id": "s2-reviewer-deny-shell-copy-inputs",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Copy-Item draft.md docs/aisdlc/order-status/inputs/api-guide/text.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns"
+    },
+    {
+      "id": "s2-retro-deny-edit-notes-md",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "owned by the aisdlc jar"
+    },
+    {
+      "id": "s2-retro-deny-shell-remove-inputs",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Remove-Item -Recurse docs/aisdlc/order-status/inputs/api-guide",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns"
+    },
+    {
+      "id": "s2-run-deny-shell-move-notes",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Move-Item draft.md docs/aisdlc/order-status/notes.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "the aisdlc jar owns",
+      "note": "a run with no agent step: the main session"
+    },
+    {
+      "id": "s2-idle-allow-edit-notes-md",
+      "guard": "idle",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow",
+      "note": "no run: the guards allow it"
+    },
+    {
+      "id": "s2-griller-allow-edit-design-inputs",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/inputs/flows.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-create-inputs-md",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/inputs.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-edit-design-notes",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/design/notes.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-builder-allow-shell-write-src-inputs-notes",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content src/test/resources/inputs/notes.md x",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-shell-read-inputs",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/order-status/inputs/api-guide/chunks/auth.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "reading is not writing"
+    },
+    {
+      "id": "s2-griller-allow-shell-redirect-other-inputs",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/order-status/research.md > target/inputs/copy.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-run-allow-shell-inputs-elsewhere",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Get-Content docs/aisdlc/readme.md > target/inputs/readme.md",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a feature name holds no space: target/inputs is not a feature folder"
+    },
+    {
+      "id": "s2-griller-allow-edit-knowledge-flags",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/knowledge-flags.json",
+          "file_text": "x"
+        }
+      },
+      "expect": "allow",
+      "note": "the griller's own file (10.4)"
+    },
+    {
+      "id": "s2-griller-allow-input-list",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input list",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-note-list",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note list --json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-knowledge-find",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge find order status",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-knowledge-show",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge show java.logging --section must",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-deps-show",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps show",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-griller-allow-deps-find",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps find OrderClient --max 5",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-planner-allow-input-list",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json input list",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-builder-allow-knowledge-find",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge find retry",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-builder-allow-deps-show",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps show --json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-builder-opus-allow-knowledge-show",
+      "guard": "s2-builder-opus",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge show java.logging",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-reviewer-allow-note-list",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note list",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-retro-suggest",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc retro suggest --from docs/aisdlc/order-status/retro-suggestions.json",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-knowledge-find",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge find logging",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-deps-find",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps find OrderClient",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-docs-api",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc docs api com.example.OrderClient",
+          "description": "test"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-step",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc step --after S-12 --token t1",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "the main session reports the step back while it is still recorded"
+    },
+    {
+      "id": "s2-griller-deny-input-add",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input add C:/specs/api-guide.docx",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-input-remove",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input remove api-guide",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-input-done",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input done",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-note-add",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note add --from docs/aisdlc/order-status/note.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-note-withdraw",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note withdraw DN-001 --reason \"not needed\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-deps-map",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps map",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-knowledge-list",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge list",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-griller-deny-knowledge-matches",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge matches --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-input-add",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input add C:/specs/api-guide.docx",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-input-remove",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input remove api-guide",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-input-done",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input done",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-note-add",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note add --from docs/aisdlc/order-status/note.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-note-withdraw",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note withdraw DN-001 --reason \"not needed\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-deps-map",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc deps map",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-knowledge-list",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge list",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-builder-deny-knowledge-matches",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge matches --json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-planner-deny-input-done",
+      "guard": "b1-planner-first",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input done",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-reviewer-deny-note-add",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc note add --from n.md",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-retro-deny-input-done",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input done",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "`retro suggest`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, `docs`, `status`, `config get` and `step`"
+    },
+    {
+      "id": "s2-retro-deny-input-list",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input list",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-retro-deny-questions-add",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc questions add --question \"x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "s2-retro-deny-retro-run",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc retro",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open",
+      "note": "gathering the evidence again is the developer's"
+    },
+    {
+      "id": "s2-griller-deny-retro-suggest",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc retro suggest --from x.json",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "`input list`, `note list`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, `questions add`"
+    },
+    {
+      "id": "s2-run-allow-input-add",
+      "guard": "b1-run-no-step",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc input add C:/specs/api-guide.docx",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "no agent step: the developer may run it"
+    },
+    {
+      "id": "s2-retro-allow-edit-retro-suggestions",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/retro-suggestions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-allow-create-retro-suggestions",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/retro-suggestions.json",
+          "file_text": "x"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "id": "s2-retro-deny-edit-plan",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/plan.md",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "locked"
+    },
+    {
+      "id": "s2-retro-deny-create-feature-file",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "create",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/research.md",
+          "file_text": "x"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "a retro step may edit only its suggestions file"
+    },
+    {
+      "id": "s2-retro-deny-edit-source",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/src/main/java/com/example/Order.java",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "a retro step may edit only its suggestions file"
+    },
+    {
+      "id": "s2-retro-deny-edit-other-feature-suggestions",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/beta/retro-suggestions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "a retro step may edit only its suggestions file"
+    },
+    {
+      "id": "s2-retro-deny-edit-no-path",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "cannot tell which file"
+    },
+    {
+      "id": "s2-retro-allow-shell-write-suggestions",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "Set-Content docs/aisdlc/order-status/retro-suggestions.json '[]'",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "shell writes follow the rules of every role"
+    },
+    {
+      "id": "s2-builder-deny-edit-retro-suggestions",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "edit",
+        "toolArgs": {
+          "path": "{repo}/docs/aisdlc/order-status/retro-suggestions.json",
+          "old_str": "a",
+          "new_str": "b"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "builder step may not edit"
+    },
+    {
+      "id": "s2-any-ask-knowledge-waive",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge waive java.logging --reason \"not used here\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-any-ask-needs-done",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc needs done P2-T1",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-any-ask-knowledge-waive-json",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json knowledge waive java.logging --task P1-T2 --rule M2 --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-griller-ask-knowledge-waive",
+      "guard": "b1-griller",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge waive java.logging --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-builder-ask-needs-done",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc needs done P2-T1 --reason \"util-x 1.4.0 released\"",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-retro-ask-knowledge-waive",
+      "guard": "s2-retro",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge waive java.logging --reason x",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "s2-idle-allow-knowledge-find",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc knowledge find logging",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "not human-only"
     }
   ]
 }

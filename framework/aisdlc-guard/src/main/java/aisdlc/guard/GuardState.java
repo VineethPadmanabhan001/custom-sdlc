@@ -29,7 +29,8 @@ import java.util.Map;
  * "agentStep": { "agent": "aisdlc:builder", "role": "griller|planner|builder|reviewer", "stage": 8, "feature": "order-status",
  *                "work": "P1-T2", "locked": ["plan.md", "clarifications.md", "deviation-patches.yaml"], "unlocked": [] }
  * </pre>
- * {@code role} is set by the engine from the stage's purpose, not from the agent's name (O-37). {@code locked} lists the
+ * {@code role} is set by the engine from the stage's purpose, not from the agent's name (O-37). Slice 2 adds the role
+ * {@code retro} (stage 12), which has no name fallback. {@code locked} lists the
  * feature documents that are locked now; {@code unlocked} those this run may edit (a revise or late-answer run).
  *
  * The fixed rules are in code, never in this file. A file that is there but cannot be read counts as a run in

@@ -37,13 +37,15 @@ $CodeRunners = @('iex', 'invoke-expression', 'icm', 'invoke-command', 'start-pro
 $RxCodeRunnerText = 'scriptblock|invokescript|invokecommand'
 $RxWriteVerb = '>|(?<![\w./\-])(?:set-content|add-content|out-file|new-item|remove-item|copy-item|move-item|rename-item|clear-content|tee-object|tee|sc|ac|ni|ri|cp|mv|rm|del|erase|ren|copy|move|mkdir|md|rmdir|rd|touch|cpi|mi|rni|writealltext|writeallbytes|appendalltext|appendallbytes)(?![\w\-])|\bsed\s+-\S*i'
 $RxLocalText = '\.aisdlc/local'
-$RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json|docs/aisdlc/[^/]+/(description\.md|reports/|reviews/p[0-9]+\.(json|md)(?![\w]))'
+$RxJarOwnedText = 'docs/aisdlc/contract|(?<![\w\-])questions\.(json|md)(?![\w])|(?<![\w\-])findings\.(json|md)(?![\w])|(?<![\w\-])manifest\.json|settings\.local\.json|docs/aisdlc/[^/]+/(description\.md|reports/|reviews/p[0-9]+\.(json|md)(?![\w]))|docs/aisdlc/[^/\s"''`;|&<>(){},=]+/(notes\.md(?![\w])|inputs(?![\w.\-]))'
 $RxNullRedirect = '[0-9]*>>?\s*(\$null|/dev/null|nul)(?![\w./])'
 $RxWebClient = 'webclient|httpclient'
 $RxLocalPath = '(^|/)\.aisdlc/local(/|$)'
 $RxContractPath = '(^|/)docs/aisdlc/contract(/|$)'
-$RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json|description\.md|reviews/p[0-9]+\.(json|md)|reports/.+)$'
-$Roles = @('griller', 'planner', 'builder', 'reviewer')
+$RxJarFilePath = '(^|/)docs/aisdlc/[^/]+/(questions\.(json|md)|findings\.(json|md)|design/manifest\.json|description\.md|reviews/p[0-9]+\.(json|md)|reports/.+|notes\.md|inputs(/.+)?)$'
+$Roles = @('griller', 'planner', 'builder', 'reviewer', 'retro')
+# The one file a retro step may write, in its feature folder (slice 2, 10.3).
+$RetroSuggestions = 'retro-suggestions.json'
 $RxSettingsPath = '(^|/)\.github/copilot/settings\.local\.json$'
 # The settings that decide how the work is built and judged (A3): no agent step may change them.
 $RxBuildSettingsPath = '^\.aisdlc/(config\.yaml$|templates(/|$))|(^|/)\.mvn(/|$)|(^|/)mvnw(\.cmd)?$'
@@ -481,6 +483,9 @@ function Test-HumanOnly($A) {
     if (($c0 -eq 'task') -and ($c1 -eq 'done') -and ($A -contains '--by-hand')) { return $true }
     if (($c0 -eq 'plan') -and ($c1 -eq 'revise')) { return $true }
     if (($c0 -eq 'pr') -and (($c1 -eq 'record') -or ($c1 -eq 'merged'))) { return $true }
+    # slice 2: a waiver of a knowledge rule (DD-28), and a linked feature's need confirmed (DD-30)
+    if (($c0 -eq 'knowledge') -and ($c1 -eq 'waive')) { return $true }
+    if (($c0 -eq 'needs') -and ($c1 -eq 'done')) { return $true }
     return $false
 }
 
@@ -497,7 +502,9 @@ function Test-AgentMayRun($A) {
     return $false
 }
 
-# The commands one role may run (1b). An empty role gets the 1a list.
+# The commands one role may run (1b; slice 2 sections 5.1, 8.2, 9.2 and 10.3). An empty role gets the 1a list. The
+# developer's slice 2 commands (input add|remove|done, note add|withdraw, deps map, knowledge list, knowledge matches)
+# are on no list.
 function Test-RoleMayRun([string]$Role, $A) {
     if ($Role -eq '') { return (Test-AgentMayRun $A) }
     $c0 = Get-Arg $A 0
@@ -508,19 +515,30 @@ function Test-RoleMayRun([string]$Role, $A) {
     $status = ($c0 -eq 'status')
     $configGet = (($c0 -eq 'config') -and ($c1 -eq 'get'))
     $docs = ($c0 -eq 'docs')
-    if ($Role -eq 'griller') { return ($questionsAdd -or (($c0 -eq 'questions') -and ($c1 -eq 'set-status')) -or $status -or $configGet -or $docs) }
-    if ($Role -eq 'planner') { return ($questionsAdd -or $status -or $configGet -or $docs -or (($c0 -eq 'check') -and ($c1 -eq 'plan'))) }
+    # slice 2: the knowledge base and the dependency map, read only (8.2, 9.2)
+    $knowledgeRead = (($c0 -eq 'knowledge') -and (($c1 -eq 'find') -or ($c1 -eq 'show')))
+    $depsRead = (($c0 -eq 'deps') -and (($c1 -eq 'show') -or ($c1 -eq 'find')))
+    # slice 2: the reads of the four 1b roles; the sources and the notes are read only too (5.1)
+    $reads = ($knowledgeRead -or $depsRead -or (($c0 -eq 'input') -and ($c1 -eq 'list')) -or (($c0 -eq 'note') -and ($c1 -eq 'list')))
+    if ($Role -eq 'griller') { return ($questionsAdd -or (($c0 -eq 'questions') -and ($c1 -eq 'set-status')) -or $status -or $configGet -or $docs -or $reads) }
+    if ($Role -eq 'planner') { return ($questionsAdd -or $status -or $configGet -or $docs -or (($c0 -eq 'check') -and ($c1 -eq 'plan')) -or $reads) }
     # mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
-    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or ($c0 -eq 'mkdir') -or $docs -or $questionsAdd -or $status -or $configGet) }
-    if ($Role -eq 'reviewer') { return (($c0 -eq 'test') -or $docs -or (($c0 -eq 'review') -and ($c1 -eq 'record')) -or $status -or $configGet) }
+    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or ($c0 -eq 'mkdir') -or $docs -or $questionsAdd -or $status -or $configGet -or $reads) }
+    if ($Role -eq 'reviewer') { return (($c0 -eq 'test') -or $docs -or (($c0 -eq 'review') -and ($c1 -eq 'record')) -or $status -or $configGet -or $reads) }
+    # slice 2 (10.3): its suggestions, and the knowledge base and the map; not the sources or the notes
+    if ($Role -eq 'retro') { return ((($c0 -eq 'retro') -and ($c1 -eq 'suggest')) -or $knowledgeRead -or $depsRead -or $docs -or $status -or $configGet) }
     return (Test-AgentMayRun $A)
 }
 
+# The slice 2 reads of the four 1b roles, put first in each role's text.
+$ReadsText = '`input list`, `note list`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, '
+
 function Get-MayRunText([string]$Role) {
-    if ($Role -eq 'griller') { return '`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`' }
-    if ($Role -eq 'planner') { return '`questions add`, `status`, `config get`, `docs`, `check plan` and `step`' }
-    if ($Role -eq 'builder') { return '`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`' }
-    if ($Role -eq 'reviewer') { return '`test`, `docs`, `review record`, `status`, `config get` and `step`' }
+    if ($Role -eq 'griller') { return ($ReadsText + '`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`') }
+    if ($Role -eq 'planner') { return ($ReadsText + '`questions add`, `status`, `config get`, `docs`, `check plan` and `step`') }
+    if ($Role -eq 'builder') { return ($ReadsText + '`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`') }
+    if ($Role -eq 'reviewer') { return ($ReadsText + '`test`, `docs`, `review record`, `status`, `config get` and `step`') }
+    if ($Role -eq 'retro') { return '`retro suggest`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, `docs`, `status`, `config get` and `step`' }
     return '`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`'
 }
 
@@ -709,7 +727,12 @@ function Test-EditRules($In, $State, [string]$RepoRoot) {
             return (New-Deny ('`' + $rel + '` is locked. Only a run the aisdlc jar opens for a recorded reason may change it; raise a mismatch with `aisdlc questions add` instead.'))
         }
         $inFeature = $rel.StartsWith($folder)
-        if (($role -eq 'griller') -or ($role -eq 'planner')) {
+        if ($role -eq 'retro') {
+            # slice 2 (10.3): the retro agent writes its suggestions file and nothing else
+            if ($rel -ne ($folder + $RetroSuggestions)) {
+                return (New-Deny ('a retro step may edit only its suggestions file `' + $folder + $RetroSuggestions + '` (' + $rel + ').'))
+            }
+        } elseif (($role -eq 'griller') -or ($role -eq 'planner')) {
             if (-not $inFeature) {
                 return (New-Deny ('a ' + $role + ' step may edit files only inside its feature folder `' + $folder + '` (' + $rel + ').'))
             }

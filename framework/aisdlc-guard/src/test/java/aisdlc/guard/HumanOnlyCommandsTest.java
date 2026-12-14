@@ -42,13 +42,21 @@ class HumanOnlyCommandsTest {
         // the forms humanOnly() tests, each as its first two words (or the flag that makes it human-only)
         List<String> forms = List.of("state advance", "state skip", "state accept-edit", "questions import", "mode",
                 "step --abandon", "precheck --force", "task done --by-hand", "plan revise", "pr record", "pr merged",
-                "--override");
+                "--override",
+                // slice 2 (DD-5)
+                "knowledge waive", "needs done");
         for (String form : forms) {
             assertThat(GuardRules.HUMAN_ONLY_COMMANDS).as(form).anyMatch(line -> covers(line, form));
         }
+        assertThat(GuardRules.HUMAN_ONLY_COMMANDS).hasSize(16);
         // and nothing an agent may run is on the list
         for (String agentCommand : List.of("questions add", "questions answer GQ-001", "questions set-status GQ-001 answered",
-                "status", "step", "task done P1-T1", "precheck", "plan", "pr status", "pr open --kind plan", "restack")) {
+                "status", "step", "task done P1-T1", "precheck", "plan", "pr status", "pr open --kind plan", "restack",
+                // slice 2: the reads, the retro's suggestions, and the developer's commands that are not human-only
+                "knowledge find logging", "knowledge show java.logging", "deps show", "deps find OrderClient",
+                "input list", "note list", "retro suggest --from x.json", "input add spec.md", "input remove spec",
+                "input done", "note add --from n.md", "note withdraw DN-001 --reason x", "deps map", "knowledge list",
+                "knowledge matches", "needs")) {
             assertThat(GuardRules.humanOnly(args(agentCommand))).as(agentCommand).isFalse();
         }
     }
