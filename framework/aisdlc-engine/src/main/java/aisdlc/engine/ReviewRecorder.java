@@ -42,9 +42,33 @@ public final class ReviewRecorder {
         this.engine = engine;
     }
 
-    /** A new finding, as the command gives it. */
+    /**
+     * A new finding, as the command gives it. {@code rule} is the microskill rule it cites, {@code <id>:<Mn>} (slice 2,
+     * DD-28), or null.
+     */
     public record NewFinding(String severity, String title, String detail, String task, String testRun, String ref,
-                             String against) {
+                             String against, String rule) {
+
+        /** A finding that cites no microskill rule. */
+        public NewFinding(String severity, String title, String detail, String task, String testRun, String ref,
+                          String against) {
+            this(severity, title, detail, task, testRun, ref, against, null);
+        }
+    }
+
+    /** A microskill rule as a finding cites it: {@code security.endpoint-auth:M2} (a space for the colon is accepted). */
+    static final Pattern RULE = Pattern.compile("^([a-z0-9]+(?:-[a-z0-9]+)*\\.[a-z0-9]+(?:-[a-z0-9]+)*)[: ]\\s*(M\\d+)$");
+
+    /** The skill ID of a rule {@code <id>:<Mn>}; null when the text is not a rule. */
+    static String ruleSkill(String rule) {
+        java.util.regex.Matcher m = rule == null ? null : RULE.matcher(rule.strip());
+        return m != null && m.matches() ? m.group(1) : null;
+    }
+
+    /** The rule part ({@code M2}) of {@code <id>:<Mn>}; null when the text is not a rule. */
+    static String ruleNumber(String rule) {
+        java.util.regex.Matcher m = rule == null ? null : RULE.matcher(rule.strip());
+        return m != null && m.matches() ? m.group(2) : null;
     }
 
     /** What a call recorded. */
@@ -69,7 +93,21 @@ public final class ReviewRecorder {
         if (task != null) {
             checkTask(feature, open.phase, task);
         }
-        ReviewFindings.Proof proof = proof(feature, req);
+        String rule = null;
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        if (!blank(req.rule())) {
+            if (ruleSkill(req.rule()) == null) {
+                throw AisdlcException.usage("--rule must look like <id>:<Mn>, for example security.endpoint-auth:M2, not '"
+                        + req.rule() + "'");
+            }
+            rule = ruleSkill(req.rule()) + ":" + ruleNumber(req.rule());
+            warnings.addAll(ruleWarnings(rule));
+        }
+        ReviewFindings.Proof proof = proof(feature, req, rule);
+        String cited = rule != null ? rule : proof.against != null && ruleSkill(proof.against) != null ? proof.against : null;
+        if (rule == null && cited != null) {
+            warnings.addAll(ruleWarnings(cited));
+        }
         return engine.store().locked(() -> {
             ReviewFindings f = ReviewFindings.read(engine.paths(), feature, open.phase);
             ReviewFindings.Finding x = new ReviewFindings.Finding();
@@ -79,12 +117,14 @@ public final class ReviewRecorder {
             x.title = Briefs.oneLine(req.title());
             x.detail = req.detail().strip();
             x.task = task;
+            x.rule = cited;
             x.proof = proof;
             x.status = ReviewFindings.OPEN;
             f.findings.add(x);
             f.write(engine.paths(), feature);
             return new Recorded(x.id, open.phase, open.round, x.status, "Recorded " + x.id + " (" + severity + ", "
-                    + proof.describe() + ") for phase " + open.phase + ", round " + open.round + ".");
+                    + proof.describe() + (cited == null ? "" : ", rule " + cited) + ") for phase " + open.phase + ", round "
+                    + open.round + "." + (warnings.isEmpty() ? "" : " Warning: " + String.join("; ", warnings) + "."));
         });
     }
 
@@ -129,7 +169,7 @@ public final class ReviewRecorder {
     // ---- the file form (A16) ----
 
     private static final java.util.Set<String> NEW_FIELDS = java.util.Set.of("severity", "title", "detail", "task", "testRun",
-            "ref", "against");
+            "ref", "against", "rule");
     private static final java.util.Set<String> UPDATE_FIELDS = java.util.Set.of("finding", "status", "note", "testRun");
 
     /**
@@ -176,7 +216,7 @@ public final class ReviewRecorder {
         Recorded r = update
                 ? update(feature, text(n, "finding"), text(n, "status"), text(n, "note"), text(n, "testRun"))
                 : record(feature, new NewFinding(text(n, "severity"), text(n, "title"), text(n, "detail"), text(n, "task"),
-                        text(n, "testRun"), text(n, "ref"), text(n, "against")));
+                        text(n, "testRun"), text(n, "ref"), text(n, "against"), text(n, "rule")));
         try {
             java.nio.file.Files.deleteIfExists(real);
         } catch (java.io.IOException e) {
@@ -218,7 +258,33 @@ public final class ReviewRecorder {
 
     // ---- proof ----
 
-    private ReviewFindings.Proof proof(String feature, NewFinding req) {
+    /**
+     * The rule against the knowledge catalogue: an unknown skill, or a rule the skill does not have, gives a warning
+     * (the finding is still recorded: a kit can change during a feature).
+     */
+    java.util.List<String> ruleWarnings(String rule) {
+        String id = ruleSkill(rule);
+        String n = ruleNumber(rule);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        KnowledgeLayers layers = new KnowledgeLayers(engine);
+        java.util.Optional<aisdlc.knowledge.Microskill> skill = layers.catalogue().contains(id) ? layers.skill(id)
+                : java.util.Optional.empty();
+        if (skill.isEmpty()) {
+            out.add("the knowledge catalogue has no skill " + id);
+        } else if (skill.get().must().stream().noneMatch(r -> n.equals(r.id()))) {
+            out.add(id + " has no rule " + n + " (its rules: " + String.join(", ", skill.get().must().stream()
+                    .map(aisdlc.knowledge.Microskill.Rule::id).toList()) + ")");
+        }
+        return out;
+    }
+
+    private ReviewFindings.Proof proof(String feature, NewFinding given, String rule) {
+        NewFinding req = given;
+        if (rule != null && !blank(given.ref()) && blank(given.against())) {
+            // a breach of a microskill rule: the reference is proven against the rule (DD-28, R-26 extended)
+            req = new NewFinding(given.severity(), given.title(), given.detail(), given.task(), given.testRun(), given.ref(),
+                    rule, rule);
+        }
         boolean hasRun = !blank(req.testRun());
         boolean hasRef = !blank(req.ref()) || !blank(req.against());
         if (hasRun == hasRef) {
@@ -257,11 +323,12 @@ public final class ReviewRecorder {
             throw AisdlcException.refused("line " + line + " is outside " + file + " (it has " + length + " lines)");
         }
         String against = req.against().strip();
-        if (!AGAINST.matcher(against).matches()) {
-            throw AisdlcException.usage("--against must name an FR-, C-, D- or A- ID, or a task ID such as P1-T2, not '"
-                    + against + "'");
-        }
-        if (!knownIds(feature).contains(against)) {
+        if (ruleSkill(against) != null) {
+            against = ruleSkill(against) + ":" + ruleNumber(against); // a microskill rule: checked by ruleWarnings
+        } else if (!AGAINST.matcher(against).matches()) {
+            throw AisdlcException.usage("--against must name an FR-, C-, D- or A- ID, a task ID such as P1-T2, or a "
+                    + "microskill rule such as security.endpoint-auth:M2, not '" + against + "'");
+        } else if (!knownIds(feature).contains(against)) {
             throw AisdlcException.refused(against + " is not in " + engine.featureRel(feature) + "clarifications.md or plan.md");
         }
         p.kind = ReviewFindings.PROOF_REFERENCE;

@@ -30,13 +30,15 @@ class TemplatesAndMatchingTest {
     void theAuditReportTemplateUsesOnlyTheseNames() throws Exception {
         assertThat(placeholders("audit-report.md")).containsExactlyInAnyOrder("feature", "shortName", "branch", "base",
                 "covers", "mode", "contractTests", "frameworkVersion", "teamKitCommit", "generatedAt", "tasks", "attempts",
-                "overrides", "revisions", "assumptions", "deviations", "requirementMap", "review", "rework", "rebuilt");
+                "overrides", "revisions", "assumptions", "deviations", "requirementMap", "review", "rework", "rebuilt",
+                "knowledge"); // slice 2, DD-28: empty for a feature with no knowledge
     }
 
     @Test
     void thePrDescriptionTemplateUsesOnlyTheseNames() throws Exception {
         assertThat(placeholders("pr-description.md")).containsExactlyInAnyOrder("title", "covers", "aiAssisted",
-                "agentTasks", "assumptions", "deviations", "contractTests", "changes", "redUntil", "stackRule");
+                "agentTasks", "assumptions", "deviations", "contractTests", "changes", "redUntil", "stackRule",
+                "knowledge"); // slice 2, DD-28: empty for a feature with no knowledge
     }
 
     @Test

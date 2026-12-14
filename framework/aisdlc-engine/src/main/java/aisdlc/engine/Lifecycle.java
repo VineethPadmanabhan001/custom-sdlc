@@ -33,9 +33,22 @@ public final class Lifecycle {
 
     private static final Pattern PHASE_PREFIX = Pattern.compile("^P(\\d+): ");
 
-    /** The outcome of {@code state advance} or {@code state skip}. {@code status}: advanced, failed or blocked. */
+    /**
+     * The outcome of {@code state advance} or {@code state skip}. {@code status}: advanced, failed or blocked.
+     * {@code warnings} are what the exit check only warns about (slice 2, O-109): listed, never a failure.
+     */
     public record Moved(String feature, String status, int from, int to, List<String> failures, boolean overridden,
-                        boolean complete, String handStep) {
+                        boolean complete, String handStep, List<String> warnings) {
+
+        /** With no warnings: the form before slice 2's step 3. */
+        public Moved(String feature, String status, int from, int to, List<String> failures, boolean overridden,
+                     boolean complete, String handStep) {
+            this(feature, status, from, to, failures, overridden, complete, handStep, List.of());
+        }
+
+        public Moved {
+            warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        }
 
         public boolean ok() {
             return "advanced".equals(status);
@@ -52,6 +65,9 @@ public final class Lifecycle {
             m.put("complete", complete);
             if (handStep != null) {
                 m.put("handStep", handStep);
+            }
+            if (!warnings.isEmpty()) {
+                m.put("warnings", warnings);
             }
             return m;
         }
@@ -80,6 +96,7 @@ public final class Lifecycle {
         refuseWhenNotMovable(feature, s);
         int from = s.stage;
         List<String> failures = new ExitChecks(registry).run(feature, s, from);
+        List<String> warnings = new ExitChecks(registry).warnings(feature, s, from);
         boolean overridden = false;
         if (!failures.isEmpty()) {
             String key = Stages.checkKey(from);
@@ -89,10 +106,10 @@ public final class Lifecycle {
                 blocking = true; // O-35: coverage gaps block only with checks.coverage.blocking, and then even an override
             }
             if (blocking) {
-                return new Moved(feature, "blocked", from, from, failures, false, false, null);
+                return new Moved(feature, "blocked", from, from, failures, false, false, null, warnings);
             }
             if (override == null) {
-                return new Moved(feature, "failed", from, from, failures, false, false, null);
+                return new Moved(feature, "failed", from, from, failures, false, false, null, warnings);
             }
             if (override.isBlank()) {
                 throw AisdlcException.usage("--override needs a reason");
@@ -123,10 +140,15 @@ public final class Lifecycle {
                 d.put("phase", "P" + Math.max(1, phase));
             }
             d.put("overridden", ov);
+            if (!warnings.isEmpty()) {
+                d.put("warnings", warnings);
+            }
             st.record(engine.clock(), "state.advance", d);
             moveOn(st);
         });
-        return finish(feature, from, done, failures, overridden, ended[0]);
+        Moved m = finish(feature, from, done, failures, overridden, ended[0]);
+        return new Moved(m.feature(), m.status(), m.from(), m.to(), m.failures(), m.overridden(), m.complete(), m.handStep(),
+                warnings);
     }
 
     /**

@@ -35,6 +35,9 @@ class BriefTemplatesTest {
     /** Slice 1a's own (grill-round and clarify): {@code Briefs.write1a}. */
     static final Set<String> ONE_A = Set.of("round", "designChunks", "findings", "answeredQuestions", "failures");
 
+    /** Slice 2, step 3 (DD-28): what a brief carries of the knowledge base, and the sources' commits it ends with. */
+    static final Set<String> KNOWLEDGE = Set.of("knowledge", "knowledgeSources");
+
     /** Section 8.12, template by template (plus 1a's grill-round). */
     static final Map<String, Set<String>> SECTION_8_12 = sections();
 
@@ -44,24 +47,28 @@ class BriefTemplatesTest {
         // slice 2 (DD-26) adds the extra sources' chunks to the functional run
         m.put("grill-round", union(ONE_A, Set.of("changedChunks", "inputChunks")));
         // slice 1c (O-78; WP28) adds reviewComments to clarify; slice 2 (DD-27) the technical record and inputs
+        // slice 2 (DD-28) adds the list for ## Knowledge applied and the sources' commits
         m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures", "reviewComments",
-                "technicalRecord", "technicalInputs")));
-        // slice 2 (DD-27, O-113): the technical run and quick mode's technical run
+                "technicalRecord", "technicalInputs", "knowledgeRecord", "knowledgeInputs", "knowledgeSources")));
+        // slice 2 (DD-27, O-113): the technical run and quick mode's technical run; DD-28 the sources' commits
         m.put("grill-technical", Set.of("round", "notes", "technicalChunks", "designChunks", "functionalQuestions",
-                "answeredQuestions", "knowledgeQuestions", "depsMap"));
+                "answeredQuestions", "knowledgeQuestions", "depsMap", "knowledgeSources"));
         m.put("quick-technical", Set.of("description", "notes", "technicalChunks", "knowledgeQuestions", "depsMap",
-                "clarificationsFile", "failures"));
+                "clarificationsFile", "failures", "knowledgeSources"));
         m.put("quick-clarify", Set.of("description", "contractFile", "patchesFile", "contractTests", "failures"));
         m.put("late-answer", Set.of("questions", "affectedTasks", "clarifications", "patchesFile", "reason"));
-        m.put("plan", Set.of("mode", "description", "clarifications", "requirements", "deviations", "assumptions", "operations",
-                "contractTests", "contractSetupNeeded", "phaseMaxTasks", "reviewComments", "failures", "planFile"));
+        // slice 2 (DD-28): the planner, the builder, the reviewer and a review fix carry knowledge
+        m.put("plan", union(KNOWLEDGE, Set.of("mode", "description", "clarifications", "requirements", "deviations",
+                "assumptions", "operations", "contractTests", "contractSetupNeeded", "phaseMaxTasks", "reviewComments",
+                "failures", "planFile")));
         m.put("plan-revise", Set.of("revision", "reason", "reasonDetail", "currentPhase", "allowedPhases", "lockedTasks",
                 "failures", "planFile"));
-        m.put("build-task", Set.of("task", "taskBlock", "files", "requirements", "reliesOn", "operations", "tests", "attempt",
-                "maxAttempts", "previousAttempt", "contractTests", "violations", "redUntil", "branch"));
-        m.put("review", Set.of("phase", "round", "maxRounds", "diffBase", "diffHead", "diffStat", "phaseTasks",
-                "clarifications", "earlierFindings"));
-        m.put("review-fix", Set.of("phase", "round", "findings", "attempt", "maxAttempts", "previousAttempt"));
+        m.put("build-task", union(KNOWLEDGE, Set.of("task", "taskBlock", "files", "requirements", "reliesOn", "operations",
+                "tests", "attempt", "maxAttempts", "previousAttempt", "contractTests", "violations", "redUntil", "branch")));
+        m.put("review", union(KNOWLEDGE, Set.of("phase", "round", "maxRounds", "diffBase", "diffHead", "diffStat",
+                "phaseTasks", "clarifications", "earlierFindings")));
+        m.put("review-fix", union(KNOWLEDGE, Set.of("phase", "round", "findings", "attempt", "maxAttempts",
+                "previousAttempt")));
         m.put("phase-fix", Set.of("phase", "branch", "comments", "attempt", "maxAttempts", "previousAttempt"));
         return m;
     }

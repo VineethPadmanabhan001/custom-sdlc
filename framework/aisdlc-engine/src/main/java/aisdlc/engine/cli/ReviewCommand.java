@@ -28,8 +28,9 @@ public class ReviewCommand implements Runnable {
 
     /** {@code review record}: a new finding, or the status of an earlier one. */
     @Command(name = "record", description = {"Record a finding with its proof, or set the status of an earlier finding.",
-        "  review record --severity blocking|non-blocking --title <t> --detail <d> [--task <id>]",
-        "                (--test-run <T-id> | --ref <file>:<line> --against <FR-xx|C-xxx|D-xxx|A-xxx|Pn-Tm>)",
+        "  review record --severity blocking|non-blocking --title <t> --detail <d> [--task <id>] [--rule <id>:<Mn>]",
+        "                (--test-run <T-id> | --ref <file>:<line> --against <FR-xx|C-xxx|D-xxx|A-xxx|Pn-Tm>",
+        "                 | --ref <file>:<line> --rule <id>:<Mn>)",
         "  review record --finding <RF-id> --status open|resolved --note <n> [--test-run <T-id>]",
         "  review record --from <file.json>   (the same fields, from a file in the feature folder)"})
     public static class Record extends EngineCommand {
@@ -56,6 +57,11 @@ public class ReviewCommand implements Runnable {
         @Option(names = "--against", paramLabel = "<ID>", description = "Proof: the FR-, C-, D- or A- item, or task, the reference is about.")
         String against;
 
+        @Option(names = "--rule", paramLabel = "<id>:<Mn>", description = "The microskill rule the finding breaks, such as "
+                + "security.endpoint-auth:M2 (slice 2, DD-28). With --ref and no --against, the reference is against the "
+                + "rule. An unknown skill or rule gives a warning.")
+        String rule;
+
         @Option(names = "--finding", paramLabel = "<RF-id>", description = "Set the status of this earlier finding.")
         String finding;
 
@@ -77,12 +83,13 @@ public class ReviewCommand implements Runnable {
             ReviewRecorder.Recorded r;
             if (from != null) {
                 if (severity != null || title != null || detail != null || task != null || testRun != null || ref != null
-                        || against != null || finding != null || status != null || note != null) {
+                        || against != null || finding != null || status != null || note != null || rule != null) {
                     throw AisdlcException.usage("use either --from or the other flags, not both");
                 }
                 r = recorder.recordFrom(f, from);
             } else if (finding != null) {
-                if (severity != null || title != null || detail != null || task != null || ref != null || against != null) {
+                if (severity != null || title != null || detail != null || task != null || ref != null || against != null
+                        || rule != null) {
                     throw AisdlcException.usage("--finding sets the status of an earlier finding: use it with --status, --note and "
                             + "--test-run only");
                 }
@@ -97,7 +104,7 @@ public class ReviewCommand implements Runnable {
                 if (severity == null) {
                     throw AisdlcException.usage("a new finding needs --severity, --title, --detail and a proof");
                 }
-                r = recorder.record(f, new ReviewRecorder.NewFinding(severity, title, detail, task, testRun, ref, against));
+                r = recorder.record(f, new ReviewRecorder.NewFinding(severity, title, detail, task, testRun, ref, against, rule));
             }
             if (wantsJson()) {
                 Map<String, Object> o = new LinkedHashMap<>();

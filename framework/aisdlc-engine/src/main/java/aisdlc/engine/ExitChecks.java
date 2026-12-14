@@ -25,6 +25,20 @@ public final class ExitChecks {
         return "exit check of stage " + stage + " (" + Stages.name(stage) + ")";
     }
 
+    /** The warnings of the stage's exit check (slice 2, O-109): listed by {@code state advance}, never a failure. */
+    public List<String> warnings(String feature, FeatureState state, int stage) {
+        StageHandler h = registry.handler(stage);
+        if (h == null) {
+            return List.of();
+        }
+        try {
+            List<String> out = h.exitWarnings(feature, state);
+            return out == null ? new ArrayList<>() : new ArrayList<>(out);
+        } catch (RuntimeException e) {
+            return new ArrayList<>(); // a warning never stops the move
+        }
+    }
+
     public List<String> run(String feature, FeatureState state, int stage) {
         StageHandler h = registry.handler(stage);
         if (h == null) {

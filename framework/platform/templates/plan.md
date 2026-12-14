@@ -20,6 +20,7 @@ Each phase becomes one pull request. Number the phases P1, P2 and so on, with no
 - `Relies on`: C-, D- and A- IDs from clarifications.md that the task depends on, or `none`.
 - `Operations`: operationIds (or `METHOD /path`) of the contract the task implements. Every operation of the contract must appear in some task.
 - `Tests`: test classes or `Class#method`. `none` only for a contract-setup task.
+- `Uses`: only when the task uses a microskill. Give each skill's ID with the reason in brackets, for example `Uses: concurrency.parallel-calls (three calls run side by side)`. The jar adds the skills its rules match.
 - `Revision`: only in a revise run. The REV ID the brief gives you, on every task you add or change.
 - `Superseded by`: only when a task is split. The IDs of the tasks that replace it.
 

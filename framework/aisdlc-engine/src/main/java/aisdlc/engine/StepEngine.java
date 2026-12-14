@@ -643,6 +643,10 @@ public final class StepEngine {
     /** Gives a human, stop or done answer its ID and ends the run. */
     Answer finish(String feature, Answer a) {
         a.id = Ids.stepId();
+        List<String> notices = notices(feature, a);
+        if (!notices.isEmpty()) {
+            engine.store().update(feature, st -> clearNotices(st, notices));
+        }
         FeatureState s = engine.store().read(feature);
         if (s.run != null) {
             endRun(feature, a.kind);
@@ -677,6 +681,7 @@ public final class StepEngine {
         if (a.id == null) {
             a.id = Ids.stepId();
         }
+        List<String> notices = notices(feature, a);
         int[] size = briefSize(a);
         int maxChars = engine.config().getInt("briefs.maxChars", 60000);
         boolean large = size != null && maxChars > 0 && size[0] > maxChars;
@@ -700,6 +705,7 @@ public final class StepEngine {
                 st.record(engine.clock(), "run.started", d);
             }
             st.run.leaseUntil = lease;
+            clearNotices(st, notices);
             FeatureState.OpenStep os = new FeatureState.OpenStep();
             os.id = a.id;
             os.kind = a.kind;
@@ -754,6 +760,27 @@ public final class StepEngine {
         guards.write(written.run, agentStep);
         a.token = token;
         return a;
+    }
+
+    /**
+     * The knowledge notices waiting for the next answer (slice 2, DD-28: a knowledge gap, new knowledge since the
+     * clarifications): appended to the answer's message, one line each. The caller clears them in its state write.
+     */
+    private List<String> notices(String feature, Answer a) {
+        FeatureState s = engine.store().read(feature);
+        if (s.knowledge == null || s.knowledge.notices.isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = List.copyOf(s.knowledge.notices);
+        String text = String.join("\n", lines);
+        a.message = a.message == null || a.message.isBlank() ? text : a.message + "\n" + text;
+        return lines;
+    }
+
+    private static void clearNotices(FeatureState st, List<String> shown) {
+        if (st.knowledge != null && !shown.isEmpty()) {
+            st.knowledge.notices.removeAll(shown);
+        }
     }
 
     /** History event: a brief over {@code briefs.maxChars} (slice 2, DD-31 rule 4). It warns; nothing refuses. */

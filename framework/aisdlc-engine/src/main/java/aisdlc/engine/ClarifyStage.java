@@ -48,23 +48,28 @@ public final class ClarifyStage implements StageHandler {
         if (FeatureState.MODE_QUICK.equals(s.mode)) {
             return patches.decideQuick(ctx);
         }
+        if (s.documents.clarifications.lockedAt == null) {
+            new KnowledgeLayers(engine).refresh(feature, false, false); // slice 2, DD-28: a match a late input makes
+        }
         Map<String, Object> sync = GrillStage.pendingStaleSync(s);
         if (sync != null && s.documents.clarifications.lockedAt == null) {
             // a re-ingest changed chunks: the contract check again, then one griller run on them (A13)
             GrillStage.recheckContract(ctx, engine, feature);
-            return run(ctx, s, ClarificationsCheck.check(engine.root(), feature), patches.failures(feature, s), false, sync);
+            return run(ctx, s, check(feature), patches.failures(feature, s), false, sync);
         }
-        ClarificationsCheck.Result check = ClarificationsCheck.check(engine.root(), feature);
+        ClarificationsCheck.Result check = check(feature);
         List<String> patchFailures = patches.failures(feature, s);
         if (s.documents.clarifications.lockedAt == null && commentsChanged(feature, s)) {
             return run(ctx, s, check, patchFailures, true);
         }
-        if (check.ok() && patchFailures.isEmpty()) {
+        if (passes(check) && patchFailures.isEmpty()) {
             Optional<Answer> next = patches.decide(ctx);
             if (next.isPresent()) {
                 return next.get();
             }
-            return ctx.done("Stage 5 (clarify) is done: clarifications.md passes its check. " + StepContext.nextHint(s));
+            List<String> warnings = warnings(check);
+            return ctx.done("Stage 5 (clarify) is done: clarifications.md passes its check. " + (warnings.isEmpty() ? ""
+                    : "Warning: " + String.join("; ", warnings) + ". ") + StepContext.nextHint(s));
         }
         List<String> all = new ArrayList<>(check.messages());
         all.addAll(patchFailures);
@@ -108,10 +113,15 @@ public final class ClarifyStage implements StageHandler {
         Path clar = engine.paths().clarificationsMd(feature);
         if (!Files.isRegularFile(clar)) {
             String template = engine.templates().read("clarifications.md");
-            if (aisdlc.questions.TechnicalSources.read(engine.root(), feature).any()) {
+            KnowledgeLayers knowledge = new KnowledgeLayers(engine);
+            if (knowledge.technicalSources(feature, true).any()) {
                 // slice 2 (DD-27): the technical section only for a feature with a technical source, so the record of a
                 // feature without one starts exactly as before
                 template = template.stripTrailing() + "\n" + engine.templates().read("clarifications-technical.md");
+            }
+            if (!knowledge.recordSkills(ctx.state()).isEmpty()) {
+                // slice 2 (DD-28): ## Knowledge applied, only for a feature with matches
+                template = template.stripTrailing() + "\n\n" + engine.templates().read("clarifications-knowledge.md");
             }
             TextFiles.write(clar, template.replace("# Clarifications: <feature>", "# Clarifications: " + feature));
         }
@@ -211,9 +221,39 @@ public final class ClarifyStage implements StageHandler {
     public List<String> exitCheck(String feature, FeatureState s) {
         List<String> out = new ArrayList<>();
         if (!FeatureState.MODE_QUICK.equals(s.mode)) {
-            out.addAll(ClarificationsCheck.check(engine.root(), feature).messages());
+            ClarificationsCheck.Result r = check(feature);
+            for (ClarificationsCheck.Failure f : r.failures()) {
+                if (!UNLISTED.equals(f.code())) {
+                    out.add(f.message());
+                }
+            }
         }
         out.addAll(patches.exitCheck(feature, s));
         return out;
+    }
+
+    /** A matched skill the record leaves out (DD-28): it warns; {@code state advance} lists it with no override. */
+    @Override
+    public List<String> exitWarnings(String feature, FeatureState s) {
+        return FeatureState.MODE_QUICK.equals(s.mode) ? List.of() : warnings(check(feature));
+    }
+
+    // ---- the check, with the knowledge the jar matched (slice 2, DD-28) ----
+
+    /** The code of a matched skill that {@code ## Knowledge applied} leaves out. */
+    static final String UNLISTED = "knowledge-unlisted";
+
+    /** {@code check clarifications} with the technical track's sources and the skills the jar matched before stage 5. */
+    ClarificationsCheck.Result check(String feature) {
+        return ClarificationsCheck.check(engine.root(), feature, new KnowledgeLayers(engine).technicalSources(feature, true));
+    }
+
+    /** True when the check has no failure but {@code knowledge-unlisted}, which only warns. */
+    static boolean passes(ClarificationsCheck.Result r) {
+        return r.failures().stream().allMatch(f -> UNLISTED.equals(f.code()));
+    }
+
+    static List<String> warnings(ClarificationsCheck.Result r) {
+        return r.failures().stream().filter(f -> UNLISTED.equals(f.code())).map(ClarificationsCheck.Failure::message).toList();
     }
 }

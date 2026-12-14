@@ -50,4 +50,6 @@ Written by the jar from the feature state, `plan.md`, `clarifications.md`, `devi
 
 {{rework}}
 
+{{knowledge}}
+
 {{rebuilt}}

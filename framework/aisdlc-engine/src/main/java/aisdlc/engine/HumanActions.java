@@ -345,11 +345,12 @@ public final class HumanActions {
     // ---- slice 2's human-only commands (DD-5): built in their steps ----
 
     /**
-     * {@code knowledge waive <id> --reason <text> [--task <task>] [--rule <Mn>]} (DD-28, human-only). Built with the
-     * knowledge base (slice 2, step 3); until then it is refused.
+     * {@code knowledge waive <id> --reason <text> [--task <task>] [--rule <Mn>]} (DD-28, human-only): a waiver for the
+     * feature, one task, or one rule; a waiver of a rule closes the review findings that cite it (D-073). Refused while
+     * an agent step is open. Returns the command's line.
      */
     public String knowledgeWaive(String feature, String id, String reason, String task, String rule) {
-        throw aisdlc.core.AisdlcException.refused("knowledge waive comes with the knowledge base (slice 2, step 3)");
+        return new KnowledgeWaivers(engine).waive(feature, id, reason, task, rule).message();
     }
 
     /** {@code needs done <task>} (DD-30, human-only). Built with linked features (slice 2, step 6); until then refused. */

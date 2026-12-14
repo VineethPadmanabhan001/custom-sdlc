@@ -97,7 +97,7 @@ public class ReviewFindings {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
-    @JsonPropertyOrder({"id", "round", "severity", "title", "detail", "task", "proof", "status", "history"})
+    @JsonPropertyOrder({"id", "round", "severity", "title", "detail", "task", "rule", "proof", "status", "history"})
     public static class Finding {
         public String id;
         public int round;
@@ -106,6 +106,8 @@ public class ReviewFindings {
         public String title;
         public String detail;
         public String task;
+        /** The microskill rule the finding cites, {@code <id>:<Mn>} (slice 2, DD-28); absent otherwise. */
+        public String rule;
         public Proof proof;
         /** open | resolved */
         public String status = OPEN;
@@ -289,6 +291,9 @@ public class ReviewFindings {
             if (f.task != null) {
                 sb.append("- Task: ").append(f.task).append("\n");
             }
+            if (f.rule != null) {
+                sb.append("- Rule: ").append(f.rule).append("\n");
+            }
             if (f.proof != null) {
                 sb.append("- Proof: ").append(f.proof.describe()).append("\n");
             }
@@ -316,6 +321,9 @@ public class ReviewFindings {
             sb.append(f.id).append(" [").append(f.severity).append(", ").append(f.status).append(", round ").append(f.round)
                     .append(f.task == null ? "" : ", task " + f.task).append("] ").append(Briefs.oneLine(f.title));
             sb.append("\n  Detail: ").append(Briefs.oneLine(f.detail));
+            if (f.rule != null) {
+                sb.append("\n  Rule: ").append(f.rule);
+            }
             if (f.proof != null) {
                 sb.append("\n  Proof: ").append(f.proof.describe());
             }

@@ -10,6 +10,8 @@ AI-Assisted: {{aiAssisted}}
 
 {{agentTasks}}
 
+{{knowledge}}
+
 ## Assumptions relied on
 
 {{assumptions}}

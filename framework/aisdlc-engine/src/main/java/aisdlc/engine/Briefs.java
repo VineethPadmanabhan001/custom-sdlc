@@ -196,7 +196,7 @@ public final class Briefs {
         v.put("technicalChunks", bullets(inputChunks(feature, "technical")));
         v.put("functionalQuestions", functionalQuestions(feature));
         v.put("answeredQuestions", questions(feature, false, aisdlc.questions.Question.TECHNICAL));
-        v.put("knowledgeQuestions", "(none)");
+        v.putAll(new KnowledgeBriefs(engine).technical(feature)); // slice 2, DD-28: the matched skills' Questions
         v.put("depsMap", "(none)");
         return write1a("grill-technical", feature, round, null, v);
     }
@@ -224,7 +224,8 @@ public final class Briefs {
      */
     Map<String, String> technicalRecord(String feature) {
         Map<String, String> v = new LinkedHashMap<>();
-        if (!aisdlc.questions.TechnicalSources.read(engine.root(), feature).any()) {
+        v.putAll(new KnowledgeBriefs(engine).clarify(feature)); // slice 2, DD-28: ## Knowledge applied, with matches
+        if (!new KnowledgeLayers(engine).technicalSources(feature, true).any()) {
             v.put("technicalRecord", "");
             v.put("technicalInputs", "");
             return v;
@@ -287,6 +288,11 @@ public final class Briefs {
         v.put("instructions", instructions());
         v.put("feature", feature);
         v.put("featureDir", engine.featureRel(feature).replaceAll("/$", ""));
+        // slice 2 (DD-28): what a brief carries of the knowledge base, empty unless its stage gives it
+        v.put(KnowledgeBriefs.KNOWLEDGE, "");
+        v.put(KnowledgeBriefs.RECORD, "");
+        v.put(KnowledgeBriefs.INPUTS, "");
+        v.put(KnowledgeBriefs.SOURCES, "");
         return v;
     }
 

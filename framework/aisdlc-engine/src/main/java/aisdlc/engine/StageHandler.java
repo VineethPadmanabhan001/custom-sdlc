@@ -47,6 +47,14 @@ public interface StageHandler extends StepOwner {
      */
     List<String> exitCheck(String feature, FeatureState s);
 
+    /**
+     * What the stage's exit check only warns about (slice 2, O-109): {@code state advance} lists these and moves on, with
+     * no override. Default: none.
+     */
+    default List<String> exitWarnings(String feature, FeatureState s) {
+        return List.of();
+    }
+
     @Override
     default String key() {
         return "stage-" + stage();

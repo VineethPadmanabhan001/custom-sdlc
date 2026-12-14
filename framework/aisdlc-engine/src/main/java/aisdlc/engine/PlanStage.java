@@ -65,6 +65,11 @@ public final class PlanStage implements StageHandler {
     public Answer decide(StepContext ctx) {
         String feature = ctx.feature();
         FeatureState s = ctx.state();
+        KnowledgeLayers knowledge = new KnowledgeLayers(engine);
+        if (s.documents.plan.lockedAt == null && s.plan.attempts == 0) {
+            knowledge.refresh(feature, true, true); // slice 2, DD-28: the feature's matches before the planner, TRs too
+            s = ctx.state();
+        }
         if (FeatureState.MODE_QUICK.equals(s.mode) && s.documents.plan.lockedAt == null) {
             Optional<Answer> technical = quickTechnical(ctx, s);
             if (technical.isPresent()) {
@@ -74,7 +79,7 @@ public final class PlanStage implements StageHandler {
         if (s.plan.attempts == 0) {
             return run(ctx, s, List.of(), false);
         }
-        PlanCheck.Result check = PlanCheck.check(engine.root(), feature);
+        PlanCheck.Result check = PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature));
         if (!check.ok()) {
             if (s.plan.attempts >= attempts()) {
                 return ctx.stop(Answer.STOP_CHECK_FAILED, "plan.md still fails check plan after " + attempts() + " planner runs.",
@@ -88,7 +93,10 @@ public final class PlanStage implements StageHandler {
             return run(ctx, s, List.of(), true);
         }
         ReviseRuns.syncPhases(engine, feature);
-        return ctx.done("Stage 6 (plan) is done: plan.md passes check plan. " + StepContext.nextHint(s));
+        knowledge.recordPlan(feature); // each task's skills, for the plan PR's audit report (DD-28)
+        List<String> warnings = check.warningMessages();
+        return ctx.done("Stage 6 (plan) is done: plan.md passes check plan. " + (warnings.isEmpty() ? ""
+                : "It warns (" + warnings.size() + "): " + String.join("; ", warnings) + ". ") + StepContext.nextHint(s));
     }
 
     private boolean commentsChanged(String feature, FeatureState s) {
@@ -110,6 +118,7 @@ public final class PlanStage implements StageHandler {
         String commentsText = hasComments ? TextFiles.read(commentsFile).strip() : "(none)";
         String hash = hasComments ? Ids.sha256(commentsFile) : null;
         Map<String, String> v = values(feature, s);
+        v.putAll(new KnowledgeBriefs(engine).planner(feature)); // slice 2, DD-28: Knowledge applied and the cards
         v.put("reviewComments", commentsText);
         v.put("failures", Briefs.bullets(failures));
         String brief = ctx.briefs().write("plan", feature, v);
@@ -183,7 +192,7 @@ public final class PlanStage implements StageHandler {
         v.put("description", s.quick == null || s.quick.description == null ? "" : s.quick.description);
         v.put("notes", ctx.briefs().notes(feature));
         v.put("technicalChunks", Briefs.bullets(ctx.briefs().inputChunks(feature, "technical")));
-        v.put("knowledgeQuestions", "(none)");
+        v.putAll(new KnowledgeBriefs(engine).technical(feature)); // slice 2, DD-28: the matched skills' Questions
         v.put("depsMap", "(none)");
         v.put("failures", Briefs.bullets(failures));
         v.put("clarificationsFile", engine.paths().rel(clar));
@@ -243,6 +252,17 @@ public final class PlanStage implements StageHandler {
         // `state advance` counts the phases from the state, also when the plan was edited by hand and no step ran
         ReviseRuns.syncPhases(engine, feature);
         return new ArrayList<>(PlanCheck.check(engine.root(), feature).messages());
+    }
+
+    /** The knowledge warnings of {@code check plan} (O-109): listed by {@code state advance}, never a failure. */
+    @Override
+    public List<String> exitWarnings(String feature, FeatureState s) {
+        KnowledgeLayers knowledge = new KnowledgeLayers(engine);
+        if (!knowledge.any() || !Files.isRegularFile(engine.paths().planMd(feature))) {
+            return List.of();
+        }
+        knowledge.recordPlan(feature);
+        return PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature)).warningMessages();
     }
 
     // ---- the plan brief's placeholders (section 8.12) ----

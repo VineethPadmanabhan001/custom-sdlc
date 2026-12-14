@@ -25,10 +25,26 @@ final class Tracks {
 
     private final Engine engine;
     private final String feature;
+    /** True when the skills the jar matched for the feature count as technical sources (full mode's grilling, DD-27). */
+    private final boolean knowledge;
 
+    /** The tracks without the knowledge matches: quick mode's technical run needs a note or a document (D-074). */
     Tracks(Engine engine, String feature) {
+        this(engine, feature, false);
+    }
+
+    private Tracks(Engine engine, String feature, boolean knowledge) {
         this.engine = engine;
         this.feature = feature;
+        this.knowledge = knowledge;
+    }
+
+    /**
+     * The tracks of a grilling round: a skill the jar matched for the feature is a technical source (DD-27, DD-28), so a
+     * feature whose only technical input is a matched skill gets a technical run.
+     */
+    static Tracks withKnowledge(Engine engine, String feature) {
+        return new Tracks(engine, feature, true);
     }
 
     /** The functional track has a source: the design, or an extra document of kind functional or both. */
@@ -42,7 +58,8 @@ final class Tracks {
     }
 
     TechnicalSources technical() {
-        return TechnicalSources.read(engine.root(), feature);
+        return knowledge ? new KnowledgeLayers(engine).technicalSources(feature, false)
+                : TechnicalSources.read(engine.root(), feature);
     }
 
     boolean has(String track) {
@@ -66,6 +83,12 @@ final class Tracks {
         if (TECHNICAL.equals(track)) {
             for (Notes.Note n : Notes.load(engine.root(), feature).active()) {
                 parts.add("note " + n.id() + " " + Ids.sha256(n.text()));
+            }
+            if (knowledge && engine.store().exists(feature)) { // slice 2, DD-28: a new matched skill is a new source
+                FeatureState s = engine.store().read(feature);
+                for (FeatureState.Applied a : new KnowledgeLayers(engine).featureSkills(s)) {
+                    parts.add("skill " + a.id + " " + a.sha256);
+                }
             }
         }
         return parts.isEmpty() ? null : Ids.sha256(String.join("\n", parts));

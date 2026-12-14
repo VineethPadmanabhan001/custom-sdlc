@@ -39,22 +39,17 @@ public class CheckPlanCommand implements Callable<Integer> {
     public Integer call() {
         Path root = repoRoot();
         String name = FeatureResolver.resolve(root, feature);
-        PlanCheck.Result r = PlanCheck.check(root, name);
+        PlanCheck.Result r = result(root, name);
         PrintWriter out = spec.commandLine().getOut();
         if (json) {
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("check", "plan");
             o.put("feature", name);
             o.put("ok", r.ok());
-            List<Map<String, Object>> failures = new ArrayList<>();
-            for (PlanCheck.Failure f : r.failures()) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("code", f.code());
-                m.put("item", f.item());
-                m.put("message", f.message());
-                failures.add(m);
+            o.put("failures", maps(r.failures()));
+            if (!r.warnings().isEmpty()) {
+                o.put("warnings", maps(r.warnings()));
             }
-            o.put("failures", failures);
             print(out, Json.pretty(o));
         } else if (r.ok()) {
             print(out, "check plan: passed");
@@ -65,10 +60,36 @@ public class CheckPlanCommand implements Callable<Integer> {
             }
             print(out, "To go on anyway, a human runs: aisdlc state advance --override \"<reason>\"");
         }
+        if (!json && !r.warnings().isEmpty()) {
+            print(out, "check plan: " + r.warnings().size() + " warning(s); they never fail the check");
+            for (PlanCheck.Failure f : r.warnings()) {
+                print(out, "  - [" + f.code() + "] " + f.message());
+            }
+        }
         return r.ok() ? 0 : 1;
     }
 
-    private Path repoRoot() {
+    /**
+     * The check's result. The engine's command overrides it to add the knowledge warnings (slice 2, DD-28), which need
+     * the catalogue.
+     */
+    protected PlanCheck.Result result(Path root, String name) {
+        return PlanCheck.check(root, name);
+    }
+
+    private static List<Map<String, Object>> maps(List<PlanCheck.Failure> list) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (PlanCheck.Failure f : list) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", f.code());
+            m.put("item", f.item());
+            m.put("message", f.message());
+            out.add(m);
+        }
+        return out;
+    }
+
+    protected Path repoRoot() {
         if (repo != null) {
             return repo.toAbsolutePath().normalize();
         }

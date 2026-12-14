@@ -44,6 +44,14 @@ public final class TestEnv {
 
     /** With {@code realClock} the engine uses the system clock (for tests that call commands which do). */
     public TestEnv(Path tmp, boolean realClock) throws IOException {
+        this(tmp, realClock, null);
+    }
+
+    /**
+     * With a team kit folder ({@code teamDir}, null for none): the engine finds the kit there, its {@code knowledge/}
+     * folder included (slice 2, DD-28). {@link #teamKitWithSamples} makes one with the five sample microskills.
+     */
+    public TestEnv(Path tmp, boolean realClock, Path teamDir) throws IOException {
         this.manual = realClock ? null : Clock.manual(Instant.parse("2026-12-13T10:00:00Z"));
         this.clock = realClock ? Clock.system() : manual;
         this.root = tmp.resolve("repo");
@@ -60,9 +68,31 @@ public final class TestEnv {
         TextFiles.write(root.resolve("README.md"), "# repo\n");
         git.add("README.md");
         git.commit("initial");
-        this.engine = new Engine(root, Locations.of(platformHome, null), clock, jar);
+        this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar);
         this.steps = new StepEngine(engine);
         this.lifecycle = new Lifecycle(engine);
+    }
+
+    /**
+     * A team kit in {@code tmp/team} whose {@code knowledge/} folder holds copies of the platform's five sample microskills
+     * ({@code platform/samples/team-kit/knowledge}). It is not a git repo, so its source is {@code team at no commit}.
+     */
+    public static Path teamKitWithSamples(Path tmp) throws IOException {
+        Path platform = Path.of(System.getProperty("basedir", ".")).resolve("../platform").toAbsolutePath().normalize();
+        Path from = platform.resolve("samples/team-kit/knowledge");
+        Path team = tmp.resolve("team");
+        Path to = team.resolve("knowledge");
+        try (java.util.stream.Stream<Path> s = Files.walk(from)) {
+            for (Path p : s.toList()) {
+                Path target = to.resolve(from.relativize(p).toString());
+                if (Files.isDirectory(p)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(p, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+        return team;
     }
 
     public Engine engineWithTeam(Path team) {

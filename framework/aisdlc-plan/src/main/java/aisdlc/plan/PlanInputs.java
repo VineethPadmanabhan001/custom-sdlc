@@ -25,9 +25,22 @@ import java.util.Set;
  * @param contractName       the pinned contract's name; null when the feature has none (the contract checks are then skipped)
  * @param setupPresent       the service already has the generated contract-test setup (section 10.5)
  * @param operations         the operations of the effective contract (the pinned one when tests are off); null when unknown
+ * @param knowledge          what the knowledge warnings need (slice 2, DD-28); null: no knowledge warnings
  */
 public record PlanInputs(boolean quick, ClarificationsDoc clarifications, int maxTasks, String contractTests,
-                         String contractName, boolean setupPresent, List<ContractOperations.Operation> operations) {
+                         String contractName, boolean setupPresent, List<ContractOperations.Operation> operations,
+                         PlanKnowledge knowledge) {
+
+    /** Without knowledge: the form before slice 2's step 3. */
+    public PlanInputs(boolean quick, ClarificationsDoc clarifications, int maxTasks, String contractTests,
+                      String contractName, boolean setupPresent, List<ContractOperations.Operation> operations) {
+        this(quick, clarifications, maxTasks, contractTests, contractName, setupPresent, operations, null);
+    }
+
+    /** The same inputs with the knowledge the warnings need (null: none). */
+    public PlanInputs withKnowledge(PlanKnowledge k) {
+        return new PlanInputs(quick, clarifications, maxTasks, contractTests, contractName, setupPresent, operations, k);
+    }
 
     public static final String SETUP_FILE = "aisdlc-contract.properties";
     private static final Set<String> SKIP_DIRS = Set.of(".git", ".aisdlc", "target", "node_modules", "docs");

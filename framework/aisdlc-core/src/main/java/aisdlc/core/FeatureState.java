@@ -11,7 +11,7 @@ import java.util.Map;
  * {@link StateStore}. Fields are public and the key order is fixed. Unknown keys in a file are dropped on the next write.
  */
 @JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase", "quick",
-    "branches", "skipped", "overrides", "ingest", "inputs", "contract", "grill", "clarify", "phases", "work", "prechecks",
+    "branches", "skipped", "overrides", "ingest", "inputs", "knowledge", "contract", "grill", "clarify", "phases", "work", "prechecks",
     "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
     "run", "openStep", "history"})
 public class FeatureState {
@@ -47,6 +47,12 @@ public class FeatureState {
      */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public Inputs inputs;
+    /**
+     * Slice 2 (DD-28): the knowledge the jar matched and used: the feature's matches, the waivers, the gaps, and each
+     * task's skills. Null until the first match or waiver, so a feature with no knowledge writes the same state as before.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Knowledge knowledge;
     public ContractRef contract;
     public Grill grill = new Grill();
     public Clarify clarify = new Clarify();
@@ -153,6 +159,9 @@ public class FeatureState {
         }
         if (inputs != null && inputs.hashes == null) {
             inputs.hashes = new LinkedHashMap<>();
+        }
+        if (knowledge != null) {
+            knowledge.normalize();
         }
         if (overrides == null) {
             overrides = new ArrayList<>();
@@ -548,6 +557,198 @@ public class FeatureState {
         public String doneAt;
         /** Path relative to the feature folder, with forward slashes, to the SHA-256 the jar last wrote. */
         public Map<String, String> hashes = new LinkedHashMap<>();
+    }
+
+    // ---- slice 2, step 3: the knowledge base (DD-28) ----
+
+    /**
+     * The knowledge of one feature (DD-28; slice 2 spec 8.3). Written only by the jar.
+     *
+     * <ul>
+     *   <li>{@code applied}: the feature's rule matches (layer 1), each skill of their {@code requires} chain included;</li>
+     *   <li>{@code waivers}: the developer's waivers ({@code knowledge waive}, human-only);</li>
+     *   <li>{@code gaps}: skills a task's diff matched that its brief did not carry (layer 4);</li>
+     *   <li>{@code flags}: the griller's knowledge flags (slice 2, step 5);</li>
+     *   <li>{@code tasks}: each task's rule matches, its {@code Uses}, and the skills its brief carries;</li>
+     *   <li>{@code reviews}: per phase, the skills the last review brief carried and the commits it drew from;</li>
+     *   <li>{@code newSinceClarifications}: skills first matched after the clarifications (T-22);</li>
+     *   <li>{@code notices}: lines for the message of the next answer, then cleared.</li>
+     * </ul>
+     */
+    @JsonPropertyOrder({"applied", "waivers", "gaps", "flags", "tasks", "reviews", "newSinceClarifications", "notices"})
+    public static class Knowledge {
+        public List<Applied> applied = new ArrayList<>();
+        public List<Waiver> waivers = new ArrayList<>();
+        public List<Gap> gaps = new ArrayList<>();
+        public List<Map<String, Object>> flags = new ArrayList<>();
+        public Map<String, TaskKnowledge> tasks = new LinkedHashMap<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, ReviewKnowledge> reviews = new LinkedHashMap<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public List<String> newSinceClarifications = new ArrayList<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public List<String> notices = new ArrayList<>();
+
+        void normalize() {
+            if (applied == null) {
+                applied = new ArrayList<>();
+            }
+            if (waivers == null) {
+                waivers = new ArrayList<>();
+            }
+            if (gaps == null) {
+                gaps = new ArrayList<>();
+            }
+            if (flags == null) {
+                flags = new ArrayList<>();
+            }
+            if (tasks == null) {
+                tasks = new LinkedHashMap<>();
+            }
+            for (TaskKnowledge t : tasks.values()) {
+                if (t != null) {
+                    t.normalize();
+                }
+            }
+            if (reviews == null) {
+                reviews = new LinkedHashMap<>();
+            }
+            if (newSinceClarifications == null) {
+                newSinceClarifications = new ArrayList<>();
+            }
+            if (notices == null) {
+                notices = new ArrayList<>();
+            }
+        }
+
+        /** The feature's match of a skill, or null. */
+        public Applied applied(String id) {
+            for (Applied a : applied) {
+                if (a.id != null && a.id.equals(id)) {
+                    return a;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** One skill the rules matched for the feature (layer 1). {@code matchedBy}: name, alias, artifact or requires. */
+    @JsonPropertyOrder({"id", "source", "sha256", "matchedBy", "where", "at", "drift"})
+    public static class Applied {
+        public String id;
+        public String source;
+        /** The SHA-256 of its {@code SKILL.md} when it was first matched. */
+        public String sha256;
+        public String matchedBy;
+        /** Where it matched, in plain words: the input and the name, alias or artifact; or the skill that requires it. */
+        public String where;
+        public String at;
+        /** For an artifact match whose major version differs from the skill's (DD-32, T-16); absent otherwise. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public Drift drift;
+    }
+
+    /** A build uses another major version of an artifact than the one a skill was written for. */
+    @JsonPropertyOrder({"artifact", "major", "version"})
+    public static class Drift {
+        public String artifact;
+        public int major;
+        public String version;
+    }
+
+    /** The developer's waiver (human-only): {@code task} null for the whole feature, {@code rule} null for the whole skill. */
+    @JsonPropertyOrder({"id", "reason", "task", "rule", "at"})
+    public static class Waiver {
+        public String id;
+        public String reason;
+        public String task;
+        public String rule;
+        public String at;
+
+        /** True when this waiver covers the skill in the task ({@code task} null: the feature's own use). */
+        public boolean coversSkill(String skill, String forTask) {
+            return id != null && id.equals(skill) && rule == null && (task == null || task.equals(forTask));
+        }
+
+        /** True when this waiver covers rule {@code Mn} of the skill in the task. */
+        public boolean coversRule(String skill, String forTask, String mustRule) {
+            return id != null && id.equals(skill) && (rule == null || rule.equals(mustRule))
+                    && (task == null || task.equals(forTask));
+        }
+    }
+
+    /** A skill a task's diff matched that its brief did not carry (layer 4). It only warns. */
+    @JsonPropertyOrder({"task", "id", "source", "matchedBy", "where", "at"})
+    public static class Gap {
+        public String task;
+        public String id;
+        public String source;
+        public String matchedBy;
+        public String where;
+        public String at;
+    }
+
+    /** One task's knowledge: its rule matches, the planner's {@code Uses}, and the skills its brief carries. */
+    @JsonPropertyOrder({"rules", "uses", "brief", "commits", "at"})
+    public static class TaskKnowledge {
+        public List<Match> rules = new ArrayList<>();
+        public List<String> uses = new ArrayList<>();
+        public List<BriefSkill> brief = new ArrayList<>();
+        /** Each source the brief drew from, to its commit (null when the source is not a git repo). */
+        public Map<String, String> commits = new LinkedHashMap<>();
+        public String at;
+
+        void normalize() {
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+            if (uses == null) {
+                uses = new ArrayList<>();
+            }
+            if (brief == null) {
+                brief = new ArrayList<>();
+            }
+            if (commits == null) {
+                commits = new LinkedHashMap<>();
+            }
+        }
+    }
+
+    /** One rule match of a task: {@code matchedBy} tr, operations, files or late (a feature match after the clarifications). */
+    @JsonPropertyOrder({"id", "source", "matchedBy", "where"})
+    public static class Match {
+        public String id;
+        public String source;
+        public String matchedBy;
+        public String where;
+    }
+
+    /** A skill a brief carried: {@code origin} rule, planner or requires (a task); used or gap (a review). */
+    @JsonPropertyOrder({"id", "source", "sha256", "origin"})
+    public static class BriefSkill {
+        public String id;
+        public String source;
+        public String sha256;
+        public String origin;
+    }
+
+    /** The last review brief of a phase: its skills, those changed since the build (T-12), and the commits it drew from. */
+    @JsonPropertyOrder({"round", "skills", "changed", "commits", "at"})
+    public static class ReviewKnowledge {
+        public int round;
+        public List<BriefSkill> skills = new ArrayList<>();
+        public List<String> changed = new ArrayList<>();
+        public Map<String, String> commits = new LinkedHashMap<>();
+        public String at;
+    }
+
+    /** {@link #knowledge}, made when missing. */
+    public Knowledge knowledgeOrNew() {
+        if (knowledge == null) {
+            knowledge = new Knowledge();
+        }
+        knowledge.normalize();
+        return knowledge;
     }
 
     /** {@link #inputs}, made when missing. */

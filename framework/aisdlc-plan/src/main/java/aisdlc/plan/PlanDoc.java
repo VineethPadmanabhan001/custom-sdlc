@@ -96,6 +96,60 @@ public final class PlanDoc {
             return key("Revision");
         }
 
+        /**
+         * The microskill IDs of the {@code Uses} key (slice 2, DD-28): {@code Uses: concurrency.parallel-calls (three
+         * calls run side by side), resilience.timeouts}. Each entry is an ID with an optional reason in brackets; a comma
+         * inside the brackets does not split. Empty for {@code none} or when the key is absent.
+         */
+        public List<String> uses() {
+            return usesWithReasons().stream().map(Use::id).toList();
+        }
+
+        /** The entries of the {@code Uses} key, each ID with its reason (empty when the planner gave none). */
+        public List<Use> usesWithReasons() {
+            List<Use> out = new ArrayList<>();
+            String value = key("Uses");
+            if (value.isBlank() || value.equalsIgnoreCase("none")) {
+                return out;
+            }
+            int depth = 0;
+            StringBuilder cur = new StringBuilder();
+            List<String> parts = new ArrayList<>();
+            for (char c : value.toCharArray()) {
+                if (c == '(' || c == '[' || c == '{') {
+                    depth++;
+                } else if ((c == ')' || c == ']' || c == '}') && depth > 0) {
+                    depth--;
+                }
+                if (c == ',' && depth == 0) {
+                    parts.add(cur.toString());
+                    cur.setLength(0);
+                } else {
+                    cur.append(c);
+                }
+            }
+            parts.add(cur.toString());
+            for (String raw : parts) {
+                String p = raw.strip();
+                if (p.isEmpty()) {
+                    continue;
+                }
+                String id = p;
+                String reason = "";
+                int open = p.indexOf('(');
+                if (open >= 0) {
+                    id = p.substring(0, open).strip();
+                    int close = p.lastIndexOf(')');
+                    reason = (close > open ? p.substring(open + 1, close) : p.substring(open + 1)).strip();
+                }
+                id = id.replace("`", "").strip();
+                if (!id.isEmpty() && !id.equalsIgnoreCase("none")) {
+                    out.add(new Use(id, reason));
+                }
+            }
+            return out;
+        }
+
         public String finishedBy() {
             return key("Finished by");
         }
@@ -115,6 +169,10 @@ public final class PlanDoc {
             return ticked == other.ticked && title.strip().equals(other.title.strip()) && keys.equals(other.keys)
                     && keys.keySet().stream().allMatch(k -> key(k).equals(other.key(k)));
         }
+    }
+
+    /** One entry of a task's {@code Uses} key: a microskill ID and the planner's reason. */
+    public record Use(String id, String reason) {
     }
 
     /** One phase: {@code ### P1: title}. */

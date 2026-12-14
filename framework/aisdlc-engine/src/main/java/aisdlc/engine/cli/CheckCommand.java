@@ -18,9 +18,32 @@ import picocli.CommandLine.Spec;
 /** {@code aisdlc check contract|clarifications|plan|state} (A-11: {@code check plan} is WP10's command). */
 @Command(mixinStandardHelpOptions = true, name = "check", description = "Run a check: contract (stage 3), clarifications "
         + "(stage 5), plan (stage 6) or state.",
-        subcommands = {CheckContractCommand.class, CheckClarificationsCommand.class, CheckPlanCommand.class,
+        subcommands = {CheckContractCommand.class, CheckCommand.Clarifications.class, CheckCommand.Plan.class,
             CheckCommand.State.class})
 public class CheckCommand implements Runnable {
+
+    /**
+     * {@code check clarifications} with the skills the jar matched for the feature (slice 2, DD-28): a skill that
+     * {@code ## Knowledge applied} leaves out is {@code knowledge-unlisted}.
+     */
+    @Command(name = "clarifications", description = "Check clarifications.md (stage 5 exit check).")
+    public static class Clarifications extends CheckClarificationsCommand {
+        @Override
+        protected aisdlc.questions.ClarificationsCheck.Result result(java.nio.file.Path root, String name) {
+            return aisdlc.questions.ClarificationsCheck.check(root, name,
+                    new aisdlc.engine.KnowledgeLayers(Engine.forRepo(root)).technicalSources(name, true));
+        }
+    }
+
+    /** {@code check plan} with the knowledge warnings (slice 2, DD-28; O-109), which never fail the check. */
+    @Command(name = "plan", description = "Check plan.md (stage 6 exit check).")
+    public static class Plan extends CheckPlanCommand {
+        @Override
+        protected aisdlc.plan.PlanCheck.Result result(java.nio.file.Path root, String name) {
+            return aisdlc.plan.PlanCheck.check(root, name, new aisdlc.engine.KnowledgeLayers(Engine.forRepo(root))
+                    .planKnowledge(name));
+        }
+    }
 
     @Spec
     CommandSpec spec;

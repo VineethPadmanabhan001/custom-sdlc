@@ -136,7 +136,76 @@ public final class PlanCheck {
         if (in.quick() && plan.phases().size() > 1) {
             out.add(new Failure("quick-one-phase", "", "quick mode allows one phase; the plan has " + plan.phases().size()));
         }
-        return new Result(out);
+        return new Result(out, in.knowledge() == null ? List.of() : knowledge(plan, in, live));
+    }
+
+    /**
+     * Reads the feature's files and checks its {@code plan.md}, with the knowledge warnings (slice 2, DD-28; O-109).
+     * {@code knowledge} null: as {@link #check(Path, String)}.
+     */
+    public static Result check(Path repoRoot, String feature, PlanKnowledge knowledge) {
+        Paths paths = new Paths(repoRoot);
+        Path file = paths.planMd(feature);
+        if (!Files.isRegularFile(file)) {
+            return check(repoRoot, feature);
+        }
+        PlanDoc plan = PlanDoc.read(file);
+        Result r = check(plan, PlanInputs.gather(repoRoot, feature).withKnowledge(knowledge));
+        List<Failure> ticks = unrecordedTicks(plan, repoRoot, feature);
+        if (ticks.isEmpty()) {
+            return r;
+        }
+        List<Failure> all = new ArrayList<>(r.failures());
+        all.addAll(ticks);
+        return new Result(all, r.warnings());
+    }
+
+    // ---- knowledge (slice 2, DD-28): warnings only ----
+
+    /** The warning codes, in the order they are reported. */
+    public static final List<String> WARNING_CODES = List.of("uses-missing-match", "uses-unknown", "applied-unused");
+
+    private static List<Failure> knowledge(PlanDoc plan, PlanInputs in, List<PlanDoc.Task> live) {
+        PlanKnowledge k = in.knowledge();
+        List<Failure> out = new ArrayList<>();
+        Set<String> used = new LinkedHashSet<>();
+        for (PlanDoc.Task t : live) {
+            List<String> rules = k.rules().apply(t);
+            Set<String> uses = new LinkedHashSet<>();
+            for (String id : t.uses()) {
+                String r = k.resolve().apply(id);
+                uses.add(r);
+                if (!k.known().contains(id) && !k.known().contains(r)) {
+                    out.add(new Failure("uses-unknown", t.id(), "task " + t.id() + " uses " + id
+                            + ", which is not in the knowledge catalogue (aisdlc knowledge find <words> finds an ID)"));
+                }
+            }
+            for (String rule : rules) {
+                if (!uses.contains(rule) && !k.waived().test(rule, t.id()) && !k.waived().test(rule, null)) {
+                    out.add(new Failure("uses-missing-match", t.id(), "task " + t.id() + " matches " + rule
+                            + " by a rule, but its Uses does not name it (the jar adds it to the brief anyway)"));
+                }
+            }
+            Set<String> mine = new LinkedHashSet<>(uses);
+            mine.addAll(rules);
+            for (String id : k.chain().apply(mine)) {
+                if (!k.waived().test(id, t.id())) {
+                    used.add(id);
+                }
+            }
+        }
+        List<String> applied = in.clarifications() != null && in.clarifications().sections().contains(ClarificationsDoc.KNOWLEDGE)
+                ? in.clarifications().knowledgeApplied() : k.applied();
+        Set<String> reported = new HashSet<>();
+        for (String id : applied) {
+            String r = k.resolve().apply(id);
+            if (!used.contains(r) && !used.contains(id) && !k.waived().test(id, null) && !k.waived().test(r, null)
+                    && !k.chained().contains(id) && !k.chained().contains(r) && reported.add(r)) {
+                out.add(new Failure("applied-unused", id, "skill " + id + " is in '## Knowledge applied', but no task uses "
+                        + "it and nobody waived it (name it in a task's Uses, or the developer waives it)"));
+            }
+        }
+        return out;
     }
 
     // ---- structure ----

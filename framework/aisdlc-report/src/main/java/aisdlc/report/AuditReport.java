@@ -49,7 +49,9 @@ public final class AuditReport {
         v.put("requirementMap", RequirementMap.render(d, info));
         v.put("review", review(d, info));
         v.put("rework", Sections.rework(d, info, pr));
-        v.put("rebuilt", rebuilt(d));
+        String knowledge = KnowledgeReport.audit(d, info, 11); // slice 2, DD-28: only with knowledge
+        v.put("knowledge", knowledge);
+        v.put("rebuilt", rebuilt(d, knowledge.isEmpty() ? 11 : 12));
         return Md.tidy(env.templates().render("audit-report.md", v));
     }
 
@@ -270,12 +272,12 @@ public final class AuditReport {
 
     // ---- 11. rebuilt ----
 
-    private static String rebuilt(ReportData d) {
+    private static String rebuilt(ReportData d, int number) {
         if (d.state.rebuiltAt == null) {
             return "";
         }
-        return "## 11. State rebuilt\n\nThe state was rebuilt: attempt counts and timestamps before " + d.state.rebuiltAt
-                + " are lost.";
+        return "## " + number + ". State rebuilt\n\nThe state was rebuilt: attempt counts and timestamps before "
+                + d.state.rebuiltAt + " are lost.";
     }
 
 }

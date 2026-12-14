@@ -445,7 +445,10 @@ public final class BuildStage implements StageHandler, AttemptOwner {
                 List<TaskCommits.Violation> list = taskViolations(ctx, task);
                 v = list.isEmpty() ? "none" : Briefs.bullets(list.stream().map(TaskCommits.Violation::line).toList());
             }
-            return values(ctx, doc, task, v);
+            Map<String, String> values = values(ctx, doc, task, v);
+            // slice 2, DD-28: the task's skills, from the jar's own result (rule matches, Uses, requires, less waivers)
+            values.putAll(new KnowledgeBriefs(engine).build(ctx.feature(), task));
+            return values;
         }
 
         @Override
@@ -456,6 +459,7 @@ public final class BuildStage implements StageHandler, AttemptOwner {
                 return Optional.empty();
             }
             TaskCommits.Done d = commits.agentDone(ctx.feature(), task.id(), o);
+            gapCheck(ctx, task, o, d);
             openViolationsAttempt(ctx, task, d);
             return Optional.empty();
         }
@@ -474,6 +478,17 @@ public final class BuildStage implements StageHandler, AttemptOwner {
                 });
             }
             return Optional.empty();
+        }
+    }
+
+    // ---- layer 4 of the knowledge base (DD-28): the gap check on the task's committed diff ----
+
+    /** Matches the skills' file and code rules against the task's commit; a gap only warns, so a problem is recorded. */
+    private void gapCheck(StepContext ctx, PlanDoc.Task task, AttemptLoop.Outcome o, TaskCommits.Done d) {
+        try {
+            new GapCheck(engine).check(ctx.feature(), task.id(), o.startCommit(), d.commit());
+        } catch (RuntimeException e) {
+            ctx.record("knowledge.gap-check-failed", AttemptLoop.detail("task", task.id(), "why", e.getMessage()));
         }
     }
 

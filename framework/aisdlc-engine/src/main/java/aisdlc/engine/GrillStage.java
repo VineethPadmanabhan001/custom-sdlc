@@ -54,8 +54,10 @@ public final class GrillStage implements StageHandler {
         if (!st.grill.due.isEmpty()) {
             return agentRun(ctx, st.grill.due.get(0), isBatch, null, st.grill.round, null); // the round's next run
         }
-        Tracks tracks = new Tracks(engine, feature);
+        Tracks tracks = Tracks.withKnowledge(engine, feature);
+        KnowledgeLayers knowledge = new KnowledgeLayers(engine);
         if (completedRounds(st) == 0) {
+            knowledge.refresh(feature, true, false); // slice 2, DD-28: the feature's matches, before the first round
             List<String> due = tracks.firstRound();
             if (due.isEmpty()) {
                 return ctx.done("Stage 4 (grill) is done: nothing to grill. The feature has no design, no document and no "
@@ -80,6 +82,7 @@ public final class GrillStage implements StageHandler {
                     + "sent out (" + String.join(", ", ids) + "). Export them and send the file.");
         }
         int max = engine.config().getInt("grill.maxRounds", 3);
+        knowledge.refresh(feature, false, false); // a skill a new input names is a new technical source (DD-28)
         boolean sourcesChanged = tracks.anySourcesChanged(st); // a new or changed source runs a round (DD-27)
         if ((!svc.answersSinceLastRound().isEmpty() && completedRounds(st) < max) || sourcesChanged) {
             List<String> due = tracks.laterRound(st);
@@ -113,7 +116,7 @@ public final class GrillStage implements StageHandler {
         String feature = ctx.feature();
         String agent = engine.config().getString("agents.grill", "aisdlc:griller");
         boolean technical = Tracks.TECHNICAL.equals(track);
-        Tracks tracks = new Tracks(engine, feature);
+        Tracks tracks = Tracks.withKnowledge(engine, feature);
         String sources = tracks.sources(track);
         String brief;
         if (technical) {

@@ -62,6 +62,23 @@ class NoNewInputTest {
     }
 
     @Test
+    void theBuildAndPlanBriefsRenderAsBeforeWithNoKnowledge() throws IOException {
+        Briefs b = env.steps.briefs();
+        for (String name : new String[] {"build-task", "plan"}) {
+            Map<String, String> values = new LinkedHashMap<>();
+            for (String key : BriefTemplatesTest.SECTION_8_12.get(name)) {
+                values.put(key, "value of " + key);
+            }
+            values.putAll(new KnowledgeBriefs(env.engine).planner(TestEnv.FEATURE)); // no match: empty values
+            assertThat(values.get("knowledge")).isEmpty();
+            String now = read(b.write(name, TestEnv.FEATURE, values));
+            useOld(name + ".md");
+            String before = read(b.write(name, TestEnv.FEATURE, values));
+            assertThat(now).as(name).isEqualTo(withTechLead(before)).doesNotContain("{{");
+        }
+    }
+
+    @Test
     void theClarifyBriefIsAsBefore() throws IOException {
         Briefs b = env.steps.briefs();
         Map<String, String> extra = new LinkedHashMap<>(Map.of("contractTests", "on", "patchesFile", "p.yaml", "contractFile",
@@ -74,10 +91,15 @@ class NoNewInputTest {
         assertThat(now).doesNotContain("Technical requirements").doesNotContain("{{");
     }
 
+    /** The placeholders slice 2's step 3 adds (DD-28); each renders empty for a feature with no knowledge. */
+    private static String withoutKnowledge(String template) {
+        return template.replace("{{knowledge}}", "").replace("{{knowledgeSources}}", "");
+    }
+
     @Test
-    void theBuildAndPlanTemplatesOnlyGainTheTechLead() throws IOException {
+    void theBuildAndPlanTemplatesOnlyGainTheTechLeadAndTheKnowledgePlaceholders() throws IOException {
         for (String name : new String[] {"build-task.md", "plan.md"}) {
-            assertThat(TextFiles.normalizeNewlines(env.engine.templates().read("briefs/" + name)))
+            assertThat(withoutKnowledge(TextFiles.normalizeNewlines(env.engine.templates().read("briefs/" + name))))
                     .as(name).isEqualTo(withTechLead(old(name)));
         }
         assertThat(TextFiles.normalizeNewlines(env.engine.templates().read("clarifications.md")))

@@ -13,11 +13,19 @@ import picocli.CommandLine.Command;
 @Command(name = "clarifications", description = "Check clarifications.md (stage 5 exit check).")
 public class CheckClarificationsCommand extends QuestionsBase {
 
+    /**
+     * The check's result. The engine's command overrides it to add the skills the jar matched (slice 2, DD-28:
+     * {@code knowledge-unlisted}), which need the feature's state.
+     */
+    protected ClarificationsCheck.Result result(Path root, String name) {
+        return ClarificationsCheck.check(root, name);
+    }
+
     @Override
     protected int run() {
         Path root = repoRoot();
         String name = FeatureResolver.resolve(root, feature);
-        ClarificationsCheck.Result r = ClarificationsCheck.check(root, name);
+        ClarificationsCheck.Result r = result(root, name);
         if (json) {
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("check", "clarifications");

@@ -166,6 +166,8 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
         v.put("phaseTasks", phaseTasks(ctx, s, pid));
         v.put("clarifications", clarifications(ctx, s));
         v.put("earlierFindings", f.forBrief(false, "(none: this is round 1)"));
+        // slice 2, DD-28: Must and Check of the phase's skills and gap skills; "changed since the build" (T-12)
+        v.putAll(new KnowledgeBriefs(engine).review(ctx.feature(), pid, round, plan(ctx.feature())));
         String brief = ctx.briefs().write("review", ctx.feature(), v);
         String agent = ctx.config().getString("agents.review", "aisdlc:reviewer");
         StepContext.AgentCall call = new StepContext.AgentCall(agent, "reviewer", brief,
@@ -226,6 +228,11 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
             blocks.add(sb.toString());
         }
         return Briefs.bullets(blocks);
+    }
+
+    private PlanDoc plan(String feature) {
+        Path file = engine.paths().planMd(feature);
+        return Files.isRegularFile(file) ? PlanDoc.parse(TextFiles.read(file)) : null;
     }
 
     private String clarifications(StepContext ctx, FeatureState s) {
@@ -405,6 +412,7 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
                 v.put("phase", pid);
                 v.put("round", String.valueOf(rounds(s, pid, f)));
                 v.put("findings", f.forBrief(true, "(none)"));
+                v.putAll(new KnowledgeBriefs(engine).reviewFix(ctx.feature(), f)); // slice 2: the cited skills' Must and How
                 return v;
             }
 

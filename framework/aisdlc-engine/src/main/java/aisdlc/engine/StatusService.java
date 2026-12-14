@@ -64,6 +64,7 @@ public final class StatusService {
 
         runLines(s, m, lines);
         inputLines(feature, s, m, lines);
+        knowledgeLines(s, m, lines);
         questionLines(feature, m, lines);
         findingLines(feature, m, lines);
         buildLines(s, m, lines);
@@ -140,6 +141,34 @@ public final class StatusService {
             lines.add("Changed outside the jar: " + String.join(", ", changed));
         }
         m.put("inputs", x);
+    }
+
+    /**
+     * Slice 2 (DD-28): the feature's matches, the waivers and the gaps, and "new knowledge since the clarifications"
+     * (T-22). Nothing is added for a feature with no knowledge, so its report is as before.
+     */
+    private void knowledgeLines(FeatureState s, Map<String, Object> m, List<String> lines) {
+        if (s.knowledge == null) {
+            return;
+        }
+        FeatureState.Knowledge k = s.knowledge;
+        Map<String, Object> x = new LinkedHashMap<>();
+        List<String> applied = k.applied.stream().map(a -> a.id).toList();
+        x.put("applied", applied);
+        x.put("waivers", k.waivers.size());
+        x.put("gaps", k.gaps.stream().map(g -> g.task + " " + g.id).toList());
+        x.put("newSinceClarifications", k.newSinceClarifications);
+        m.put("knowledge", x);
+        lines.add("Knowledge: " + (applied.isEmpty() ? "no skill matched the feature" : applied.size() + " skill(s) matched "
+                + "the feature (" + String.join(", ", applied) + ")") + "; " + k.waivers.size() + " waiver(s); "
+                + k.gaps.size() + " gap(s)");
+        if (!k.newSinceClarifications.isEmpty()) {
+            lines.add("New knowledge since the clarifications: " + String.join(", ", k.newSinceClarifications)
+                    + ". The briefs of the tasks built from now on carry it; run /aisdlc:grill again if its questions matter.");
+        }
+        for (FeatureState.Gap g : k.gaps) {
+            lines.add("Knowledge gap in " + g.task + ": " + g.id + " (" + g.where + ")");
+        }
     }
 
     /** Phases, work, PRs, the fix path and "red until" (slice 1b; section 17 names these keys for the UI). */

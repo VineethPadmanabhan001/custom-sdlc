@@ -52,6 +52,7 @@ public final class PrDescription {
         List<String> agents = agentTasks(d, info);
         v.put("aiAssisted", aiAssisted(d, info) ? "yes" : "no");
         v.put("agentTasks", Md.bullets(agents));
+        v.put("knowledge", KnowledgeReport.pr(d, info)); // slice 2, DD-28: only with knowledge
         v.put("assumptions", Sections.assumptions(d, info));
         v.put("deviations", Sections.deviations(d));
         v.put("contractTests", contractTests(d, info));

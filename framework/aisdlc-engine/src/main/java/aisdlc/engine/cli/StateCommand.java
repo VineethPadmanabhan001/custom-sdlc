@@ -142,6 +142,10 @@ public class StateCommand implements Runnable {
             cmd.sayJson(r.toMap());
             return r.ok() ? 0 : 1;
         }
+        if (!r.warnings().isEmpty()) {
+            cmd.say("The exit check of stage " + r.from() + " warns (" + r.warnings().size() + "); warnings never stop a move:");
+            r.warnings().forEach(x -> cmd.say("  - " + x));
+        }
         if (!r.ok()) {
             cmd.say("The exit check of stage " + r.from() + " (" + Stages.name(r.from()) + ") has " + r.failures().size()
                     + " failure(s):");

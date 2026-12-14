@@ -32,6 +32,7 @@ public final class Main implements Runnable {
                 new aisdlc.engine.cli.IngestCommand(),
                 new aisdlc.engine.cli.InputCommand(),     // slice 2, DD-26
                 new aisdlc.engine.cli.NoteCommand(),
+                new aisdlc.engine.cli.KnowledgeCommand(), // slice 2, DD-28
                 new aisdlc.contract.cli.ContractCommand(),
                 new aisdlc.questions.cli.QuestionsCommand(),
                 new aisdlc.guard.cli.GuardCommand(),
