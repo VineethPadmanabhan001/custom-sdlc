@@ -34,10 +34,18 @@ class RealProcessTest {
         sr.reset();
     }
 
-    private static List<String> childCommand() throws Exception {
+    /**
+     * The wrapper scripts start the child JVM: only {@code {mvnw}} may be run (review finding A3). They are committed, so
+     * they are not a change to the build settings.
+     */
+    private static void childWrapper(Path repo) throws Exception {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         String classes = Path.of(StreamHelper.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
-        return List.of(java, "-cp", classes, StreamHelper.class.getName());
+        String cmd = "\"" + java + "\" -cp \"" + classes + "\" " + StreamHelper.class.getName();
+        Files.writeString(repo.resolve("mvnw.cmd"), "@" + cmd + "\r\n");
+        Files.writeString(repo.resolve("mvnw"), "#!/bin/sh\nexec " + cmd + "\n");
+        repo.resolve("mvnw").toFile().setExecutable(true);
+        Fixtures.commitAll(sr.git, "wrapper scripts that start the child JVM");
     }
 
     @Test
@@ -47,9 +55,10 @@ class RealProcessTest {
         List<String> seen = new CopyOnWriteArrayList<>();
         List<String> duringRun = new CopyOnWriteArrayList<>();
         long[] firstLineAt = {0};
+        childWrapper(repo);
         PrecheckService service = new PrecheckService(repo,
-                Fixtures.config(repo, "precheck.command", childCommand(), "contract.tests", "off"), ProcessRunner.system(),
-                Clock.system(), false);
+                Fixtures.config(repo, "precheck.command", List.of("{mvnw}"), "contract.tests", "off"), ProcessRunner.system(),
+                Clock.system(), MavenBuild.isWindows());
         PrecheckResult r = service.run(PrecheckRequest.of(Fixtures.FEATURE).listener(line -> {
             if (seen.isEmpty()) {
                 firstLineAt[0] = System.nanoTime();

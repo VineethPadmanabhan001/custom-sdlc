@@ -34,13 +34,17 @@ final class Fixtures {
             </project>
             """;
 
-    /** A repo with one commit: a pom, a source file, .gitignore, and a wrapper script (so the wrapper check passes). */
+    /**
+     * A repo with one commit: a pom, a source file, .gitignore, and both wrapper scripts (so the wrapper check passes
+     * on either OS, and neither script is a change to the build settings).
+     */
     static Git repo(Path dir, boolean windows) throws IOException {
         Git git = Git.init(dir);
         write(dir.resolve(".gitignore"), "target/\n.aisdlc/local/\n");
         write(dir.resolve("pom.xml"), POM);
         write(dir.resolve("src/main/java/A.java"), "class A {}\n");
-        write(dir.resolve(windows ? "mvnw.cmd" : "mvnw"), "echo\n");
+        write(dir.resolve("mvnw"), "echo\n");
+        write(dir.resolve("mvnw.cmd"), "echo\n");
         git.add(".");
         git.commit("initial");
         return git;
@@ -196,8 +200,12 @@ final class Fixtures {
                     "200": { description: ok }
             """;
 
+    /** Pins {@link #CONTRACT} as {@code orders-api} and generates its effective contract, as the jar does. */
     static void effectiveContract(Path repo) throws IOException {
-        write(repo.resolve("docs/aisdlc/contract/orders-api.effective.yaml"), CONTRACT);
+        Path source = repo.resolve("target/contract-source/orders-api.yaml");
+        write(source, CONTRACT);
+        aisdlc.core.Config onConfig = config(repo, "contract.tests", "on");
+        new aisdlc.contract.ContractPin(repo, aisdlc.core.Clock.system(), onConfig).pin(source, "orders-api", null);
     }
 
     // ---- the scripted Maven ----

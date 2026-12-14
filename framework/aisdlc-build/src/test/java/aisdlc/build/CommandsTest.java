@@ -50,8 +50,7 @@ class CommandsTest {
     @BeforeEach
     void setUp() throws Exception {
         sr.reset();
-        // the commands pick the wrapper name from the OS they run on
-        Fixtures.write(sr.dir.resolve("mvnw.cmd"), "@echo off\n");
+        // the commands pick the wrapper name from the OS they run on: the fixture repo has both scripts
         repo = sr.dir;
         paths = new Paths(repo);
         maven = new Fixtures.FakeMaven();
@@ -326,6 +325,21 @@ class CommandsTest {
         maven.then(0, "[INFO] BUILD SUCCESS\n", report("p.OrderTest", "b"));
         assertThat(test("OrderTest#b", "--expect-fail")).isEqualTo(1);
         assertThat(out).contains("warning: the test passed although it was expected to fail");
+    }
+
+    @Test
+    void expectFailWithASelectorThatRanNoTestIsNotARedRun() {
+        // Review finding A22: a selector that matches nothing must not pass for the test-first red step
+        store.update(F, s -> {
+            FeatureState.Work w = new FeatureState.Work();
+            w.kind = "task";
+            w.status = "open";
+            s.work.put("P1-T1", w);
+        });
+        maven.then(0, "[INFO] BUILD SUCCESS\n");
+        assertThat(test("NoSuchTest", "--expect-fail")).isEqualTo(1);
+        assertThat(out).contains("RED (no-tests)").doesNotContain("recorded as a red run");
+        assertThat(store.read(F).work.get("P1-T1").redRuns).isEmpty();
     }
 
     @Test

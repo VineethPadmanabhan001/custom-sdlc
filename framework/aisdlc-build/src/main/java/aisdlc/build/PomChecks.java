@@ -34,9 +34,23 @@ import org.xml.sax.SAXException;
  *       such as {@code pom.xml#surefire:skipTests=true}; red until accepted, like skipped tests.</li>
  * </ul>
  * An explicit {@code false} on a switch is not a change.
+ *
+ * <p>Review finding A4: Maven also reads settings outside the POM, and a POM the parser here cannot read shows nothing.
+ * So these are test-configuration changes too, red until accepted, each keyed with a short hash of the new content:
+ * <ul>
+ *   <li>any change under {@code .mvn/} (such as {@code maven.config} with {@code -DskipTests}, a settings file, the
+ *       extensions, the wrapper's properties) and to {@code mvnw} or {@code mvnw.cmd}: {@code .mvn/maven.config#added:...},
+ *       {@code #changed:...} or {@code #deleted}. Files git ignores are left out, except the ones Maven reads itself;</li>
+ *   <li>a changed {@code pom.xml} the parser rejects: {@code pom.xml#unreadable:...}.</li>
+ * </ul>
  */
 public final class PomChecks {
 
+    /** The build-settings files outside the POM: the {@code .mvn} folder and the wrapper scripts. */
+    private static final List<String> BUILD_SETTINGS = List.of(".mvn", "mvnw", "mvnw.cmd");
+    /** The files Maven and the wrapper read themselves: checked even when git ignores them. */
+    private static final List<String> MAVEN_READS = List.of(".mvn/maven.config", ".mvn/jvm.config", ".mvn/extensions.xml",
+            ".mvn/wrapper/maven-wrapper.properties", "mvnw", "mvnw.cmd");
     private static final Set<String> SKIP_DIRS = Set.of(".git", "target", "node_modules", ".aisdlc", ".idea", ".vscode");
     private static final Set<String> TEST_PLUGINS = Set.of("maven-surefire-plugin", "maven-failsafe-plugin");
     private static final Set<String> PLUGIN_KEYS =
@@ -45,7 +59,10 @@ public final class PomChecks {
     private static final Set<String> PROPERTY_KEYS =
             Set.of("maven.test.skip", "skipTests", "skipITs", "maven.test.failure.ignore");
 
-    /** What the check found. {@code changedPoms} lists every pom.xml whose text differs from the base. */
+    /**
+     * What the check found. {@code changedPoms} lists every pom.xml, and every build-settings file, whose text differs
+     * from the base.
+     */
     public record Findings(List<String> addedRepositories, List<String> testConfigChanges, List<String> changedPoms) {
 
         public boolean pomChanged() {
@@ -77,7 +94,13 @@ public final class PomChecks {
             }
             changed.add(rel);
             Info nowInfo = parse(now);
-            Info oldInfo = before == null ? new Info() : parse(before);
+            if (nowInfo == null) {
+                // Maven may read what this parser refuses (a DOCTYPE, an HTML entity): nothing in it can be checked
+                config.add(rel + "#unreadable:" + shortHash(now));
+                continue;
+            }
+            Info parsedBefore = before == null ? null : parse(before);
+            Info oldInfo = parsedBefore == null ? new Info() : parsedBefore;
             for (String r : nowInfo.repositories) {
                 if (!oldInfo.repositories.contains(r)) {
                     repos.add(rel + ": " + r);
@@ -89,7 +112,51 @@ public final class PomChecks {
                 }
             }
         }
+        buildSettings(root, git, baseCommit, config, changed);
         return new Findings(repos, config, changed);
+    }
+
+    /** Compares the build-settings files with the base: added, changed (line endings aside) or deleted. */
+    private static void buildSettings(Path root, Git git, String baseCommit, List<String> config, List<String> changed) {
+        Set<String> files = new java.util.TreeSet<>();
+        List<String> lsTree = new ArrayList<>(List.of("ls-tree", "-r", "--name-only", baseCommit, "--"));
+        lsTree.addAll(BUILD_SETTINGS);
+        files.addAll(lines(git.exec(lsTree.toArray(new String[0]))));
+        List<String> lsFiles = new ArrayList<>(List.of("ls-files", "--cached", "--others", "--exclude-standard", "--"));
+        lsFiles.addAll(BUILD_SETTINGS);
+        files.addAll(lines(git.exec(lsFiles.toArray(new String[0]))));
+        for (String rel : MAVEN_READS) {
+            if (Files.isRegularFile(root.resolve(rel))) {
+                files.add(rel);
+            }
+        }
+        for (String rel : files) {
+            Path file = root.resolve(rel);
+            String now = Files.isRegularFile(file) ? normalize(read(file)) : null;
+            Git.Result old = git.exec("show", baseCommit + ":" + rel);
+            String before = old.exitCode() == 0 ? normalize(old.out()) : null;
+            if (java.util.Objects.equals(now, before)) {
+                continue;
+            }
+            changed.add(rel);
+            config.add(rel + (now == null ? "#deleted" : (before == null ? "#added:" : "#changed:") + shortHash(now)));
+        }
+    }
+
+    private static List<String> lines(Git.Result r) {
+        List<String> out = new ArrayList<>();
+        if (r.exitCode() == 0) {
+            for (String l : r.out().split("\n")) {
+                if (!l.isBlank()) {
+                    out.add(l.strip());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String shortHash(String text) {
+        return aisdlc.core.Ids.sha256(text).substring(0, 12);
     }
 
     private static List<String> poms(Path root) {
@@ -139,6 +206,7 @@ public final class PomChecks {
         final Set<String> testConfig = new LinkedHashSet<>();
     }
 
+    /** The repositories and test switches of a POM; null when the parser refuses it. */
     private static Info parse(String xml) {
         Info info = new Info();
         try {
@@ -152,7 +220,7 @@ public final class PomChecks {
             Document doc = b.parse(new ByteArrayInputStream(xml.replace("﻿", "").getBytes(StandardCharsets.UTF_8)));
             walk(doc.getDocumentElement(), info);
         } catch (ParserConfigurationException | SAXException | IOException e) {
-            // an unreadable pom shows no findings; Maven will fail on it anyway
+            return null;
         }
         return info;
     }

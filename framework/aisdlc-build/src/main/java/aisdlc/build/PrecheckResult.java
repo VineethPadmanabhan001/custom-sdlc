@@ -89,7 +89,10 @@ public class PrecheckResult {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonPropertyOrder({"kind", "summary", "excerpt", "items"})
     public static class Failure {
-        /** compile | test | contract | skipped | missing | pom-repository | pom-tests | timeout | dependency | jvm | wrapper | unknown */
+        /**
+         * compile | test | contract | skipped | missing | pom-repository | pom-tests | effective-contract | timeout |
+         * dependency | jvm | wrapper | unknown
+         */
         public String kind;
         public String summary;
         /** At most 80 relevant lines. */

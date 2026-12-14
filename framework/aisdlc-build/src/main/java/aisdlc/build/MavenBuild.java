@@ -57,6 +57,27 @@ final class MavenBuild {
         return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
     }
 
+    /** Characters the Windows command shell acts on when it runs {@code mvnw.cmd}, and line breaks. */
+    private static final Pattern SHELL_CHARACTERS = Pattern.compile("[&|<>^%\"\\r\\n]");
+
+    /**
+     * Review finding A3: {@code precheck.command} and {@code test.command} run only the service's Maven wrapper. The first
+     * element must be {@code {mvnw}}, and no argument may carry a character the command shell acts on (it runs
+     * {@code mvnw.cmd}). Exit 2 otherwise; nothing is started.
+     */
+    static void requireWrapperCommand(String key, List<String> template) {
+        if (template.isEmpty() || !template.get(0).equals("{mvnw}")) {
+            throw AisdlcException.usage("config key " + key + " must start with {mvnw}: aisdlc runs only the service's Maven "
+                    + "wrapper, found '" + (template.isEmpty() ? "" : template.get(0)) + "'");
+        }
+        for (String part : template.subList(1, template.size())) {
+            if (SHELL_CHARACTERS.matcher(part).find()) {
+                throw AisdlcException.usage("config key " + key + " has an argument with a character the command shell acts "
+                        + "on: '" + part.replace("\r", "\\r").replace("\n", "\\n") + "'; it must run {mvnw} and nothing else");
+            }
+        }
+    }
+
     /** A selector is safe to pass on the command line; exit 2 when it is not. */
     static String requireSelector(String selector) {
         if (selector == null || selector.isBlank()) {

@@ -486,6 +486,67 @@ class PrecheckServiceTest {
     }
 
     @Test
+    void testsSwitchedOffOutsideThePomAreRedAndNeverBecomeTheBaseline() throws Exception {
+        // Review finding A4 (the reviewer's probe): .mvn/maven.config with -DskipTests, Maven exits 0, no report at all.
+        maven.then(0, Fixtures.LOG_GREEN, report("p.OrderStatusTest", "known", "unknown", "shipped"));
+        assertThat(run(service()).green()).isTrue();
+        Fixtures.commitAll(git, "P1-T2: task");
+        String start = git.headCommit();
+
+        edit("src/main/java/A.java", "class A { int broken; }\n");
+        edit(".mvn/maven.config", "-DskipTests\n");
+        maven.then(0, Fixtures.LOG_GREEN, r -> {
+            try {
+                // what `clean` does: the earlier run's report is gone
+                Files.delete(repo.resolve("target/surefire-reports/TEST-p.OrderStatusTest.xml"));
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+        PrecheckResult skipped = service().run(PrecheckRequest.of(F).by("step").forAttempt("P1-review", 1, "S-1").startCommit(start))
+                .result();
+        assertThat(skipped.red()).isTrue();
+        assertThat(skipped.tests.missingTests).containsExactly("p.OrderStatusTest#known", "p.OrderStatusTest#unknown",
+                "p.OrderStatusTest#shipped");
+        assertThat(skipped.pom.testConfigChanges).singleElement().asString().startsWith(".mvn/maven.config#added:");
+        assertThat(skipped.redOnlyForAcceptance()).isTrue();
+
+        // the next run still compares with the green run of three tests: the empty run did not become the baseline
+        Files.delete(repo.resolve(".mvn/maven.config"));
+        edit("src/main/java/A.java", "class A { int broken2; }\n");
+        maven.then(0, Fixtures.LOG_GREEN, report("p.OrderStatusTest", "known"));
+        PrecheckResult next = service().run(PrecheckRequest.of(F).by("step").forAttempt("P1-review", 2, "S-2").startCommit(start))
+                .result();
+        assertThat(next.kind()).isEqualTo("missing");
+        assertThat(next.tests.missingTests).containsExactly("p.OrderStatusTest#unknown", "p.OrderStatusTest#shipped");
+    }
+
+    @Test
+    void aChangedBuildSettingIsRedUntilTheDeveloperAcceptsIt() throws Exception {
+        edit(".mvn/wrapper/maven-wrapper.properties", "distributionUrl=https://downloads.example.invalid/apache-maven-3.9.9-bin.zip\n");
+        maven.then(0, Fixtures.LOG_GREEN, report("p.ATest", "a"));
+        PrecheckService s = service();
+        PrecheckResult r = run(s);
+        assertThat(r.red()).isTrue();
+        assertThat(r.kind()).isEqualTo("pom-tests");
+        String key = r.failure.items.get(0);
+        assertThat(key).startsWith(".mvn/wrapper/maven-wrapper.properties#added:");
+        FeatureState.AcceptedSkip ok = new FeatureState.AcceptedSkip();
+        ok.test = key;
+        assertThat(s.applyAcceptances(F, r.id, List.of(ok)).green()).isTrue();
+    }
+
+    @Test
+    void aBuildWithNoReportAndNoEarlierGreenRunIsStillGreenWithAWarning() {
+        // the first check of a service with no tests yet: nothing is missing, so nothing to accept
+        maven.then(0, Fixtures.LOG_GREEN);
+        PrecheckResult r = run(service());
+        assertThat(r.green()).isTrue();
+        assertThat(r.tests.missingTests).isEmpty();
+        assertThat(r.warnings).anyMatch(w -> w.contains("no test ran"));
+    }
+
+    @Test
     void anAddedRepositoryIsRedAndMavenIsNotStarted() throws Exception {
         pomWith("<repositories><repository><id>evil</id><url>https://x.invalid/m</url></repository></repositories>");
         PrecheckResult r = run(service());
@@ -585,10 +646,62 @@ class PrecheckServiceTest {
 
     @Test
     void aChangedEffectiveContractWarns() throws Exception {
+        // generated again since the state recorded it (another feature's patches, say): the file is the jar's own
         Fixtures.effectiveContract(repo);
         maven.then(0, Fixtures.LOG_GREEN, report("p.ATest", "a"));
         PrecheckResult r = service().run(PrecheckRequest.of(F).contract("orders-api", "0000")).result();
+        assertThat(r.green()).isTrue();
         assertThat(r.warnings).anyMatch(w -> w.contains("effective contract changed"));
+    }
+
+    @Test
+    void aHandEditedEffectiveContractIsRedAndMavenIsNotStarted() throws Exception {
+        // Review finding A19: the tests would validate against a contract nobody agreed
+        Fixtures.effectiveContract(repo);
+        Path eff = repo.resolve("docs/aisdlc/contract/orders-api.effective.yaml");
+        Files.writeString(eff, Files.readString(eff) + "x-relaxed: true\n");
+        PrecheckResult r = service().run(PrecheckRequest.of(F).by("step").forAttempt("P1-T1", 1, "S-1")
+                .contract("orders-api", aisdlc.core.Ids.sha256(eff))).result();
+        assertThat(maven.runs()).isZero();
+        assertThat(r.red()).isTrue();
+        assertThat(r.counted).isTrue();
+        assertThat(r.kind()).isEqualTo("effective-contract");
+        assertThat(r.failure.summary).contains("edited by hand");
+        assertThat(r.redOnlyForAcceptance()).isFalse();
+    }
+
+    @Test
+    void aDeviationsFileThatNoLongerMatchesTheEffectiveContractIsRed() throws Exception {
+        Fixtures.effectiveContract(repo);
+        edit("docs/aisdlc/contract/deviations.yaml", """
+                schema: 1
+                contract: orders-api
+                deviations:
+                  order-status/D-009:
+                    feature: order-status
+                    status: active
+                    locations: [/paths/~1v1~1orders~1search/get/responses]
+                    ops:
+                      - { op: add, path: "/paths/~1v1~1orders~1search/get/responses/500", value: { description: added } }
+                """);
+        PrecheckResult r = service().run(PrecheckRequest.of(F).contract("orders-api", null)).result();
+        assertThat(maven.runs()).isZero();
+        assertThat(r.red()).isTrue();
+        assertThat(r.kind()).isEqualTo("effective-contract");
+        assertThat(r.failure.summary).contains("deviations.yaml");
+    }
+
+    @Test
+    void anEffectiveContractCheckedOutWithCrLfIsStillTheGeneratedOne() throws Exception {
+        Fixtures.effectiveContract(repo);
+        for (String f : List.of("orders-api.effective.yaml", "orders-api.yaml")) {
+            Path p = repo.resolve("docs/aisdlc/contract/" + f);
+            Files.writeString(p, Files.readString(p).replace("\n", "\r\n"));
+        }
+        maven.then(0, Fixtures.LOG_GREEN, report("p.ATest", "a"));
+        PrecheckResult r = service().run(PrecheckRequest.of(F).contract("orders-api", null)).result();
+        assertThat(r.green()).isTrue();
+        assertThat(maven.runs()).isEqualTo(1);
     }
 
     @Test
@@ -653,6 +766,22 @@ class PrecheckServiceTest {
         assertThatThrownBy(() -> s.run(PrecheckRequest.of(F))).isInstanceOf(IllegalStateException.class);
         assertThat(paths.buildLock()).doesNotExist();
         assertThat(paths.currentBuild()).doesNotExist();
+    }
+
+    @Test
+    void aPrecheckCommandThatIsNotTheWrapperIsRefusedAndNothingRuns() {
+        // Review finding A3: the command comes from config an agent could edit; anything but the wrapper is refused
+        for (List<String> cmd : List.of(List.of("cmd", "/c", "echo not maven"), List.of("mvn", "verify"), List.of("./mvnw", "verify"),
+                List.of("{mvnw}", "-B", "verify", "&", "calc"), List.of("{mvnw}", "-Dx=a|b"), List.of("{mvnw}", "-Dx=%PATH%"),
+                List.of("{mvnw}", "verify\r\ncalc"))) {
+            assertThatThrownBy(() -> service("precheck.command", cmd).run(PrecheckRequest.of(F))).as(cmd.toString())
+                    .isInstanceOfSatisfying(AisdlcException.class, e -> {
+                        assertThat(e.exitCode()).isEqualTo(2);
+                        assertThat(e.getMessage()).contains("precheck.command").contains("{mvnw}");
+                    });
+        }
+        assertThat(maven.runs()).isZero();
+        assertThat(paths.precheckFile(F, "PC-0001")).doesNotExist();
     }
 
     @Test

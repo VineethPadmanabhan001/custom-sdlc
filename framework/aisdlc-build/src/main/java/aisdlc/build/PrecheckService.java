@@ -1,5 +1,6 @@
 package aisdlc.build;
 
+import aisdlc.contract.EffectiveContract;
 import aisdlc.contract.OpenApiModel;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Clock;
@@ -108,6 +109,7 @@ public final class PrecheckService {
         if (template.isEmpty()) {
             throw AisdlcException.usage("config key precheck.command is empty");
         }
+        MavenBuild.requireWrapperCommand("precheck.command", template);
         int timeoutMinutes = config.getInt("precheck.timeoutMinutes", 30);
         List<String> logical = maven.logicalCommand(template, null);
         Git git = tree.git();
@@ -148,6 +150,17 @@ public final class PrecheckService {
                 r.failure = new PrecheckResult.Failure("pom-repository",
                         "a pom.xml adds " + pom.addedRepositories().size() + " repositories; Maven must stay on the mirror",
                         String.join("\n", pom.addedRepositories()));
+                store.write(r);
+                return new Outcome(r, false, r.counted);
+            }
+            List<String> effective = !mode.equals("off") && req.contractName != null
+                    ? new EffectiveContract(root, clock, config).verify() : List.of();
+            if (!effective.isEmpty()) {
+                // review finding A19: the tests would validate against a contract the jar did not generate
+                r.maven.exitCode = -1;
+                r.result = PrecheckResult.RED;
+                r.failure = new PrecheckResult.Failure("effective-contract",
+                        "the effective contract is not the one the jar generates: " + effective.get(0), String.join("\n", effective));
                 store.write(r);
                 return new Outcome(r, false, r.counted);
             }
@@ -255,7 +268,9 @@ public final class PrecheckService {
             r.warnings.add("the service's aisdlc-contract.properties says contract.mode=" + serviceMode
                     + " but contract.tests is " + mode + "; the build and the pipeline will behave differently");
         }
-        if (report.files() > 0) {
+        // Review finding A4: a green build that wrote no report (tests switched off) still has missing tests, so a run with
+        // fewer tests is red until accepted and never becomes the baseline without that acceptance.
+        if (pr.ok() || report.files() > 0) {
             r.tests.missingTests = missingTests(r, report);
         }
 
@@ -323,7 +338,11 @@ public final class PrecheckService {
             r.warnings.add("the effective contract " + r.contract.file + " does not exist; run `aisdlc contract effective`");
             return null;
         }
-        if (req.expectedEffectiveSha256 != null && !req.expectedEffectiveSha256.equals(Ids.sha256(effective))) {
+        // the file is the jar's own here (checked before Maven ran); it may have been generated again since the state
+        // recorded it, for another feature's patches, so a different hash only warns. Line endings alone are no change.
+        if (req.expectedEffectiveSha256 != null && !req.expectedEffectiveSha256.equals(Ids.sha256(effective))
+                && !req.expectedEffectiveSha256.equals(Ids.sha256(aisdlc.core.TextFiles.normalizeNewlines(
+                        aisdlc.core.TextFiles.read(effective))))) {
             r.warnings.add("the effective contract changed since the state recorded it (effectiveSha256 differs); "
                     + "run `aisdlc contract effective`");
         }

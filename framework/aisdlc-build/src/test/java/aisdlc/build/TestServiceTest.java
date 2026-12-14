@@ -88,11 +88,39 @@ class TestServiceTest {
     }
 
     @Test
-    void aSelectorThatMatchesNothingWarns() {
+    void aSelectorThatRanNoTestIsRedNotGreen() {
+        // Review finding A22: a proving test that no longer runs must not resolve a finding
         maven.then(0, "[INFO] BUILD SUCCESS\n");
         TestRunResult r = service().run(TestRequest.of(F).selector("NoSuchTest"));
-        assertThat(r.green()).isTrue();
-        assertThat(r.warning).contains("no test ran").contains("NoSuchTest");
+        assertThat(r.green()).isFalse();
+        assertThat(r.red()).isTrue();
+        assertThat(r.failure.kind).isEqualTo("no-tests");
+        assertThat(r.failure.summary).contains("no test ran").contains("NoSuchTest");
+        // a selector whose only test is skipped ran no test either
+        maven.then(0, "[INFO] BUILD SUCCESS\n", report("p.OrderTest", "a:skipped"));
+        TestRunResult skipped = service().run(TestRequest.of(F).selector("OrderTest#a"));
+        assertThat(skipped.green()).isFalse();
+        assertThat(skipped.failure.kind).isEqualTo("no-tests");
+    }
+
+    @Test
+    void withNoSelectorANoTestRunStaysGreen() {
+        // all unit tests of a service that has none yet: nothing was chosen, so nothing is missing
+        maven.then(0, "[INFO] BUILD SUCCESS\n");
+        assertThat(service().run(TestRequest.of(F)).green()).isTrue();
+    }
+
+    @Test
+    void aTestCommandThatIsNotTheWrapperIsRefusedAndNothingRuns() {
+        // Review finding A3
+        for (List<String> cmd : List.of(List.of("powershell", "-c", "exit 0"), List.of("{mvnw}", "test", "-Dtest={selector}", "&&", "calc"))) {
+            assertThatThrownBy(() -> service("test.command", cmd).run(TestRequest.of(F).selector("OrderTest"))).as(cmd.toString())
+                    .isInstanceOfSatisfying(AisdlcException.class, e -> {
+                        assertThat(e.exitCode()).isEqualTo(2);
+                        assertThat(e.getMessage()).contains("test.command").contains("{mvnw}");
+                    });
+        }
+        assertThat(maven.runs()).isZero();
     }
 
     @Test

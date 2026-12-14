@@ -19,6 +19,12 @@ import java.util.List;
  */
 public final class TestService {
 
+    /**
+     * The failure kind of a run whose selector ran no test: red, but not a failing test, so it is neither green evidence
+     * nor a red run for {@code --expect-fail}.
+     */
+    public static final String NO_TESTS = "no-tests";
+
     private static final int MAX_PASSED_RECORDED = 500;
     private static final long REPORT_SLACK_SECONDS = 5;
 
@@ -55,6 +61,7 @@ public final class TestService {
         if (template.isEmpty()) {
             throw AisdlcException.usage("config key test.command is empty");
         }
+        MavenBuild.requireWrapperCommand("test.command", template);
         int timeoutMinutes = config.getInt("test.timeoutMinutes", 15);
         String treeHash = tree.hash(feature);
         try (BuildLock lock = BuildLock.acquire(paths.buildLock())) {
@@ -88,11 +95,14 @@ public final class TestService {
                 r.tests.add(new TestRunResult.TestCase(c.id(), c.status(), c.message()));
             }
             List<String> failing = report.failing().stream().map(SurefireReports.Case::id).toList();
-            if (pr.ok() && failing.isEmpty()) {
+            if (pr.ok() && failing.isEmpty() && selector != null && report.count(TestRunResult.PASSED) == 0) {
+                // Review finding A22: a selector that ran no test proves nothing, so it is never green
+                r.result = PrecheckResult.RED;
+                r.failure = new PrecheckResult.Failure(NO_TESTS, "no test ran for the selector " + selector
+                        + (report.run() > 0 ? " (every test it matched was skipped)" : "")
+                        + "; check its spelling, and that the test still exists and is not disabled", "");
+            } else if (pr.ok() && failing.isEmpty()) {
                 r.result = PrecheckResult.GREEN;
-                if (selector != null && report.run() == 0) {
-                    r.warning = "no test ran for the selector " + selector + "; check its spelling";
-                }
             } else {
                 LogScan scan = pr.ok() ? LogScan.scan(List.<String>of()) : LogScan.scan(run.log());
                 LogVerdict v = pr.ok()

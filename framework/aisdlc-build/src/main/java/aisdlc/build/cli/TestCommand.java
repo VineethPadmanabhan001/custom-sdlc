@@ -51,7 +51,9 @@ public class TestCommand extends BuildCommandBase {
         TestRunResult r = new TestService(root, cfg, runner, clock).run(TestRequest.of(f).selector(selector)
                 .expectFail(expectFail).context(work, step).observer(marker(store, f, state != null)));
         boolean recorded = false;
-        if (expectFail && r.red() && work != null) {
+        // a selector that ran no test is red, but it is not the failing test the red step needs (A22)
+        boolean redRun = r.red() && (r.failure == null || !TestService.NO_TESTS.equals(r.failure.kind));
+        if (expectFail && redRun && work != null) {
             store.update(f, s -> {
                 FeatureState.Work w = s.work.get(work);
                 if (w != null && !w.redRuns.contains(r.id)) {
@@ -64,13 +66,13 @@ public class TestCommand extends BuildCommandBase {
             printJson(r);
         } else {
             ResultText.test(r).forEach(this::println);
-            if (expectFail && r.red()) {
+            if (expectFail && redRun) {
                 println(recorded ? "recorded as a red run of " + work + " (evidence for the report)"
                         : "red as expected, but no task is open: nothing recorded");
             }
         }
         if (expectFail) {
-            return r.red() ? 0 : 1;
+            return redRun ? 0 : 1;
         }
         return r.green() ? 0 : 1;
     }

@@ -42,6 +42,72 @@ class PomChecksTest {
         assertThat(check().pomChanged()).isFalse();
     }
 
+    // ---- review finding A4: build settings outside pom.xml, and a pom the parser cannot read ----
+
+    @Test
+    void mavenSettingsOutsideThePomAreTestConfigurationChanges() throws Exception {
+        Fixtures.write(repo.resolve(".mvn/maven.config"), "-DskipTests\n-s\n.mvn/settings.xml\n");
+        Fixtures.write(repo.resolve(".mvn/settings.xml"), "<settings/>\n");
+        Fixtures.write(repo.resolve(".mvn/wrapper/maven-wrapper.properties"),
+                "distributionUrl=https://downloads.example.invalid/apache-maven-3.9.9-bin.zip\n");
+        Fixtures.write(repo.resolve("mvnw"), "exit 0\n");
+        PomChecks.Findings f = check();
+        assertThat(f.testConfigChanges()).hasSize(4);
+        assertThat(f.testConfigChanges()).anyMatch(c -> c.startsWith(".mvn/maven.config#added:"))
+                .anyMatch(c -> c.startsWith(".mvn/settings.xml#added:"))
+                .anyMatch(c -> c.startsWith(".mvn/wrapper/maven-wrapper.properties#added:"))
+                .anyMatch(c -> c.startsWith("mvnw#changed:"));
+        assertThat(f.pomChanged()).isTrue();
+        // the key names the content: a later different change needs a new acceptance
+        String first = f.testConfigChanges().get(0);
+        Fixtures.write(repo.resolve(".mvn/maven.config"), "-DskipTests -Dmaven.test.skip=true\n");
+        assertThat(check().testConfigChanges()).doesNotContain(first);
+    }
+
+    @Test
+    void aDeletedBuildSettingIsAChangeAndAnUnchangedOneIsNot() throws Exception {
+        Fixtures.write(repo.resolve(".mvn/jvm.config"), "-Xmx1g\n");
+        Fixtures.commitAll(git, "jvm config");
+        String withConfig = git.headCommit();
+        assertThat(PomChecks.check(repo, git, withConfig).testConfigChanges()).isEmpty();
+        // line endings alone are not a change
+        Fixtures.write(repo.resolve(".mvn/jvm.config"), "-Xmx1g\r\n");
+        assertThat(PomChecks.check(repo, git, withConfig).testConfigChanges()).isEmpty();
+        java.nio.file.Files.delete(repo.resolve(".mvn/jvm.config"));
+        assertThat(PomChecks.check(repo, git, withConfig).testConfigChanges()).containsExactly(".mvn/jvm.config#deleted");
+    }
+
+    @Test
+    void aFileGitIgnoresUnderMvnIsNotAChangeButMavensOwnSettingsAlwaysCount() throws Exception {
+        Fixtures.write(repo.resolve(".gitignore"), "target/\n.aisdlc/local/\n.mvn/.develocity/\n.mvn/maven.config\n");
+        Fixtures.commitAll(git, "ignore tool state");
+        String ignoring = git.headCommit();
+        // a tool's state under .mvn that git ignores is not a build setting
+        Fixtures.write(repo.resolve(".mvn/.develocity/workspace-id"), "abc\n");
+        assertThat(PomChecks.check(repo, git, ignoring).testConfigChanges()).isEmpty();
+        // Maven reads .mvn/maven.config whether git ignores it or not
+        Fixtures.write(repo.resolve(".mvn/maven.config"), "-DskipTests\n");
+        assertThat(PomChecks.check(repo, git, ignoring).testConfigChanges()).singleElement().asString()
+                .startsWith(".mvn/maven.config#added:");
+    }
+
+    @Test
+    void aChangedPomTheParserCannotReadIsATestConfigurationChange() throws Exception {
+        String bad = "<properties><skipTests>true</skipTests></properties>"
+                + "<repositories><repository><id>other</id><url>https://repo.example.invalid/m2</url></repository></repositories>";
+        for (String pom : java.util.List.of(
+                "<?xml version=\"1.0\"?>\n<!DOCTYPE project>\n" + Fixtures.POM.replace("</project>", bad + "</project>"),
+                Fixtures.POM.replace("</project>", "<description>Caf&eacute; orders</description>" + bad + "</project>"))) {
+            Fixtures.write(repo.resolve("pom.xml"), pom);
+            PomChecks.Findings f = check();
+            assertThat(f.testConfigChanges()).singleElement().asString().startsWith("pom.xml#unreadable:");
+            assertThat(f.pomChanged()).isTrue();
+        }
+        // a pom the parser reads is judged as before
+        Fixtures.write(repo.resolve("pom.xml"), Fixtures.POM.replace("</project>", "<description>Café orders</description></project>"));
+        assertThat(check().testConfigChanges()).isEmpty();
+    }
+
     @Test
     void lineEndingsAloneAreNotAChange() throws Exception {
         Fixtures.write(repo.resolve("pom.xml"), Fixtures.POM.replace("\n", "\r\n"));
