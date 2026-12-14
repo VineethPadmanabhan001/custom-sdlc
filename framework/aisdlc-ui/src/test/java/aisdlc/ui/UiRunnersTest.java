@@ -120,6 +120,33 @@ class UiRunnersTest {
         }
     }
 
+    /** Review fix M8: {@code ui.runtime.pluginFolders: none} gives the runners no plugin folder (the O-59 fallback). */
+    @Test
+    void theRunnersPassNoPluginFolderWhenTheSettingSaysNone() throws Exception {
+        Path plugin = Files.createDirectories(fx.home.root().resolve("plugins").resolve("aisdlc"));
+        aisdlc.core.InstallInfo info = new aisdlc.core.InstallInfo();
+        info.version = "0.1.0";
+        aisdlc.core.InstallInfo.Plugin p = new aisdlc.core.InstallInfo.Plugin();
+        p.name = "aisdlc";
+        p.folder = plugin.toString();
+        p.mode = aisdlc.core.InstallInfo.MODE_INSTALLED;
+        info.putPlugin(p);
+        info.write(fx.home.root().resolve("install.json"));
+        WaitingApprovals approvals = new WaitingApprovals(context);
+        UiRunners install = new UiRunners(fx.context(), new UiEngines(context), new RepoRegistry(context), copilot(null),
+                new ScreenPermissionBroker(approvals, context), new ScreenAskBroker(),
+                new ScreenRunEvents(new Notifications(approvals, new SseChannels())));
+        assertEquals(List.of(plugin.toAbsolutePath().normalize()), install.settings().pluginDirs());
+
+        Files.writeString(fx.home.root().resolve("platform.local.yaml"), "ui:\n  runtime:\n    pluginFolders: none\n");
+        UiContext none = fx.context();
+        UiRunners runners = new UiRunners(none, new UiEngines(none), new RepoRegistry(none), copilot(null),
+                new ScreenPermissionBroker(approvals, none), new ScreenAskBroker(),
+                new ScreenRunEvents(new Notifications(approvals, new SseChannels())));
+        assertEquals("none", none.settings().pluginFolders());
+        assertEquals(List.of(), runners.settings().pluginDirs());
+    }
+
     @Test
     void permissionRequestsWaitPerRepoAndEndWithTheirRun() {
         WaitingApprovals approvals = new WaitingApprovals(context);

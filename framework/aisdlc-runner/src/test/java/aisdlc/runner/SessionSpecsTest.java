@@ -139,6 +139,24 @@ class SessionSpecsTest {
         assertThat(SessionSpecs.pluginFolders((UserHome) null)).isEmpty();
     }
 
+    /** Review fix M8 (the O-59 fallback): {@code ui.runtime.pluginFolders: none} passes no plugin folder at all. */
+    @Test
+    void pluginFoldersNoneRelyOnTheInstalledPlugin() {
+        assertThat(SessionSpecs.pluginFolders(home, SessionSpecs.PLUGIN_FOLDERS_NONE)).isEmpty();
+        assertThat(SessionSpecs.pluginFolders(home, " None ")).isEmpty();
+        assertThat(SessionSpecs.pluginFolders(home, SessionSpecs.PLUGIN_FOLDERS_INSTALL)).hasSize(2);
+        assertThat(SessionSpecs.pluginFolders(home, null)).as("the default is install").hasSize(2);
+        assertThat(SessionSpecs.pluginFolders(InstallInfo.read(home), "none")).isEmpty();
+
+        Config none = Config.of(java.util.Map.of("ui", java.util.Map.of("runtime",
+                java.util.Map.of("pluginFolders", "none"))), java.util.Map.of(), java.util.Map.of());
+        RunnerSettings s = RunnerSettings.of(none, home);
+        assertThat(s.pluginDirs()).isEmpty();
+        SessionSpec spec = new SessionSpecs(env.engine, s).forAgent(agent("griller", "m"), tools, perms);
+        assertThat(spec.pluginDirs()).isEmpty();
+        assertThat(spec.agent()).isEqualTo("aisdlc:griller");
+    }
+
     @Test
     void runnerSettingsFromTheUiKeysAndInstallJson() {
         Config c = Config.of(java.util.Map.of("ui", java.util.Map.of("agentStep", java.util.Map.of("timeoutMinutes", 30),

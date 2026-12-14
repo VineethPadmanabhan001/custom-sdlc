@@ -260,8 +260,27 @@ class UiProbeTest {
         assertThat(j.path("ok").asBoolean()).isFalse();
         assertThat(j.path("session").path("clash").asBoolean()).isTrue();
         assertThat(j.path("session").path("grillerCount").asInt()).isEqualTo(2);
-        assertThat(j.path("problems").get(0).asText()).contains(GRILLER).contains("clash");
+        assertThat(j.path("problems").get(0).asText()).contains(GRILLER).contains("clash")
+                .contains("ui.runtime.pluginFolders: none");
         assertThat(j.has("failure")).isFalse();
+    }
+
+    /** Review fix M8: with the O-59 fallback set, the session passes no plugin folder and the installed griller is used. */
+    @Test
+    void pluginFoldersNoneOpensTheSessionWithNoPluginFolder() throws IOException {
+        install();
+        Files.writeString(home().resolve("platform.local.yaml"), "ui:\n  runtime:\n    pluginFolders: none\n");
+        FakeCopilotEngine fake = engine();
+
+        UiLauncher.Exited exit = probe(fake);
+
+        JsonNode j = json();
+        assertThat(exit.code()).as(j.toString()).isZero();
+        assertThat(fake.lastSession().spec().pluginDirs()).isEmpty();
+        assertThat(fake.lastSession().spec().agent()).isEqualTo(GRILLER);
+        assertThat(j.path("session").path("pluginFolders").asInt()).isZero();
+        assertThat(j.path("session").path("pluginFolderSetting").asText()).isEqualTo("none");
+        assertThat(j.path("session").path("clash").asBoolean()).isFalse();
     }
 
     @Test

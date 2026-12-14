@@ -45,6 +45,19 @@ class UiSettingsTest {
         assertThat(s.sdk()).isEqualTo("current");
     }
 
+    /** Review fix M8: the O-59 fallback, which doctor --probe check 9 may write to the probe layer. */
+    @Test
+    void pluginFoldersIsInstallByDefaultAndTheProbeLayerMaySetNone() {
+        assertThat(UiSettings.load(locations()).requireValid().pluginFolders()).isEqualTo("install");
+        TextFiles.write(dir.resolve("user/platform.local.yaml"), "ui:\n  runtime:\n    pluginFolders: none\n");
+        UiSettings s = UiSettings.load(locations()).requireValid();
+        assertThat(s.pluginFolders()).isEqualTo("none");
+        assertThat(s.warnings()).isEmpty();
+        TextFiles.write(dir.resolve("user/platform.local.yaml"), "ui:\n  runtime:\n    pluginFolders: some\n");
+        assertThatThrownBy(() -> UiSettings.load(locations()).requireValid())
+                .hasMessageContaining("ui.runtime.pluginFolders must be 'install' or 'none'");
+    }
+
     @Test
     void theTeamKitCannotSetAUiKey() {
         TextFiles.write(dir.resolve("team/team.yaml"), "ui:\n  port: 9999\n  openBrowser: false\n");

@@ -66,12 +66,16 @@ public final class UiRunners {
         });
     }
 
-    /** The runner settings of section 4, from the {@code ui.*} keys and {@code install.json}'s plugin folders. */
+    /**
+     * The runner settings of section 4, from the {@code ui.*} keys and {@code install.json}'s plugin folders; none with
+     * {@code ui.runtime.pluginFolders: none}, so the sessions rely on the installed plugin (O-59, M8).
+     */
     public RunnerSettings settings() {
         UiSettings s = context.settings();
         Path copilotHome = SessionFinder.copilotHome(null, null, System::getenv);
         return RunnerSettings.of(s.agentStepTimeoutMinutes(), s.disabledMcpServers(), s.activityItems(),
-                s.activityOutputLines(), SessionSpecs.pluginFolders(context.home())).withCopilotHome(copilotHome);
+                s.activityOutputLines(), SessionSpecs.pluginFolders(context.home(), s.pluginFolders()))
+                .withCopilotHome(copilotHome);
     }
 
     /** Stops every runner's threads; open agent steps stay open for <b>Resume</b> (6.4). */

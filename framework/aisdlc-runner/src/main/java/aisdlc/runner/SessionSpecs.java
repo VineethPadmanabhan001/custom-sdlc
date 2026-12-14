@@ -42,6 +42,14 @@ public final class SessionSpecs {
 
     /** The prefix of the platform plugin's agents. */
     public static final String PLATFORM_PREFIX = "aisdlc:";
+    /**
+     * The O-59 fallback (review fix M8): which plugin folders the UI's sessions pass. {@code install} (the default):
+     * {@code install.json}'s rendered folders. {@code none}: no folder; the sessions rely on the plugin installed in the
+     * Copilot CLI. Platform-only, and under {@code ui.runtime.}, so {@code doctor --probe} check 9 may write it.
+     */
+    public static final String PLUGIN_FOLDERS_KEY = "ui.runtime.pluginFolders";
+    public static final String PLUGIN_FOLDERS_INSTALL = "install";
+    public static final String PLUGIN_FOLDERS_NONE = "none";
 
     private final Engine repo;
     private final RunnerSettings settings;
@@ -106,6 +114,24 @@ public final class SessionSpecs {
     /** The plugin folders an install record names that exist; none for null. */
     public static List<Path> pluginFolders(InstallInfo info) {
         return info == null ? List.of() : existing(info.pluginFolders());
+    }
+
+    /**
+     * As {@link #pluginFolders(UserHome)}, unless {@code setting} ({@value #PLUGIN_FOLDERS_KEY}) is
+     * {@value #PLUGIN_FOLDERS_NONE}: then none, and the sessions rely on the installed plugin (O-59, M8).
+     */
+    public static List<Path> pluginFolders(UserHome home, String setting) {
+        return passesNoFolders(setting) ? List.of() : pluginFolders(home);
+    }
+
+    /** As {@link #pluginFolders(InstallInfo)}, unless {@code setting} is {@value #PLUGIN_FOLDERS_NONE}. */
+    public static List<Path> pluginFolders(InstallInfo info, String setting) {
+        return passesNoFolders(setting) ? List.of() : pluginFolders(info);
+    }
+
+    /** True for {@value #PLUGIN_FOLDERS_NONE}, in any case and spacing. */
+    public static boolean passesNoFolders(String setting) {
+        return setting != null && PLUGIN_FOLDERS_NONE.equalsIgnoreCase(setting.strip());
     }
 
     /** The folders of the list that exist, absolute and normalised, without repeats. */

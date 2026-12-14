@@ -3,6 +3,7 @@ package aisdlc.ui;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.Config;
 import aisdlc.core.Locations;
+import aisdlc.runner.SessionSpecs;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +18,7 @@ import java.util.Set;
  */
 public record UiSettings(int port, boolean openBrowser, String sdk, String runtimeSource, String cliPath,
                          String runtimeMode, int agentStepTimeoutMinutes, List<String> disabledMcpServers,
-                         int activityItems, int activityOutputLines, List<String> warnings) {
+                         int activityItems, int activityOutputLines, List<String> warnings, String pluginFolders) {
 
     public static final String SDK_LEGACY = "legacy";
     public static final String SDK_CURRENT = "current";
@@ -29,10 +30,22 @@ public record UiSettings(int port, boolean openBrowser, String sdk, String runti
     private static final Set<String> SDKS = Set.of(SDK_LEGACY, SDK_CURRENT);
     private static final Set<String> SOURCES = Set.of(SOURCE_CLI, SOURCE_MIRROR);
     private static final Set<String> MODES = Set.of(MODE_IN_PROCESS, MODE_SPAWNED);
+    private static final Set<String> PLUGIN_FOLDERS = Set.of(SessionSpecs.PLUGIN_FOLDERS_INSTALL,
+            SessionSpecs.PLUGIN_FOLDERS_NONE);
 
     public UiSettings {
         disabledMcpServers = List.copyOf(disabledMcpServers);
         warnings = List.copyOf(warnings);
+        pluginFolders = pluginFolders == null || pluginFolders.isBlank() ? SessionSpecs.PLUGIN_FOLDERS_INSTALL
+                : pluginFolders.strip();
+    }
+
+    /** The settings before {@code ui.runtime.pluginFolders} (M8): the plugin folders of {@code install.json}. */
+    public UiSettings(int port, boolean openBrowser, String sdk, String runtimeSource, String cliPath,
+                      String runtimeMode, int agentStepTimeoutMinutes, List<String> disabledMcpServers,
+                      int activityItems, int activityOutputLines, List<String> warnings) {
+        this(port, openBrowser, sdk, runtimeSource, cliPath, runtimeMode, agentStepTimeoutMinutes, disabledMcpServers,
+                activityItems, activityOutputLines, warnings, SessionSpecs.PLUGIN_FOLDERS_INSTALL);
     }
 
     /**
@@ -61,7 +74,8 @@ public record UiSettings(int port, boolean openBrowser, String sdk, String runti
                 c.getStringList("ui.disabledMcpServers"),
                 c.getInt("ui.activity.items", 2000),
                 c.getInt("ui.activity.outputLines", 500),
-                c.warnings());
+                c.warnings(),
+                trimmed(c.getString(SessionSpecs.PLUGIN_FOLDERS_KEY, SessionSpecs.PLUGIN_FOLDERS_INSTALL)));
     }
 
     /**
@@ -98,6 +112,10 @@ public record UiSettings(int port, boolean openBrowser, String sdk, String runti
         }
         if (activityItems < 1 || activityOutputLines < 1) {
             throw AisdlcException.usage("ui.activity.items and ui.activity.outputLines must be 1 or more");
+        }
+        if (!PLUGIN_FOLDERS.contains(pluginFolders.toLowerCase(java.util.Locale.ROOT))) {
+            throw AisdlcException.usage(SessionSpecs.PLUGIN_FOLDERS_KEY + " must be 'install' or 'none', found '"
+                    + pluginFolders + "'");
         }
         return this;
     }

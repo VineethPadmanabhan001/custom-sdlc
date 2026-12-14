@@ -60,7 +60,7 @@ public record RunnerSettings(Duration agentStepTimeout, List<String> disabledMcp
 
     /**
      * The {@code ui.*} keys of a merged configuration, and the plugin folders of {@code install.json} in {@code home}
-     * (none when {@code home} is null).
+     * (none when {@code home} is null, or when {@code ui.runtime.pluginFolders} is {@code none}: M8).
      */
     public static RunnerSettings of(Config config, UserHome home) {
         return of(config.getInt("ui.agentStep.timeoutMinutes", 0),
@@ -68,7 +68,8 @@ public record RunnerSettings(Duration agentStepTimeout, List<String> disabledMcp
                         : DEFAULT_DISABLED_MCP_SERVERS,
                 config.getInt("ui.activity.items", RunActivity.DEFAULT_ITEMS),
                 config.getInt("ui.activity.outputLines", RunActivity.DEFAULT_OUTPUT_LINES),
-                home == null ? List.of() : SessionSpecs.pluginFolders(home));
+                home == null ? List.of() : SessionSpecs.pluginFolders(home,
+                        config.getString(SessionSpecs.PLUGIN_FOLDERS_KEY, SessionSpecs.PLUGIN_FOLDERS_INSTALL)));
     }
 
     public RunnerSettings withAgentStepTimeout(Duration timeout) {

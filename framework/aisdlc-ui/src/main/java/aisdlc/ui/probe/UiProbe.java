@@ -40,7 +40,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *   <li>starts the engine, which checks the protocol, and reads its status: version, protocol, sign-in and its type
  *       ({@code start}, {@code status});</li>
  *   <li>reads {@code models()}, and checks that the tier models are there ({@code models});</li>
- *   <li>opens a session with the rendered plugin folders of {@code install.json} and the griller selected, reads the agents
+ *   <li>opens a session with the rendered plugin folders of {@code install.json} (none with
+ *       {@code ui.runtime.pluginFolders: none}, M8) and the griller selected, reads the agents
  *       the engine loaded, and closes it ({@code session}). No prompt is sent. A second {@code aisdlc:griller}, from an
  *       installed copy of the plugin, is a clash (O-59).</li>
  * </ol>
@@ -54,7 +55,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <p>JSON shape ({@code schema} 1): {@code ok}, {@code sdk}, {@code source}, {@code modelCalls}, {@code cli}
  * ({@code foundBy}, {@code version}, {@code warnings}), {@code engine} ({@code version}, {@code protocol},
  * {@code authenticated}, {@code authType}), {@code models} ({@code count}, {@code tiers}, {@code missing}),
- * {@code session} ({@code agent}, {@code model}, {@code pluginFolders}, {@code agents}, {@code grillerCount},
+ * {@code session} ({@code agent}, {@code model}, {@code pluginFolders}, {@code pluginFolderSetting}, {@code agents},
+ * {@code grillerCount},
  * {@code clash}), {@code modelCall} ({@code ran}, and when it ran: {@code outcome}, {@code usageModels},
  * {@code tierModel}, {@code namesTierModel}), {@code failure} ({@code step}, {@code kind}, {@code message}; only when a
  * step could not go on) and {@code problems} (what else makes {@code ok} false).
@@ -195,7 +197,7 @@ public final class UiProbe {
             step = "session";
             String agent = SessionSpecs.qualified(AGENT);
             String model = griller(p.config());
-            List<Path> plugins = SessionSpecs.pluginFolders(p.install());
+            List<Path> plugins = SessionSpecs.pluginFolders(p.install(), s.pluginFolders());
             List<String> usageModels = new CopyOnWriteArrayList<>();
             EngineListener listener = (sessionId, event) -> collectUsage(event, usageModels);
             SessionSpec spec = new SessionSpec(p.workDir(), agent, model, plugins, List.of(), List.of(), List.of(), List.of(),
@@ -209,15 +211,20 @@ public final class UiProbe {
             ses.put("agent", agent);
             ses.put("model", model);
             ses.put("pluginFolders", plugins.size());
+            ses.put("pluginFolderSetting", s.pluginFolders());
             ses.put("agents", agents);
             ses.put("grillerCount", grillerCount);
             ses.put("clash", grillerCount > 1);
             root.put("session", ses);
+            boolean none = SessionSpecs.passesNoFolders(s.pluginFolders());
             if (grillerCount > 1) {
                 problems.add(agent + " is loaded " + grillerCount + " times: the plugin folders clash with an installed copy of"
-                        + " the aisdlc plugin (O-59). Uninstall the copy, or pass no plugin folders and rely on the install");
+                        + " the aisdlc plugin (O-59). Uninstall the copy, or set " + SessionSpecs.PLUGIN_FOLDERS_KEY
+                        + ": none to pass no plugin folders and rely on the install");
             } else if (grillerCount == 0) {
-                problems.add(agent + " is not among the agents the engine loaded");
+                problems.add(agent + " is not among the agents the engine loaded" + (none ? "; "
+                        + SessionSpecs.PLUGIN_FOLDERS_KEY + " is none, so it must come from the plugin installed in the"
+                        + " Copilot CLI: install it, or set " + SessionSpecs.PLUGIN_FOLDERS_KEY + ": install" : ""));
             }
 
             // 5. one prompt, only with --allow-model-calls
