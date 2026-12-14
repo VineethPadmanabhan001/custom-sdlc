@@ -80,6 +80,39 @@ class GuardInstallerTest {
     }
 
     @Test
+    void fromTheStableJarThePowershellFormNamesTheStableCopyBesideIt() throws Exception {
+        // O-11 for the script: the hook names <user home>\bin\aisdlc-guard.ps1, which follows the active version
+        Path userHome = tmp.resolve("user home");
+        Path stableJar = userHome.resolve("bin/aisdlc.jar");
+        Files.createDirectories(stableJar.getParent());
+        Files.writeString(stableJar, "not really a jar");
+        Files.writeString(home.resolve("guards/guard.ps1"), "# version 1\n");
+        GuardInstaller fromStable = new GuardInstaller(Locations.of(home, null, userHome), stableJar);
+        fromStable.install(repo, GuardForm.POWERSHELL);
+        Path copy = userHome.resolve("bin").resolve(GuardInstaller.STABLE_SCRIPT);
+        assertThat(read().at("/hooks/preToolUse/0/powershell").asText())
+                .isEqualTo("& '" + copy.toAbsolutePath() + "'");
+        assertThat(Files.readString(copy)).isEqualTo("# version 1\n");
+
+        // a newer version's guard replaces the copy; the hook's path stays the same
+        Files.writeString(home.resolve("guards/guard.ps1"), "# version 2\n");
+        fromStable.install(repo, GuardForm.POWERSHELL);
+        assertThat(read().at("/hooks/preToolUse/0/powershell").asText()).isEqualTo("& '" + copy.toAbsolutePath() + "'");
+        assertThat(Files.readString(copy)).isEqualTo("# version 2\n");
+    }
+
+    @Test
+    void aJarElsewhereKeepsNamingThePlatformScriptAndWritesNothingToTheUserHome() throws Exception {
+        Path userHome = tmp.resolve("user home");
+        Files.createDirectories(userHome.resolve("bin"));
+        Files.writeString(userHome.resolve("bin/aisdlc.jar"), "the installed jar");
+        new GuardInstaller(Locations.of(home, null, userHome), jar).install(repo, GuardForm.POWERSHELL);
+        String script = home.resolve("guards/guard.ps1").toAbsolutePath().toString();
+        assertThat(read().at("/hooks/preToolUse/0/powershell").asText()).isEqualTo("& '" + script + "'");
+        assertThat(userHome.resolve("bin").resolve(GuardInstaller.STABLE_SCRIPT)).doesNotExist();
+    }
+
+    @Test
     void noPermissionRulesAreWritten() {
         installer.install(repo, GuardForm.JAVA);
         assertThat(read().has("permissions")).isFalse();

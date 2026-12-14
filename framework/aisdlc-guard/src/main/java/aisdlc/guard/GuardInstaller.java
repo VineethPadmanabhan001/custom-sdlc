@@ -6,6 +6,7 @@ import aisdlc.core.Json;
 import aisdlc.core.Locations;
 import aisdlc.core.Paths;
 import aisdlc.core.TextFiles;
+import aisdlc.core.UserHome;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +28,7 @@ import java.util.List;
  *
  * <p>Form {@code java} (exec of {@code java -jar aisdlc.jar guard ...}) is the robust one: it needs no script file,
  * which a blocking execution policy stops (check 7a). Form {@code powershell} runs {@code guards/guard.ps1}, for
- * machines where scripts may run.
+ * machines where scripts may run; from the stable jar it names the stable copy beside it ({@link #STABLE_SCRIPT}).
  *
  * <p>For {@code aisdlc watch} (D-060) it also registers {@code subagentStart} and {@code subagentStop} hooks, marked
  * the same way, always as an exec of {@code java -jar aisdlc.jar guard --event <event>} whatever the form; when the
@@ -39,6 +41,13 @@ public final class GuardInstaller {
 
     /** Seconds the CLI waits for the hook. */
     public static final int TIMEOUT_SEC = 20;
+
+    /**
+     * The stable copy of {@code guards/guard.ps1} in {@code <user home>\bin}, beside the stable jar (O-11). The
+     * PowerShell form names it when this code runs from the stable jar, so a repo keeps the current guard after
+     * {@code update}.
+     */
+    public static final String STABLE_SCRIPT = "aisdlc-guard.ps1";
 
     /**
      * The permission allow rules for the agents' working set: git reads, the Maven wrapper, edits in the repo, and the
@@ -189,11 +198,36 @@ public final class GuardInstaller {
                 throw AisdlcException.usage("the guard script is missing: " + script
                         + " (set AISDLC_HOME to the platform home)");
             }
-            String p = script.toAbsolutePath().toString();
+            String p = stableScript(script).toAbsolutePath().toString();
             e.put("powershell", p.matches(".*[\\s()&;'\\[\\]$`].*") ? "& '" + p.replace("'", "''") + "'" : p);
         }
         e.put(MARK, true);
         return e;
+    }
+
+    /**
+     * The script the PowerShell form names. When this code runs from the stable jar ({@code <user home>\bin\aisdlc.jar},
+     * O-11), the platform's script is copied beside it as {@link #STABLE_SCRIPT} (when the copy differs) and the copy is
+     * named: {@code update} replaces the stable jar and, with it, this copy. Otherwise (a jar elsewhere, no user home, a
+     * copy that cannot be written) the platform's own script is named, as before.
+     */
+    Path stableScript(Path script) {
+        if (jarPath == null || locations.userHome() == null) {
+            return script;
+        }
+        UserHome home = UserHome.of(locations.userHome());
+        try {
+            if (!Files.isRegularFile(home.stableJar()) || !Files.isSameFile(jarPath, home.stableJar())) {
+                return script;
+            }
+            Path copy = home.binDir().resolve(STABLE_SCRIPT);
+            if (!Files.isRegularFile(copy) || Files.mismatch(copy, script) != -1L) {
+                Files.copy(script, copy, StandardCopyOption.REPLACE_EXISTING);
+            }
+            return copy;
+        } catch (IOException | RuntimeException ex) {
+            return script;
+        }
     }
 
     /** An exec of the jar for a watch event, or null when the jar is not known. */
