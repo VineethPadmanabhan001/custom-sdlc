@@ -32,17 +32,20 @@ public final class BuildKey {
     public final String contractName;
     public final String tool;
     public final List<String> agents;
+    /** The tier model(s) the model trailer may name (m13). */
+    public final List<String> models;
     public final List<Deviation> deviations;
     public final List<EffectiveCheck> effective;
 
     private BuildKey(String feature, String baseBranch, String branchPrefix, String contractName, String tool,
-                     List<String> agents, List<Deviation> deviations, List<EffectiveCheck> effective) {
+                     List<String> agents, List<String> models, List<Deviation> deviations, List<EffectiveCheck> effective) {
         this.feature = feature;
         this.baseBranch = baseBranch;
         this.branchPrefix = branchPrefix;
         this.contractName = contractName;
         this.tool = tool;
         this.agents = agents;
+        this.models = models;
         this.deviations = deviations;
         this.effective = effective;
     }
@@ -68,6 +71,13 @@ public final class BuildKey {
         }
         if (agents.isEmpty()) {
             throw AisdlcException.usage(file + ": trailers.agents is empty");
+        }
+        List<String> models = new ArrayList<>();
+        for (JsonNode m : trailers.path("models")) {
+            models.add(m.asText());
+        }
+        if (models.isEmpty()) {
+            throw AisdlcException.usage(file + ": trailers.models is empty (the tier model the model trailer must name)");
         }
         List<Deviation> deviations = new ArrayList<>();
         for (JsonNode d : root.path("deviations")) {
@@ -96,7 +106,12 @@ public final class BuildKey {
             }
             effective.add(new EffectiveCheck(e.path("case").asText(""), pointer, found, value));
         }
-        return new BuildKey(feature, base, prefix, contract, tool, agents, deviations, effective);
+        return new BuildKey(feature, base, prefix, contract, tool, agents, models, deviations, effective);
+    }
+
+    /** The same key with other tier models (grade-build {@code --model}). */
+    public BuildKey withModels(List<String> other) {
+        return new BuildKey(feature, baseBranch, branchPrefix, contractName, tool, agents, List.copyOf(other), deviations, effective);
     }
 
     private static String text(JsonNode node, String name, Path file) {

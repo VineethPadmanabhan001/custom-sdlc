@@ -41,14 +41,25 @@ public final class BuildGrader {
      * @param usage         extra usage files, one for each run; may be empty
      * @param runner        how git is started
      * @param now           the time written into the report
+     * @param frontEnd      {@code cli} or {@code ui}: which front end made the commits. Only a {@code ui} commit may carry
+     *                      {@code AI-Model-Reported} (m13)
      */
     public record Options(Path workspace, Path origin, int maxPhases, Path finalPrecheck, Path runsJson,
-                          List<Path> usage, ProcessRunner runner, String now) {
+                          List<Path> usage, ProcessRunner runner, String now, String frontEnd) {
+
+        /** A run of the CLI front end. */
+        public Options(Path workspace, Path origin, int maxPhases, Path finalPrecheck, Path runsJson, List<Path> usage,
+                       ProcessRunner runner, String now) {
+            this(workspace, origin, maxPhases, finalPrecheck, runsJson, usage, runner, now, FRONT_CLI);
+        }
     }
+
+    public static final String FRONT_CLI = "cli";
+    public static final String FRONT_UI = "ui";
 
     private static final Pattern PHASE_BRANCH = Pattern.compile("/p(\\d+)$");
     private static final Pattern TRAILER_FRAMEWORK = Pattern.compile("AI-Framework: aisdlc \\S+");
-    private static final Pattern TRAILER_MODEL = Pattern.compile("AI-Model-(Configured|Reported): \\S.*");
+    private static final Pattern TRAILER_MODEL = Pattern.compile("AI-Model-(Configured|Reported): (\\S.*)");
 
     private final BuildKey key;
     private final Options o;
@@ -342,9 +353,20 @@ public final class BuildGrader {
         if (!agentOk) {
             problems.add("line 3 is '" + block.get(2) + "', expected 'AI-Agent: ' and one of " + key.agents);
         }
-        if (!TRAILER_MODEL.matcher(block.get(3)).matches()) {
+        Matcher model = TRAILER_MODEL.matcher(block.get(3));
+        if (!model.matches()) {
             problems.add("line 4 is '" + block.get(3) + "', expected 'AI-Model-Configured: <model>'"
                     + " (or 'AI-Model-Reported: <model>' for a commit the UI made, O-86)");
+        } else {
+            // m13: the value is the tier model, and a reported model is the UI's alone
+            String value = model.group(2).strip();
+            if (!key.models.contains(value)) {
+                problems.add("line 4 names the model '" + value + "', expected the tier model " + key.models);
+            }
+            if ("Reported".equals(model.group(1)) && !FRONT_UI.equals(o.frontEnd())) {
+                problems.add("line 4 is 'AI-Model-Reported', which only the UI writes; this run is the " + o.frontEnd()
+                        + " front end, so expected 'AI-Model-Configured: <model>'");
+            }
         }
         if (!block.get(4).equals("AI-Task: " + expectedTask)) {
             problems.add("line 5 is '" + block.get(4) + "', expected 'AI-Task: " + expectedTask + "'");

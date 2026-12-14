@@ -55,12 +55,26 @@ public final class GradeBuildCommand implements Callable<Integer> {
     @Option(names = "--usage", description = "A usage file (or JSONL output) of one model run, for the cost. May be repeated.")
     List<Path> usage = new ArrayList<>();
 
+    @Option(names = "--front-end", defaultValue = "cli", description = "The front end that made the commits: cli or ui. Only ui"
+            + " commits may carry AI-Model-Reported (m13).")
+    String frontEnd;
+
+    @Option(names = "--model", description = "A tier model the model trailer may name, instead of the key's trailers.models."
+            + " May be repeated.")
+    List<String> models = new ArrayList<>();
+
     @Spec
     CommandSpec spec;
 
     @Override
     public Integer call() {
         BuildKey k = BuildKey.load(key);
+        if (!BuildGrader.FRONT_CLI.equals(frontEnd) && !BuildGrader.FRONT_UI.equals(frontEnd)) {
+            throw AisdlcException.usage("--front-end is cli or ui, not '" + frontEnd + "'");
+        }
+        if (!models.isEmpty()) {
+            k = k.withModels(models);
+        }
         if (feature != null && !feature.equals(k.feature)) {
             throw AisdlcException.usage("--feature " + feature + " differs from the key's feature " + k.feature);
         }
@@ -78,7 +92,7 @@ public final class GradeBuildCommand implements Callable<Integer> {
         }
         String now = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
         BuildGrader.Options options = new BuildGrader.Options(ws, origin.toAbsolutePath().normalize(), maxPhases,
-                finalPrecheck, runs, usage, ProcessRunner.system(), now);
+                finalPrecheck, runs, usage, ProcessRunner.system(), now, frontEnd);
         BuildResult result = BuildGrader.grade(k, options);
         try {
             Files.createDirectories(outDir);

@@ -11,6 +11,9 @@ contractName: orders-api
 trailers:
   tool: GitHub Copilot
   agents: [aisdlc:builder, aisdlc:builder-opus]
+  # The tier model(s) the AI-Model line must name (platform.yaml tiers). Where the Copilot plan gives a stronger model to the
+  # strong tier, add it here or pass `grade-build --model` once for each model.
+  models: [claude-sonnet-5.5]
 
 # The five deviations C1 to C5 of the sample, as decided by the seeded fixtures (section 19, step 4).
 #   patch: true  = the griller's patch is accepted and merged into deviations.yaml.

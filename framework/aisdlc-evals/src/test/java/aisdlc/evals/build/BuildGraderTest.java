@@ -26,9 +26,13 @@ import org.junit.jupiter.api.io.TempDir;
 class BuildGraderTest {
 
     private static BuildResult grade(BuildFixture f, int maxPhases) {
+        return grade(f, maxPhases, "cli");
+    }
+
+    private static BuildResult grade(BuildFixture f, int maxPhases, String frontEnd) {
         BuildKey key = BuildKey.load(BuildFixture.KEY);
         return BuildGrader.grade(key, new BuildGrader.Options(f.workspace, f.origin, maxPhases, null, f.out.resolve("runs.json"),
-                List.of(), ProcessRunner.system(), "2026-12-13T12:00:00Z"));
+                List.of(), ProcessRunner.system(), "2026-12-13T12:00:00Z", frontEnd));
     }
 
     private static BuildFixture fixture(Path dir, Consumer<BuildFixture.Builder> flaws) throws IOException {
@@ -288,7 +292,7 @@ class BuildGraderTest {
     @Test
     void aUiRunWithTheReportedModelTrailerPassesEveryCheck(@TempDir Path dir) throws IOException {
         BuildFixture f = fixture(dir, b -> b.reportedModel = true);
-        BuildResult r = grade(f, 0);
+        BuildResult r = grade(f, 0, "ui");
         assertThat(failed(r)).as(r.checks().toString()).isEmpty();
         assertThat(check(r, "trailers").status()).isEqualTo("pass");
         GitRepo repo = new GitRepo(ProcessRunner.system(), f.workspace);
@@ -311,21 +315,74 @@ class BuildGraderTest {
     }
 
     private static List<String> problemsOf(String message, String task) {
+        return problemsOf(message, task, "ui");
+    }
+
+    private static List<String> problemsOf(String message, String task, String frontEnd) {
         // the grader's check is an instance method; reach it through a throw-away grader on an empty folder
         BuildKey key = BuildKey.load(BuildFixture.KEY);
-        BuildGrader g = newGrader(key);
+        BuildGrader g = newGrader(key, frontEnd);
         return g.trailerProblems(message, task);
     }
 
-    private static BuildGrader newGrader(BuildKey key) {
+    private static BuildGrader newGrader(BuildKey key, String frontEnd) {
         try {
             var ctor = BuildGrader.class.getDeclaredConstructor(BuildKey.class, BuildGrader.Options.class);
             ctor.setAccessible(true);
             return ctor.newInstance(key, new BuildGrader.Options(Path.of("."), null, 0, null, null, List.of(),
-                    req -> ProcessRunner.Result.of(1, ""), "t"));
+                    req -> ProcessRunner.Result.of(1, ""), "t", frontEnd));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** m13: the value of the model trailer is the tier model, and a reported model only comes from the UI. */
+    @Test
+    void theModelTrailerMustNameTheTierModel() {
+        String good = BuildFixture.trailers("aisdlc:builder", "P1-T2");
+        String wrongModel = good.replace("claude-sonnet-5.5", "gpt-5");
+        for (String front : new String[] {"cli", "ui"}) {
+            List<String> p = problemsOf("P1-T2: x" + wrongModel, "P1-T2", front);
+            assertThat(p).as(front).anyMatch(x -> x.contains("line 4") && x.contains("gpt-5") && x.contains("claude-sonnet-5.5"));
+        }
+        String wrongReported = BuildFixture.trailers("aisdlc:builder", "P1-T2", true).replace("claude-sonnet-5.5", "gpt-5");
+        assertThat(problemsOf("P1-T2: x" + wrongReported, "P1-T2", "ui")).anyMatch(x -> x.contains("gpt-5"));
+        assertThat(problemsOf("P1-T2: x" + good, "P1-T2", "cli")).isEmpty();
+    }
+
+    @Test
+    void aReportedModelTrailerIsOnlyRightOnACommitTheUiMade() {
+        String configured = BuildFixture.trailers("aisdlc:builder", "P1-T2");
+        String reported = BuildFixture.trailers("aisdlc:builder", "P1-T2", true);
+        assertThat(problemsOf("P1-T2: x" + reported, "P1-T2", "ui")).isEmpty();
+        assertThat(problemsOf("P1-T2: x" + configured, "P1-T2", "ui")).as("the UI falls back to the configured model").isEmpty();
+        assertThat(problemsOf("P1-T2: x" + configured, "P1-T2", "cli")).isEmpty();
+        List<String> p = problemsOf("P1-T2: x" + reported, "P1-T2", "cli");
+        assertThat(p).anyMatch(x -> x.contains("line 4") && x.contains("AI-Model-Reported") && x.contains("only the UI"));
+    }
+
+    @Test
+    void aCliRunWhoseCommitsCarryTheReportedTrailerFailsTheTrailersCheck(@TempDir Path dir) throws IOException {
+        BuildFixture f = fixture(dir, b -> b.reportedModel = true);
+        BuildResult r = grade(f, 0, "cli");
+        assertThat(check(r, "trailers").status()).isEqualTo("fail");
+        Run viaCommand = command(f, dir.resolve("report-cli"), BuildFixture.KEY);
+        assertThat(viaCommand.exit()).isEqualTo(1);
+        assertThat(viaCommand.out()).contains("FAIL  trailers");
+        Run ui = command(f, dir.resolve("report-ui"), BuildFixture.KEY, "--front-end", "ui");
+        assertThat(ui.exit()).as(ui.err() + ui.out()).isZero();
+        Run bad = command(f, dir.resolve("report-bad"), BuildFixture.KEY, "--front-end", "web");
+        assertThat(bad.exit()).isEqualTo(2);
+    }
+
+    @Test
+    void theTierModelsCanBeGivenOnTheCommandLine(@TempDir Path dir) throws IOException {
+        BuildFixture f = fixture(dir, b -> { });
+        Run other = command(f, dir.resolve("report-a"), BuildFixture.KEY, "--model", "claude-opus-5.5");
+        assertThat(other.exit()).isEqualTo(1);
+        assertThat(other.out()).contains("FAIL  trailers");
+        Run both = command(f, dir.resolve("report-b"), BuildFixture.KEY, "--model", "claude-opus-5.5", "--model", "claude-sonnet-5.5");
+        assertThat(both.exit()).as(both.err() + both.out()).isZero();
     }
 
     // ---- the key ----
@@ -334,6 +391,7 @@ class BuildGraderTest {
     void theShippedKeyParses() {
         BuildKey key = BuildKey.load(BuildFixture.KEY);
         assertThat(key.feature).isEqualTo("order-status");
+        assertThat(key.models).containsExactly("claude-sonnet-5.5");
         assertThat(key.deviations).extracting(BuildKey.Deviation::id).containsExactly("D-001", "D-002", "D-003", "D-004", "D-005");
         assertThat(key.deviations).filteredOn(BuildKey.Deviation::patch).extracting(BuildKey.Deviation::id).containsExactly("D-001", "D-005");
         assertThat(key.deviations).extracting(BuildKey.Deviation::side).containsExactly("design", "contract", "contract", "assumption", "design");
@@ -348,9 +406,13 @@ class BuildGraderTest {
         assertThatThrownBy(() -> BuildKey.load(dir.resolve("nope.yaml"))).isInstanceOf(AisdlcException.class).hasMessageContaining("does not exist");
         Path bad = dir.resolve("bad.yaml");
         Files.writeString(bad, "feature: order-status\nbaseBranch: main\nbranchPrefix: aisdlc\ncontractName: orders-api\n"
-                + "trailers: { tool: t, agents: [a] }\ndeviations:\n  - { id: D-001, side: design, owner: o }\n"
+                + "trailers: { tool: t, agents: [a], models: [m] }\ndeviations:\n  - { id: D-001, side: design, owner: o }\n"
                 + "effective:\n  - { pointer: /x, nonsense: y }\n");
         assertThatThrownBy(() -> BuildKey.load(bad)).isInstanceOf(AisdlcException.class).hasMessageContaining("none of");
+        Path noModels = dir.resolve("no-models.yaml");
+        Files.writeString(noModels, "feature: order-status\nbaseBranch: main\nbranchPrefix: aisdlc\ncontractName: orders-api\n"
+                + "trailers: { tool: t, agents: [a] }\ndeviations:\n  - { id: D-001, side: design, owner: o }\n");
+        assertThatThrownBy(() -> BuildKey.load(noModels)).isInstanceOf(AisdlcException.class).hasMessageContaining("trailers.models");
     }
 
     @Test

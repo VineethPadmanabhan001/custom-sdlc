@@ -274,7 +274,7 @@ function Write-Plan {
     Write-Step ('final precheck, as the human, on the top branch: ' + $script:AisdlcCmd + ' precheck --force --feature ' + $Feature +
         '   (branch aisdlc/' + $Feature + '/p<last phase>)')
     Write-Step ('grade: ' + $Java + ' -jar ' + $graderFull + ' grade-build --workspace ' + $ws + ' --origin ' + $origin + ' --key ' + $keyFull +
-        ' --out ' + $outFull + ' --runs ' + (Join-Path $outFull 'runs.json') + ' [--final-precheck <PC-nnnn.json>]   (AI-Model-Reported is accepted, B-15)')
+        ' --out ' + $outFull + ' --runs ' + (Join-Path $outFull 'runs.json') + ' --front-end ui [--final-precheck <PC-nnnn.json>]   (AI-Model-Reported is accepted, B-15)')
     Write-Step ('evidence: ' + (Join-Path $outFull 'ui-run.md') + ', ui-run.json (L1 L4 L7 L9 L10 L11 L12), the log ui-run.log, runs.json, report.md')
     foreach ($line in $byHand) { Write-Step ('for the user, by hand: ' + $line) }
 }
@@ -1523,7 +1523,7 @@ $runsFile = Join-Path $outFull 'runs.json'
 Write-TextFile $runsFile ([ordered]@{ schema = 1; runs = $runsList; halted = $script:Halted } | ConvertTo-Json -Depth 6)
 
 # ---- grade ----
-$gradeArgs = @('-jar', $graderFull, 'grade-build', '--workspace', $ws, '--origin', $origin, '--key', $keyFull, '--out', $outFull, '--runs', $runsFile)
+$gradeArgs = @('-jar', $graderFull, 'grade-build', '--workspace', $ws, '--origin', $origin, '--key', $keyFull, '--out', $outFull, '--runs', $runsFile, '--front-end', 'ui')
 if (Test-Path -LiteralPath $finalFile) { $gradeArgs += @('--final-precheck', $finalFile) }
 Write-Step ('grade: ' + $Java + ' ' + ($gradeArgs -join ' '))
 $grade = Invoke-Program $Java $gradeArgs
