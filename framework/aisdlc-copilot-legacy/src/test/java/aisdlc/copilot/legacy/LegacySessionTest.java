@@ -124,6 +124,72 @@ class LegacySessionTest {
         assertThat(s.id()).isEqualTo("s-1");
     }
 
+    // ---- M9: a resume with pending work ----
+
+    /** The CLI carries on the interrupted turn after the resume; its idle must not end the hand-off prompt's turn. */
+    @Test
+    void afterAResumeWithPendingWorkThePromptWaitsForTheContinuedTurnAndItsIdleEndsNothing() {
+        LegacySdkEngine.LegacySession s = open();
+        s.continuePendingWork(Duration.ofSeconds(5));
+        AtomicReference<Boolean> continuedEndedFirst = new AtomicReference<>();
+        remote.script = r -> {
+            continuedEndedFirst.set(seen.contains("s-1 session.idle"));
+            r.emit("user.message", "{\"content\":\"" + PROMPT + "\"}");
+            r.emit("assistant.message", "{\"messageId\":\"m-9\",\"content\":\"Raised 3 questions.\"}");
+            r.emit("session.idle", "{}");
+        };
+        CompletableFuture.runAsync(() -> {
+            sleep(100);
+            remote.emit("assistant.message", "{\"messageId\":\"m-1\",\"content\":\"Carrying on where I stopped.\"}");
+            sleep(300);
+            remote.emit("session.idle", "{}");
+        });
+
+        TurnResult r = s.send(PROMPT, LONG);
+
+        assertThat(r.outcome()).isEqualTo(TurnResult.Outcome.IDLE);
+        assertThat(r.lastMessage()).as("the prompt's turn, not the continued one").isEqualTo("Raised 3 questions.");
+        assertThat(continuedEndedFirst.get()).as("the prompt went after the continued turn ended").isTrue();
+        assertThat(seen).containsSubsequence("s-1 assistant.message", "s-1 session.idle", "s-1 user.message",
+                "s-1 assistant.message", "s-1 session.idle");
+        assertThat(remote.prompts).containsExactly(PROMPT);
+    }
+
+    @Test
+    void afterAResumeWithNothingPendingThePromptGoesOnceTheGracePassed() {
+        LegacySdkEngine.LegacySession s = open();
+        s.continuePendingWork(Duration.ofMillis(200));
+        remote.emit("session.idle", "{}"); // the resume's own idle, before any work: it ends nothing
+        remote.script = r -> {
+            r.emit("assistant.message", "{\"messageId\":\"m-1\",\"content\":\"Done.\"}");
+            r.emit("session.idle", "{}");
+        };
+        long t0 = System.nanoTime();
+        TurnResult r = s.send(PROMPT, LONG);
+        assertThat(r.outcome()).isEqualTo(TurnResult.Outcome.IDLE);
+        assertThat(r.lastMessage()).isEqualTo("Done.");
+        assertThat(Duration.ofNanos(System.nanoTime() - t0)).isGreaterThanOrEqualTo(Duration.ofMillis(150));
+        // the next turn does not wait
+        long t1 = System.nanoTime();
+        assertThat(s.send(PROMPT, LONG).outcome()).isEqualTo(TurnResult.Outcome.IDLE);
+        assertThat(Duration.ofNanos(System.nanoTime() - t1)).isLessThan(Duration.ofMillis(150));
+    }
+
+    @Test
+    void stopDuringTheContinuedTurnAbortsItAndNoPromptGoes() throws Exception {
+        LegacySdkEngine.LegacySession s = open();
+        s.continuePendingWork(Duration.ofSeconds(5));
+        remote.emit("tool.execution_start", "{\"toolCallId\":\"c-1\",\"toolName\":\"powershell\"}");
+        CompletableFuture<TurnResult> turn = CompletableFuture.supplyAsync(() -> s.send(PROMPT, LONG));
+        sleep(200);
+        assertThat(turn).isNotDone();
+        s.abort();
+        TurnResult r = turn.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(r.outcome()).isEqualTo(TurnResult.Outcome.ABORTED);
+        assertThat(remote.aborts.get()).isPositive();
+        assertThat(remote.prompts).isEmpty();
+    }
+
     @Test
     void sessionErrorEndsTheTurnWithItsMessage() {
         LegacySdkEngine.LegacySession s = open();

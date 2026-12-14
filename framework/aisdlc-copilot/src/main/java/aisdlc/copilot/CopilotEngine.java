@@ -60,7 +60,9 @@ public interface CopilotEngine extends AutoCloseable {
     /**
      * Resumes a session the engine kept, supplying every option of the spec again, as a cold resume needs (section 5.6).
      * With {@code continuePendingWork} the engine carries on a turn that was interrupted. The caller then drives the
-     * session with {@link AgentSession#send}, as for a new session: {@code send} returns at the next end of a turn.
+     * session with {@link AgentSession#send}, as for a new session. The first {@code send} waits for the continued turn
+     * to end before its prompt goes, and returns at the end of the prompt's own turn: the continued turn's end never
+     * ends it (M9, {@link ContinuedTurn}).
      *
      * @throws EngineException {@code START_FAILED} when the session is unknown or cannot be resumed (the runner then opens
      *                         a new session, section 6.4); {@code AGENT_NOT_FOUND}; {@code STOPPED}

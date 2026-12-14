@@ -408,6 +408,32 @@ class FakeCopilotEngineTest {
         assertThat(again.send("go", LONG).lastMessage()).isEqualTo("resumed: true");
     }
 
+    /** Review fix M9: as the adapters do, the prompt waits for the continued turn; its idle ends only that turn. */
+    @Test
+    void aResumeWithPendingWorkCarriesItOnFirstAndThePromptsTurnEndsOnItsOwn() throws Exception {
+        engine.agent(GRILLER, t -> t.message("the prompt's answer"));
+        engine.pendingWork("kept-1", t -> {
+            t.message("carrying on");
+            Thread.sleep(200);
+        });
+        engine.start();
+        AgentSession s = engine.resume("kept-1", spec(), listener, true);
+        TurnResult r = s.send("Read the brief file at b.md and follow it.", LONG);
+        assertThat(r.idle()).isTrue();
+        assertThat(r.lastMessage()).isEqualTo("the prompt's answer");
+        assertThat(types(heard)).containsExactly("session.resume", "assistant.message", "session.idle", "user.message",
+                "assistant.message", "session.idle");
+
+        // a Stop during the continued turn ends it, and the prompt's turn with it
+        engine.pendingWork("kept-2", FakeCopilotEngine.Turn::hang);
+        AgentSession hanging = engine.resume("kept-2", spec(), listener, true);
+        CompletableFuture<TurnResult> turn = CompletableFuture.supplyAsync(() -> hanging.send("go", LONG));
+        Thread.sleep(100);
+        assertThat(turn).isNotDone();
+        hanging.abort();
+        assertThat(turn.get(10, TimeUnit.SECONDS).outcome()).isEqualTo(TurnResult.Outcome.ABORTED);
+    }
+
     @Test
     void aCrashOrACloseFromOutsideEndsAHangingTurn() throws Exception {
         CountDownLatch hanging = new CountDownLatch(1);

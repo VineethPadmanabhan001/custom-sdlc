@@ -2,6 +2,7 @@ package aisdlc.copilot.legacy;
 
 import aisdlc.copilot.AgentSession;
 import aisdlc.copilot.ChildEnvironment;
+import aisdlc.copilot.ContinuedTurn;
 import aisdlc.copilot.CopilotEngine;
 import aisdlc.copilot.CopilotEngineProvider;
 import aisdlc.copilot.EngineConnection;
@@ -301,6 +302,9 @@ public final class LegacySdkEngine implements CopilotEngine {
             throw new EngineException(EngineException.Kind.START_FAILED, "no session to resume: the session ID is empty");
         }
         LegacySession s = newSession(sessionId, listener, r.generation);
+        if (continuePendingWork) {
+            s.continuePendingWork(ContinuedTurn.GRACE); // M9: before the resume, which may start the continued turn
+        }
         CopilotSession sdk;
         try {
             sdk = await(r.client.resumeSession(sessionId, toResumeConfig(spec, s::onEvent, continuePendingWork)),
@@ -1233,6 +1237,7 @@ public final class LegacySdkEngine implements CopilotEngine {
         private volatile Turn current;
         private volatile boolean closed;
         private volatile String goneReason;
+        private volatile ContinuedTurn continued;
 
         LegacySession(String id, EngineListener listener, Supplier<String> engineGone, Duration abortWait, Duration poll,
                       Consumer<LegacySession> onClose) {
@@ -1249,6 +1254,14 @@ public final class LegacySdkEngine implements CopilotEngine {
             if (sessionId != null && !sessionId.isBlank()) {
                 this.id = sessionId;
             }
+        }
+
+        /**
+         * The session is resumed with {@code continuePendingWork} (M9): the first {@link #send} waits for the continued
+         * turn ({@link ContinuedTurn}), and that turn's end never ends the prompt's turn.
+         */
+        void continuePendingWork(Duration grace) {
+            this.continued = new ContinuedTurn(grace);
         }
 
         @Override
@@ -1282,6 +1295,11 @@ public final class LegacySdkEngine implements CopilotEngine {
                 current = t;
             }
             try {
+                long deadline = System.nanoTime() + timeout.toNanos();
+                TurnResult early = awaitContinued(t, deadline, timeout);
+                if (early != null) {
+                    return early;
+                }
                 CompletableFuture<?> sent;
                 try {
                     sent = r.send(prompt);
@@ -1298,7 +1316,7 @@ public final class LegacySdkEngine implements CopilotEngine {
                         }
                     });
                 }
-                return await(t, timeout);
+                return await(t, deadline, timeout);
             } finally {
                 synchronized (this) {
                     if (current == t) {
@@ -1308,8 +1326,51 @@ public final class LegacySdkEngine implements CopilotEngine {
             }
         }
 
-        private TurnResult await(Turn t, Duration timeout) {
-            long deadline = System.nanoTime() + timeout.toNanos();
+        /**
+         * After a resume with pending work (M9): waits for the continued turn to end before the prompt goes, under the
+         * turn's own timeout, abort and engine checks. Null when the prompt may go; else how the turn ended.
+         */
+        private TurnResult awaitContinued(Turn t, long deadline, Duration timeout) {
+            ContinuedTurn c = continued;
+            if (c == null) {
+                return null;
+            }
+            while (c.waiting()) {
+                if (t.result.isDone()) {
+                    return t.result.join(); // closed, or the engine went away
+                }
+                String gone = gone();
+                if (gone != null) {
+                    return TurnResult.engineStopped(gone, t.lastMessage);
+                }
+                if (t.abortAsked && !c.workSeen()) {
+                    c.cancel();
+                    return TurnResult.aborted(t.lastMessage);
+                }
+                if (t.abortAsked && System.nanoTime() - t.abortAskedAt >= abortWait.toNanos()) {
+                    return TurnResult.aborted(t.lastMessage);
+                }
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    requestAbort(t);
+                    c.awaitEnd(abortWait.toNanos());
+                    return TurnResult.timeout(timeout, t.lastMessage);
+                }
+                c.awaitEnd(Math.min(left, poll.toNanos()));
+            }
+            if (t.result.isDone()) {
+                return t.result.join();
+            }
+            if (t.abortAsked) {
+                return TurnResult.aborted(t.lastMessage); // the developer stopped the continued turn: no prompt
+            }
+            if (EngineEvents.SESSION_SHUTDOWN.equals(c.endedBy())) {
+                return TurnResult.engineStopped("the Copilot session was shut down", t.lastMessage);
+            }
+            return null;
+        }
+
+        private TurnResult await(Turn t, long deadline, Duration timeout) {
             while (true) {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {
@@ -1465,6 +1526,10 @@ public final class LegacySdkEngine implements CopilotEngine {
                 } catch (RuntimeException e) {
                     // a listener's failure is dropped (EngineListener)
                 }
+            }
+            ContinuedTurn c = continued;
+            if (c != null && c.event(type)) {
+                return; // M9: the end of the continued turn, not of the prompt's
             }
             if (t == null) {
                 return;

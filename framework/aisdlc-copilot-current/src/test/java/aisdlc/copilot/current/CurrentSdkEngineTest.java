@@ -259,6 +259,41 @@ class CurrentSdkEngineTest {
         assertThat(t.done.get(5, TimeUnit.SECONDS).outcome()).isEqualTo(TurnResult.Outcome.ABORTED);
     }
 
+    /** Review fix M9: after a resume with pending work, the continued turn's idle does not end the prompt's turn. */
+    @Test
+    void theContinuedTurnsIdleDoesNotEndThePromptsTurn() throws Exception {
+        CurrentSdkEngine.Sink sink = new CurrentSdkEngine.Sink(null);
+        sink.continuePendingWork(java.time.Duration.ofSeconds(5));
+        sink.bind("s-1");
+        CurrentSdkEngine.Turn t = sink.begin();
+        sink.accept(sdkEvent(wire("session.idle", 1, null, "{}"))); // the resume's own idle, before any work
+        sink.accept(sdkEvent(wire("assistant.message", 2, null, "{\"content\":\"Carrying on.\"}")));
+        assertThat(sink.continued().waiting()).as("work showed: the prompt waits").isTrue();
+        sink.accept(sdkEvent(wire("session.idle", 3, null, "{}")));
+        assertThat(t.done).as("the continued turn's idle").isNotDone();
+        assertThat(sink.continued().waiting()).as("the continued turn ended: the prompt may go").isFalse();
+        // the prompt's own turn
+        sink.accept(sdkEvent(wire("user.message", 4, null, "{\"content\":\"Read the brief.\"}")));
+        sink.accept(sdkEvent(wire("assistant.message", 5, null, "{\"content\":\"Raised 3 questions.\"}")));
+        sink.accept(sdkEvent(wire("session.idle", 6, null, "{}")));
+        TurnResult r = t.done.get(5, TimeUnit.SECONDS);
+        assertThat(r.outcome()).isEqualTo(TurnResult.Outcome.IDLE);
+        assertThat(r.lastMessage()).isEqualTo("Raised 3 questions.");
+    }
+
+    @Test
+    void withNothingPendingThePromptStopsWaitingAfterTheGrace() throws Exception {
+        CurrentSdkEngine.Sink sink = new CurrentSdkEngine.Sink(null);
+        sink.continuePendingWork(java.time.Duration.ofMillis(100));
+        sink.bind("s-1");
+        assertThat(sink.continued().waiting()).isTrue();
+        Thread.sleep(150);
+        assertThat(sink.continued().waiting()).isFalse();
+        CurrentSdkEngine.Turn t = sink.begin();
+        sink.accept(sdkEvent(wire("session.idle", 1, null, "{}")));
+        assertThat(t.done.get(5, TimeUnit.SECONDS).outcome()).isEqualTo(TurnResult.Outcome.IDLE);
+    }
+
     @Test
     void eventsOutsideATurnDoNotCompleteTheNextOne() throws Exception {
         CurrentSdkEngine.Sink sink = new CurrentSdkEngine.Sink(null);

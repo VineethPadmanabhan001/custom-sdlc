@@ -1,6 +1,7 @@
 package aisdlc.copilot.current;
 
 import aisdlc.copilot.AgentSession;
+import aisdlc.copilot.ContinuedTurn;
 import aisdlc.copilot.CopilotEngine;
 import aisdlc.copilot.CopilotEngineProvider;
 import aisdlc.copilot.EngineConnection;
@@ -220,6 +221,9 @@ public final class CurrentSdkEngine implements CopilotEngine {
         }
         CopilotClient c = requireStarted();
         Sink sink = new Sink(listener);
+        if (continuePendingWork) {
+            sink.continuePendingWork(ContinuedTurn.GRACE); // M9: before the resume, which may start the continued turn
+        }
         CopilotSession s;
         try {
             s = get(c.resumeSession(sessionId, toResumeOptions(spec, sink, continuePendingWork)), CALL_TIMEOUT);
@@ -719,9 +723,26 @@ public final class CurrentSdkEngine implements CopilotEngine {
         private volatile Turn turn;
         private volatile boolean abortRequested;
         private volatile String lastMessage;
+        private volatile ContinuedTurn continued;
 
         Sink(EngineListener listener) {
             this.listener = listener == null ? (id, event) -> { } : listener;
+        }
+
+        /**
+         * The session is resumed with {@code continuePendingWork} (M9): the first {@code send} waits for the continued
+         * turn ({@link ContinuedTurn}), and that turn's end never ends the prompt's turn.
+         */
+        void continuePendingWork(Duration grace) {
+            continued = new ContinuedTurn(grace);
+        }
+
+        ContinuedTurn continued() {
+            return continued;
+        }
+
+        boolean abortRequested() {
+            return abortRequested;
         }
 
         @Override
@@ -777,6 +798,10 @@ public final class CurrentSdkEngine implements CopilotEngine {
                 if (content != null && !content.isBlank()) {
                     lastMessage = content;
                 }
+            }
+            ContinuedTurn c = continued;
+            if (c != null && c.event(type)) {
+                return; // M9: the end of the continued turn, not of the prompt's
             }
             Turn t = turn;
             if (t == null || !EngineEvents.endsTurn(type)) {
@@ -855,6 +880,11 @@ public final class CurrentSdkEngine implements CopilotEngine {
                 if (!engine.connected()) {
                     return TurnResult.engineStopped(STOPPED_MESSAGE, null);
                 }
+                long deadline = System.nanoTime() + Math.max(0, timeout.toNanos());
+                TurnResult early = awaitContinued(t, deadline, timeout);
+                if (early != null) {
+                    return early;
+                }
                 try {
                     get(sdk.send(new MessageOptions().setPrompt(prompt)), CALL_TIMEOUT);
                 } catch (Throwable e) {
@@ -863,14 +893,52 @@ public final class CurrentSdkEngine implements CopilotEngine {
                     }
                     return TurnResult.error("could not send the prompt: " + brief(e), sink.lastMessage);
                 }
-                return await(t, timeout);
+                return await(t, deadline, timeout);
             } finally {
                 sink.end(t);
             }
         }
 
-        private TurnResult await(Turn t, Duration timeout) {
-            long deadline = System.nanoTime() + Math.max(0, timeout.toNanos());
+        /**
+         * After a resume with pending work (M9): waits for the continued turn to end before the prompt goes, under the
+         * turn's own timeout, abort and engine checks. Null when the prompt may go; else how the turn ended.
+         */
+        private TurnResult awaitContinued(Turn t, long deadline, Duration timeout) {
+            ContinuedTurn c = sink.continued();
+            if (c == null) {
+                return null;
+            }
+            while (c.waiting()) {
+                if (t.done.isDone()) {
+                    return t.done.join(); // closed, or the engine stopped
+                }
+                if (!engine.connected()) {
+                    return TurnResult.engineStopped(STOPPED_MESSAGE, sink.lastMessage);
+                }
+                if (sink.abortRequested() && !c.workSeen()) {
+                    c.cancel();
+                    return TurnResult.aborted(sink.lastMessage);
+                }
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    requestAbort();
+                    return TurnResult.timeout(timeout, sink.lastMessage);
+                }
+                c.awaitEnd(Math.min(left, POLL_NANOS));
+            }
+            if (t.done.isDone()) {
+                return t.done.join();
+            }
+            if (sink.abortRequested()) {
+                return TurnResult.aborted(sink.lastMessage); // the developer stopped the continued turn: no prompt
+            }
+            if (EngineEvents.SESSION_SHUTDOWN.equals(c.endedBy())) {
+                return TurnResult.engineStopped("the Copilot session shut down", sink.lastMessage);
+            }
+            return null;
+        }
+
+        private TurnResult await(Turn t, long deadline, Duration timeout) {
             while (true) {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {

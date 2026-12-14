@@ -14,7 +14,9 @@ public interface AgentSession extends AutoCloseable {
 
     /**
      * Sends the prompt and waits for the end of the turn. One turn at a time: the caller's thread blocks, while events go
-     * to the session's {@link EngineListener} on the engine's threads.
+     * to the session's {@link EngineListener} on the engine's threads. In a session resumed with
+     * {@code continuePendingWork}, the first call waits for the continued turn to end before the prompt goes (M9); the
+     * timeout, {@link #abort()} and a stopped engine apply to that wait too.
      *
      * <ul>
      *   <li>{@code session.idle}: {@link TurnResult.Outcome#IDLE}, with the last message of the session's own agent

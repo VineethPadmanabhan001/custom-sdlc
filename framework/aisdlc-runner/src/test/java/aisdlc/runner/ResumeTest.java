@@ -171,6 +171,47 @@ class ResumeTest {
         }
     }
 
+    /**
+     * Review fix M9, with the fake engine: after the restart the CLI carries on the interrupted turn. Its idle does not
+     * end the step; the hand-off prompt's own turn does, and only then is the step reported.
+     */
+    @Test
+    void theContinuedTurnsIdleDoesNotEndTheStepTheHandOffTurnDoes() throws Exception {
+        try (RunnerHarness h = new RunnerHarness(tmp)) {
+            stopMidStep(h);
+            String session = h.env.state().openStep.sdkSessionId;
+            String stepId = h.env.state().openStep.id;
+            List<String> order = new CopyOnWriteArrayList<>();
+            h.copilot().pendingWork(session, turn -> {
+                turn.message("Carrying on where I stopped.");
+                Thread.sleep(300);
+                order.add("continued turn ended; reported: " + reported(h, stepId));
+            });
+            FakeCopilotEngine.Script story = StoryAgents.script(h.env);
+            h.copilot().agent("aisdlc:griller", turn -> {
+                order.add("hand-off turn; reported: " + reported(h, stepId));
+                story.play(turn);
+            });
+
+            h.runner().resume(F);
+            RunView v = h.settle();
+
+            assertThat(v.status()).as(v.reason()).isEqualTo(RunView.Status.WAITING_FOR_DEVELOPER);
+            assertThat(order).containsExactly("continued turn ended; reported: false", "hand-off turn; reported: false");
+            assertThat(reported(h, stepId)).isTrue();
+            FakeCopilotEngine.Session resumed = h.copilot().lastSession();
+            assertThat(resumed.continuePendingWork()).isTrue();
+            assertThat(resumed.prompts()).singleElement().asString().startsWith(HandOff.SENTENCE.substring(0, 22));
+            assertThat(resumed.eventTypes()).containsSubsequence("session.resume", "assistant.message", "session.idle",
+                    "user.message", "session.idle");
+        }
+    }
+
+    static boolean reported(RunnerHarness h, String stepId) {
+        return h.env.state().history.stream().anyMatch(e -> "step.reported".equals(e.event)
+                && stepId.equals(e.detail.get("id")));
+    }
+
     /** Review fix M3 (the reviewer's AskProbe): the question answered on the Q&A screen while the run needs Resume. */
     @Test
     void aQuestionAnsweredWhileTheRunNeedsResumeIsReportedAtOnceOnResume() throws Exception {

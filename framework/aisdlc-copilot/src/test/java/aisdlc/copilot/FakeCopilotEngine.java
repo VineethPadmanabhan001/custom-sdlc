@@ -101,6 +101,7 @@ public final class FakeCopilotEngine implements CopilotEngine {
     private final Object lock = new Object();
     private final Map<String, Script> scripts = new LinkedHashMap<>();
     private final Set<String> knownSessions = ConcurrentHashMap.newKeySet();
+    private final Map<String, Script> pendingWork = new ConcurrentHashMap<>();
     private final List<Session> sessions = new CopyOnWriteArrayList<>();
     private final List<Throwable> problems = new CopyOnWriteArrayList<>();
     private final AtomicInteger sessionCount = new AtomicInteger();
@@ -163,6 +164,18 @@ public final class FakeCopilotEngine implements CopilotEngine {
     /** A session the engine kept from before (a UI restart), so {@link #resume} finds it. */
     public FakeCopilotEngine knownSession(String sessionId) {
         knownSessions.add(Objects.requireNonNull(sessionId, "sessionId"));
+        return this;
+    }
+
+    /**
+     * A kept session whose turn was interrupted (M9). A {@link #resume} with {@code continuePendingWork} carries it on
+     * at once, as the CLI does: the script plays on the session's thread with no prompt, and the turn ends with
+     * {@code session.idle}. A {@code send} meanwhile waits for it, then plays its own turn ({@link AgentSession#send}).
+     * {@link AgentSession#abort()} stops the continued turn too. Used once.
+     */
+    public FakeCopilotEngine pendingWork(String sessionId, Script script) {
+        knownSession(sessionId);
+        pendingWork.put(sessionId, Objects.requireNonNull(script, "script"));
         return this;
     }
 
@@ -290,6 +303,10 @@ public final class FakeCopilotEngine implements CopilotEngine {
         s.emitAlone(EngineEvents.SESSION_RESUME, data("sessionId", sessionId, "selectedModel", spec.model(),
                 "continuePendingWork", continuePendingWork,
                 "context", data("cwd", spec.workingDirectory().toString())));
+        Script pending = continuePendingWork ? pendingWork.remove(sessionId) : null;
+        if (pending != null) {
+            s.carryOn(pending);
+        }
         return s;
     }
 
@@ -448,6 +465,7 @@ public final class FakeCopilotEngine implements CopilotEngine {
         private String lastEventId;
         private int turns;
         private TurnState current;
+        private volatile TurnState continued;
         private volatile boolean sessionClosed;
         private volatile String goneReason;
 
@@ -531,6 +549,10 @@ public final class FakeCopilotEngine implements CopilotEngine {
             if (t != null) {
                 t.stop(TurnResult.Outcome.ABORTED, "aborted");
             }
+            TurnState c = continued;
+            if (c != null) {
+                c.stop(TurnResult.Outcome.ABORTED, "aborted");
+            }
         }
 
         @Override
@@ -550,6 +572,10 @@ public final class FakeCopilotEngine implements CopilotEngine {
             }
             if (t != null) {
                 t.stop(TurnResult.Outcome.ABORTED, "the session was closed");
+            }
+            TurnState c = continued;
+            if (c != null) {
+                c.stop(TurnResult.Outcome.ABORTED, "the session was closed");
             }
             thread.shutdown();
         }
@@ -638,6 +664,35 @@ public final class FakeCopilotEngine implements CopilotEngine {
             if (t != null) {
                 t.stop(TurnResult.Outcome.ENGINE_STOPPED, reason);
             }
+            TurnState c = continued;
+            if (c != null) {
+                c.stop(TurnResult.Outcome.ENGINE_STOPPED, reason);
+            }
+        }
+
+        /** Carries on an interrupted turn on the session's thread, ahead of any prompt (M9). */
+        private void carryOn(Script script) {
+            TurnState c = new TurnState(0, null);
+            continued = c;
+            thread.execute(() -> {
+                Turn turn = new Turn(this, c);
+                try {
+                    c.check();
+                    script.play(turn);
+                    turn.event(EngineEvents.SESSION_IDLE, data());
+                    c.result.complete(TurnResult.idle(c.lastMessage));
+                } catch (TurnEnded e) {
+                    if (e.outcome == TurnResult.Outcome.ABORTED) {
+                        deliver(EngineEvents.ABORT, node(data("reason", "user_initiated")));
+                    }
+                    c.result.complete(TurnResult.aborted(c.lastMessage));
+                } catch (Throwable x) {
+                    problems.add(x);
+                    deliver(EngineEvents.SESSION_ERROR, node(data("errorType", "fake", "message",
+                            "the fake agent failed: " + x)));
+                    c.result.complete(TurnResult.error("the fake agent failed: " + x, c.lastMessage));
+                }
+            });
         }
 
         private void shutdown() {
