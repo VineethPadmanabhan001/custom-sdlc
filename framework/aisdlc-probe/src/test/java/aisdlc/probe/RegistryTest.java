@@ -56,7 +56,7 @@ class RegistryTest {
         expected.put("1", Set.of("ui.sdk"));
         expected.put("2", Set.of("models.tiers.strong"));
         expected.put("7", Set.of("guards.form"));
-        expected.put("9", Set.of("ui.pluginFolders")); // review M8: the plugin-folder fallback, set on a clash
+        expected.put("9", Set.of("ui.runtime.pluginFolders")); // review M8: the plugin-folder fallback, set on a clash
         expected.put("13", Set.of("precheck.inStep"));
         expected.put("16", Set.of("network.route"));
         expected.put("18", Set.of("watch.source"));
@@ -70,8 +70,7 @@ class RegistryTest {
     void everyKeyIsAProbeKeyOfTheConfigurationLayer() {
         List<String> notProbeKeys = new ArrayList<>();
         for (Probe p : Checks.all()) {
-            // ui.pluginFolders (review M8) becomes a probe key when aisdlc-core lists it in Config.PROBE_KEYS (not this package's file)
-            p.mayWrite().stream().filter(k -> !SettingsFile.isProbeKey(k) && !k.equals("ui.pluginFolders")).forEach(notProbeKeys::add);
+            p.mayWrite().stream().filter(k -> !SettingsFile.isProbeKey(k)).forEach(notProbeKeys::add);
         }
 
         // A-23: check 13's key precheck.inStep became a probe key

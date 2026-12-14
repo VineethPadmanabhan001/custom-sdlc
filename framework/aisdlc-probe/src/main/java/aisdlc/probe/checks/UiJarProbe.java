@@ -32,7 +32,7 @@ import java.util.Map;
  *
  * <p>The check reads the {@code ui.sdk} that check 1 chose in the same run: the runner writes the settings found so far
  * before a {@code ui}-mode check starts (review m10), and the UI jar reads them from the probe layer. The only setting
- * it writes is {@code ui.pluginFolders: none}, on a clash (review M8). A protocol failure points to {@code ui.sdk} and
+ * it writes is {@code ui.runtime.pluginFolders: none}, on a clash (review M8). A protocol failure points to {@code ui.sdk} and
  * {@code ui.runtime.source}. The evidence is built from fixed phrases, numbers and the engine's own first message line;
  * the runner redacts host and user names in whatever the engine said.
  */
@@ -40,10 +40,10 @@ final class UiJarProbe extends BaseProbe {
 
     static final Duration TIMEOUT = Duration.ofMinutes(5);
     /** The setting that turns off the plugin folders the UI passes to its sessions (review M8; the UI's key, added by FP3). */
-    static final String PLUGIN_FOLDERS_KEY = "ui.pluginFolders";
+    static final String PLUGIN_FOLDERS_KEY = "ui.runtime.pluginFolders";
 
     UiJarProbe() {
-        super("9", "The UI's SDK drives the CLI, loads the plugin folders and names the tier model", Mode.UI, "ui.pluginFolders");
+        super("9", "The UI's SDK drives the CLI, loads the plugin folders and names the tier model", Mode.UI, "ui.runtime.pluginFolders");
     }
 
     /**
@@ -153,7 +153,7 @@ final class UiJarProbe extends BaseProbe {
         if (j.path("session").path("clash").asBoolean(false)) {
             // O-59 / review M8: the fallback is to pass no plugin folders and rely on the installed plugin. The UI reads
             // this key (FP3); it takes effect at the next run, so the check still fails this time.
-            return Outcome.fail(text + " Recorded ui.pluginFolders: none in platform.local.yaml, so the UI relies on the installed"
+            return Outcome.fail(text + " Recorded ui.runtime.pluginFolders: none in platform.local.yaml, so the UI relies on the installed"
                     + " plugin; run the probe again to confirm.", Outcome.setting(PLUGIN_FOLDERS_KEY, "none"));
         }
         return Outcome.fail(text);

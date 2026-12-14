@@ -128,7 +128,7 @@ class UiJarProbeTest {
         assertThat(o.evidence()).contains("legacy SDK").contains("CLI 1.0.96").contains("protocol 3").contains("signed in as user")
                 .contains("aisdlc:griller once from 2 plugin folder(s)").contains("no clash").contains("no prompt was sent")
                 .contains("found by install.json");
-        assertThat(new UiJarProbe().mayWrite()).containsExactly("ui.pluginFolders");
+        assertThat(new UiJarProbe().mayWrite()).containsExactly("ui.runtime.pluginFolders");
     }
 
     @Test
@@ -269,9 +269,9 @@ class UiJarProbeTest {
         Outcome o = run(fx, false);
 
         assertThat(o.status()).isEqualTo(Status.FAIL);
-        assertThat(o.settings()).containsExactly(Map.entry("ui.pluginFolders", "none"));
-        assertThat(new UiJarProbe().mayWrite()).containsExactly("ui.pluginFolders");
-        assertThat(o.evidence()).contains("ui.pluginFolders").contains("run the probe again");
+        assertThat(o.settings()).containsExactly(Map.entry("ui.runtime.pluginFolders", "none"));
+        assertThat(new UiJarProbe().mayWrite()).containsExactly("ui.runtime.pluginFolders");
+        assertThat(o.evidence()).contains("ui.runtime.pluginFolders").contains("run the probe again");
     }
 
     @Test
