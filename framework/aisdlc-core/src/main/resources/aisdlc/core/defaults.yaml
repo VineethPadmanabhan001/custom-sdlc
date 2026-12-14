@@ -19,6 +19,7 @@ checks:
   review: { blocking: false }
   phase-pr: { blocking: false }
   finish: { blocking: false }
+  retro: { blocking: false }     # stage 12 (slice 2, DD-32)
   coverage: { blocking: false }   # contract coverage (DD-22)
 agents:
   grill: "aisdlc:griller"
@@ -28,6 +29,7 @@ agents:
   build-escalation: "aisdlc:builder-opus"
   review: "aisdlc:reviewer"
   late-answer: "aisdlc:griller"
+  retro: "aisdlc:retro"         # slice 2, DD-32
 grill:
   maxRounds: 3
 clarifications:
@@ -62,6 +64,19 @@ test:
   timeoutMinutes: 15
 review:
   maxRounds: 3
+inputs:                         # slice 2, DD-26
+  maxFileMb: 20                 # a larger file is refused
+  txtSplitLines: 200            # a .txt longer than this is split at blank lines (O-100)
+briefs:
+  maxChars: 60000               # a larger brief gives a warning (DD-31 rule 4)
+knowledge:                      # DD-28; set by the platform or the team kit, never by a repo
+  sources: []                   # [{ name: shared, url: https://dev.azure.com/<org>/<project>/_git/<repo> }]
+  replace: {}                   # { <id>: <replacement id> }
+deps:                           # DD-29
+  internalGroups: []            # ["com.acme."]
+  maxDepth: 4
+  maxArtifacts: 40
+  api: auto                     # auto | sources | signatures; platform only, doctor --probe check 19 writes it
 teams: {}                       # <name>: { repo: <git url of the team kit> }   (O-13)
 lint:
   maxLines: { skill: 60, agent: 250 }

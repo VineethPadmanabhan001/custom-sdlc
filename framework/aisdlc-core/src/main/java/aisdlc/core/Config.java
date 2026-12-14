@@ -36,13 +36,14 @@ import java.util.Set;
  */
 public final class Config {
 
-    private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form", "build.javaHome");
+    private static final Set<String> PLATFORM_ONLY_KEYS = Set.of("contract.tests", "guards.form", "build.javaHome",
+            "deps.api");
     private static final Set<String> PLATFORM_ONLY_PARENTS =
             Set.of("network", "ui", "ui.runtime", "guards.fixed", "models", "teams", "lint");
 
     /** The single keys the probe layer may set ({@code precheck.inStep}: check 13, A-23). */
     public static final Set<String> PROBE_KEYS = Set.of("guards.form", "network.route", "watch.source", "ui.sdk",
-            "precheck.inStep");
+            "precheck.inStep", "deps.api");
     /** The key prefixes the probe layer may set. */
     public static final List<String> PROBE_PREFIXES = List.of("ui.runtime.", "models.tiers.");
     /** The file name of the probe layer, in the user home. */
@@ -103,6 +104,7 @@ public final class Config {
         addGroups(groups, takeDocsGroups(domainClean), Paths.CONFIG_REL, warnings);
         stripPlatformOnly(teamClean, "", "team.yaml", warnings);
         stripPlatformOnly(domainClean, "", Paths.CONFIG_REL, warnings);
+        stripNotFromRepo(domainClean, warnings);
         Map<String, Object> result = merge(merge(deepCopy(platform), teamClean), domainClean);
         normalizeContractTests(result);
         putPath(result, DOCS_GROUPS, new ArrayList<Object>(groups));
@@ -355,6 +357,22 @@ public final class Config {
         }
         return out;
     }
+
+    /**
+     * Keys a repo may not set (slice 2, section 4): {@code knowledge.*} decides which instructions reach agents, so only the
+     * platform and the team kit set it. Dropped from the repo level with a warning.
+     */
+    private static void stripNotFromRepo(Map<String, Object> domain, List<String> warnings) {
+        for (String key : NOT_FROM_REPO) {
+            if (domain.containsKey(key)) {
+                domain.remove(key);
+                warnings.add(Paths.CONFIG_REL + ": '" + key + "' is set by the platform or the team kit only; ignored here");
+            }
+        }
+    }
+
+    /** The top-level keys a repo's own configuration may not set (slice 2). */
+    private static final Set<String> NOT_FROM_REPO = Set.of("knowledge");
 
     private static void stripPlatformOnly(Map<String, Object> layer, String prefix, String label, List<String> warnings) {
         for (String key : new ArrayList<>(layer.keySet())) {

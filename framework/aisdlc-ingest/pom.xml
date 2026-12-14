@@ -15,6 +15,7 @@
   <description>Word document to design/ folder (DD-12)</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
       <dependency><groupId>org.apache.poi</groupId><artifactId>poi-ooxml</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>

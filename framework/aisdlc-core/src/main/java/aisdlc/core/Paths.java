@@ -321,6 +321,69 @@ public final class Paths {
         return featureDir(feature).resolve("clarifications.md");
     }
 
+    // ---- slice 2: inputs, notes, knowledge, dependencies, retro ----
+
+    /** {@code docs/aisdlc/<f>/inputs/}: the extra sources (DD-26), written only by the jar. */
+    public Path inputsDir(String feature) {
+        return featureDir(feature).resolve("inputs");
+    }
+
+    /** {@code docs/aisdlc/<f>/inputs/<name>/}; the name is checked by the caller ({@code InputNames}). */
+    public Path inputDir(String feature, String name) {
+        Path dir = inputsDir(feature).resolve(name).normalize();
+        if (!dir.getParent().equals(inputsDir(feature).normalize())) {
+            throw AisdlcException.usage("not a source name: " + name);
+        }
+        return dir;
+    }
+
+    public Path inputManifest(String feature, String name) {
+        return inputDir(feature, name).resolve("manifest.json");
+    }
+
+    /** {@code docs/aisdlc/<f>/notes.md}: the developer's notes (DD-26), written only by the jar. */
+    public Path notesMd(String feature) {
+        return featureDir(feature).resolve("notes.md");
+    }
+
+    /** {@code docs/aisdlc/<f>/knowledge-flags.json}: the griller's flags (DD-32). */
+    public Path knowledgeFlags(String feature) {
+        return featureDir(feature).resolve("knowledge-flags.json");
+    }
+
+    /** {@code docs/aisdlc/<f>/retro-suggestions.json}: the retro agent's file, read and deleted by {@code retro suggest}. */
+    public Path retroSuggestions(String feature) {
+        return featureDir(feature).resolve("retro-suggestions.json");
+    }
+
+    /** {@code .aisdlc/local/deps.md}: the dependency map agents read (DD-29). */
+    public Path depsMap() {
+        return localDir().resolve("deps.md");
+    }
+
+    /** {@code .aisdlc/local/deps.json}: the dependency map for the jar. */
+    public Path depsJson() {
+        return localDir().resolve("deps.json");
+    }
+
+    /** {@code .aisdlc/local/knowledge/reads.jsonl}: every {@code knowledge find} and {@code show} (DD-28). */
+    public Path knowledgeReads() {
+        return localDir().resolve("knowledge").resolve("reads.jsonl");
+    }
+
+    /** {@code .aisdlc/local/retro/}. */
+    public Path retroDir() {
+        return localDir().resolve("retro");
+    }
+
+    public Path retroReport(String feature) {
+        return retroDir().resolve(Feature.require(feature) + ".md");
+    }
+
+    public Path retroJson(String feature) {
+        return retroDir().resolve(Feature.require(feature) + ".json");
+    }
+
     // ---- contract ----
 
     public Path contractDir() {

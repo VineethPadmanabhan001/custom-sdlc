@@ -11,7 +11,7 @@ import java.util.Map;
  * {@link StateStore}. Fields are public and the key order is fixed. Unknown keys in a file are dropped on the next write.
  */
 @JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase", "quick",
-    "branches", "skipped", "overrides", "ingest", "contract", "grill", "clarify", "phases", "work", "prechecks",
+    "branches", "skipped", "overrides", "ingest", "inputs", "contract", "grill", "clarify", "phases", "work", "prechecks",
     "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
     "run", "openStep", "history"})
 public class FeatureState {
@@ -40,6 +40,13 @@ public class FeatureState {
     public List<Skip> skipped = new ArrayList<>();
     public List<Override> overrides = new ArrayList<>();
     public Ingest ingest;
+    /**
+     * Slice 2 (DD-26): when the developer ended stage 1, and the SHA-256 of each file the jar wrote for the inputs and notes
+     * (T-35). Null until the feature has an extra source, a note or {@code input done}, so a feature with no new input
+     * writes the same state as before.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Inputs inputs;
     public ContractRef contract;
     public Grill grill = new Grill();
     public Clarify clarify = new Clarify();
@@ -137,6 +144,12 @@ public class FeatureState {
         }
         if (skipped == null) {
             skipped = new ArrayList<>();
+        }
+        if (grill != null && grill.tracks == null) {
+            grill.tracks = new LinkedHashMap<>();
+        }
+        if (inputs != null && inputs.hashes == null) {
+            inputs.hashes = new LinkedHashMap<>();
         }
         if (overrides == null) {
             overrides = new ArrayList<>();
@@ -502,6 +515,41 @@ public class FeatureState {
         public boolean batch;
         public String lastRoundAt;
         public List<String> asked = new ArrayList<>();
+        /**
+         * Slice 2 (DD-27): per track ({@code functional}, {@code technical}), its last run. Empty, and absent from the file,
+         * for a feature whose rounds ran before slice 2; such rounds count as functional.
+         */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, Track> tracks = new LinkedHashMap<>();
+    }
+
+    /** The last run of one grilling track (DD-27). */
+    @JsonPropertyOrder({"round", "issuedAt", "reportedAt", "sources"})
+    public static class Track {
+        public int round;
+        public String issuedAt;
+        public String reportedAt;
+        /** A SHA-256 over the track's sources as the run saw them; another value means a new or changed source. */
+        public String sources;
+    }
+
+    /** Slice 2 (DD-26): stage 1's end, and the hashes of the jar-written input files (T-35). */
+    @JsonPropertyOrder({"doneAt", "hashes"})
+    public static class Inputs {
+        public String doneAt;
+        /** Path relative to the feature folder, with forward slashes, to the SHA-256 the jar last wrote. */
+        public Map<String, String> hashes = new LinkedHashMap<>();
+    }
+
+    /** {@link #inputs}, made when missing. */
+    public Inputs inputsOrNew() {
+        if (inputs == null) {
+            inputs = new Inputs();
+        }
+        if (inputs.hashes == null) {
+            inputs.hashes = new LinkedHashMap<>();
+        }
+        return inputs;
     }
 
     @JsonPropertyOrder({"attempts", "commentsSha256"})

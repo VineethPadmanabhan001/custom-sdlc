@@ -160,4 +160,29 @@ public final class UserHome {
     public String toString() {
         return root.toString();
     }
+
+    // ---- slice 2 ----
+
+    /** {@code <user home>/knowledge/}: the knowledge sources and the catalogue (DD-28). */
+    public Path knowledgeDir() {
+        return root.resolve("knowledge");
+    }
+
+    /** {@code <user home>/knowledge/<name>/}: one knowledge source, a git clone at a release tag. */
+    public Path knowledgeSourceDir(String name) {
+        if (name == null || !name.matches("[a-z0-9][a-z0-9-]{0,39}") || name.equals("catalogue")) {
+            throw AisdlcException.usage("not a knowledge source name: " + name);
+        }
+        return knowledgeDir().resolve(name);
+    }
+
+    /** {@code <user home>/knowledge/catalogue.json}: one catalogue over every source, built at setup and update. */
+    public Path catalogueFile() {
+        return knowledgeDir().resolve("catalogue.json");
+    }
+
+    /** {@code <user home>/cache/deps/}: what {@code deps map} derives from jars (DD-29). */
+    public Path depsCacheDir() {
+        return root.resolve("cache").resolve("deps");
+    }
 }
