@@ -252,7 +252,9 @@ class DocumentLocksTest {
         DocumentLocks locks = new DocumentLocks(env.engine);
         step();
         env.steps.abandon(TestEnv.FEATURE, false);
-        assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "notes.md", "x")).hasMessageContaining("not a locked document");
+        assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "working-notes.md", "x")).hasMessageContaining("not a locked document");
+        // slice 2 (T-35): notes.md is watched as the locked documents are; with no change there is nothing to accept
+        assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "notes.md", "x")).hasMessageContaining("nothing to accept");
         assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "plan.md", "x")).hasMessageContaining("not locked yet");
         assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "clarifications.md", " ")).hasMessageContaining("--reason");
         assertExit(2, () -> locks.acceptEdit(TestEnv.FEATURE, "clarifications.md", "x")).hasMessageContaining("no change");

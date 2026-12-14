@@ -192,8 +192,9 @@ class EndToEndSlice1bTest {
         advance();
 
         // ---- stage 1: ingest; stage 2: pin; stage 3: the contract check ----
-        assertThat(step().human.action).isEqualTo("run-command");
+        assertThat(step().human.action).isEqualTo("gather-inputs");
         env.ingest();
+        env.inputDone();
         assertThat(step().kind).isEqualTo("done");
         advance();
         assertThat(step().kind).isEqualTo("human");

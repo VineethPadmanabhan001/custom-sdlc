@@ -41,9 +41,16 @@ class BriefTemplatesTest {
     private static Map<String, Set<String>> sections() {
         Map<String, Set<String>> m = new TreeMap<>();
         // A13: a round after a re-ingest names the changed chunks
-        m.put("grill-round", union(ONE_A, Set.of("changedChunks")));
-        // slice 1c (O-78; WP28) adds reviewComments to clarify
-        m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures", "reviewComments")));
+        // slice 2 (DD-26) adds the extra sources' chunks to the functional run
+        m.put("grill-round", union(ONE_A, Set.of("changedChunks", "inputChunks")));
+        // slice 1c (O-78; WP28) adds reviewComments to clarify; slice 2 (DD-27) the technical record and inputs
+        m.put("clarify", union(ONE_A, Set.of("contractTests", "contractFile", "patchesFile", "patchFailures", "reviewComments",
+                "technicalRecord", "technicalInputs")));
+        // slice 2 (DD-27, O-113): the technical run and quick mode's technical run
+        m.put("grill-technical", Set.of("round", "notes", "technicalChunks", "designChunks", "functionalQuestions",
+                "answeredQuestions", "knowledgeQuestions", "depsMap"));
+        m.put("quick-technical", Set.of("description", "notes", "technicalChunks", "knowledgeQuestions", "depsMap",
+                "clarificationsFile", "failures"));
         m.put("quick-clarify", Set.of("description", "contractFile", "patchesFile", "contractTests", "failures"));
         m.put("late-answer", Set.of("questions", "affectedTasks", "clarifications", "patchesFile", "reason"));
         m.put("plan", Set.of("mode", "description", "clarifications", "requirements", "deviations", "assumptions", "operations",

@@ -60,7 +60,8 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 | When | The script |
 |---|---|
 | Start | starts the feature in full mode on the features list (`POST /r/{repo}/features`) |
-| Stage 1 and 2 (human) | ingest `source/<docx>` and pin `source/<contract>` as the contract name, with the path fields (`.../human/ingest`, `.../human/pin`, `confirm=yes`); then **Continue** |
+| Stage 1 (human, "Gather inputs") | ingest `source/<docx>` with the path field (`.../human/ingest`, `confirm=yes`); then **Inputs complete** (`.../human/input-done`, `confirm=yes`); then **Continue** |
+| Stage 2 (human) | pin `source/<contract>` as the contract name, with the path field (`.../human/pin`, `confirm=yes`); then **Continue** |
 | A stage is idle | **Run** (`.../run`); then it looks every few seconds until the run settles |
 | A permission request waits | **Allow once** on the live panel (`/approvals/{id}`, `decision=once`); the request's shown text is recorded |
 | An open question | **Accept the recommended answer** on the Q&A screen |

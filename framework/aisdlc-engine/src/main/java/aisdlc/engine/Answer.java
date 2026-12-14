@@ -42,7 +42,7 @@ public class Answer {
     public static final String STOP_CONFLICT = "conflict";
 
     /** Values of {@code human.action} (1a's and 1b's). */
-    public static final List<String> HUMAN_ACTIONS = List.of("advance", "run-command", "export-questions", "commit-or-stash",
+    public static final List<String> HUMAN_ACTIONS = List.of("advance", "run-command", "gather-inputs", "export-questions", "commit-or-stash",
             "switch-branch", "open-pr", "restack", "retarget", "run-precheck", "resolve-conflict", "switch-back");
 
     public String kind;

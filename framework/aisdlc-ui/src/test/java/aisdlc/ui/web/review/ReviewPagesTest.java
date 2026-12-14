@@ -159,6 +159,7 @@ class ReviewPagesTest {
                 + "- Source: DN-001\n- Status: agreed\n");
         DocBlocks.Block tr = DocBlocks.read(file).stream().filter(b -> b.text().startsWith("TR-01:")).findFirst()
                 .orElseThrow();
+        assertThat(tr.anchor()).as("a TR is anchored by its ID, as an FR is").isEqualTo("TR-01");
         String html = page("clarifications");
         assertThat(html).contains("data-anchor=\"" + tr.anchor() + "\"",
                 ">TR-01: The lookup lives in the shared library<",
@@ -168,8 +169,6 @@ class ReviewPagesTest {
         assertThat(done.getResponse().getStatus()).isEqualTo(303);
         assertThat(TextFiles.read(w.reviews("clarifications"))).startsWith("### On " + tr.anchor() + ": ")
                 .endsWith("Which version of the library?\n");
-        // Note (WP50): DocBlocks.ITEM_ID knows FR, C, D, A, X and the plan's IDs, not TR, so the item is anchored by its
-        // heading's slug rather than by "TR-01". Reported to the lead; the engine is not WP50's to change.
     }
 
     @Test

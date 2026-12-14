@@ -147,11 +147,11 @@ class PermissionPolicyTest {
 
     @Test
     void writeAndReadOfferTheFileOrTheWholeRepo() {
-        Path file = env.featureDir().resolve("notes.md"); // the griller may edit only in its feature folder
+        Path file = env.featureDir().resolve("working-notes.md"); // the griller may edit only in its feature folder (notes.md is jar-owned, slice 2)
         policy.ask(F, ask("write", "fileName", file.toString()));
         TestPermissions.Request w = broker.requests().get(0);
         assertThat(w.offer().scopes()).extracting(PermissionOffer.Scope::label)
-                .containsExactly("the file `docs/aisdlc/order-status/notes.md`", "every file inside the repo");
+                .containsExactly("the file `docs/aisdlc/order-status/working-notes.md`", "every file inside the repo");
         broker.allowForRun(w, "write:repo");
         assertThat(now(policy.ask(F, ask("write", "path", "docs/aisdlc/order-status/more.md"))).allowed()).isTrue();
         assertThat(broker.requests()).hasSize(1);

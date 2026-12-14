@@ -244,7 +244,7 @@ class TimelineTest {
                 Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the precheck",
                         "action=\"" + base + "/human/precheck\"")));
         List<String> actions = new java.util.ArrayList<>(Answer.HUMAN_ACTIONS);
-        actions.add(IngestStage.ACTION); // slice 2's stage 1 (not in 1a's and 1b's list)
+        assertThat(actions).as("slice 2's stage 1 is listed").contains(IngestStage.ACTION);
         for (String action : actions) {
             List<String> keys = expected.keySet().stream().filter(k -> k.equals(action) || k.startsWith(action + "|"))
                     .toList();

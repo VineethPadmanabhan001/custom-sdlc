@@ -154,10 +154,12 @@ class EndToEndTest {
         // stage 1: ingest
         a = step();
         assertThat(a.kind).isEqualTo("human");
-        assertThat(a.human.action).isEqualTo("run-command");
+        assertThat(a.human.action).isEqualTo("gather-inputs");
         Path docx = env.resource("order-status-api-design.docx");
         ok("ingest", docx.toString());
         assertThat(lastOut).contains("chunks: 13");
+        assertThat(step().kind).as("stage 1 waits for input done (slice 2, T-28)").isEqualTo("human");
+        env.inputDone();
         assertThat(step().kind).isEqualTo("done");
         advance();
 

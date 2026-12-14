@@ -62,7 +62,7 @@ public final class DocBlocks {
     public static final int EXCERPT = 80;
 
     /** The item IDs an anchor takes, longest form first. */
-    static final Pattern ITEM_ID = Pattern.compile("^(?:\\*\\*)?(P\\d+-T\\d+|P\\d+|FR-\\d+|[CDAX]-\\d{3,})(?![\\w-])");
+    static final Pattern ITEM_ID = Pattern.compile("^(?:\\*\\*)?(P\\d+-T\\d+|P\\d+|FR-\\d+|TR-\\d+|[CDAX]-\\d{3,})(?![\\w-])");
 
     private static final Pattern HEADING = Pattern.compile("^ {0,3}(#{1,6})(?:[ \\t]+(.*?))?[ \\t]*$");
     private static final Pattern CLOSING_HASHES = Pattern.compile("[ \\t]+#+$");

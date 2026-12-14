@@ -452,3 +452,35 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **PowerShell guard suite** (`Test-Guard.ps1`, pwsh 7) on the final guards: **856 of 856** cases passed.
 - **Live SDK check** (`-Psdk`, no prompt) on the pinned CLI 1.0.96: green.
 - Nothing was pushed. The review reports stay outside the repo, in `D:\aisdlc-tmp\review-a\REPORT.md` and `D:\aisdlc-tmp\review-b\REPORT.md`.
+
+### Slice 2: the spec, then step 1 (inputs and the two requirement tracks)
+- **The spec:** `framework/docs/slice-2-spec.md` (`0d2e7d2`), in the 1c spec's form: work packages WP43 to WP66, open points O-96 to O-117, all decided by the lead (spec section 18). Before writing it, the lead checked the design's claims against the code; seven disagreed, and design section 14 was corrected in each case (spec section 19, design T-36). D-079 records the spec and its five design-changing calls.
+- **Built and committed, in order:**
+  - WP43 foundation (`9f2e47f`): paths, user-home folders, the state's `inputs` and grilling tracks, configuration keys for all six steps; `knowledge.*` not settable by a repo.
+  - WP48 guards for all six steps at once (`7e16a81`, C-1): `notes.md` and `inputs/` jar-owned; the reads per role; the retro role; `knowledge waive` and `needs done` human-only. 80 new vectors.
+  - WP44 readers and input sources (`d5ff9bf`): `.md`, `.txt`, `.html`, `.xlsx`, `.pptx` to the design's chunking; `InputService`; the design's manifest unchanged byte for byte.
+  - WP45, WP46, WP47, WP49 (`ff12544`): `input add|remove|list|done`, `note add --from|withdraw|list`; stage 1 "Gather inputs" ended by `input done`; `notes.md` and `inputs/` watched as locked documents (T-35); late inputs raise a developer question; the technical griller run beside the functional one; TRs in the record and in `check plan`; quick mode's technical run; the `tech-lead` answerer; the platform text.
+  - WP50 UI (`0bdc45f`): the Inputs screen (`/r/{repo}/f/{feature}/inputs`: the design, each extra source and each note; add a file or folder, a URL or a note; remove; withdraw; every action confirmed on the server and refused while a step runs); the timeline's stage 1 box "Gather inputs" with the inputs so far and **Inputs complete**; the badge "no design mapping table" at stage 3; each grilling round's tracks; the Q&A track filter (plain links), each question's track and notes, and `tech-lead` in **Answer for**; the UI run script presses **Inputs complete**. The first UI builder was cut off by the power loss; a second one kept its work and finished it.
+  - WP51 tests and the last fixes (this step's last commit): `NoNewInputTest` (a feature with no new input renders the 1c briefs byte for byte, apart from the `tech-lead` line); the slice 2 story; `input done` in the older stories and the CLI's command list; TR items anchored by their ID on the review page (`DocBlocks`); `gather-inputs` in the engine's list of human actions.
+- **Decisions for review** (the lead's calls; the user asked for the quickest useful option at each):
+  - O-96 to O-117 (spec section 18) and C-1 to C-4 (spec section 20).
+  - Two tests from slice 1b and 1c used `notes.md` as an example of an ordinary file (the locks test and a permission test). Since `notes.md` is now jar-owned and watched, they use `working-notes.md`, as the seven guard vectors did (C-1); their expectations are unchanged.
+  - The UI builder's calls: **Add a file or folder** answers 200 with its report (what was added, what was skipped and why) instead of redirecting, as the Q&A import does, because the report does not fit in a result code; a relative path typed in the UI is read from the repo root, not the UI process's folder (also for the timeline's ingest and pin fields); pressing **Inputs complete** twice gives the result `inputs-unchanged`, not an error; the design path field is no longer required; an unknown track filter shows all questions.
+  - The slice 2 story (`EndToEndSlice2Test`) runs stages 0 to 6: a note, an extra technical document, a functional and a technical run, a `tech-lead` question answered outside, TRs traced to the note and the document, and a plan that must cover TR-01 while TR-02 (`Repo: util-x`) is not this plan's. Stages 7 to 11 are unchanged by step 1 and stay covered by the 1b story.
+- **Found on the way:**
+  - **The cache lifetime fields (T-26), from the laptop's own session logs, no model call:** CLI 1.0.96 writes `cacheTtlSeconds` (always 300) and `cacheExpiresAt` in every `session.usage_record` event, under `data.usage` (114 of 114 sessions with usage); it never writes `cachePolicyTtlSeconds`. CLI 1.0.112 writes all three. Whether the SDK's own `assistant.usage` events carry them is a model check, deferred (item 10 below).
+  - **Tests wrote the real user's `repos.json`** (from slice 1c): three `SmokeTest` cases ran `aisdlc start` with a test platform home but no test user home, so `%LOCALAPPDATA%\aisdlc\repos.json` gathered 30 temp repos over the builds. Fixed in its own commit (`9e2043d`): the test sets `AISDLC_USER_HOME` to its own folder and checks the file lands there. The 30 entries were removed from the real file (a backup beside it, `repos.json.bak-2026-12-14`); the 14 eval workspaces stay listed.
+  - **The user saw the UI for the first time** and judged it not enterprise grade; the HTML mock-ups promised on 2026-12-12 were never made. The user runs the UX redesign in a separate session; this build keeps UI changes functional and minimal (decisions.md, slice 2 build log).
+- **Tests at the end of step 1:** the full build (`mvn -B -o clean verify`, all 24 reactor modules) ran **3,639 tests, 0 failures, 0 errors, 0 skipped** (the slice's baseline was 3,440). The PowerShell guard suite (`Test-Guard.ps1`, pwsh 7) passed **936 of 936** cases (856 before slice 2, plus 80).
+- **Interruption:** the laptop's battery ran out during the step 1 test run (sleep at 20:07, an unclean shutdown after 20:26, back at 22:11). The test runs and the UI builder stopped. The builder's unfinished work stayed in its worktree, and a second builder finished it.
+- **Deferred model checks** (spec 13.3; they wait for the credits, 2027-01-01):
+  1. the technical track's evals on both samples, scored apart, and the baseline without the `Questions` sections;
+  2. the functional track's evals again after slice 2, to show D-063's figures hold;
+  3. the parity gate with the technical run on both routes;
+  4. a quick-mode feature with a note: the quick technical run, then the plan;
+  5. the planner's `Uses` with reasons; the builder following `Must`; the reviewer recording a `Must` breach;
+  6. the retro agent on a feature with signals;
+  7. the full build eval with `-WithKnowledge`;
+  8. the laptop UI run with the Inputs and Retro screens;
+  9. `doctor --probe` check 9 with `--allow-model-calls`;
+  10. whether SDK 1.0.34's `assistant.usage` events carry `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt` on CLI 1.0.96 (the session log does).
