@@ -6,6 +6,14 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 *(Updated as the work goes; the full entries are below.)*
 
+**Latest (2026-12-14, afternoon): the adversarial review is done; its findings are fixed, a few parts left on purpose with the reason recorded.**
+- Two Fable reviewers found 41 findings (2 blockers), plus smaller points. Six fix builders fixed them; all is merged on main. Agreements A-30 to A-33 (1b spec) and B-21 to B-24 (1c spec). Reports: `D:\aisdlc-tmp\review-a\REPORT.md` and `review-b\REPORT.md`.
+- **Final checks:** full build on a fresh Windows (CRLF) clone, 3,440 tests, 0 failures; PowerShell guard suite 856 of 856.
+- **Decisions to review:** D-068 (the lead's calls in the fixes: `.mvn` changes red until accepted; build commands stay per repo but checked and guarded; the builder and reviewer keep flag forms; stricter plan revise runs; the recommended text typed word for word counts as an assumption; a re-ingest reruns the griller); D-069 (usage in AI credits).
+- **New, needs you:** Q-047, the AI-credit budget per seat. The laptop's month used all 1,500 credits; one small feature through the UI cost about 439 before the run stopped early in phase 5.
+- **New:** `framework/docs/usage-guide.md`, the usage guide for adoption.
+- **Still open from before:** Q-043 (parity margin), Q-044 (read approvals in the UI), Q-045 (grading the UI run), Q-046 (grader matching); the laptop's by-hand checks L3, L6, L8, L9, L10, L13; finishing the UI run's phase 5 after the credits reset on 2027-01-01.
+
 **Decisions to review** (all in `decisions.md` or the specs, marked "Lead's call, for review"):
 - D-061: answers are recorded through a file, so the shell cannot change the developer's words.
 - D-062: CLI evals in `-p` run the skill through the model; the hooks variable must be `true`.
@@ -36,7 +44,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Slice 1b eval with real agents:
   - the smoke run is green (11 of 11 checks);
   - **the full run is GREEN: 11 of 11 checks** (fourth run, 2026-12-14). All 3 phases and 9 tasks were done; the final precheck passed with 44 tests and 0 contract violations; 9 premium requests. The third run had found the A-28 gap, fixed before this one.
-- Slice 1c: the foundation, wave A, the stage runner and **wave C (all five screens, install, probe check 9, dist, the SDK evals and parity) are merged**. WP40 (the end-to-end and front-end parity tests) is being built; then the laptop UI run and the parity gate.
+- Slice 1c: built and merged (all waves, WP40's end-to-end and parity tests, the laptop UI run kit). The laptop UI run went through 4 of 5 phases before the credits ran out; the parity gate failed narrowly (Q-043). The adversarial review's fixes are merged.
 - Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in `C:\ProgramData\McAfee\wps\log`. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to `D:\aisdlc-eval` (your permission).
 ## How the work runs
 
@@ -407,3 +415,40 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - FP6: the evals.
   - Each finding gets a failing test first, then the smallest fix. A builder that disagrees with a finding says why, with evidence.
 - **Left for your decision:** Q-046 (the grill grader's matching rule).
+
+### The review's fixes, merged (2026-12-14, afternoon)
+- **All six fix builders finished and are merged on main**, each checked to stay inside its own modules, then cherry-picked so the history stays linear:
+  - FP6 evals (`169cde1`..`3d87167`), FP5 install, lint and probe (`9d520ce`..`f4cb0c9`), FP3 runner, UI and adapters (`4785d19`..`1549e88`), FP4 build, contract and git (`98c85f4`..`51843a3`), FP1 guards (`c6ebdac`..`325b3b1`), FP2 engine, questions and plan (`62e0786`..`4082342`).
+  - Every hostile case was first proven by a test that failed on the old code. Agreements: A-30 to A-33 (1b spec) and B-21 to B-24 (1c spec). Lead's calls: D-068.
+- **Not fixed, on purpose or out of reach (in the agreements):**
+  - the builder and the reviewer keep the flag forms for findings and questions (a file form would need write access the read-only reviewer must not have); the guard now cuts commands only outside quoted text;
+  - text matching cannot see a command built in a variable and run with `iex`, nor every way to move a branch (`git branch -f`, `update-ref`); the jar's own branch and HEAD check (A-33) is the real defence (DD-15);
+  - a question parked in the UI still expires after `steps.leaseMinutes`; a denied MCP call may be reported twice.
+- **Follow-ups the lead made after the merges:**
+  - probe check 9 writes the key the UI reads, `ui.runtime.pluginFolders` (FP5 and FP3 had named it differently) (`802107b`);
+  - the griller's example patch broke the outside-locations rule; fixed, and the griller asks for the finest location (`3820542`);
+  - quick mode's patch review got the same `location-too-broad` rule and diff as full mode; `questions add --from` deletes its file, so it never reaches the documents commit (`fdf89cc`);
+  - `setup` and `update` refresh the PowerShell guard's stable copy (`80ae1c4`).
+- **Checked live, no prompt, no credits:** the 1.0.34 adapter's sessions with the fail-closed agent check, on the pinned CLI 1.0.96: green.
+- **Found on the way:**
+  - **The laptop's `copilot` on the PATH updated itself to 1.0.125** on 2026-12-12. The pinned copy in `D:\Install\copilot-1.0.96` is what the evals and live tests use. Against 1.0.125 the 1.0.34 adapter refuses with PROTOCOL and points to `doctor --probe`, as designed (B-24).
+  - **A fresh Windows clone failed the build:** Git for Windows checks out CRLF (`core.autocrlf=true`), and one contract test edited the text by lines. Fixed (`4753da5`). Since the code reaches the VDI once, the final build runs on such a clone.
+  - **The terminal-runs table showed zero tokens:** CLI 1.0.96 nests a usage record's figures under `data.usage`. Fixed with B-21.
+  - My own `mvn install` while builders ran rewrote jars in the shared Maven repository and broke two builders' cross-checks once. They re-ran green; no installs while builders run.
+
+### Why the Copilot credits ran out, and AI credits on the usage page (the user's question)
+- **Copilot bills AI credits since 2026-06-01**, by tokens (one credit is USD 0.01). The laptop's Pro plan has 1,500 a month; a Business seat 1,900.
+- **The CLI's own logs account for all 1,500:** the UI run 439 (29 sessions, 248 model calls), five full build evals 518, fourteen grilling evals 207, five parity runs 206, the spikes 129. By token type: cache writes about 54%, output 32%, cache reads 13%, fresh input under 1%.
+- **The UI run's 439 is exact for the work done** (each call's own record adds up to the session totals; the call the quota refused was not billed), but the run stopped early in phase 5 of 5, so a whole feature costs more.
+- **B-21:** the runner, the usage page and the evals now record AI credits beside premium requests (`f682967`). D-069; Q-047 asks what budget a seat needs.
+
+### The usage guide
+- `framework/docs/usage-guide.md` (`3a70732`, `f70a3c4`): for developers first, with sections for team leads (a rollout playbook with no dates), BAs and API designers, and kit authors. Commands, flags, messages and screen names were checked against the code; `lint-writing` scores it 100%.
+- Left out because the code does not show it yet: describing an ingested image, fixing a phase after PR comments from the UI (terminal only), `update --version`.
+- Where the sources disagree (for a later tidy-up): `design.md` gives the strong tier `claude-opus-5.5`, `platform.yaml` uses `claude-sonnet-5.5` for both tiers (the laptop has no Opus); `design.md` 4.5 says `start` writes permission rules, D-059 says it does not; probe check 9 runs (code and 1c), while the 1b spec says it only prints.
+
+### Final checks
+- **Full build** (`mvn -B -o clean verify`) on a fresh clone of main at `70f2304`, checked out with Git for Windows defaults (CRLF), as the VDI will get it: **25 modules, 3,440 tests, 0 failures, 0 errors, 0 skipped**, in 35 minutes. An earlier run on such a clone, before the last two merges, gave 3,243 tests, 0 failures.
+- **PowerShell guard suite** (`Test-Guard.ps1`, pwsh 7) on the final guards: **856 of 856** cases passed.
+- **Live SDK check** (`-Psdk`, no prompt) on the pinned CLI 1.0.96: green.
+- Nothing was pushed. The review reports stay outside the repo, in `D:\aisdlc-tmp\review-a\REPORT.md` and `D:\aisdlc-tmp\review-b\REPORT.md`.
