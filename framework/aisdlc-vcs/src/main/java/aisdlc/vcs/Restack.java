@@ -14,6 +14,8 @@ import java.util.Optional;
  * an old base. For each phase whose recorded base commit is no longer the tip of the branch below, the phase is rebased
  * from the recorded base onto the new tip ({@code git rebase --onto}), the new base is recorded, and the branch is
  * force-pushed with a lease on the sha this clone last saw on the remote. A branch that was never pushed is only rebased.
+ * A branch whose remote-tracking branch has commits the local branch lacks is refused before it moves: the push would
+ * remove them.
  *
  * <p>A conflict aborts that rebase and stops the run: the branch is as it was, nothing of it is pushed, and phases
  * rebased earlier in the run keep their new base. The tree must be clean and no agent step may be open; the starting
@@ -155,6 +157,7 @@ public final class Restack {
         String branch = ph.branch;
         String oldBase = ph.baseCommit;
         String expectedRemote = cli.trackingTip(remote.remoteName(), branch).orElse(null);
+        refuseWhenTheRemoteIsAhead(branch, expectedRemote);
         var r = cli.run("rebase", "--onto", newTip, oldBase, branch);
         if (!r.ok()) {
             List<String> files = conflictedFiles();
@@ -189,6 +192,26 @@ public final class Restack {
             pushed = true;
         }
         return new Moved(ph.id, branch, ontoName, oldBase, newTip, pushed);
+    }
+
+    /**
+     * Review finding A9: the lease is taken from the remote-tracking branch, so once a commit on the remote was fetched
+     * the lease matches and the force-push would drop that commit. Refuses, naming the commits, before anything moves.
+     */
+    private void refuseWhenTheRemoteIsAhead(String branch, String remoteTip) {
+        if (remoteTip == null) {
+            return;
+        }
+        String local = cli.branchTip(branch).orElse(null);
+        if (local == null || cli.isAncestor(remoteTip, local)) {
+            return;
+        }
+        String tracking = remote.remoteName() + "/" + branch;
+        String commits = cli.tryOut("log", "--format=%h %s", "-n", "5", local + ".." + remoteTip).orElse(remoteTip)
+                .replace("\n", "; ");
+        throw AisdlcException.refused("restack did not move " + branch + ": " + tracking + " has commits the local branch does "
+                + "not have (" + commits + "). A force-push would remove them from the remote. Bring them into the local branch "
+                + "first (git switch " + branch + "; git rebase " + tracking + "), then run aisdlc restack again.");
     }
 
     private List<String> conflictedFiles() {

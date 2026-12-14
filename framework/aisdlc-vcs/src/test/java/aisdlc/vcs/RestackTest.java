@@ -93,6 +93,40 @@ class RestackTest {
     }
 
     @Test
+    void aFetchedCommitOnTheRemoteBranchIsNeverOverwritten() throws Exception {
+        // Review finding A9: a reviewer applies a suggestion on p2's PR, and this clone fetches it (an editor's auto-fetch,
+        // or pr status). The lease then matches the remote, so only an ancestor check keeps the reviewer's commit.
+        var other = f.otherClone("other", f.branch(2));
+        Files.writeString(other.root().resolve("reviewer-fix.txt"), "applied suggestion\n");
+        other.add("reviewer-fix.txt");
+        String theirs = other.commit("P2: reviewer's applied suggestion");
+        other.run("push", "-q", "origin", f.branch(2));
+        assertThat(f.remote.fetch(f.branch(2))).isEmpty();
+        String localP2 = f.tip(f.branch(2));
+        String p2Base = f.state().phaseById("P2").baseCommit;
+        fixOnP1("src/fix.txt", "fix\n");
+
+        assertThatThrownBy(() -> restack.restack(Fixture.FEATURE)).isInstanceOfSatisfying(AisdlcException.class, e -> {
+            assertThat(e.exitCode()).isEqualTo(3);
+            assertThat(e.getMessage()).contains(f.branch(2)).contains(theirs.substring(0, 7))
+                    .contains("reviewer's applied suggestion").contains("origin/" + f.branch(2));
+        });
+        // nothing moved: the remote keeps the reviewer's commit, the local branch and its recorded base are as they were
+        assertThat(f.remoteTip(f.branch(2))).isEqualTo(theirs);
+        assertThat(f.tip(f.branch(2))).isEqualTo(localP2);
+        assertThat(f.state().phaseById("P2").baseCommit).isEqualTo(p2Base);
+        assertThat(f.git.currentBranch()).isEqualTo(f.branch(1));
+
+        // once the developer brings the commit in, restack moves p2 with it
+        f.git.checkout(f.branch(2));
+        f.git.run("merge", "-q", "--ff-only", "origin/" + f.branch(2));
+        f.git.checkout(f.branch(1));
+        Restack.Result r = restack.restack(Fixture.FEATURE);
+        assertThat(r.moved()).extracting(Restack.Moved::phase).containsExactly("P2", "P3");
+        assertThat(f.cli.out("ls-tree", "-r", "--name-only", f.remoteTip(f.branch(2)))).contains("reviewer-fix.txt", "src/fix.txt");
+    }
+
+    @Test
     void aBranchThatWasNeverPushedIsOnlyRebased() throws Exception {
         f.git.checkout(f.branch(3));
         new aisdlc.core.Git(f.bare).run("branch", "-D", f.branch(3));
