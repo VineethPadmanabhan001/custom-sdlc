@@ -1104,6 +1104,164 @@ Tag each release with a semantic version, such as `v1.2.0`. `setup` and `update`
 
 Run `aisdlc lint-kit --team` on your kit before you tag it.
 
+### Write a microskill
+
+A **microskill** holds your team's knowledge of one thing: how to use one system, or how to handle one engineering concern. "How to use S3" is a microskill. "AWS" is too big for one. Keep each microskill small enough to read whole.
+
+The tool gives each agent only the sections its job needs, and only for the tasks that need them. No normal Copilot session sees your microskills.
+
+**Instruction or microskill?** Ask whether the rule holds for every class you write.
+- If it does, put it in an instruction file. Every brief carries it, so keep it short.
+- If it does not, write a microskill. Only the tasks that need it load it.
+
+**Two kinds:**
+
+| Kind | Covers | Usually matched by |
+|---|---|---|
+| `integration` | One system: the library to use, its configuration, sign-in, errors and test double | Its name in the inputs, or its artifact in the POM |
+| `practice` | One engineering concern across systems, such as endpoint security or parallel calls | The work: the operations a task names, the files it touches, the code in its diff. Where no fact shows it, the planner's judgement |
+
+**Where knowledge lives.** Put your microskills in a `knowledge/` folder at the root of your team kit, beside `plugin/`:
+
+```text
+team.yaml
+plugin/
+knowledge/
+  integration-carrier-gateway/
+    SKILL.md
+    client-example.md
+  security-endpoint-auth/
+    SKILL.md
+```
+
+- Never put `knowledge/` inside `plugin/`. Setup registers `plugin/` with the Copilot CLI, so a microskill there would reach every normal session.
+- Knowledge that several teams share can live in a repo of its own, with a `knowledge/` folder at its root and no `plugin/`. Your team kit lists such repos in `knowledge.sources`, each with a name and a git URL in your ADO organisation. `setup` clones each one, and `update` moves each one to its newest release tag.
+- An ID is unique across all sources. A skill never takes over another source's skill by using the same ID. To replace one, write your own under a new ID, and map the old ID to it in `knowledge.replace`.
+
+**IDs and folders.** An ID has two parts, a domain and a topic, joined by a dot: `security.endpoint-auth`.
+- Each part takes lower-case letters and digits, with single hyphens between words.
+- The folder and the `name` are the ID with a hyphen in place of the dot: `knowledge/security-endpoint-auth/`.
+- Plans, reviews and reports cite a skill by its ID, and a rule by its ID and number: `security.endpoint-auth M2`.
+
+**Start from a sample.** The platform zip holds the microskill template in `templates/microskill/SKILL.md`. It also holds five samples in `samples/team-kit/knowledge/`. The samples fit the sample Order Status API design, and each shows one way a skill is matched:
+
+| Sample | Kind | Shows |
+|---|---|---|
+| `integration.carrier-gateway` | integration | A match by name, and `requires` |
+| `security.token-service` | integration | Questions for the griller; a match by artifact |
+| `resilience.timeouts` | practice | Questions for the griller; a match by code |
+| `security.endpoint-auth` | practice | A match by operations, files and code |
+| `concurrency.parallel-calls` | practice | No rule: the planner adds it by judgement |
+
+To make your own:
+1. Copy a sample folder, or the template, into your kit's `knowledge/` folder.
+2. Rename the folder. Change `name` and `aisdlc-id` to match it.
+3. Replace each `[TEAM: ...]` gap with your team's facts: addresses, approved libraries and their versions.
+4. Remove `aisdlc-sample` and the sample note.
+5. Check the kit with `lint-kit` (below).
+
+Until your kit holds its first microskills, the agents get no team knowledge. Start with the three to five systems and concerns that your features meet most.
+
+**The file.** A microskill is one `SKILL.md`, in the open Agent Skills format. Its front matter holds the name, a one-line description and the metadata:
+
+```yaml
+---
+name: security-endpoint-auth
+description: Secure the HTTP endpoints of a Spring Boot API with JWT bearer tokens and scopes.
+metadata:
+  aisdlc-id: security.endpoint-auth
+  aisdlc-kind: practice
+  aisdlc-aliases: "endpoint security, resource server, jwt validation, scope check"
+  aisdlc-when-operations: "any"
+  aisdlc-when-files: "**/*Controller.java"
+  aisdlc-when-code: "@RestController, @RequestMapping, SecurityFilterChain, @PreAuthorize"
+  aisdlc-owner: "tech-lead"
+---
+```
+
+| Key | Meaning |
+|---|---|
+| `aisdlc-id` | The ID |
+| `aisdlc-kind` | `integration` or `practice` |
+| `aisdlc-aliases` | The names the inputs use for the system or the concern, comma-separated |
+| `aisdlc-artifacts` | Maven artifacts that show the system is in use: `group:artifact`, or `group:artifact:major` for the major version the skill was written for |
+| `aisdlc-requires` | The IDs of the skills this one rests on, comma-separated |
+| `aisdlc-when-operations` | Practice skills: `any` matches a task that names contract operations |
+| `aisdlc-when-files` | Practice skills: file globs, such as `**/*Controller.java` |
+| `aisdlc-when-code` | Practice skills: code tokens, such as `@RestController` |
+| `aisdlc-owner` | The team or the role that keeps the skill |
+| `aisdlc-sample` | `"true"` on the platform's samples only |
+
+Each value is a string. Quote a value that holds a comma, a colon, a star or an `@`.
+
+**The sections.** Write them in this order. Each one has its own reader:
+
+| Section | Holds | Read by | Cap |
+|---|---|---|---|
+| `## Use when` | When a task needs the skill | The planner, and `knowledge find` | 3 lines |
+| `## Questions` | What a design must settle when the skill applies | The griller | 8 questions |
+| `## Must` | The standard: rules `M1.`, `M2.` and so on, one per line, each one checkable | The builder and the reviewer | 12 rules |
+| `## How` | The approach, kept short: the library, the configuration, the pattern | The builder | None |
+| `## Check` | One line per rule, starting `M1:` and so on: how to confirm it | The reviewer | None |
+| `## References` | The example files in the skill's folder, or "None." | An agent, when it needs one | None |
+
+The whole `SKILL.md` has at most 100 lines. Put long examples in reference files. They have no cap, because an agent reads one only when it needs it, with `aisdlc knowledge show ID --ref FILE`.
+- A reference file is `md`, `txt`, `json`, `yaml`, `yml` or `csv`. Write a code sample as a `.md` file.
+- A microskill holds no scripts, no hooks and no MCP servers.
+
+**How the tool picks the skills for a task.** You do not list skills by hand. Four layers each catch what the layer before can miss:
+1. **Rules, run by the tool.** It puts each match into the briefs itself, so no agent can miss one.
+   - A name or alias in the inputs, or in the technical requirements, matches as a whole word or phrase, case ignored. So `carrier gateway` matches "the Carrier Gateway", and an alias never matches part of a word.
+   - An artifact in the service's POM matches `aisdlc-artifacts`.
+   - For each task of the plan, `aisdlc-when-operations: "any"` matches a task that names contract operations. `aisdlc-when-files` matches the plain paths that a task lists.
+   - `requires` adds the skills that each match rests on, through the whole chain.
+2. **The planner's judgement.** The planner adds what no rule sees to a task's `Uses`, with a reason. It cannot remove a rule match.
+3. **The builder's lookups.** The builder can run `aisdlc knowledge find` and `aisdlc knowledge show`. The tool logs each read.
+4. **A check afterwards.** At hand-back, the tool tests `aisdlc-when-files` and `aisdlc-when-code` against the task's real diff. A skill that matches there, but was not in the task's brief, is a knowledge gap. The reviewer still checks its `Must` rules. A gap only warns.
+
+Only the developer can remove a match, with `aisdlc knowledge waive ID --reason TEXT`.
+
+Choose aliases with care. An alias that is one everyday word, such as `token` or `bucket`, matches designs that have nothing to do with the skill. Lint warns about it.
+
+**Check your microskills.** `lint-kit` checks the kit's `knowledge/` folder with the rest of the kit:
+
+```powershell
+aisdlc lint-kit C:\src\team-kit --team
+```
+
+Its knowledge rules fall into three groups:
+
+| Group | Codes | At `setup` and `update` |
+|---|---|---|
+| Safety | `knowledge-file-type`, `knowledge-script` | A team kit: `setup` stops, and `update` keeps the old tag. A shared source: left out whole, with a warning |
+| Structure | `knowledge-section`, `knowledge-id`, `knowledge-duplicate`, `knowledge-requires`, `knowledge-cycle`, `knowledge-must-check` | The skill, and each skill that requires it, is left out, with a warning |
+| Quality | `knowledge-size`, `knowledge-alias`, `writing` | A warning only. The skill is still used |
+
+Run the strict form in your kit's pipeline. Every finding then fails the build, so a bad microskill stops at its pull request, not at a developer's setup:
+
+```powershell
+aisdlc lint-kit C:\src\team-kit --team --strict
+```
+
+A shared knowledge repo runs the same check on its own folder, with `--strict`.
+
+Microskills are instructions to a model, so the plain-English rule applies to them too:
+
+```powershell
+aisdlc lint-writing C:\src\team-kit\knowledge
+```
+
+After `update` takes your release, see a skill as the agents get it:
+
+```powershell
+aisdlc knowledge list
+aisdlc knowledge show security.endpoint-auth
+aisdlc knowledge show security.endpoint-auth --section must
+aisdlc knowledge find endpoint security
+```
+
+**Release.** Tag the kit as for any other change. `update` names the open features that use a skill your release changed. Their next briefs carry the new text.
+
 ## 14. FAQ and glossary
 
 ### FAQ

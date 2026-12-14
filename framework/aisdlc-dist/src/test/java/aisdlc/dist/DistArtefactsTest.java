@@ -29,7 +29,7 @@ class DistArtefactsTest {
     private static final Path DIST = path("aisdlc.distDir", "target/dist");
     private static final Path PLATFORM = path("aisdlc.platformDir", "../platform").normalize();
     private static final List<String> PLATFORM_PARTS =
-            List.of("instructions", "templates", "guards", "plugin", "probes");
+            List.of("instructions", "templates", "guards", "plugin", "probes", "samples");
     private static final Set<String> PLATFORM_FILES = Set.of("platform.yaml", "compatibility.yaml");
 
     private static Path path(String property, String fallback) {
@@ -60,7 +60,8 @@ class DistArtefactsTest {
             zip.stream().filter(e -> !e.isDirectory()).map(ZipEntry::getName).forEach(inZip::add);
         }
         assertThat(inZip).contains("platform.yaml", "compatibility.yaml", "plugin/plugin.json",
-                "instructions/platform.instructions.md", "guards/guard.ps1");
+                "instructions/platform.instructions.md", "guards/guard.ps1", "templates/microskill/SKILL.md",
+                "samples/team-kit/knowledge/integration-carrier-gateway/SKILL.md");
         assertThat(inZip).noneMatch(n -> n.startsWith("/") || n.contains("target/") || n.startsWith("platform/"));
         assertThat(inZip).allMatch(n -> PLATFORM_FILES.contains(n) || PLATFORM_PARTS.contains(n.substring(0, n.indexOf('/'))));
 

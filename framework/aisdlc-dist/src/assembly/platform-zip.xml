@@ -23,6 +23,8 @@
         <include>guards/**</include>
         <include>plugin/**</include>
         <include>probes/**</include>
+        <!-- slice 2, WP57 (spec 8.6, 14): the sample team kit's knowledge folder, for teams to copy -->
+        <include>samples/**</include>
       </includes>
       <excludes>
         <exclude>**/target/**</exclude>
