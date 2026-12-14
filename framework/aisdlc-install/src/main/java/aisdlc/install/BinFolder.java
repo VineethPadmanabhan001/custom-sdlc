@@ -38,6 +38,12 @@ final class BinFolder {
         if (source.uiJar() != null) {
             replace(source.uiJar(), home.binDir().resolve("aisdlc-ui.jar"));
         }
+        // the PowerShell guard's stable copy, which a repo's hook names when the stable jar installed it: it moves with
+        // the jar, so an update takes effect at once and not at each repo's next guard install (review, FP1)
+        Path guardScript = source.platformHome() == null ? null : source.platformHome().resolve("guards/guard.ps1");
+        if (guardScript != null && Files.isRegularFile(guardScript)) {
+            replace(guardScript, home.binDir().resolve(aisdlc.guard.GuardInstaller.STABLE_SCRIPT));
+        }
         CmdFiles.write(home.binDir().resolve(CmdFiles.AISDLC_CMD), CmdFiles.aisdlcCmd(source.platformHome(), teamDir, source.jar()));
         CmdFiles.write(home.binDir().resolve(CmdFiles.UI_CMD), CmdFiles.uiCmd(source.platformHome(), teamDir));
     }

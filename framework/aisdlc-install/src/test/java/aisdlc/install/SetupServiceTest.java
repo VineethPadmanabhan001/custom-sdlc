@@ -51,6 +51,9 @@ class SetupServiceTest {
         // the stable jars
         assertThat(Files.readString(bin.resolve("aisdlc.jar"))).isEqualTo("tool-jar-9.9.9");
         assertThat(Files.readString(bin.resolve("aisdlc-ui.jar"))).isEqualTo("ui-jar-9.9.9");
+        // the PowerShell guard's stable copy moves with the stable jar (review, FP1)
+        assertThat(Files.mismatch(bin.resolve(aisdlc.guard.GuardInstaller.STABLE_SCRIPT),
+                home.resolve("guards").resolve("guard.ps1"))).isEqualTo(-1L);
         // the platform home is the unpacked zip plus bin\aisdlc.jar
         assertThat(home.resolve("platform.yaml")).isRegularFile();
         assertThat(home.resolve("bin").resolve("aisdlc.jar")).isRegularFile();
