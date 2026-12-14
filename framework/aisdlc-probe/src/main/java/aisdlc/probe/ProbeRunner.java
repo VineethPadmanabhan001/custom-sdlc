@@ -73,10 +73,24 @@ public final class ProbeRunner {
         List<CheckResult> results = new ArrayList<>();
         Map<String, String> accepted = new LinkedHashMap<>();
         Map<String, String> withheld = new LinkedHashMap<>();
+        // what was written before a ui-mode check, so the end of the run still knows what changed (review m10)
+        Map<String, String> changedEarly = new LinkedHashMap<>();
+        Map<String, String> writtenEarly = new LinkedHashMap<>();
         for (Probe probe : probes) {
             String wait = probe.waitNote();
             if (!json && wait != null && !(probe.mode() == Mode.MODEL_CALLS && !options.allowModelCalls())) {
                 env.say("... check " + probe.id() + ": " + wait);
+            }
+            if (probe.mode() == Mode.UI && !accepted.isEmpty() && !accepted.equals(writtenEarly)) {
+                // the UI jar reads ui.sdk and the other settings from the probe layer on disk: write what the earlier
+                // checks chose before it starts (review m10)
+                try {
+                    SettingsFile.changes(settingsFile, accepted).forEach(changedEarly::putIfAbsent);
+                    SettingsFile.write(settingsFile, accepted, stamp);
+                    writtenEarly.putAll(accepted);
+                } catch (RuntimeException e) {
+                    // the write at the end of the run fails the same way and says so (the check then reads the old file)
+                }
             }
             CheckResult r = runOne(ctx, probe, redactor);
             results.add(r);
@@ -92,7 +106,8 @@ public final class ProbeRunner {
         boolean writeFailed = false;
         Map<String, String> changed = Map.of();
         try {
-            changed = SettingsFile.changes(settingsFile, accepted);
+            changed = new LinkedHashMap<>(changedEarly);
+            SettingsFile.changes(settingsFile, accepted).forEach(changed::putIfAbsent);
             SettingsFile.write(settingsFile, accepted, stamp);
         } catch (RuntimeException e) {
             writeFailed = true;

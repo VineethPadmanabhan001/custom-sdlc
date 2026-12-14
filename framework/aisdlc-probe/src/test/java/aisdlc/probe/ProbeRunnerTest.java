@@ -359,4 +359,87 @@ class ProbeRunnerTest {
                 .isEqualTo(InstallInfo.MODE_DIRECTORY_SETTINGS);
         assertThat(fx.said()).contains("NOT installed").contains("--plugin-dir");
     }
+
+    // ---- review m10: check 9 reads the ui.sdk that check 1 chose in the same run ----
+
+    @Test
+    void aUiProbeSeesTheSettingsEarlierChecksChoseInTheSameRun(@TempDir Path tmp) {
+        Fx fx = new Fx(tmp);
+        String[] seen = new String[1];
+        Probe check1 = probe("1", Mode.AUTO, Set.of("ui.sdk"), Outcome.pass("x", Map.of("ui.sdk", "current")));
+        Probe check9 = new Probe() {
+            @Override
+            public String id() {
+                return "9";
+            }
+
+            @Override
+            public String title() {
+                return "ui";
+            }
+
+            @Override
+            public Mode mode() {
+                return Mode.UI;
+            }
+
+            @Override
+            public Outcome run(ProbeContext ctx) {
+                // what the UI jar does: Config reads the probe layer from the user home
+                seen[0] = String.valueOf(Config.load(ctx.env().userHome().root(), ctx.locations()).getString("ui.sdk", "unset"));
+                return Outcome.pass("ok");
+            }
+        };
+
+        int exit = fx.runner(List.of(check1, check9), fx.options(false, null)).run();
+
+        assertThat(exit).isZero();
+        assertThat(seen[0]).isEqualTo("current");
+        assertThat(Json.readYamlMap(fx.userHome().platformLocalYaml())).containsKey("ui");
+        assertThat(results(fx).get("written").get("settings").get("ui.sdk").asText()).isEqualTo("current");
+    }
+
+    @Test
+    void settingsWrittenBeforeAUiProbeStillCountAsChangedForTheReinstall(@TempDir Path tmp) {
+        Fx fx = new Fx(tmp);
+        setUp(fx);
+        Probe ui = probe("9", Mode.UI, Set.of(), Outcome.pass("ok"));
+
+        fx.runner(List.of(strongModel(), ui), fx.options(false, null)).run();
+
+        assertThat(fx.runner.callsWith("plugin", "install")).hasSize(1);
+        assertThat(fx.said()).contains("rendered again");
+    }
+
+    @Test
+    void aRunWithoutAUiProbeWritesTheFileOnceAtTheEnd(@TempDir Path tmp) {
+        Fx fx = new Fx(tmp);
+        Probe seesNothing = new Probe() {
+            @Override
+            public String id() {
+                return "3";
+            }
+
+            @Override
+            public String title() {
+                return "auto";
+            }
+
+            @Override
+            public Mode mode() {
+                return Mode.AUTO;
+            }
+
+            @Override
+            public Outcome run(ProbeContext ctx) {
+                assertThat(fx.userHome().platformLocalYaml()).doesNotExist();
+                return Outcome.pass("ok");
+            }
+        };
+
+        fx.runner(List.of(probe("1", Mode.AUTO, Set.of("ui.sdk"), Outcome.pass("x", Map.of("ui.sdk", "legacy"))), seesNothing),
+                fx.options(false, null)).run();
+
+        assertThat(fx.userHome().platformLocalYaml()).isRegularFile();
+    }
 }
