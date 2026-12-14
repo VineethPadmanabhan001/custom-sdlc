@@ -479,6 +479,31 @@ class LegacySdkEngineTest {
         assertThat(LegacySdkEngine.agentCheck("aisdlc:griller", new AgentInfo())).isNotNull();
     }
 
+    /** Review fix m14: a griller from another plugin is not aisdlc:griller; an engine that cannot say is refused. */
+    @Test
+    void anAgentOfAnotherPluginOrOneTheEngineCannotNameIsNotFound() {
+        EngineException other = LegacySdkEngine.agentCheck("aisdlc:griller",
+                new AgentInfo().setPluginId("team-kit").setName("griller"));
+        assertThat(other).isNotNull();
+        assertThat(other.kind()).isEqualTo(EngineException.Kind.AGENT_NOT_FOUND);
+        assertThat(other.getMessage()).contains("selected team-kit:griller");
+        assertThat(LegacySdkEngine.agentCheck("aisdlc:griller", new AgentInfo().setName("team-kit:griller")))
+                .isNotNull();
+        assertThat(LegacySdkEngine.sameAgent("aisdlc:griller", new AgentInfo().setPluginId("AISDLC").setName("Griller")))
+                .as("the same plugin and name, in another case").isTrue();
+
+        EngineException unreadable = LegacySdkEngine.currentAgentCheck("aisdlc:griller", () -> {
+            throw new IllegalStateException("getCurrentAgent is not supported");
+        });
+        assertThat(unreadable).isNotNull();
+        assertThat(unreadable.kind()).isEqualTo(EngineException.Kind.AGENT_NOT_FOUND);
+        assertThat(unreadable.getMessage()).contains("could not say").contains("getCurrentAgent is not supported");
+        assertThat(LegacySdkEngine.currentAgentCheck("aisdlc:griller", () -> null).kind())
+                .isEqualTo(EngineException.Kind.AGENT_NOT_FOUND);
+        assertThat(LegacySdkEngine.currentAgentCheck("aisdlc:griller",
+                () -> new AgentInfo().setPluginId("aisdlc").setName("griller"))).isNull();
+    }
+
     @Test
     void messagesKeepTheFirstLineOfTheMostSpecificCause() {
         Throwable chain = new ExecutionException(new CompletionException(new IllegalStateException(

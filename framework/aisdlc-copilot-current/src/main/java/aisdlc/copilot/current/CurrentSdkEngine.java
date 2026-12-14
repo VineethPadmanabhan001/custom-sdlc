@@ -301,12 +301,27 @@ public final class CurrentSdkEngine implements CopilotEngine {
 
     /** The selected agent must be the one asked for: an engine that does not know it may fall back to its default. */
     private static void verifyAgent(CopilotSession s, String wanted) {
+        verifyAgent(wanted, () -> get(s.getCurrentAgent(), CALL_TIMEOUT));
+    }
+
+    /** What the engine reports as its selected agent; it may fail. */
+    @FunctionalInterface
+    interface CurrentAgent {
+        AgentInfo read() throws Exception;
+    }
+
+    /**
+     * {@code AGENT_NOT_FOUND} unless the engine names the agent asked for. An engine that cannot say which agent it
+     * selected is refused too (m14): the session must not run with an agent nobody checked.
+     */
+    static void verifyAgent(String wanted, CurrentAgent read) {
         AgentInfo current;
         try {
-            current = get(s.getCurrentAgent(), CALL_TIMEOUT);
+            current = read.read();
         } catch (Throwable t) {
-            LOG.log(System.Logger.Level.DEBUG, "could not read the current agent: " + brief(t));
-            return; // the check is a safety net; an engine that cannot answer is not a reason to fail
+            throw new EngineException(EngineException.Kind.AGENT_NOT_FOUND, "the engine could not say which agent it"
+                    + " selected (" + brief(t) + "), so " + wanted + " is not known to be loaded. Check the plugin"
+                    + " folders in install.json and run `aisdlc doctor --probe`", t);
         }
         if (current == null || !sameAgent(wanted, current)) {
             throw new EngineException(EngineException.Kind.AGENT_NOT_FOUND, "the agent " + wanted
@@ -316,12 +331,22 @@ public final class CurrentSdkEngine implements CopilotEngine {
         }
     }
 
+    /**
+     * When the engine names the agent's plugin (or gives a qualified name), the qualified names are compared, without
+     * case: {@code aisdlc:griller} is not a {@code griller} from another source (m14). Only an engine that names no
+     * plugin is matched on the plain name.
+     */
     static boolean sameAgent(String wanted, AgentInfo info) {
         String name = info.getName();
-        if (name == null) {
+        if (wanted == null || name == null || name.isBlank()) {
             return false;
         }
-        return tail(wanted).equalsIgnoreCase(tail(name)) || wanted.equalsIgnoreCase(qualified(info));
+        String plugin = info.getPluginId();
+        boolean named = plugin != null && !plugin.isBlank() || name.contains(":");
+        if (named && wanted.contains(":")) {
+            return wanted.equalsIgnoreCase(qualified(info));
+        }
+        return tail(wanted).equalsIgnoreCase(tail(name));
     }
 
     private static String tail(String agent) {

@@ -374,6 +374,30 @@ class CurrentSdkEngineTest {
         assertThat(CurrentSdkEngine.sameAgent("aisdlc:planner", plugged)).isFalse();
     }
 
+    /** Review fix m14: a griller from another plugin is not aisdlc:griller; an engine that cannot say is refused. */
+    @Test
+    void anAgentOfAnotherPluginOrOneTheEngineCannotNameIsNotFound() {
+        AgentInfo otherPlugin = new AgentInfo().setName("griller").setPluginId("team-kit");
+        AgentInfo otherQualified = new AgentInfo().setName("team-kit:griller");
+        assertThat(CurrentSdkEngine.sameAgent("aisdlc:griller", otherPlugin)).isFalse();
+        assertThat(CurrentSdkEngine.sameAgent("aisdlc:griller", otherQualified)).isFalse();
+        assertThat(CurrentSdkEngine.sameAgent("aisdlc:griller", new AgentInfo().setName("Griller").setPluginId("AISDLC")))
+                .isTrue();
+        assertThatThrownBy(() -> CurrentSdkEngine.verifyAgent("aisdlc:griller", () -> otherPlugin))
+                .isInstanceOfSatisfying(EngineException.class,
+                        e -> assertThat(e.kind()).isEqualTo(EngineException.Kind.AGENT_NOT_FOUND))
+                .hasMessageContaining("team-kit:griller");
+
+        assertThatThrownBy(() -> CurrentSdkEngine.verifyAgent("aisdlc:griller", () -> {
+            throw new UnsupportedOperationException("no current agent");
+        })).isInstanceOfSatisfying(EngineException.class,
+                e -> assertThat(e.kind()).isEqualTo(EngineException.Kind.AGENT_NOT_FOUND))
+                .hasMessageContaining("could not say").hasMessageContaining("no current agent");
+        assertThatThrownBy(() -> CurrentSdkEngine.verifyAgent("aisdlc:griller", () -> null))
+                .isInstanceOf(EngineException.class);
+        CurrentSdkEngine.verifyAgent("aisdlc:griller", () -> new AgentInfo().setName("griller").setPluginId("aisdlc"));
+    }
+
     // ---- connections (5.2, 14.2) ----
 
     @Test

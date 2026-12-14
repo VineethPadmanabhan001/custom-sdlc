@@ -398,11 +398,7 @@ public final class LegacySdkEngine implements CopilotEngine {
             }
             wrongAgent = agentCheck(agent, chosen);
         } else {
-            try {
-                wrongAgent = agentCheck(agent, await(sdk.getCurrentAgent(), CALL_TIMEOUT));
-            } catch (RuntimeException e) {
-                wrongAgent = null; // a safety net: an engine that cannot say is not a reason to fail
-            }
+            wrongAgent = currentAgentCheck(agent, () -> await(sdk.getCurrentAgent(), CALL_TIMEOUT));
         }
         if (wrongAgent != null) {
             s.close();
@@ -1097,8 +1093,25 @@ public final class LegacySdkEngine implements CopilotEngine {
     }
 
     /**
-     * Null when the engine selected the agent asked for; else {@code AGENT_NOT_FOUND}. Names are compared as WP39's
-     * adapter compares them (B-6): the part after the last {@code :}, without case, or the qualified name.
+     * {@link #agentCheck} on the agent the engine reports as selected after open. An engine that cannot say which agent
+     * it selected is {@code AGENT_NOT_FOUND} too (m14): the session must not run with an agent nobody checked.
+     */
+    static EngineException currentAgentCheck(String wanted, Supplier<AgentInfo> current) {
+        AgentInfo info;
+        try {
+            info = current.get();
+        } catch (RuntimeException e) {
+            return new EngineException(EngineException.Kind.AGENT_NOT_FOUND, "the engine could not say which agent it "
+                    + "selected (" + firstLine(e) + "), so `" + wanted + "` is not known to be loaded; run `aisdlc setup` "
+                    + "or check `agents.<stage>` and the plugin folders in install.json.", e);
+        }
+        return agentCheck(wanted, info);
+    }
+
+    /**
+     * Null when the engine selected the agent asked for; else {@code AGENT_NOT_FOUND}. When the engine names the agent's
+     * plugin (or gives a qualified name), the qualified names are compared, without case: {@code aisdlc:griller} is not a
+     * {@code griller} from another source (m14). Only an engine that names no plugin is matched on the plain name.
      */
     static EngineException agentCheck(String wanted, AgentInfo current) {
         if (current != null && sameAgent(wanted, current)) {
@@ -1114,7 +1127,12 @@ public final class LegacySdkEngine implements CopilotEngine {
         if (wanted == null || info == null || info.getName() == null || info.getName().isBlank()) {
             return false;
         }
-        return tail(wanted).equalsIgnoreCase(tail(info.getName())) || wanted.equalsIgnoreCase(agentName(info));
+        String plugin = info.getPluginId();
+        boolean named = plugin != null && !plugin.isBlank() || info.getName().contains(":");
+        if (named && wanted.contains(":")) {
+            return wanted.equalsIgnoreCase(agentName(info));
+        }
+        return tail(wanted).equalsIgnoreCase(tail(info.getName()));
     }
 
     private static String tail(String agent) {
