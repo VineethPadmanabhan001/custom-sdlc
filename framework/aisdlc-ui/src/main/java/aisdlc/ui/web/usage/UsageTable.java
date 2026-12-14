@@ -16,20 +16,29 @@ import java.util.TreeMap;
  */
 public final class UsageTable {
 
-    /** Sums of the token fields, the cost and the time, over some lines. */
+    /**
+     * Sums of the token fields, the premium requests ({@code cost}), the AI credits and the time, over some lines.
+     * {@code credits} is null when no line reported any (B-21).
+     */
     public record Totals(int steps, long input, long output, long cacheRead, long cacheWrite, long reasoning, double cost,
-                         long durationMs) {
+                         Double credits, long durationMs) {
 
-        static final Totals ZERO = new Totals(0, 0, 0, 0, 0, 0, 0.0, 0);
+        static final Totals ZERO = new Totals(0, 0, 0, 0, 0, 0, 0.0, null, 0);
 
         Totals plus(UsageLine l) {
+            Double c = l.aiCredits() == null ? credits
+                    : Double.valueOf((credits == null ? 0.0 : credits) + l.aiCredits());
             return new Totals(steps + 1, input + l.inputTokens(), output + l.outputTokens(),
                     cacheRead + l.cacheReadTokens(), cacheWrite + l.cacheWriteTokens(),
-                    reasoning + l.reasoningTokens(), cost + l.cost(), durationMs + l.durationMs());
+                    reasoning + l.reasoningTokens(), cost + l.cost(), c, durationMs + l.durationMs());
         }
 
         public String costText() {
             return UsageTable.cost(cost);
+        }
+
+        public String creditsText() {
+            return UsageTable.credits(credits);
         }
 
         public String time() {
@@ -37,8 +46,8 @@ public final class UsageTable {
         }
     }
 
-    /** One agent step as the page shows it: the line, and its cost and time as text. */
-    public record Row(UsageLine line, String cost, String time) {
+    /** One agent step as the page shows it: the line, and its premium requests, AI credits and time as text. */
+    public record Row(UsageLine line, String cost, String credits, String time) {
     }
 
     /** One stage: its steps (one per usage line, oldest first) and its totals. */
@@ -67,7 +76,7 @@ public final class UsageTable {
             List<Row> rows = new ArrayList<>();
             for (UsageLine l : ls) {
                 t = t.plus(l);
-                rows.add(new Row(l, cost(l.cost()), time(l.durationMs())));
+                rows.add(new Row(l, cost(l.cost()), credits(l.aiCredits()), time(l.durationMs())));
             }
             groups.add(new StageGroup(stage, Stages.name(stage), List.copyOf(rows), t));
         });
@@ -91,6 +100,11 @@ public final class UsageTable {
     public static String cost(double cost) {
         DecimalFormat f = new DecimalFormat("0.0###", DecimalFormatSymbols.getInstance(Locale.ROOT));
         return f.format(cost);
+    }
+
+    /** AI credits with two decimals (one credit is USD 0.01); {@code n/a} when the engine reported none (B-21). */
+    public static String credits(Double credits) {
+        return credits == null ? "n/a" : String.format(Locale.ROOT, "%.2f", credits);
     }
 
     /** {@code 1h 02m 03s}, {@code 4m 05s} or {@code 6s}; {@code 0s} for none. */

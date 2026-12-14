@@ -4,6 +4,7 @@ import aisdlc.core.Json;
 import aisdlc.core.TextFiles;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MappingIterator;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -254,6 +255,9 @@ public final class CostReader {
                     case "premiumrequests", "totalpremiumrequests", "premiumrequestcost", "totalpremiumrequestcost" ->
                             acc.premium = max(acc.premium, v);
                     case "aicredits", "totalaicredits" -> acc.credits = max(acc.credits, v);
+                    // B-21: the CLI's accountingSnapshot (copilot-usage.json) gives nano AI units; the session total is the largest
+                    case "totalnanoaiu" -> acc.credits = max(acc.credits, v != null && v.isNumber()
+                            ? JsonNodeFactory.instance.numberNode(v.asDouble() / 1e9) : null);
                     case "totalapidurationms", "apidurationms" -> acc.apiMs = maxLong(acc.apiMs, v);
                     case "sessiondurationms" -> acc.sessionMs = maxLong(acc.sessionMs, v);
                     case "model", "currentmodel", "selectedmodel", "modelid" -> {

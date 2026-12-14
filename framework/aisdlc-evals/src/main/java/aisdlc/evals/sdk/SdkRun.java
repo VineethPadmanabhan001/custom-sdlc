@@ -250,8 +250,12 @@ public final class SdkRun {
         long cacheWrite = 0;
         long reasoning = 0;
         double cost = 0;
+        Double credits = null;
         for (UsageLine l : usage) {
             sessions.add(l.toMap());
+            if (l.aiCredits() != null) {
+                credits = (credits == null ? 0.0 : credits) + l.aiCredits();
+            }
             in += l.inputTokens();
             outTokens += l.outputTokens();
             cacheRead += l.cacheReadTokens();
@@ -272,6 +276,8 @@ public final class SdkRun {
         // the sum of the sessions' assistant.usage "cost"; laptop check L4 confirms that it counts premium requests
         m.put("totalPremiumRequestCost", cost);
         m.put("costNote", "the sum of the assistant.usage cost fields; it is read as premium requests (laptop check L4)");
+        // B-21: AI credits, the sum of every call's copilotUsage.totalNanoAiu; null when the engine reported none
+        m.put("totalAiCredits", credits);
         Json.write(out.resolve("usage.json"), m);
     }
 

@@ -18,6 +18,9 @@ import java.util.Map;
  * @param agent            the qualified agent ({@code aisdlc:builder})
  * @param sdkSession       the SDK session ID
  * @param model            the model the session's own agent reported last; the configured model when it reported none
+ * @param cost             premium requests: the calls the user started ({@link aisdlc.copilot.EngineEvents#billedCost})
+ * @param aiCredits        AI credits, the sum of every call's {@code copilotUsage.totalNanoAiu} (B-21); null when the
+ *                         engine reported none
  * @param usageEvents      how many {@code assistant.usage} events were summed
  * @param durationMs       from the prompt to the end of the turn
  * @param frontEnd         {@code ui}
@@ -25,8 +28,17 @@ import java.util.Map;
  */
 public record UsageLine(String at, String feature, int stage, String step, String work, String agent, String sdkSession,
                         String model, long inputTokens, long outputTokens, long cacheReadTokens, long cacheWriteTokens,
-                        long reasoningTokens, double cost, int usageEvents, long durationMs, String frontEnd,
-                        String outcome) {
+                        long reasoningTokens, double cost, Double aiCredits, int usageEvents, long durationMs,
+                        String frontEnd, String outcome) {
+
+    /** A line with no AI credits (lines written before B-21, and engines that report none). */
+    public UsageLine(String at, String feature, int stage, String step, String work, String agent, String sdkSession,
+                     String model, long inputTokens, long outputTokens, long cacheReadTokens, long cacheWriteTokens,
+                     long reasoningTokens, double cost, int usageEvents, long durationMs, String frontEnd,
+                     String outcome) {
+        this(at, feature, stage, step, work, agent, sdkSession, model, inputTokens, outputTokens, cacheReadTokens,
+                cacheWriteTokens, reasoningTokens, cost, null, usageEvents, durationMs, frontEnd, outcome);
+    }
 
     public static final String IDLE = "idle";
     public static final String ERROR = "error";
@@ -51,6 +63,9 @@ public record UsageLine(String at, String feature, int stage, String step, Strin
         m.put("cacheWriteTokens", cacheWriteTokens);
         m.put("reasoningTokens", reasoningTokens);
         m.put("cost", cost);
+        if (aiCredits != null) {
+            m.put("aiCredits", aiCredits);
+        }
         m.put("usageEvents", usageEvents);
         m.put("durationMs", durationMs);
         m.put("frontEnd", frontEnd);
@@ -69,6 +84,7 @@ public record UsageLine(String at, String feature, int stage, String step, Strin
                 text(n, "work"), text(n, "agent"), text(n, "sdkSession"), text(n, "model"),
                 n.path("inputTokens").asLong(0), n.path("outputTokens").asLong(0), n.path("cacheReadTokens").asLong(0),
                 n.path("cacheWriteTokens").asLong(0), n.path("reasoningTokens").asLong(0), n.path("cost").asDouble(0),
+                n.path("aiCredits").isNumber() ? n.path("aiCredits").asDouble() : null,
                 n.path("usageEvents").asInt(0), n.path("durationMs").asLong(0), text(n, "frontEnd"),
                 text(n, "outcome"));
     }

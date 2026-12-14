@@ -9,8 +9,9 @@
 <main class="screen usage">
   <h1>Usage</h1>
   <p class="muted">
-    What each agent step used, from the usage lines the UI records when a step's session ends. Tokens and cost are what
-    Copilot reports. Steps run in a terminal are not here; they are below, when the CLI's session log has them.
+    What each agent step used, from the usage lines the UI records when a step's session ends. Tokens, premium requests and AI
+    credits are what Copilot reports (one AI credit is USD 0.01; n/a when the engine reports none). Steps run in a
+    terminal are not here; they are below, when the CLI's session log has them.
   </p>
 
   <p th:if="${table.empty()}" id="no-usage">No agent step has been run from the UI for this feature yet.</p>
@@ -19,7 +20,7 @@
     <h2>Feature total</h2>
     <table class="totals">
       <thead>
-        <tr><th>Steps</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>Cost</th><th>Time</th></tr>
+        <tr><th>Steps</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>Premium requests</th><th>AI credits</th><th>Time</th></tr>
       </thead>
       <tbody>
         <tr>
@@ -30,6 +31,7 @@
           <td th:text="${table.total.cacheWrite}">0</td>
           <td th:text="${table.total.reasoning}">0</td>
           <td th:text="${table.total.costText()}">0.0</td>
+          <td th:text="${table.total.creditsText()}">n/a</td>
           <td th:text="${table.total.time()}">0s</td>
         </tr>
       </tbody>
@@ -43,7 +45,7 @@
         <tr>
           <th>Step</th><th>Work</th><th>Agent</th><th>Model</th>
           <th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th>
-          <th>Cost</th><th>Time</th><th>Outcome</th>
+          <th>Premium requests</th><th>AI credits</th><th>Time</th><th>Outcome</th>
         </tr>
       </thead>
       <tbody>
@@ -58,6 +60,7 @@
           <td th:text="${r.line.cacheWriteTokens}">0</td>
           <td th:text="${r.line.reasoningTokens}">0</td>
           <td th:text="${r.cost}">0.0</td>
+          <td th:text="${r.credits}">n/a</td>
           <td th:text="${r.time}">0s</td>
           <td th:text="${r.line.outcome}">idle</td>
         </tr>
@@ -71,6 +74,7 @@
           <th th:text="${g.totals.cacheWrite}">0</th>
           <th th:text="${g.totals.reasoning}">0</th>
           <th th:text="${g.totals.costText()}">0.0</th>
+          <th th:text="${g.totals.creditsText()}">n/a</th>
           <th th:text="${g.totals.time()}">0s</th>
           <th></th>
         </tr>
@@ -84,7 +88,7 @@
     <p th:if="${terminal.empty()}" id="no-terminal">No terminal session of this repo has usage lines in its log.</p>
     <table th:unless="${terminal.empty()}">
       <thead>
-        <tr><th>Session</th><th>Last change</th><th>Usage lines</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th></tr>
+        <tr><th>Session</th><th>Last change</th><th>Usage lines</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>AI credits</th></tr>
       </thead>
       <tbody>
         <tr class="terminal" th:each="s : ${terminal.sessions}">
@@ -96,6 +100,7 @@
           <td th:text="${s.cacheRead}">0</td>
           <td th:text="${s.cacheWrite}">0</td>
           <td th:text="${s.reasoning}">0</td>
+          <td th:text="${s.creditsText()}">n/a</td>
         </tr>
       </tbody>
       <tfoot>
@@ -106,6 +111,7 @@
           <th th:text="${terminal.cacheRead}">0</th>
           <th th:text="${terminal.cacheWrite}">0</th>
           <th th:text="${terminal.reasoning}">0</th>
+          <th th:text="${terminal.creditsText()}">n/a</th>
         </tr>
       </tfoot>
     </table>

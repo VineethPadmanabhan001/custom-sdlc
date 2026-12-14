@@ -186,13 +186,13 @@ class UsagePageTest {
             rows.add(steps.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|").strip());
         }
         assertThat(rows).hasSize(4);
-        assertThat(rows.get(2)).isEqualTo("|S-3|P1-T2|aisdlc:builder|claude-opus-5|3000|600|1200|30|50|3.25|1h 02m 03s|error|");
+        assertThat(rows.get(2)).isEqualTo("|S-3|P1-T2|aisdlc:builder|claude-opus-5|3000|600|1200|30|50|3.25|n/a|1h 02m 03s|error|");
 
         // stage 8: two steps summed
         String s8 = section(html, "stage-8");
         assertThat(s8).contains("Stage <span>8</span>: <span>build</span>");
         assertThat(cells(s8, "stage-total")).containsExactly("Stage total (2 steps)", "5000", "1000", "2000", "50", "90",
-                "5.75", "1h 04m 03s", "");
+                "5.75", "n/a", "1h 04m 03s", "");
         assertThat(cells(section(html, "stage-4"), "stage-total")).contains("1000", "200", "500", "10", "30", "1.0", "1m 05s");
         assertThat(cells(section(html, "stage-9"), "stage-total")).contains("100", "20", "0", "0", "0", "0.5", "6s");
 
@@ -200,7 +200,7 @@ class UsagePageTest {
         Matcher total = Pattern.compile("id=\"feature-total\".*?<tbody>\\s*<tr>(.*?)</tr>", Pattern.DOTALL).matcher(html);
         assertThat(total.find()).isTrue();
         assertThat(total.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|").strip())
-                .isEqualTo("|4|6100|1220|2500|60|120|7.25|1h 05m 14s|");
+                .isEqualTo("|4|6100|1220|2500|60|120|7.25|n/a|1h 05m 14s|");
         assertThat(html).doesNotContain("id=\"no-usage\"");
     }
 
@@ -259,15 +259,48 @@ class UsagePageTest {
         assertThat(term).contains(">term-1<", ">term-2<", ">term-3<")
                 .doesNotContain("ui-session").doesNotContain("elsewhere").doesNotContain(">quiet<");
         assertThat(cells(term, "terminal-total")).containsExactly(
-                "Total of 3 sessions (from the CLI's session log)", "1307", "133", "110", "11", "3");
+                "Total of 3 sessions (from the CLI's session log)", "1307", "133", "110", "11", "3", "n/a");
         // each session's own totals
         Matcher t1 = Pattern.compile("<tr class=\"terminal\">\\s*<td class=\"mono\">term-1</td>(.*?)</tr>", Pattern.DOTALL)
                 .matcher(term);
         assertThat(t1.find()).isTrue();
         assertThat(t1.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|"))
-                .endsWith("|2|300|30|110|11|3|");
+                .endsWith("|2|300|30|110|11|3|n/a|");
         // the stage table is untouched by them
         assertThat(cells(section(html, "stage-4"), "stage-total")).contains("10", "10");
+    }
+
+    /** B-21: AI credits are summed per step, stage and feature; a line without them reads n/a and adds nothing. */
+    @Test
+    void aiCreditsAreShownAndSummedBesidePremiumRequests() throws Exception {
+        UsageLine a = new UsageLine("2026-12-14T10:00:00Z", FEATURE, 8, "S-1", "P1-T1", "aisdlc:builder", "sess-a", "m",
+                100, 10, 0, 0, 0, 1.0, 20.1778, 9, 1000, "ui", "idle");
+        UsageLine b = new UsageLine("2026-12-14T10:05:00Z", FEATURE, 8, "S-2", "P1-T2", "aisdlc:builder", "sess-b", "m",
+                100, 10, 0, 0, 0, 1.0, 12.5, 4, 1000, "ui", "idle");
+        record(a, b, line(9, "S-3", null, "aisdlc:reviewer", "sess-c", "m", 1, 1, 0, 0, 0, 1.0, 1000, "idle"));
+        String html = page();
+        assertThat(html).contains("<th>Premium requests</th><th>AI credits</th>");
+        assertThat(cells(section(html, "stage-8"), "stage-total")).contains("2.0", "32.68");
+        assertThat(cells(section(html, "stage-9"), "stage-total")).contains("1.0", "n/a");
+        Matcher total = Pattern.compile("id=\"feature-total\".*?<tbody>\\s*<tr>(.*?)</tr>", Pattern.DOTALL).matcher(html);
+        assertThat(total.find()).isTrue();
+        assertThat(total.group(1)).contains(">3.0<", ">32.68<");
+        // the line keeps its credits through the file
+        assertThat(new UsageRecorder(w.env.engine.paths()).read(FEATURE)).extracting(UsageLine::aiCredits)
+                .containsExactly(20.1778, 12.5, null);
+    }
+
+    /** B-21: CLI 1.0.96 nests a usage record's figures under data.usage, with the credits in copilotUsage. */
+    @Test
+    void aTerminalUsageRecordIsReadFromItsNestedUsageWithItsCredits() throws Exception {
+        session("term-n", w.env.root, "{\"type\":\"session.usage_record\",\"data\":{\"usage\":{\"model\":\"m\","
+                + "\"inputTokens\":15291,\"outputTokens\":116,\"cacheReadTokens\":5540,\"cacheWriteTokens\":9747,"
+                + "\"reasoningTokens\":0,\"cost\":1.0,\"initiator\":\"user\",\"copilotUsage\":{\"totalNanoAiu\":2608950000}}}}",
+                "{\"type\":\"session.usage_record\",\"data\":{\"usage\":{\"inputTokens\":9,\"outputTokens\":1,"
+                + "\"initiator\":\"agent\",\"copilotUsage\":{\"totalNanoAiu\":1391050000}}}}");
+        String term = section(page(), "terminal-runs");
+        assertThat(cells(term, "terminal-total")).containsExactly(
+                "Total of 1 sessions (from the CLI's session log)", "15300", "117", "5540", "9747", "0", "4.00");
     }
 
     // ---- unknown names ----

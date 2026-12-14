@@ -102,6 +102,8 @@ public final class UsageRecorder {
         private long cacheWriteTokens;
         private long reasoningTokens;
         private double cost;
+        private double credits;
+        private boolean creditsSeen;
         private int events;
         private String reportedModel;
 
@@ -117,6 +119,11 @@ public final class UsageRecorder {
             cacheWriteTokens += d.path("cacheWriteTokens").asLong(0);
             reasoningTokens += d.path("reasoningTokens").asLong(0);
             cost += EngineEvents.billedCost(d); // B-19: only the calls the user started are premium requests
+            Double c = EngineEvents.credits(d); // B-21: every call is billed in AI credits
+            if (c != null) {
+                credits += c;
+                creditsSeen = true;
+            }
             events++;
             JsonNode parent = d.get("parentToolCallId");
             String model = d.path("model").asText("");
@@ -137,12 +144,18 @@ public final class UsageRecorder {
             return events;
         }
 
+        /** The AI credits summed so far (B-21); null while no event reported any. */
+        public synchronized Double credits() {
+            return creditsSeen ? credits : null;
+        }
+
         /** The session's line. {@code configuredModel} stands in when the agent reported no model. */
         public synchronized UsageLine line(String at, String feature, int stage, String step, String work, String agent,
                                            String sdkSession, String configuredModel, long durationMs, String outcome) {
             return new UsageLine(at, feature, stage, step, work, agent, sdkSession,
                     reportedModel != null ? reportedModel : configuredModel, inputTokens, outputTokens,
-                    cacheReadTokens, cacheWriteTokens, reasoningTokens, cost, events, durationMs, "ui", outcome);
+                    cacheReadTokens, cacheWriteTokens, reasoningTokens, cost, credits(), events, durationMs, "ui",
+                    outcome);
         }
     }
 }

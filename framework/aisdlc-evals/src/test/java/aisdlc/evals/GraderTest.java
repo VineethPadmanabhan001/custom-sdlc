@@ -250,6 +250,21 @@ class GraderTest {
     }
 
     @Test
+    void theAccountingSnapshotsNanoAiuIsReadAsAiCredits() {
+        // B-21: CLI 1.0.96's accounting snapshot: the session total, then the same figure per model (never more)
+        List<String> notes = new java.util.ArrayList<>();
+        String text = "{\"totalPremiumRequestCost\":1,\"totalUserRequests\":1,\"totalNanoAiu\":17510330000,"
+                + "\"aiCreditsStatus\":\"complete\",\"modelMetrics\":{\"claude-sonnet-5.5\":{\"requests\":{\"count\":11,"
+                + "\"cost\":1},\"usage\":{\"inputTokens\":937},\"totalNanoAiu\":17510330000}}}\n";
+        CostReader.Cost c = CostReader.extract(List.of("u"), CostReader.parse(text, "u", notes), notes);
+        assertThat(c.aiCredits()).isCloseTo(17.51033, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(c.premiumRequests()).isEqualTo(1.0);
+        // the SDK route's usage.json gives the credits as they are
+        String sdk = "{\"totalPremiumRequestCost\":1.0,\"totalAiCredits\":20.1778,\"sessions\":[{\"aiCredits\":20.1778}]}\n";
+        assertThat(CostReader.extract(List.of("s"), CostReader.parse(sdk, "s", notes), notes).aiCredits()).isEqualTo(20.1778);
+    }
+
+    @Test
     void aPrettyPrintedUsageFileIsRead() {
         List<String> notes = new java.util.ArrayList<>();
         String text = "{\n  \"premiumRequests\": 2,\n  \"model\": \"gpt-5.4\",\n  \"totalApiDurationMs\": 10\n}\n";

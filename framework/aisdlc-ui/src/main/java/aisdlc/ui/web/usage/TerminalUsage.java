@@ -1,5 +1,6 @@
 package aisdlc.ui.web.usage;
 
+import aisdlc.copilot.EngineEvents;
 import aisdlc.core.Paths;
 import aisdlc.runner.UsageLine;
 import aisdlc.runner.UsageRecorder;
@@ -32,12 +33,21 @@ public class TerminalUsage {
 
     /** One terminal session. */
     public record Session(String id, Instant modified, long input, long output, long cacheRead, long cacheWrite,
-                          long reasoning, int events) {
+                          long reasoning, Double credits, int events) {
+        /** AI credits as the page shows them (B-21). */
+        public String creditsText() {
+            return UsageTable.credits(credits);
+        }
     }
 
     /** The sessions found, the newest {@link #LISTED}, and the sum of all of them. */
     public record Found(List<Session> sessions, int count, long input, long output, long cacheRead, long cacheWrite,
-                        long reasoning) {
+                        long reasoning, Double credits) {
+        /** AI credits as the page shows them (B-21). */
+        public String creditsText() {
+            return UsageTable.credits(credits);
+        }
+
         public boolean empty() {
             return sessions.isEmpty();
         }
@@ -72,6 +82,7 @@ public class TerminalUsage {
         long out = 0;
         long cr = 0;
         long cw = 0;
+        Double credits = null;
         long re = 0;
         List<Session> withUsage = new ArrayList<>();
         for (Session s : all) {
@@ -84,9 +95,12 @@ public class TerminalUsage {
             cr += s.cacheRead();
             cw += s.cacheWrite();
             re += s.reasoning();
+            if (s.credits() != null) {
+                credits = (credits == null ? 0.0 : credits) + s.credits();
+            }
         }
         List<Session> shown = withUsage.size() > LISTED ? withUsage.subList(0, LISTED) : withUsage;
-        return new Found(List.copyOf(shown), withUsage.size(), in, out, cr, cw, re);
+        return new Found(List.copyOf(shown), withUsage.size(), in, out, cr, cw, re, credits);
     }
 
     /** The SDK sessions of every {@code usage.jsonl} of the repo (the UI's own runs, of any feature). */
@@ -124,12 +138,14 @@ public class TerminalUsage {
         long cw = 0;
         long re = 0;
         int usage = 0;
+        Double credits = null;
         long rIn = 0;
         long rOut = 0;
         long rCr = 0;
         long rCw = 0;
         long rRe = 0;
         int records = 0;
+        Double rCredits = null;
         for (JsonNode e : SessionLog.readAll(s.events())) {
             String type = e.path("type").asText("");
             JsonNode d = e.path("data");
@@ -139,20 +155,28 @@ public class TerminalUsage {
                 cr += number(d, "cacheReadTokens", "cache_read_tokens");
                 cw += number(d, "cacheWriteTokens", "cache_write_tokens");
                 re += number(d, "reasoningTokens", "reasoning_tokens");
+                credits = add(credits, EngineEvents.credits(d));
                 usage++;
             } else if ("session.usage_record".equals(type)) {
-                rIn += number(d, "inputTokens", "input_tokens");
-                rOut += number(d, "outputTokens", "output_tokens");
-                rCr += number(d, "cacheReadTokens", "cache_read_tokens");
-                rCw += number(d, "cacheWriteTokens", "cache_write_tokens");
-                rRe += number(d, "reasoningTokens", "reasoning_tokens");
+                // CLI 1.0.96 nests the figures under data.usage (B-21); a flat record is read as before
+                JsonNode u = d.path("usage").isObject() ? d.path("usage") : d;
+                rIn += number(u, "inputTokens", "input_tokens");
+                rOut += number(u, "outputTokens", "output_tokens");
+                rCr += number(u, "cacheReadTokens", "cache_read_tokens");
+                rCw += number(u, "cacheWriteTokens", "cache_write_tokens");
+                rRe += number(u, "reasoningTokens", "reasoning_tokens");
+                rCredits = add(rCredits, EngineEvents.credits(u));
                 records++;
             }
         }
         if (usage == 0 && records > 0) {
-            return new Session(s.id(), seconds(s.modified()), rIn, rOut, rCr, rCw, rRe, records);
+            return new Session(s.id(), seconds(s.modified()), rIn, rOut, rCr, rCw, rRe, rCredits, records);
         }
-        return new Session(s.id(), seconds(s.modified()), in, out, cr, cw, re, usage);
+        return new Session(s.id(), seconds(s.modified()), in, out, cr, cw, re, credits, usage);
+    }
+
+    private static Double add(Double sum, Double v) {
+        return v == null ? sum : Double.valueOf((sum == null ? 0.0 : sum) + v);
     }
 
     private static Instant seconds(Instant t) {

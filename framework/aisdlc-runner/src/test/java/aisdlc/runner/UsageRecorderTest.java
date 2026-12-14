@@ -72,6 +72,33 @@ class UsageRecorderTest {
     }
 
     @Test
+    void everyCallsAiCreditsAreSummedAndALineWithoutThemHasNone() throws Exception {
+        // B-21, as CLI 1.0.96 reported a griller session through SDK 1.0.34: 9 calls (1 user, 8 agent), 20.1778 credits
+        UsageRecorder.Tally t = new UsageRecorder.Tally();
+        t.event(event("assistant.usage", Map.of("model", "claude-sonnet-5.5", "cost", 1.0, "initiator", "user",
+                "copilotUsage", Map.of("totalNanoAiu", 2_608_950_000L))));
+        for (int i = 0; i < 8; i++) {
+            t.event(event("assistant.usage", Map.of("model", "claude-sonnet-5.5", "cost", 1.0, "initiator", "agent",
+                    "copilotUsage", Map.of("totalNanoAiu", 2_196_106_250L))));
+        }
+        UsageLine line = t.line("t", "credits-f", 4, "S-1", null, "aisdlc:griller", "s", "configured", 10, "idle");
+        assertThat(line.cost()).as("premium requests: the user's call only").isEqualTo(1.0);
+        assertThat(line.aiCredits()).as("credits: every call").isCloseTo(20.1778, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(line.json()).contains("\"cost\":1.0,\"aiCredits\":20.17");
+
+        UsageRecorder.Tally none = new UsageRecorder.Tally();
+        none.event(event("assistant.usage", Map.of("model", "m", "cost", 1.0)));
+        UsageLine old = none.line("t", "credits-f", 4, "S-2", null, "a", "s", "m", 0, "idle");
+        assertThat(old.aiCredits()).isNull();
+        assertThat(old.json()).doesNotContain("aiCredits");
+
+        UsageRecorder r = new UsageRecorder(new Paths(tmp));
+        r.record(line);
+        r.record(old);
+        assertThat(r.read("credits-f")).extracting(UsageLine::aiCredits).containsExactly(line.aiCredits(), null);
+    }
+
+    @Test
     void aLineIsAppendedInTheOrderOfSection11AndReadBack() throws Exception {
         UsageRecorder r = new UsageRecorder(new Paths(tmp));
         UsageLine a = new UsageLine("2026-12-13T10:00:00Z", "order-status", 4, "S-1", null, "aisdlc:griller", "s-1",

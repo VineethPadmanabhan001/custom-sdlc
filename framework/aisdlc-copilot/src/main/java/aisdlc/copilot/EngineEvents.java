@@ -67,4 +67,22 @@ public final class EngineEvents {
         String initiator = data.path("initiator").asText("");
         return initiator.isEmpty() || "user".equals(initiator) ? data.path("cost").asDouble(0) : 0;
     }
+
+    /** Nano AI units in one AI credit ({@code totalNanoAiu}; B-21). */
+    public static final double NANO_AIU_PER_CREDIT = 1e9;
+
+    /**
+     * The AI credits an {@code assistant.usage} event's data reports (B-21): {@code copilotUsage.totalNanoAiu} divided by
+     * {@link #NANO_AIU_PER_CREDIT}. Since 2026-06-01 Copilot bills tokens as AI credits (one credit is USD 0.01), and
+     * every model call is billed, whoever started it. Checked on CLI 1.0.96: the calls' figures add up to the session's
+     * own {@code accountingSnapshot.totalNanoAiu} (9 calls, 20.18 credits). Null when the event has no figure (an engine
+     * that does not report credits, or a plan still billed in premium requests).
+     */
+    public static Double credits(JsonNode data) {
+        if (data == null) {
+            return null;
+        }
+        JsonNode nano = data.path("copilotUsage").path("totalNanoAiu");
+        return nano.isNumber() ? nano.asDouble() / NANO_AIU_PER_CREDIT : null;
+    }
 }

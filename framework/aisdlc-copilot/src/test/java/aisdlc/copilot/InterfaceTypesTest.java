@@ -172,6 +172,11 @@ class InterfaceTypesTest {
         assertThat(EngineEvents.billedCost(Json.parse("{\"cost\":1.0,\"initiator\":\"agent\"}"))).isEqualTo(0.0);
         assertThat(EngineEvents.billedCost(Json.parse("{\"cost\":0.33}"))).isEqualTo(0.33);
         assertThat(EngineEvents.billedCost(null)).isEqualTo(0.0);
+        // B-21: every call is billed in AI credits: copilotUsage.totalNanoAiu over 1e9, whoever started it
+        String call = "{\"initiator\":\"agent\",\"copilotUsage\":{\"totalNanoAiu\":2608950000}}";
+        assertThat(EngineEvents.credits(Json.parse(call))).isEqualTo(2.60895);
+        assertThat(EngineEvents.credits(Json.parse("{\"cost\":1.0}"))).isNull();
+        assertThat(EngineEvents.credits(null)).isNull();
         assertThat(EngineEvents.type(null)).isEmpty();
     }
 
