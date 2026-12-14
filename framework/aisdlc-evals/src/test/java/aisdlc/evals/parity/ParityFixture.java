@@ -34,9 +34,11 @@ final class ParityFixture {
         String brief = "# Brief: grilling round 1 for sample\n\nThe workspace is <ws>.\n\n## Task\n\nGrill it.\n";
         String sessionModel = MODEL;
         String sessionAgent = AGENT;
+        /** The usage line's {@code usageEvents}: 0 means the model never reported, and the line holds the configured model. */
+        int usageEvents = 1;
         /** permissions.jsonl lines (sdk), as {by, kind, command, decision}. */
         final List<String[]> permissions = new ArrayList<>();
-        /** tools.jsonl lines (cli): {tool, summary, decision}. */
+        /** tools.jsonl lines (either route): {tool, summary, decision}. */
         final List<String[]> tools = new ArrayList<>();
         boolean noState;
         boolean noBrief;
@@ -110,7 +112,7 @@ final class ParityFixture {
 
             if ("sdk".equals(r.route)) {
                 List<Object> sessions = new ArrayList<>();
-                sessions.add(Map.of("agent", r.sessionAgent, "model", r.sessionModel));
+                sessions.add(Map.of("agent", r.sessionAgent, "model", r.sessionModel, "usageEvents", r.usageEvents));
                 Json.write(dir.resolve("usage.json"), Map.of("schema", 1, "sessions", sessions));
                 StringBuilder sb = new StringBuilder();
                 for (String[] p : r.permissions) {
@@ -124,7 +126,8 @@ final class ParityFixture {
                     sb.append(Json.compact(line)).append("\n");
                 }
                 Files.writeString(dir.resolve("permissions.jsonl"), sb.toString());
-            } else if (!r.tools.isEmpty()) {
+            }
+            if (!r.tools.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
                 for (String[] t : r.tools) {
                     sb.append(Json.compact(Map.of("time", "t", "sessionId", "s", "tool", t[0], "summary", t[1], "decision", t[2])))

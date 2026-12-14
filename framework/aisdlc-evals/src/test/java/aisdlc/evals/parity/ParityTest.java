@@ -136,6 +136,63 @@ class ParityTest {
                 .isInstanceOf(AisdlcException.class).hasMessageContaining("does not exist");
     }
 
+    // ---- the expected number of runs (M6) ----
+
+    private Parity.Result compareExpecting(int runs) {
+        return Parity.compare(tmp.resolve("cli"), tmp.resolve("sdk"), Parity.Thresholds.standard(), ALLOW, runs);
+    }
+
+    @Test
+    void aRouteWithFewerGradedRunsThanExpectedFails() {
+        ParityFixture.route(tmp, "cli", 0.9, 0.9, 0.9);
+        ParityFixture.route(tmp, "sdk", 0.9, 0.9); // the third run left nothing at all
+        Parity.Result r = compareExpecting(3);
+        assertThat(r.passed()).isFalse();
+        assertThat(check(r, "quality-cli").status()).isEqualTo("pass");
+        assertThat(check(r, "quality-sdk").status()).isEqualTo("fail");
+        assertThat(check(r, "quality-sdk").detail()).contains("2 of the 3 expected run(s)");
+        assertThat(compare().passed()).as("without a count the gate cannot tell").isTrue();
+    }
+
+    @Test
+    void aRunFolderWithNoReportCountsAsAFailedRunAndIsShown() throws Exception {
+        ParityFixture.route(tmp, "cli", 0.9, 0.9, 0.9);
+        ParityFixture.route(tmp, "sdk", 0.9, 0.9);
+        ParityFixture.write(tmp.resolve("sdk"), ParityFixture.run("sdk", "run-3"));
+        Files.delete(tmp.resolve("sdk").resolve("run-3").resolve("report.json"));
+        Parity.Result r = compareExpecting(3);
+        assertThat(r.passed()).isFalse();
+        assertThat(check(r, "quality-sdk").status()).isEqualTo("fail");
+        assertThat(check(r, "quality-sdk").detail()).contains("2 of the 3 expected run(s)");
+        assertThat(shape(r, "sdk", "run-3", "files").detail()).contains("report.json is missing");
+        assertThat(r.runs()).hasSize(6);
+        // without a count the old behaviour holds: the folder is not a run
+        assertThat(compare().runs()).hasSize(5);
+    }
+
+    @Test
+    void theExpectedCountMetOnBothRoutesPasses() {
+        goodRoutes();
+        assertThat(compareExpecting(3).passed()).isTrue();
+        assertThat(compareExpecting(2).passed()).as("more graded runs than expected is not a shortfall").isTrue();
+    }
+
+    @Test
+    void theCommandTakesTheExpectedRunCount() {
+        ParityFixture.route(tmp, "cli", 0.9, 0.9, 0.9);
+        ParityFixture.route(tmp, "sdk", 0.9, 0.9);
+        StringWriter text = new StringWriter();
+        String[] base = {"parity", "--cli", tmp.resolve("cli").toString(), "--sdk", tmp.resolve("sdk").toString()};
+        assertThat(run(text, base)).as("no count: nothing to compare against").isZero();
+        String[] three = java.util.Arrays.copyOf(base, base.length + 2);
+        three[base.length] = "--runs";
+        three[base.length + 1] = "3";
+        assertThat(run(text, three)).isEqualTo(1);
+        assertThat(text.toString()).contains("FAIL  quality-sdk").contains("2 of the 3 expected run(s)");
+        three[base.length + 1] = "0";
+        assertThat(run(text, three)).isEqualTo(2);
+    }
+
     @Test
     void aFolderThatItselfHoldsAReportIsOneRun() {
         ParityFixture.write(tmp, ParityFixture.run("cli", "cli"));
@@ -204,6 +261,31 @@ class ParityTest {
         assertThat(shape(compare(), "sdk", "run-1", "tier-model").status()).isEqualTo("pass");
     }
 
+    /** M7: a usage line with no assistant.usage event holds the configured model, which is not what the agent ran on. */
+    @Test
+    void aUsageLineWithNoUsageEventsDoesNotShowTheModelThatRan() {
+        sdkRunWith(r -> {
+            r.reported = List.of();
+            r.usageEvents = 0; // the runner wrote the configured model, which here is the tier model
+        });
+        Parity.Check c = shape(compare(), "sdk", "run-1", "tier-model");
+        assertThat(c.status()).isEqualTo("fail");
+        assertThat(c.detail()).contains("no model was reported");
+
+        sdkRunWith(r -> {
+            r.reported = List.of(ParityFixture.MODEL); // the state's step.reported names it
+            r.usageEvents = 0;
+        });
+        assertThat(shape(compare(), "sdk", "run-1", "tier-model").status()).as("the state's reportedModel is enough").isEqualTo("pass");
+
+        sdkRunWith(r -> {
+            r.reported = List.of();
+            r.sessionModel = "gpt-5";
+            r.usageEvents = 3;
+        });
+        assertThat(shape(compare(), "sdk", "run-1", "tier-model").status()).as("a reported wrong model still fails").isEqualTo("fail");
+    }
+
     @Test
     void theCliRoutesModelComesFromItsUsage() {
         ParityFixture.Run cli = ParityFixture.run("cli", "run-1");
@@ -257,6 +339,24 @@ class ParityTest {
         Parity.Check c = shape(compare(), "sdk", "run-1", "no-guard-refusal");
         assertThat(c.status()).isEqualTo("fail");
         assertThat(c.detail()).contains("aisdlc questions add --from q.json");
+    }
+
+    /** m12: the SDK route's tool gate denies without a permission request, so only run/tools.jsonl can show it. */
+    @Test
+    void theSdkRoutesToolLogShowsGateDenialsOfAllowedCommands() {
+        sdkRunWith(r -> {
+            r.tools.add(new String[] {"powershell", "aisdlc status", "allow"});
+            r.tools.add(new String[] {"powershell", "git push origin main", "deny"});
+        });
+        assertThat(shape(compare(), "sdk", "run-1", "no-guard-refusal").status()).isEqualTo("pass");
+
+        sdkRunWith(r -> {
+            r.tools.add(new String[] {"powershell", "aisdlc test", "deny"});
+            r.permissions.add(new String[] {"guard", "shell", "git push origin main", "reject"});
+        });
+        Parity.Check c = shape(compare(), "sdk", "run-1", "no-guard-refusal");
+        assertThat(c.status()).isEqualTo("fail");
+        assertThat(c.detail()).contains("aisdlc test");
     }
 
     @Test

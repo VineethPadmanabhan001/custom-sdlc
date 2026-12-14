@@ -67,6 +67,14 @@ final class ParityRun {
 
     /** The runs under {@code root}: the folder itself when it holds {@code report.json}, else each subfolder that does. */
     static List<ParityRun> readAll(String route, Path root) {
+        return readAll(route, root, false);
+    }
+
+    /**
+     * As {@link #readAll(String, Path)}; with {@code keepUngraded} a subfolder with no {@code report.json} is a run too (one that
+     * could not be graded, which counts as failed, 12.4): it is read as far as it goes and its missing report is a problem.
+     */
+    static List<ParityRun> readAll(String route, Path root, boolean keepUngraded) {
         if (!Files.isDirectory(root)) {
             throw AisdlcException.usage("the " + route + " folder does not exist: " + root);
         }
@@ -75,7 +83,8 @@ final class ParityRun {
             dirs.add(root);
         } else {
             try (Stream<Path> s = Files.list(root)) {
-                s.filter(Files::isDirectory).filter(d -> Files.isRegularFile(d.resolve("report.json"))).sorted().forEach(dirs::add);
+                s.filter(Files::isDirectory).filter(d -> keepUngraded || Files.isRegularFile(d.resolve("report.json")))
+                        .sorted().forEach(dirs::add);
             } catch (IOException e) {
                 throw AisdlcException.internal("cannot read " + root + ": " + e.getMessage(), e);
             }
@@ -102,9 +111,10 @@ final class ParityRun {
             JsonNode usage = r.readTree(dir.resolve("usage.json"), "usage.json");
             r.usageSessions = usage == null ? null : usage.path("sessions");
             r.readPermissions(dir.resolve("permissions.jsonl"));
-        } else {
-            r.readToolLog(run.resolve("tools.jsonl"));
         }
+        // m12: the file guard's log, on both routes. On the SDK route the runner's tool gate denies without a permission
+        // request, so a denial shows only here (when the plugin's hook wrote the log); permissions.jsonl never holds it.
+        r.readToolLog(run.resolve("tools.jsonl"));
         return r;
     }
 
@@ -182,7 +192,8 @@ final class ParityRun {
         }
     }
 
-    /** The file guard's lines: {@code {"time","sessionId","tool","summary","decision"}}; a {@code deny} or {@code ask} is a refusal. */
+    /** The file guard's lines: {@code {"time","sessionId","tool","summary","decision"}}; a {@code deny} or {@code ask} is a refusal.
+     *  The SDK route's runner does not log its tool gate's denials (the list of what the runner should add is in the notes). */
     private void readToolLog(Path file) {
         if (!Files.isRegularFile(file)) {
             return;

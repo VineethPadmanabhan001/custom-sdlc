@@ -11,7 +11,7 @@ per route and sample 2 with 1 run per route: 8 premium requests. Use -DryRun fir
 2. Makes -Runs fresh workspaces for each route with New-EvalWorkspace.ps1 (a new workspace for every run: a run never sees another's questions).
 3. Runs batch grilling with Invoke-GrillEval.ps1, through -Route cli and -Route sdk, alternating (cli, sdk; then sdk, cli; ...) so a
    change in the model service hits both routes alike. A run that fails is graded as failed; nothing is run again.
-4. Compares with: aisdlc-evals parity --cli <Root>\cli --sdk <Root>\sdk. It writes parity.md and parity.json.
+4. Compares with: aisdlc-evals parity --cli <Root>\cli --sdk <Root>\sdk --runs <Runs>. It writes parity.md and parity.json. A route with fewer graded runs than -Runs fails the gate, and so does a run folder with no report.json.
 
 Parity passes when each route meets D-063's pass mark (mean recall at least 80%, at most 1 question per run matching neither an issue
 nor a deviation), the routes' mean recall differs by at most 10 points, and every run has the expected shape (valid questions.json, one
@@ -154,7 +154,7 @@ $invokeGrill = Join-Path $grillDir 'Invoke-GrillEval.ps1'
 
 $renderArgs = @('-jar', $jarFull, 'plugin', 'render', '--to', $pluginDir)
 $parityArgs = @('-jar', $graderFull, 'parity', '--cli', (Join-Path $parityDir 'cli'), '--sdk', (Join-Path $parityDir 'sdk'),
-    '--out', $parityDir, '--model', $Model)
+    '--out', $parityDir, '--model', $Model, '--runs', [string]$Runs)
 
 # One run: its route, its number, and the arguments of the two scripts.
 function Get-WorkspaceArgs([string]$RouteName, [int]$N) {

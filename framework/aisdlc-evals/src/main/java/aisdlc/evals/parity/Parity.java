@@ -79,12 +79,27 @@ public final class Parity {
     private Parity() {
     }
 
-    /** Reads both folders and compares them. */
+    /** Reads both folders and compares them. No run count is expected, so a missing run cannot be seen. */
     public static Result compare(Path cliDir, Path sdkDir, Thresholds t, AllowList allow) {
-        return compare(ParityRun.readAll("cli", cliDir), ParityRun.readAll("sdk", sdkDir), t, allow);
+        return compare(cliDir, sdkDir, t, allow, 0);
+    }
+
+    /**
+     * Reads both folders and compares them.
+     *
+     * @param expectedRuns how many graded runs each route must have (M6); 0 expects no particular number. A route with fewer
+     *                     fails, and a run folder with no {@code report.json} is a run that could not be graded (12.4)
+     */
+    public static Result compare(Path cliDir, Path sdkDir, Thresholds t, AllowList allow, int expectedRuns) {
+        boolean keep = expectedRuns > 0;
+        return compare(ParityRun.readAll("cli", cliDir, keep), ParityRun.readAll("sdk", sdkDir, keep), t, allow, expectedRuns);
     }
 
     static Result compare(List<ParityRun> cli, List<ParityRun> sdk, Thresholds t, AllowList allow) {
+        return compare(cli, sdk, t, allow, 0);
+    }
+
+    static Result compare(List<ParityRun> cli, List<ParityRun> sdk, Thresholds t, AllowList allow, int expectedRuns) {
         List<RunResult> runs = new ArrayList<>();
         String reference = null;
         String referenceName = null;
@@ -109,8 +124,8 @@ public final class Parity {
         for (ParityRun r : sdk) {
             runs.add(runResult(r, t, allow, reference, referenceName));
         }
-        RouteResult cliRoute = route("cli", cli, t);
-        RouteResult sdkRoute = route("sdk", sdk, t);
+        RouteResult cliRoute = route("cli", cli, t, expectedRuns);
+        RouteResult sdkRoute = route("sdk", sdk, t, expectedRuns);
 
         List<Check> checks = new ArrayList<>();
         checks.add(cliRoute.runs() == 0 ? Check.fail("quality-cli", "no graded run found for the cli route")
@@ -136,10 +151,13 @@ public final class Parity {
 
     // ---- quality ----
 
-    private static RouteResult route(String name, List<ParityRun> runs, Thresholds t) {
+    private static RouteResult route(String name, List<ParityRun> runs, Thresholds t, int expectedRuns) {
         List<ParityRun> graded = runs.stream().filter(r -> r.graded != null).toList();
+        boolean shortRuns = expectedRuns > 0 && graded.size() < expectedRuns;
+        String shortfall = graded.size() + " of the " + expectedRuns + " expected run(s) were graded"
+                + (runs.size() > graded.size() ? " (" + (runs.size() - graded.size()) + " run folder(s) have no usable report.json)" : "");
         if (graded.isEmpty()) {
-            return new RouteResult(name, 0, null, 0, false, "no graded run");
+            return new RouteResult(name, 0, null, 0, false, "no graded run" + (shortRuns ? ": " + shortfall : ""));
         }
         double sum = 0;
         int maxNeither = 0;
@@ -157,7 +175,10 @@ public final class Parity {
         String detail = graded.size() + " run(s): mean recall " + pct(mean) + " (at least " + pct(t.minRecall()) + "); most questions"
                 + " matching neither an issue nor a deviation in one run: " + maxNeither + " (at most " + t.maxNeither() + ")"
                 + (neitherOk ? "" : "; too many in " + String.join(", ", worst));
-        return new RouteResult(name, graded.size(), mean, maxNeither, recallOk && neitherOk, detail);
+        if (shortRuns) {
+            detail = shortfall + "; " + detail;
+        }
+        return new RouteResult(name, graded.size(), mean, maxNeither, recallOk && neitherOk && !shortRuns, detail);
     }
 
     // ---- shape ----
@@ -238,10 +259,15 @@ public final class Parity {
                 reported.addAll(inState);
             }
             if (r.usageSessions != null) {
-                r.usageSessions.forEach(s -> reported.add(s.path("model").asText("")));
+                // M7: a usage line with no assistant.usage event holds the configured model, not one the agent ran on
+                r.usageSessions.forEach(s -> {
+                    if (s.path("usageEvents").asInt(0) > 0) {
+                        reported.add(s.path("model").asText(""));
+                    }
+                });
             }
             if (reported.isEmpty()) {
-                return Check.fail("tier-model", "no model was reported (no step.reported reportedModel, no usage model)");
+                return Check.fail("tier-model", "no model was reported (no step.reported reportedModel, no usage line with usageEvents above 0)");
             }
             List<String> wrong = reported.stream().filter(m -> !m.equals(t.model())).distinct().toList();
             return wrong.isEmpty() ? Check.pass("tier-model", "reported " + t.model())

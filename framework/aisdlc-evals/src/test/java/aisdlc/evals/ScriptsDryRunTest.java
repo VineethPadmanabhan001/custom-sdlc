@@ -211,7 +211,7 @@ class ScriptsDryRunTest {
                 .contains("plugin render --to").contains("New-EvalWorkspace.ps1").contains("-SampleDir")
                 .contains("docs" + java.io.File.separator + "sample-design").contains("-Feature sample-order-status")
                 .contains("answer-key.yaml").contains("-Route cli").contains("-Route sdk").contains("-MaxCredits 4")
-                .contains(" parity --cli ").contains("--sdk ").contains("--model claude-sonnet-5.5")
+                .contains(" parity --cli ").contains("--sdk ").contains("--model claude-sonnet-5.5").contains("--runs 2")
                 .contains("the cli route, as Invoke-GrillEval.ps1 -DryRun prints it:")
                 .contains("the sdk route, as Invoke-GrillEval.ps1 -DryRun prints it:")
                 .contains("copilot --no-auto-update").contains("sdk-run --workspace");

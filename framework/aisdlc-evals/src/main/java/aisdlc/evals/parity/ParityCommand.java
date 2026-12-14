@@ -56,6 +56,10 @@ public final class ParityCommand implements Callable<Integer> {
     @Option(names = "--margin", defaultValue = "0.10", description = "Most the routes' mean recall may differ (O-83).")
     double margin;
 
+    @Option(names = "--runs", description = "How many graded runs each route must have (M6). A route with fewer fails, and a run"
+            + " folder with no report.json counts as a run that could not be graded. Default: no particular number.")
+    Integer runs;
+
     @Spec
     CommandSpec spec;
 
@@ -64,9 +68,13 @@ public final class ParityCommand implements Callable<Integer> {
         if (minRecall < 0 || minRecall > 1 || margin < 0 || margin > 1 || maxNeither < 0) {
             throw AisdlcException.usage("--min-recall and --margin are between 0 and 1; --max-neither is not negative");
         }
+        if (runs != null && runs < 1) {
+            throw AisdlcException.usage("--runs is at least 1");
+        }
         Path outDir = out != null ? out : defaultOut(cli);
         AllowList list = AllowList.parse(allow.isEmpty() ? AllowList.DEFAULT : allow);
-        Parity.Result result = Parity.compare(cli, sdk, new Parity.Thresholds(minRecall, maxNeither, margin, model, agent), list);
+        Parity.Result result = Parity.compare(cli, sdk, new Parity.Thresholds(minRecall, maxNeither, margin, model, agent), list,
+                runs == null ? 0 : runs);
         try {
             Files.createDirectories(outDir);
         } catch (java.io.IOException e) {
