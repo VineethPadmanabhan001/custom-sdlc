@@ -194,8 +194,14 @@ class PrStagesTest {
                 .contains("PR #102").contains("PR #103");
         assertThat(new ExitChecks(fx.env.engine).run(TestEnv.FEATURE, fx.state(), 11)).isEmpty();
         Lifecycle.Moved m = fx.env.lifecycle.advance(TestEnv.FEATURE, null);
-        assertThat(m.complete()).isTrue();
+        assertThat(m.complete()).as("stage 12 is the retro (O-114)").isFalse();
         assertThat(fx.state().stage).isEqualTo(12);
+        Answer retro = fx.step();
+        assertThat(retro.kind).isEqualTo("done");
+        assertThat(retro.message).contains("nothing to review").contains("No model was called");
+        m = fx.env.lifecycle.advance(TestEnv.FEATURE, null);
+        assertThat(m.complete()).isTrue();
+        assertThat(fx.state().stage).isEqualTo(13);
         assertThat(fx.state().completedAt).isNotNull();
         assertThat(fx.step().kind).isEqualTo("done");
     }

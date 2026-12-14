@@ -213,10 +213,14 @@ public final class GrillStage implements StageHandler {
         }
     }
 
-    /** After a griller round: {@code questions.json} must be valid; the round is recorded as completed. */
+    /**
+     * After a griller round: the griller's knowledge flags are read (slice 2, spec 10.4); {@code questions.json} must be
+     * valid; the round is recorded as completed.
+     */
     @Override
     public String afterAgent(StepContext ctx, OpenStepView step, AfterReport report) {
         String feature = ctx.feature();
+        new KnowledgeFlags(engine).collect(feature, step.id());
         FeatureState s = ctx.state();
         int round = s.grill.round;
         Map<String, Object> detail = new LinkedHashMap<>();

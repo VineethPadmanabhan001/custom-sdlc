@@ -163,7 +163,10 @@ public final class StepContext {
         if (s.stage == 10) {
             return "Run /aisdlc:next (aisdlc state advance) to move on to the next phase, or to stage 11 after the last one.";
         }
-        if (s.stage == 11) {
+        if (s.stage == Stages.FINISH && !FeatureState.MODE_UNDERSTAND.equals(s.mode)) {
+            return "Run /aisdlc:next (aisdlc state advance) to move on to stage 12, the retro.";
+        }
+        if (s.stage == Stages.RETRO && !FeatureState.MODE_UNDERSTAND.equals(s.mode)) {
             return "Run /aisdlc:next (aisdlc state advance) to complete the feature.";
         }
         return "Run /aisdlc:next (aisdlc state advance) to move on to stage " + (s.stage + 1) + ".";

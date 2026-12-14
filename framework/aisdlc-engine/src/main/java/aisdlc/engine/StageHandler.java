@@ -7,8 +7,8 @@ import java.util.List;
  * The step logic of one stage (spec section 8.2). The {@link StepEngine} is a dispatcher: after its own checks and the
  * {@link StepInterceptor}s (section 8.3), it asks the handler of the feature's stage for the next answer.
  *
- * <p><b>Registering.</b> {@link StepRegistry#standard} builds one handler per stage, 0 to 11, by class name
- * ({@code StartStage} ... {@code FinishStage}), each through a public constructor taking the {@link Engine}. A later
+ * <p><b>Registering.</b> {@link StepRegistry#standard} builds one handler per stage, 0 to 12, by class name
+ * ({@code StartStage} ... {@code FinishStage}, {@code RetroStage}), each through a public constructor taking the {@link Engine}. A later
  * package replaces its stub file (for example {@code PlanStage.java}) with the real handler, keeping the class name
  * and that constructor, and the registry picks it up. Tests register their own with {@link StepRegistry#with}.
  *
@@ -26,7 +26,7 @@ import java.util.List;
  */
 public interface StageHandler extends StepOwner {
 
-    /** The stage this handler runs, 0 to 11. */
+    /** The stage this handler runs, 0 to 12. */
     int stage();
 
     /**

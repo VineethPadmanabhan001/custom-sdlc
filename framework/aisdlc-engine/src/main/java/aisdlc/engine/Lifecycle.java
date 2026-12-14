@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>Stages 8, 9 and 10 run once per phase: from 10, {@code advance} goes to the next phase's stage 8
- *       ({@code phase} + 1), or to stage 11 after the last phase. From 11 the feature is complete: stage 12, and
- *       {@code completedAt} is set (O-21). Mode understand is complete after stage 5, as in slice 1a.</li>
+ *       ({@code phase} + 1), or to stage 11 after the last phase. From 11 to stage 12, the retro (slice 2, DD-32); from
+ *       12 the feature is complete: stage 13, and {@code completedAt} is set (O-21, O-114). Mode understand is complete
+ *       after stage 5, as in slice 1a; its retro runs on request only (O-115).</li>
  *   <li>{@code state skip} of stage 8, 9 or 10 applies to the current phase only (O-46). The phase is recorded in the
  *       skip's {@code phase} and in the history entry's {@code phase} (A-20; a skip of an older state names it as a
  *       {@code P<n>: } prefix of its reason, which is still honoured).</li>
@@ -214,7 +215,8 @@ public final class Lifecycle {
 
     /**
      * Moves to the next stage that is not skipped, and ends the driver run. Mode understand: stage 6 is complete.
-     * Modes full and quick: stages 8 to 10 repeat per phase, and leaving 11 completes the feature (stage 12).
+     * Modes full and quick: stages 8 to 10 repeat per phase, 11 leads to the retro (12), and leaving 12 completes the
+     * feature (stage 13).
      */
     private void moveOn(FeatureState st) {
         int before = st.stage;
@@ -252,7 +254,7 @@ public final class Lifecycle {
                 st.phase++;
                 st.stage = Stages.PHASE_FIRST;
             } else {
-                st.stage = Stages.LAST;
+                st.stage = Stages.FINISH;
             }
         } else if (st.stage >= Stages.LAST) {
             st.stage = Stages.COMPLETE;
@@ -320,13 +322,15 @@ public final class Lifecycle {
     private String handStep(String feature, FeatureState s) {
         if (!understand(s)) {
             return "The feature is complete. Its state is kept: `aisdlc pr status` follows the PRs, `aisdlc pr merged` "
-                    + "records a merge, and `aisdlc report --measures` builds the measures (`--export <file>` keeps them).";
+                    + "records a merge, and `aisdlc report --measures` builds the measures (`--export <file>` keeps them). "
+                    + "`/aisdlc:retro` (aisdlc retro) runs the retro again when new evidence comes, such as review comments "
+                    + "on the PRs; it calls the model only for a signal the last run did not see.";
         }
         String f = engine.featureRel(feature);
         return "The feature is complete (mode understand). An optional spec PR is opened by hand: push the branch "
                 + s.branches.get("plan") + " (git push -u origin " + s.branches.get("plan") + ") and open a pull request "
                 + "in ADO that holds " + f + "clarifications.md, " + f + "findings.md and " + f + "questions.md. "
-                + "To go on to the plan later, a human runs: aisdlc mode full";
+                + "To go on to the plan later, a human runs: aisdlc mode full. The retro runs on request: /aisdlc:retro.";
     }
 
     // ---- mode ----

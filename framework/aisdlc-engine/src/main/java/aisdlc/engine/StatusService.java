@@ -43,7 +43,7 @@ public final class StatusService {
         m.put("completedAt", s.completedAt);
         boolean understand = FeatureState.MODE_UNDERSTAND.equals(s.mode);
         lines.add("Feature " + feature + ": mode " + s.mode + ", " + (complete
-                ? (understand ? "complete (all of stages 0 to 5 are done)" : "complete (stage 12"
+                ? (understand ? "complete (all of stages 0 to 5 are done)" : "complete (stage " + Stages.COMPLETE
                         + (s.completedAt == null ? "" : ", since " + s.completedAt) + ")")
                 : "stage " + s.stage + " (" + Stages.name(s.stage) + ")"
                         + (Stages.isPhaseStage(s.stage) && s.phase > 0 ? ", phase P" + s.phase : "")));

@@ -25,9 +25,10 @@ import java.util.stream.Stream;
  *   <li>Write: to a temp file in the same folder, then an atomic rename.</li>
  *   <li>Revision: a write must carry the revision that is on disk; the store then increments it. A stale revision
  *       throws {@link ConflictException}. A new file starts at revision 0 and is written as revision 1.</li>
- *   <li>Schema (O-17): a schema-1 file is read as schema 2 with empty new fields ({@link FeatureState#migrate}). The
- *       first write over a schema-1 file keeps a copy, {@code <feature>.json.schema1.bak}. A write over a file with a
- *       higher schema is refused (exit 3), so an older jar cannot drop fields it does not know.</li>
+ *   <li>Schema (O-17, O-114): a file of an older schema is read on the current one ({@link FeatureState#migrate}): empty
+ *       new fields, and a schema-2 file at stage 12 (complete then) at stage 13. The first write over an older file keeps
+ *       a copy, {@code <feature>.json.schema<n>.bak}. A write over a file with a higher schema is refused (exit 3), so an
+ *       older jar cannot drop fields it does not know.</li>
  *   <li>Hash: the SHA-256 of what was last written is kept in {@code <feature>.hash}; {@link #check} reports a state
  *       file changed outside the jar.</li>
  * </ul>

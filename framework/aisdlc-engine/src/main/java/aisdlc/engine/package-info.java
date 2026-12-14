@@ -15,7 +15,7 @@
  *       implements {@link aisdlc.engine.AttemptOwner}; the loop calls the {@link aisdlc.engine.CheckRunner} for the
  *       precheck.</li>
  *   <li>{@link aisdlc.engine.Lifecycle} moves between stages ({@code state advance|skip}), per phase for stages 8 to
- *       10, and completes a feature at stage 12.</li>
+ *       10, and completes a feature at stage 13, after the retro at stage 12 (slice 2, O-114).</li>
  * </ul>
  *
  * <h2>Who builds what</h2>

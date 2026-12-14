@@ -16,7 +16,8 @@ import java.util.Locale;
  * <ul>
  *   <li>Every PR the feature needs has a number (the plan PR in full mode, unless stage 7 was skipped; one per phase):
  *       {@code done}, with the audit summary of {@code aisdlc report}; the message names {@code aisdlc report --measures}.
- *       Leaving the stage ({@code state advance}) completes the feature: stage 12 and {@code completedAt} (O-21).</li>
+ *       Leaving the stage ({@code state advance}) goes to stage 12, the retro (slice 2, DD-32); leaving that one completes
+ *       the feature: stage 13 and {@code completedAt} (O-21, O-114).</li>
  *   <li>Otherwise {@code human} {@code run-command}: for a PR prepared but not recorded, {@code pr record}; for one never
  *       prepared, {@code pr open}.</li>
  * </ul>
@@ -32,7 +33,7 @@ public final class FinishStage implements StageHandler {
 
     @Override
     public int stage() {
-        return Stages.LAST;
+        return Stages.FINISH;
     }
 
     @Override

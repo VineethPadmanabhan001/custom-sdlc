@@ -316,10 +316,21 @@ class EndToEndSlice1bTest {
         advance();
         Answer finish = step();
         assertThat(finish.kind).isEqualTo("done");
-        assertThat(finish.message).contains("aisdlc report --measures").contains("Audit summary for order-status");
+        assertThat(finish.message).contains("aisdlc report --measures").contains("Audit summary for order-status")
+                .contains("move on to stage 12, the retro");
+        advance();
+
+        // ---- stage 12, the retro: no knowledge, so no signal and no model call (slice 2, DD-32) ----
+        assertThat(env.state().stage).isEqualTo(12);
+        assertThat(env.state().completedAt).as("not complete before the retro is left").isNull();
+        Answer retro = step();
+        assertThat(retro.kind).isEqualTo("done");
+        assertThat(retro.message).contains("Stage 12 (retro): nothing to review").contains("No model was called")
+                .contains("to complete the feature");
         advance();
         FeatureState s = env.state();
-        assertThat(s.stage).isEqualTo(12);
+        assertThat(s.stage).isEqualTo(13);
+        assertThat(s.retro).as("no retro run, no retro record").isNull();
         assertThat(s.completedAt).isNotNull();
         assertThat(env.root.resolve(".github/copilot/settings.local.json")).as("no open feature: guards removed").doesNotExist();
 
@@ -499,9 +510,13 @@ class EndToEndSlice1bTest {
         advance();
         assertThat(step().kind).isEqualTo("done");
         advance();
+        Answer retro = step(); // stage 12: quick mode has the retro too (slice 2, O-114)
+        assertThat(retro.kind).isEqualTo("done");
+        assertThat(retro.message).contains("nothing to review");
+        advance();
 
         FeatureState s = env.state();
-        assertThat(s.stage).isEqualTo(12);
+        assertThat(s.stage).isEqualTo(13);
         assertThat(env.git.branchExists(P1)).as("quick mode makes no phase branch").isFalse();
         assertThat(s.prs).singleElement().satisfies(p -> {
             assertThat(p.kind).isEqualTo("phase");

@@ -70,6 +70,8 @@ class BriefTemplatesTest {
         m.put("review-fix", union(KNOWLEDGE, Set.of("phase", "round", "findings", "attempt", "maxAttempts",
                 "previousAttempt")));
         m.put("phase-fix", Set.of("phase", "branch", "comments", "attempt", "maxAttempts", "previousAttempt"));
+        // slice 2, step 5 (DD-32): the retro's evidence, the skills it concerns, and the suggestions file
+        m.put("retro", Set.of("signals", "context", "skills", "earlierSuggestions", "suggestionsFile", "knowledgeSources"));
         return m;
     }
 

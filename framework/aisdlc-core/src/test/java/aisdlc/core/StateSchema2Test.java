@@ -13,7 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Schema 2 (O-17): migration on read, a backup on the first write, and no writing over a newer schema. */
+/**
+ * Schema 2 (O-17), and schema 3 since slice 2 (O-114): migration on read, a backup on the first write, and no writing
+ * over a newer schema. A schema-1 file reads on the current schema.
+ */
 class StateSchema2Test {
 
     @TempDir
@@ -38,7 +41,7 @@ class StateSchema2Test {
     @Test
     void aSchema1FileReadsAsSchema2WithEmptyNewFields() {
         FeatureState s = store.read("order-status");
-        assertThat(s.schema).isEqualTo(2);
+        assertThat(s.schema).isEqualTo(FeatureState.SCHEMA);
         // what the file held is untouched
         assertThat(s.stage).isEqualTo(5);
         assertThat(s.revision).isEqualTo(7);
@@ -82,7 +85,7 @@ class StateSchema2Test {
     }
 
     @Test
-    void theFirstWriteKeepsACopyAndWritesSchema2() throws IOException {
+    void theFirstWriteKeepsACopyAndWritesTheCurrentSchema() throws IOException {
         String old = Files.readString(stateFile);
         FeatureState s = store.read("order-status");
         s.stage = 6;
@@ -91,7 +94,7 @@ class StateSchema2Test {
         assertThat(backup).exists();
         assertThat(Files.readString(backup)).isEqualTo(old);
         JsonNode now = Json.readTree(stateFile);
-        assertThat(now.get("schema").asInt()).isEqualTo(2);
+        assertThat(now.get("schema").asInt()).isEqualTo(FeatureState.SCHEMA);
         assertThat(now.get("revision").asLong()).isEqualTo(8);
         assertThat(now.get("stage").asInt()).isEqualTo(6);
         assertThat(now.has("phases")).isTrue();
@@ -107,20 +110,20 @@ class StateSchema2Test {
     void updateMigratesAndBacksUpToo() {
         store.update("order-status", st -> st.stage = 6);
         assertThat(repo.resolve(".aisdlc/local/order-status.json.schema1.bak")).exists();
-        assertThat(store.read("order-status").schema).isEqualTo(2);
+        assertThat(store.read("order-status").schema).isEqualTo(FeatureState.SCHEMA);
     }
 
     @Test
-    void aNewFileIsSchema2AndHasNoBackup() {
+    void aNewFileIsOnTheCurrentSchemaAndHasNoBackup() {
         store.create(FeatureState.create("other", "full", clock));
-        assertThat(store.read("other").schema).isEqualTo(2);
+        assertThat(store.read("other").schema).isEqualTo(FeatureState.SCHEMA);
         assertThat(repo.resolve(".aisdlc/local/other.json.schema1.bak")).doesNotExist();
     }
 
     @Test
     void aNewerSchemaIsRefusedOnWriteAndLeftAlone() throws IOException {
         FeatureState s = store.read("order-status");
-        String text = Files.readString(stateFile).replace("\"schema\": 1", "\"schema\": 3");
+        String text = Files.readString(stateFile).replace("\"schema\": 1", "\"schema\": 4");
         Files.writeString(stateFile, text);
         s.stage = 6;
         assertThatThrownBy(() -> store.write(s))
@@ -140,7 +143,7 @@ class StateSchema2Test {
     void checkAcceptsSchema1And2AndFlagsANewerOne() throws IOException {
         TextFiles.writeAtomic(repo.resolve(".aisdlc/local/order-status.hash"), Ids.sha256(stateFile) + "\n");
         assertThat(store.check("order-status").ok()).isTrue();
-        Files.writeString(stateFile, Files.readString(stateFile).replace("\"schema\": 1", "\"schema\": 3"));
+        Files.writeString(stateFile, Files.readString(stateFile).replace("\"schema\": 1", "\"schema\": 4"));
         TextFiles.writeAtomic(repo.resolve(".aisdlc/local/order-status.hash"), Ids.sha256(stateFile) + "\n");
         assertThat(store.check("order-status").problems()).anyMatch(p -> p.contains("newer aisdlc"));
     }

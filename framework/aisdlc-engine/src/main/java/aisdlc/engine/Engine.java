@@ -151,8 +151,8 @@ public final class Engine {
     }
 
     /**
-     * True when the feature is complete (O-21): mode understand at stage 6 or more; modes full and quick at stage 12
-     * ({@code completedAt} is set when stage 11 is left).
+     * True when the feature is complete (O-21): mode understand at stage 6 or more; modes full and quick at stage 13
+     * ({@code completedAt} is set when stage 12, the retro, is left; O-114).
      */
     public static boolean isComplete(FeatureState s) {
         if (FeatureState.MODE_UNDERSTAND.equals(s.mode)) {

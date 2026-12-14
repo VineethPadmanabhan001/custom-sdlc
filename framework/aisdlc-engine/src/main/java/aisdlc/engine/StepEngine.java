@@ -175,6 +175,7 @@ public final class StepEngine {
         OpenStepView view = OpenStepView.of(os);
         StepOwner owner = ownerOf(view);
         StepContext ctx = context(feature, front, batch, owner.key());
+        boolean retroOnComplete = retroOnComplete(view, s);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("id", os.id);
         detail.put("kind", os.kind);
@@ -242,12 +243,25 @@ public final class StepEngine {
         });
         if (problem != null) {
             String who = agentName == null ? "agent" : agentName.substring(agentName.lastIndexOf(':') + 1);
-            return ctx.stop(Answer.STOP_INVALID_RESULT, "The " + who + "'s result is not valid.", problem, view.work(),
+            Answer stop = ctx.stop(Answer.STOP_INVALID_RESULT, "The " + who + "'s result is not valid.", problem, view.work(),
                     List.of());
+            if (retroOnComplete) {
+                guards.removeIfNoOpenFeature();
+            }
+            return stop;
         }
         FeatureState fresh = engine.store().read(feature);
         guards.write(fresh.run, null);
-        return decide(feature, front, batch);
+        Answer next = decide(feature, front, batch);
+        if (retroOnComplete && !Answer.AGENT.equals(next.kind) && !Answer.ASK.equals(next.kind)) {
+            guards.removeIfNoOpenFeature(); // the retro put them back on a complete feature (RetroService)
+        }
+        return next;
+    }
+
+    /** True for a retro step of a complete feature: the retro installed the repo's guards for it (slice 2). */
+    private static boolean retroOnComplete(OpenStepView view, FeatureState s) {
+        return view != null && RetroStage.KEY.equals(view.owner()) && Engine.isComplete(s);
     }
 
     private static String values(Answer.Ask ask) {
@@ -292,6 +306,46 @@ public final class StepEngine {
         return s;
     }
 
+    // ---- the retro, again (slice 2, T-16) ----
+
+    /**
+     * {@code aisdlc retro} (slice 2, DD-32, T-16; spec 10.1): the retro at any time after stage 12, as one answer in the
+     * form of {@link #step}'s. At stage 12 it is the stage's own step. On a complete feature (in mode understand once
+     * stage 5 is done, O-115) the jar gathers the evidence again: with no signal that a reported retro run has not seen,
+     * {@code done} "nothing new to review" and the evidence summary; otherwise an {@code agent} answer for
+     * {@code aisdlc:retro}, whose report comes back with {@code step --after <id> --token <t>} as any agent step's. An open
+     * step is shown again without its token, as {@code step} does.
+     *
+     * <p>Refused (exit 3) before stage 12 (mode understand: before it is complete), while a fix is open, and while
+     * another feature's run is open.
+     */
+    public Answer retro(String feature, String frontEnd) {
+        String front = front(frontEnd);
+        FeatureState s = prepare(feature);
+        if (s.openStep != null) {
+            if (!front.equals(s.openStep.frontEnd)) {
+                throw AisdlcException.refused("a step is running elsewhere: " + s.openStep.kind + " step " + s.openStep.id
+                        + " on the " + s.openStep.frontEnd + " front end since " + s.openStep.issuedAt + " (lease until "
+                        + s.openStep.leaseUntil + "). If it is dead, a human can run: aisdlc step --abandon");
+            }
+            return openAnswer(feature, s);
+        }
+        String why = RetroService.notYet(feature, s);
+        if (why != null) {
+            throw AisdlcException.refused(why + ". `aisdlc retro --evidence` shows the evidence so far.");
+        }
+        if (s.fix != null) {
+            throw AisdlcException.refused("a fix of " + s.fix.phase + " is open (" + s.fix.phase + "-fix-" + s.fix.n
+                    + "); finish it with `aisdlc step` first");
+        }
+        refuseWhenAnotherFeatureRuns(feature);
+        if (!Engine.isComplete(s)) {
+            return decide(feature, front, false); // stage 12: the stage's own step
+        }
+        RetroStage retro = registry.handler(Stages.RETRO) instanceof RetroStage r ? r : new RetroStage(engine);
+        return retro.again(context(feature, front, false, retro.key()));
+    }
+
     // ---- abandon ----
 
     /**
@@ -308,6 +362,7 @@ public final class StepEngine {
         if (s.run == null && s.openStep == null) {
             return "Nothing to abandon: no run is open for " + feature + ".";
         }
+        boolean retroOnComplete = s.openStep != null && retroOnComplete(OpenStepView.of(s.openStep), s);
         StringBuilder msg = new StringBuilder();
         if (s.openStep != null) {
             OpenStepView view = OpenStepView.of(s.openStep);
@@ -354,6 +409,9 @@ public final class StepEngine {
         }
         endRun(feature, "abandoned");
         engine.store().update(feature, st -> st.openStep = null);
+        if (retroOnComplete) {
+            guards.removeIfNoOpenFeature();
+        }
         return ("Ended the open run of " + feature + ". " + msg.toString().trim() + " The next `aisdlc step` starts fresh.")
                 .replace("  ", " ");
     }
@@ -548,11 +606,15 @@ public final class StepEngine {
                 }
             }
             owner.onAbandon(ctx, view, false);
+            boolean retroOnComplete = retroOnComplete(view, s);
             engine.store().update(feature, st -> {
                 st.record(engine.clock(), "step.expired", detail);
                 st.openStep = null;
             });
             endRun(feature, "lease expired");
+            if (retroOnComplete) {
+                guards.removeIfNoOpenFeature();
+            }
             s = engine.store().read(feature);
         } else if (s.openStep == null && s.run != null && engine.clock().isExpired(s.run.leaseUntil)) {
             endRun(feature, "lease expired");
@@ -616,9 +678,10 @@ public final class StepEngine {
         FeatureState s = engine.store().read(feature);
         if (Engine.isComplete(s)) {
             String msg = FeatureState.MODE_UNDERSTAND.equals(s.mode)
-                    ? "The feature is complete (mode understand). To go on to the plan, a human runs: aisdlc mode full"
+                    ? "The feature is complete (mode understand). To go on to the plan, a human runs: aisdlc mode full. "
+                    + "The retro runs on request: /aisdlc:retro."
                     : "The feature is complete. `aisdlc pr status` follows its PRs, and `aisdlc report --measures` builds "
-                    + "the measures.";
+                    + "the measures. `/aisdlc:retro` runs the retro again when new evidence comes.";
             return base.done(msg);
         }
         StageHandler h = registry.handler(s.stage);

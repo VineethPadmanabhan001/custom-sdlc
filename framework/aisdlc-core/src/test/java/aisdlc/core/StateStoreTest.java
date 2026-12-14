@@ -59,7 +59,7 @@ class StateStoreTest {
         }
         FeatureState back = store.read("order-status");
         assertThat(back.feature).isEqualTo("order-status");
-        assertThat(back.schema).isEqualTo(2);
+        assertThat(back.schema).isEqualTo(3);
         assertThat(back.mode).isEqualTo("full");
         assertThat(back.stage).isZero();
         assertThat(back.createdAt).isEqualTo("2026-12-13T10:00:00Z");
@@ -319,7 +319,7 @@ class StateStoreTest {
         Path hash = repo.resolve(".aisdlc/local/order-status.hash");
         String text = Files.readString(file)
                 .replace("\"feature\": \"order-status\"", "\"feature\": \"other\"")
-                .replace("\"schema\": 2", "\"schema\": 7")
+                .replace("\"schema\": 3", "\"schema\": 7")
                 .replace("\"revision\": 1", "\"revision\": 0");
         Files.writeString(file, text);
         Files.writeString(hash, Ids.sha256(file) + "\n");

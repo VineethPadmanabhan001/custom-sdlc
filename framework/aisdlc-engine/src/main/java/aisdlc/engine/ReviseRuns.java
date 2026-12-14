@@ -197,7 +197,7 @@ public final class ReviseRuns implements StepInterceptor {
             return Optional.of(ctx.stop(Answer.STOP_CHECK_FAILED, "plan.md is missing, so revision " + p.id + " cannot run.",
                     "plan.md is missing", null, List.of("put plan.md back, then run `aisdlc step`")));
         }
-        String top = s.stage == Stages.LAST ? topPhaseBranch(s) : null;
+        String top = s.stage == Stages.FINISH || s.stage == Stages.RETRO ? topPhaseBranch(s) : null; // the code is there
         Optional<Answer> pre = ctx.checkBeforeAgent(top);
         if (pre.isPresent()) {
             return pre;
@@ -431,12 +431,12 @@ public final class ReviseRuns implements StepInterceptor {
     }
 
     /**
-     * A15: a revision in stage 11 (finish) that added tasks to a phase after the current one: the feature goes back to
-     * stage 8 of that phase, so the new phase is built, reviewed and gets its PR. From stage 10 the phase rules of
-     * {@code state advance} reach the new phase already.
+     * A15: a revision in stage 11 (finish) or 12 (the retro, slice 2) that added tasks to a phase after the current one:
+     * the feature goes back to stage 8 of that phase, so the new phase is built, reviewed and gets its PR. From stage 10
+     * the phase rules of {@code state advance} reach the new phase already.
      */
     private void buildAddedPhase(String feature, FeatureState before, FeatureState.Revision rev) {
-        if (before.stage != Stages.LAST || rev.added.isEmpty()) {
+        if ((before.stage != Stages.FINISH && before.stage != Stages.RETRO) || rev.added.isEmpty()) {
             return;
         }
         int newPhase = 0;
@@ -452,7 +452,7 @@ public final class ReviseRuns implements StepInterceptor {
         }
         int phase = from + 1;
         engine.store().update(feature, st -> {
-            if (st.stage != Stages.LAST) {
+            if (st.stage != before.stage) {
                 return;
             }
             st.stage = Stages.PHASE_FIRST;
@@ -460,7 +460,7 @@ public final class ReviseRuns implements StepInterceptor {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("phase", "P" + phase);
             d.put("revision", rev.id);
-            d.put("from", Stages.LAST);
+            d.put("from", before.stage);
             st.record(engine.clock(), "phase.added", d);
         });
     }

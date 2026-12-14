@@ -59,6 +59,8 @@ public final class Main implements Runnable {
                 new aisdlc.vcs.cli.RestackCommand(),
                 new aisdlc.engine.cli.FixCommand(),
                 new aisdlc.report.cli.ReportCommand(),
+                // slice 2, DD-32: the retro (stage 12, and again after it)
+                new aisdlc.engine.cli.RetroCommand(),
                 // slice 1b: documentation and kits (A-12, A-13)
                 new aisdlc.docs.cli.DocsCommand(),
                 // slice 2: the internal dependency map (DD-29)

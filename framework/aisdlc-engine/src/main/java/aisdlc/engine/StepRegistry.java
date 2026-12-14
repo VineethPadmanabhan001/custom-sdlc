@@ -10,7 +10,7 @@ import java.util.TreeMap;
  * {@link CheckRunner} the {@link AttemptLoop} uses. Immutable: the {@code with...} methods return a changed copy.
  *
  * <p><b>How a handler is registered.</b> {@link #standard} names every class: the stage handlers {@code StartStage}
- * ... {@code FinishStage}, the interceptors in section 8.3's order, and {@code PrecheckCheckRunner}. Each is built
+ * ... {@code FinishStage} and {@code RetroStage} (slice 2), the interceptors in section 8.3's order, and {@code PrecheckCheckRunner}. Each is built
  * through a public constructor that takes the {@link Engine}. The later packages replace their stub files (same class
  * name, same constructor), so no file of WP17 changes when they land. Tests (and the UI) build a registry with
  * {@link #with(StageHandler)}, {@link #withInterceptor} and {@link #withCheckRunner}.
@@ -37,7 +37,7 @@ public final class StepRegistry {
         for (StageHandler x : List.of(new StartStage(engine), new IngestStage(engine), new PinStage(engine),
                 new ContractStage(engine), new GrillStage(engine), new ClarifyStage(engine), new PlanStage(engine),
                 new PlanPrStage(engine), new BuildStage(engine), new ReviewStage(engine), new PhasePrStage(engine),
-                new FinishStage(engine))) {
+                new FinishStage(engine), new RetroStage(engine))) {
             h.put(x.stage(), x);
         }
         List<StepInterceptor> i = List.of(
@@ -56,7 +56,7 @@ public final class StepRegistry {
         return engine;
     }
 
-    /** The handler of a stage, or null when there is none (stage 12, complete, has none). */
+    /** The handler of a stage, or null when there is none (stage 13, complete, has none). */
     public StageHandler handler(int stage) {
         return handlers.get(stage);
     }

@@ -243,6 +243,7 @@ public final class PlanStage implements StageHandler {
     @Override
     public String afterAgent(StepContext ctx, OpenStepView step, AfterReport report) {
         if ("true".equals(step.dataString(D_QUICK_TECHNICAL))) {
+            new KnowledgeFlags(engine).collect(ctx.feature(), step.id()); // slice 2, spec 10.4: never left behind
             ctx.update(st -> st.grill.tracks.computeIfAbsent(Tracks.TECHNICAL, k -> new FeatureState.Track()).reportedAt =
                     engine.clock().iso());
             return Files.isRegularFile(engine.paths().clarificationsMd(ctx.feature())) ? null

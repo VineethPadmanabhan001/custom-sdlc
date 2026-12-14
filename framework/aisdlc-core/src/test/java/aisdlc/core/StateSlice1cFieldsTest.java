@@ -63,7 +63,7 @@ class StateSlice1cFieldsTest {
     @Test
     void aSchema2FileWithoutTheNewFieldsReads() {
         FeatureState s = store.read("order-status");
-        assertThat(s.schema).isEqualTo(2);
+        assertThat(s.schema).isEqualTo(FeatureState.SCHEMA); // read on the current schema (3 since slice 2)
         assertThat(s.clarify.attempts).isEqualTo(1);
         assertThat(s.clarify.commentsSha256).isNull();
         assertThat(s.openStep.id).isEqualTo("S-000000000001");
@@ -78,7 +78,7 @@ class StateSlice1cFieldsTest {
         String text = Files.readString(file);
         assertThat(text).doesNotContain("\"pid\"").doesNotContain("sdkSessionId");
         assertThat(text).contains("\"clarify\": {\n    \"attempts\": 1\n  }");
-        assertThat(store.read("order-status").schema).isEqualTo(2);
+        assertThat(store.read("order-status").schema).isEqualTo(FeatureState.SCHEMA);
     }
 
     @Test

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 class DispatcherTest {
 
     /** Stages whose stub a later package has replaced; each package adds its stage here. */
-    private static final java.util.Set<Integer> BUILT = java.util.Set.of(6, 7, 8, 9, 10, 11);
+    private static final java.util.Set<Integer> BUILT = java.util.Set.of(6, 7, 8, 9, 10, 11, 12);
 
     @TempDir
     Path tmp;
@@ -44,12 +44,14 @@ class DispatcherTest {
     @Test
     void theStandardRegistryHasAHandlerForEveryStageAndTheChecksInOrder() {
         StepRegistry r = StepRegistry.standard(env.engine);
-        for (int stage = 0; stage <= 11; stage++) {
+        for (int stage = 0; stage <= 12; stage++) {
             assertThat(r.handler(stage)).as("stage " + stage).isNotNull();
             assertThat(r.handler(stage).stage()).isEqualTo(stage);
             assertThat(r.isStub(stage)).as("stage " + stage).isEqualTo(stage >= 6 && !BUILT.contains(stage));
         }
-        assertThat(r.handler(12)).isNull();
+        assertThat(r.handler(12)).isInstanceOf(RetroStage.class);
+        assertThat(r.handler(13)).as("complete has no handler").isNull();
+        assertThat(r.owner("stage-12")).isInstanceOf(RetroStage.class);
         assertThat(r.interceptors()).extracting(StepInterceptor::key).containsExactly("MechanicalStep", "PendingChecks",
                 "DocumentLocks", "InputWatch", "FixPath", "LateAnswers", "ReviseRuns", "RaisedQuestions");
         assertThat(r.owner(AttemptLoop.KEY)).isSameAs(r.attempts());
@@ -144,14 +146,14 @@ class DispatcherTest {
         env.start();
         Fakes.Interceptor fix = new Fakes.Interceptor("FixPath");
         StepEngine steps = new StepEngine(env.engine, StepRegistry.standard(env.engine).withInterceptor(fix));
-        env.setStage(12);
+        env.setStage(13);
         assertThat(Engine.isComplete(env.state())).isTrue();
         Answer a = steps.step(TestEnv.FEATURE, "cli", false);
         assertThat(a.kind).isEqualTo("done");
         assertThat(a.message).contains("complete").contains("report --measures");
         assertThat(fix.calls).as("the fix path works on complete features").isEqualTo(1);
-        env.setStage(11);
-        assertThat(Engine.isComplete(env.state())).isFalse();
+        env.setStage(12);
+        assertThat(Engine.isComplete(env.state())).as("stage 12 is the retro (O-114)").isFalse();
     }
 
     // ---- owners ----

@@ -11,13 +11,21 @@ import java.util.Map;
  * {@link StateStore}. Fields are public and the key order is fixed. Unknown keys in a file are dropped on the next write.
  */
 @JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase", "quick",
-    "branches", "skipped", "overrides", "ingest", "inputs", "knowledge", "contract", "grill", "clarify", "phases", "work", "prechecks",
+    "branches", "skipped", "overrides", "ingest", "inputs", "knowledge", "retro", "contract", "grill", "clarify", "phases", "work",
+    "prechecks",
     "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
     "run", "openStep", "history"})
 public class FeatureState {
 
-    /** Schema 2 is slice 1b's. A schema-1 file reads as schema 2 with empty new fields (see {@link StateStore}). */
-    public static final int SCHEMA = 2;
+    /**
+     * Schema 3 is slice 2's (O-114): stage 12 is the retro, and a feature is complete at stage 13. A schema-2 file at stage
+     * 12 (complete under the old numbers) reads as stage 13; a schema-1 file reads with empty new fields (see
+     * {@link StateStore} and {@link #migrate}). Every other field is kept as the file holds it.
+     */
+    public static final int SCHEMA = 3;
+
+    /** The stage that meant "complete" in schemas 1 and 2: since schema 3 it is the retro (O-114). */
+    static final int OLD_COMPLETE = 12;
     public static final String MODE_FULL = "full";
     public static final String MODE_UNDERSTAND = "understand";
     public static final String MODE_QUICK = "quick";
@@ -53,6 +61,12 @@ public class FeatureState {
      */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public Knowledge knowledge;
+    /**
+     * Slice 2, step 5 (DD-32): the retro's record: the signal keys a retro run was given, the runs, and the report files.
+     * Null until the first retro run, so a feature without one writes the same state as before.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Retro retro;
     public ContractRef contract;
     public Grill grill = new Grill();
     public Clarify clarify = new Clarify();
@@ -95,11 +109,20 @@ public class FeatureState {
     }
 
     /**
-     * Brings a state read from a file to the current schema: a schema-1 file gets schema 2, and every new list, map or
-     * object that the file lacks (or holds as null) gets its empty value. Never changes what the file already holds.
-     * A state with a schema above {@link #SCHEMA} is left alone.
+     * Brings a state read from a file to the current schema: every new list, map or object that the file lacks (or holds as
+     * null) gets its empty value. A file of schema 1 or 2 at stage 12 in mode full or quick was complete, so it reads as
+     * stage 13 (schema 3, O-114); mode understand completes after stage 5 and keeps its stage. Never changes anything else
+     * the file holds. A state with a schema above {@link #SCHEMA} is left alone.
      */
     public FeatureState migrate() {
+        if (schema < 3 && !MODE_UNDERSTAND.equals(mode)) {
+            if (stage == OLD_COMPLETE) {
+                stage = OLD_COMPLETE + 1;
+            }
+            if (fix != null && fix.returnTo != null && fix.returnTo.stage == OLD_COMPLETE) {
+                fix.returnTo.stage = OLD_COMPLETE + 1; // a fix opened on a complete feature (O-20)
+            }
+        }
         if (schema < SCHEMA) {
             schema = SCHEMA;
         }
@@ -162,6 +185,9 @@ public class FeatureState {
         }
         if (knowledge != null) {
             knowledge.normalize();
+        }
+        if (retro != null) {
+            retro.normalize();
         }
         if (overrides == null) {
             overrides = new ArrayList<>();
@@ -749,6 +775,71 @@ public class FeatureState {
         }
         knowledge.normalize();
         return knowledge;
+    }
+
+    // ---- slice 2, step 5: the retro (DD-32) ----
+
+    /**
+     * The retro of one feature (DD-32; slice 2 spec 10). Written only by the jar.
+     *
+     * <ul>
+     *   <li>{@code seen}: the key of each signal a reported retro run was given; a signal whose key is not here is new,
+     *       and only a new signal starts a run (T-16);</li>
+     *   <li>{@code runs}: each retro agent run, with its step, when it was issued and reported, and its signal counts;</li>
+     *   <li>{@code report} and {@code json}: the report files, relative to the repo root, once {@code retro suggest} wrote
+     *       them.</li>
+     * </ul>
+     */
+    @JsonPropertyOrder({"seen", "runs", "report", "json"})
+    public static class Retro {
+        public List<String> seen = new ArrayList<>();
+        public List<RetroRun> runs = new ArrayList<>();
+        public String report;
+        public String json;
+
+        void normalize() {
+            if (seen == null) {
+                seen = new ArrayList<>();
+            }
+            if (runs == null) {
+                runs = new ArrayList<>();
+            }
+        }
+
+        /** The run of this step, or null. */
+        public RetroRun run(String step) {
+            for (RetroRun r : runs) {
+                if (r.step != null && r.step.equals(step)) {
+                    return r;
+                }
+            }
+            return null;
+        }
+    }
+
+    /**
+     * One retro agent run: its step, when it was issued and reported ({@code reportedAt} null while it runs), how many
+     * signals the evidence held and how many of them were new, the keys of the new ones, and how many suggestions
+     * {@code retro suggest} recorded during it (null until it ran).
+     */
+    @JsonPropertyOrder({"step", "issuedAt", "reportedAt", "signals", "newSignals", "keys", "suggestions"})
+    public static class RetroRun {
+        public String step;
+        public String issuedAt;
+        public String reportedAt;
+        public int signals;
+        public int newSignals;
+        public List<String> keys = new ArrayList<>();
+        public Integer suggestions;
+    }
+
+    /** {@link #retro}, made when missing. */
+    public Retro retroOrNew() {
+        if (retro == null) {
+            retro = new Retro();
+        }
+        retro.normalize();
+        return retro;
     }
 
     /** {@link #inputs}, made when missing. */

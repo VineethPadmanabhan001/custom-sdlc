@@ -60,6 +60,14 @@ Give each item the fields `question`, `why`, `recommended`, `answerer`, `blockin
 
 The jar marks each question you add as technical.
 
+When a matched microskill contradicts the design, a note or the dependency map, also write a knowledge flag. Write the flags as a JSON array in `{{featureDir}}/knowledge-flags.json`, with your file-creation tool. The jar reads the file after the run:
+
+```json
+[{ "skill": "<id>", "says": "<what the skill says>", "but": "<what contradicts it>", "where": "<chunk, DN or dependency>" }]
+```
+
+A flag is not a question. Ask a question too when the contradiction changes what gets built.
+
 Set the status of an answered question (later rounds):
 
 ```text

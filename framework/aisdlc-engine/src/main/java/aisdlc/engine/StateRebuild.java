@@ -139,7 +139,7 @@ public final class StateRebuild {
             s.stage = Stages.PHASE_FIRST;
             phaseNo = openPhase;
         } else {
-            s.stage = Stages.LAST;
+            s.stage = Stages.FINISH;
             phaseNo = Math.max(1, plan.phases().size());
         }
         s.phase = phaseNo;

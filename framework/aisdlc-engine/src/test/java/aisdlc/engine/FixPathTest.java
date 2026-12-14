@@ -141,7 +141,7 @@ class FixPathTest {
         assertThat(fx.cmd("pr", "record", "103", "--branch", PrFixture.P2)).as(fx.err).isZero();
         Path settings = fx.env.root.resolve(".github/copilot/settings.local.json");
         fx.env.engine.store().update(TestEnv.FEATURE, s -> {
-            s.stage = 12;
+            s.stage = Stages.COMPLETE;
             s.completedAt = fx.env.clock.iso();
         });
         new Guards(fx.env.engine).removeIfNoOpenFeature();

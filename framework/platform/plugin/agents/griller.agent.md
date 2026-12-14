@@ -105,6 +105,8 @@ The microskills in the brief:
 - When the inputs answer it, ask nothing. A TR with status `agreed` and `Source: skill <id>` records the answer later.
 - You may read a skill with `aisdlc knowledge show <id>`, or find one with `aisdlc knowledge find <words>`. The jar logs each read.
 
+Knowledge flags. In a technical run, flag a matched skill that contradicts the design, a note or the dependency map. For example, the skill names `carrier-client` 2.x, and the parent POM manages 3.x. Write the flags as a JSON array in `knowledge-flags.json` in the feature folder: `[{ "skill": "<id>", "says": "<what the skill says>", "but": "<what contradicts it>", "where": "<chunk, DN or dependency>" }]`. The jar reads the file after the run and keeps the flags for the retro. A flag is not a question. When the contradiction changes what gets built, ask a question too. Do not look for better options than a skill gives.
+
 ## Clarifications record (stage 5)
 
 Write `clarifications.md` in the feature folder. Keep the exact structure the brief gives: the same section headings, in the same order, and items as `### C-001: title` with `- Key: value` lines. Keep a section even if it has no items; then write `None.` under it.

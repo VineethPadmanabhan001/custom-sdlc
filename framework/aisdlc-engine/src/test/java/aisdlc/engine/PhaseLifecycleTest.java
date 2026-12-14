@@ -69,7 +69,7 @@ class PhaseLifecycleTest {
             FeatureState s = env.state();
             path.add(s.stage + (Stages.isPhaseStage(s.stage) ? "/P" + s.phase : ""));
         } while (!m.complete());
-        assertThat(path).containsExactly("7", "8/P1", "9/P1", "10/P1", "8/P2", "9/P2", "10/P2", "11", "12");
+        assertThat(path).containsExactly("7", "8/P1", "9/P1", "10/P1", "8/P2", "9/P2", "10/P2", "11", "12", "13");
         FeatureState s = env.state();
         assertThat(s.completedAt).isEqualTo("2026-12-13T10:00:00Z");
         assertThat(Engine.isComplete(s)).isTrue();
@@ -129,7 +129,7 @@ class PhaseLifecycleTest {
         assertThat(env.state().stage).isEqualTo(10);
         assertThat(env.state().skipped).extracting(k -> k.phase + ": " + k.reason).contains("P2: no review needed");
         assertExit(2, () -> life.skip(TestEnv.FEATURE, 8, "behind")).hasMessageContaining("behind");
-        assertExit(2, () -> life.skip(TestEnv.FEATURE, 12, "no such stage"));
+        assertExit(2, () -> life.skip(TestEnv.FEATURE, 13, "no such stage"));
     }
 
     @Test
@@ -177,7 +177,10 @@ class PhaseLifecycleTest {
         assertThat(life.advance(TestEnv.FEATURE, "go").status()).isEqualTo("blocked");
         assertThat(Stages.checkKey(8)).isEqualTo("build");
         assertThat(Stages.checkKey(10)).isEqualTo("phase-pr");
-        assertThat(Stages.name(12)).isEqualTo("complete");
+        assertThat(Stages.name(12)).isEqualTo("retro");
+        assertThat(Stages.checkKey(12)).isEqualTo("retro");
+        assertThat(Stages.name(13)).isEqualTo("complete");
+        assertThat(Stages.checkKey(13)).isNull();
     }
 
     // ---- quick start ----
