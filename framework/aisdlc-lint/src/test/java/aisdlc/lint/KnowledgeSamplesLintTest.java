@@ -6,9 +6,7 @@ import aisdlc.knowledge.Catalogue;
 import aisdlc.knowledge.KnowledgeSources;
 import aisdlc.knowledge.Matcher;
 import aisdlc.knowledge.MicroskillParser;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -16,21 +14,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The five sample microskills of WP57 (slice 2 spec section 8.6) read and lint clean, strict included. The copy in
- * {@code src/test/resources/wp57-samples} is their text as WP57 wrote it; the platform's own folder
- * ({@code platform/samples/team-kit}) is linted too wherever it is in the tree.
+ * The five sample microskills of WP57 (slice 2 spec section 8.6) read and lint clean, strict included. They are read
+ * from the platform's own folder ({@code platform/samples/team-kit}), which every tree has.
  */
 class KnowledgeSamplesLintTest {
 
-    static final Path COPY = Path.of("src", "test", "resources", "wp57-samples").toAbsolutePath().normalize();
     static final Path PLATFORM = Path.of("..", "platform", "samples", "team-kit").toAbsolutePath().normalize();
 
     static Stream<Path> roots() {
-        List<Path> roots = new ArrayList<>(List.of(COPY));
-        if (Files.isDirectory(PLATFORM.resolve("knowledge"))) {
-            roots.add(PLATFORM);
-        }
-        return roots.stream();
+        assertThat(PLATFORM.resolve("knowledge")).isDirectory();
+        return Stream.of(PLATFORM);
     }
 
     @ParameterizedTest
