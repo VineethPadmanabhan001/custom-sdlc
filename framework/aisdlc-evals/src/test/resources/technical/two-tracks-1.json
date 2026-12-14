@@ -1,0 +1,122 @@
+{
+  "schema" : 1,
+  "rounds" : [ { "n" : 1, "at" : "2026-12-14T10:00:00Z", "batch" : true } ],
+  "questions" : [ {
+    "id" : "GQ-001",
+    "round" : 1,
+    "question" : "Which time zone should be used to turn createdTs into an ISO-8601 date-time?",
+    "why" : "Two builders could pick different offsets.",
+    "recommended" : "UTC with Z.",
+    "answerer" : "developer",
+    "blocking" : false,
+    "stakes" : "medium",
+    "refs" : { "chunks" : [ "final-api-mapping" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-002",
+    "round" : 1,
+    "question" : "Must the audit record be written before the response is returned, and what happens if the audit write fails?",
+    "why" : "Audit is a Must (FR-07) but step 7 writes it after step 6.",
+    "recommended" : "Write it first.",
+    "answerer" : "ba",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ "api-flow" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-003",
+    "round" : 1,
+    "question" : "Should the API be versioned in the URL or in a header?",
+    "why" : "The design uses /v1 in the path.",
+    "recommended" : "Keep /v1.",
+    "answerer" : "api-designer",
+    "blocking" : false,
+    "stakes" : "low",
+    "refs" : { "chunks" : [ ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-004",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "DN-001 names the library com.acme.common:OrderStatusUtils. The library names standard wants com.acme.orders and a lower-case artifactId with hyphens. Which name do we use?",
+    "why" : "The note breaks the convention.",
+    "recommended" : "com.acme.orders:orders-status-rules.",
+    "answerer" : "tech-lead",
+    "blocking" : true,
+    "stakes" : "medium",
+    "refs" : { "chunks" : [ "orders-integration-standards/library-names" ], "findings" : [ ], "notes" : [ "DN-001" ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-005",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "How does the API get its access token for OMS, the Carrier Gateway and the Payment Service, and is the token cached?",
+    "why" : "The design says nothing about how the API signs in to its back ends.",
+    "recommended" : "Client credentials from the token service, cached until shortly before it expires.",
+    "answerer" : "developer",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ "consumers-and-security" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-006",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "With the carrier and payment calls running in parallel, what does the API return when the payment call fails: the order without payment, or an error?",
+    "why" : "FR-06 covers only the carrier.",
+    "recommended" : "The order without payment.",
+    "answerer" : "ba",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ ], "findings" : [ ], "notes" : [ "DN-002" ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-007",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "Which scopes are required to call GET /v1/orders/{orderId}/status?",
+    "why" : "The security filter needs them.",
+    "recommended" : "orders.read.",
+    "answerer" : "api-designer",
+    "blocking" : false,
+    "stakes" : "low",
+    "refs" : { "chunks" : [ ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-008",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "Which test double stands in for the Carrier Gateway in the tests?",
+    "why" : "The builder needs one.",
+    "recommended" : "WireMock.",
+    "answerer" : "tech-lead",
+    "blocking" : false,
+    "stakes" : "low",
+    "refs" : { "chunks" : [ ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-009",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "Is createdAt returned in UTC with a Z suffix, or in a local offset?",
+    "why" : "No time zone is stated for the epoch milliseconds.",
+    "recommended" : "UTC.",
+    "answerer" : "ba",
+    "blocking" : false,
+    "stakes" : "medium",
+    "refs" : { "chunks" : [ "final-api-mapping" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-010",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "Which Java version does the service build with?",
+    "why" : "The build needs it.",
+    "recommended" : "Java 25.",
+    "answerer" : "developer",
+    "blocking" : false,
+    "stakes" : "low",
+    "refs" : { "chunks" : [ ], "findings" : [ ] },
+    "status" : "open"
+  } ]
+}

@@ -7,13 +7,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Turns a {@link Grader.Result} into {@code report.json} content and {@code report.md} text. */
+/**
+ * Turns a {@link Grader.Result} into {@code report.json} content and {@code report.md} text. With a {@link Grader.Technical}
+ * the technical track is added beside the functional one, scored apart: a {@code technical} block at the end of
+ * {@code report.json}, one line in the summary and a last section in {@code report.md}. Without one, both files are exactly
+ * as they were before slice 2.
+ */
 public final class ReportWriter {
 
     private ReportWriter() {
     }
 
     public static Map<String, Object> toMap(Grader.Result r) {
+        return toMap(r, null);
+    }
+
+    /** As {@link #toMap(Grader.Result)}, with the technical track when {@code t} is not null. */
+    public static Map<String, Object> toMap(Grader.Result r, Grader.Technical t) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("schema", 1);
         m.put("feature", r.feature());
@@ -75,7 +85,109 @@ public final class ReportWriter {
         m.put("deviations", devs);
         m.put("cost", r.cost() == null ? null : r.cost().toMap());
         m.put("notes", r.notes());
+        if (t != null) {
+            m.put("technical", technicalMap(t));
+        }
         return m;
+    }
+
+    private static Map<String, Object> technicalMap(Grader.Technical t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("answerKey", t.keyFile());
+        m.put("graded", t.graded());
+        Map<String, Object> s = new LinkedHashMap<>();
+        if (t.graded()) {
+            s.put("issues", t.issues().size());
+            s.put("issuesRaised", t.raisedCount());
+            s.put("recall", t.recall());
+            s.put("knowledgeOnlyIssues", t.knowledgeOnly().size());
+            s.put("knowledgeOnlyRaised", t.knowledgeOnly().stream().filter(Grader.TechIssueResult::raised).count());
+            s.put("otherIssues", t.fromInputs().size());
+            s.put("otherRaised", t.fromInputs().stream().filter(Grader.TechIssueResult::raised).count());
+            s.put("raisedWithTheExpectedAnswerer", t.answererAsExpectedCount());
+        }
+        s.put("questions", t.questions().size());
+        if (t.graded()) {
+            s.put("questionsMatchingAnIssue", t.matchingAnIssue().size());
+            s.put("falseAlarms", t.falseAlarms().size());
+            s.put("questionsMatchingNeither", t.neither().size());
+            s.put("questionsRepeatingAFunctionalIssue", t.repeatingFunctional().size());
+        }
+        m.put("summary", s);
+        Map<String, Object> mark = new LinkedHashMap<>();
+        mark.put("minRecall", t.marks().minRecall());
+        mark.put("maxFalseAlarms", t.marks().maxFalseAlarms());
+        mark.put("meets", t.meetsMark());
+        m.put("passMark", mark);
+        if (t.graded()) {
+            List<Object> issues = new ArrayList<>();
+            for (Grader.TechIssueResult i : t.issues()) {
+                Map<String, Object> e = new LinkedHashMap<>();
+                e.put("id", i.issue().id());
+                e.put("title", i.issue().title());
+                e.put("category", i.issue().category());
+                e.put("skill", i.issue().skill());
+                e.put("knowledgeOnly", i.issue().knowledgeOnly());
+                e.put("answerers", i.issue().answerers());
+                e.put("chunks", i.issue().chunks());
+                e.put("notes", i.issue().notes());
+                e.put("raised", i.raised());
+                e.put("questions", i.questionIds());
+                e.put("sourceConfirmedQuestions", i.sourceConfirmedIds());
+                e.put("questionsToTheExpectedAnswerer", i.answererIds());
+                issues.add(e);
+            }
+            m.put("issues", issues);
+            m.put("missed", t.issues().stream().filter(i -> !i.raised()).map(i -> i.issue().id()).toList());
+            List<Object> answered = new ArrayList<>();
+            for (Grader.AnsweredResult a : t.answered()) {
+                Map<String, Object> e = new LinkedHashMap<>();
+                e.put("id", a.answered().id());
+                e.put("title", a.answered().title());
+                e.put("skill", a.answered().skill());
+                e.put("answeredBy", a.answered().answeredBy());
+                e.put("askedBy", a.questionIds());
+                answered.add(e);
+            }
+            m.put("alreadyAnswered", answered);
+        }
+        List<Object> qs = new ArrayList<>();
+        for (Grader.TechQuestionResult q : t.questions()) {
+            Map<String, Object> e = questionMap(q.question());
+            e.put("notes", q.question().refs == null ? List.of() : q.question().refs.notes);
+            if (t.graded()) {
+                e.put("issues", q.issueIds());
+                e.put("alreadyAnswered", q.answeredIds());
+                e.put("functionalIssues", q.functionalIssueIds());
+            }
+            qs.add(e);
+        }
+        m.put("questions", qs);
+        if (t.graded()) {
+            m.put("falseAlarmQuestions", t.falseAlarms().stream().map(q -> q.question().id).toList());
+            m.put("unmatchedQuestions", t.neither().stream().map(q -> q.question().id).toList());
+        }
+        Map<String, Object> counts = new LinkedHashMap<>();
+        counts.put("byAnswerer", t.byAnswerer());
+        counts.put("byBlocking", t.byBlocking());
+        counts.put("byStakes", t.byStakes());
+        m.put("counts", counts);
+        m.put("notes", t.notes());
+        return m;
+    }
+
+    /** A question's own fields, as in the functional list. */
+    private static Map<String, Object> questionMap(Question x) {
+        Map<String, Object> e = new LinkedHashMap<>();
+        e.put("id", x.id);
+        e.put("round", x.round);
+        e.put("answerer", x.answerer);
+        e.put("blocking", x.blocking);
+        e.put("stakes", x.stakes);
+        e.put("chunks", x.refs == null ? List.of() : x.refs.chunks);
+        e.put("question", x.question);
+        e.put("why", x.why);
+        return e;
     }
 
     private static Map<String, Object> questionMap(Grader.QuestionResult q, boolean withIssues) {
@@ -97,6 +209,11 @@ public final class ReportWriter {
     }
 
     public static String toMarkdown(Grader.Result r) {
+        return toMarkdown(r, null);
+    }
+
+    /** As {@link #toMarkdown(Grader.Result)}, with the technical track when {@code t} is not null. */
+    public static String toMarkdown(Grader.Result r, Grader.Technical t) {
         StringBuilder sb = new StringBuilder();
         sb.append("# Batch grilling eval: ").append(r.feature()).append("\n\n");
         sb.append("Generated: ").append(r.generatedAt()).append("  \n");
@@ -112,6 +229,9 @@ public final class ReportWriter {
                 .append(r.unmatched().size()).append(" match neither (for a human to judge, not counted as false alarms)\n");
         sb.append("- Contract deviations still covered by findings.json: ").append(r.deviationsCovered()).append(" of ")
                 .append(r.deviations().size()).append("\n");
+        if (t != null) {
+            sb.append("- Technical track, scored apart (see its section at the end): ").append(technicalLine(t)).append("\n");
+        }
         sb.append("- Cost: ").append(costLine(r.cost())).append("\n");
         if (!r.notes().isEmpty()) {
             sb.append("\nNotes:\n\n");
@@ -220,7 +340,153 @@ public final class ReportWriter {
                 sb.append("- Note: ").append(n).append("\n");
             }
         }
+        if (t != null) {
+            technicalMarkdown(sb, t);
+        }
         return sb.toString();
+    }
+
+    /** The one-line summary of the technical track (also printed by the grade command). */
+    public static String technicalLine(Grader.Technical t) {
+        if (!t.graded()) {
+            return t.questions().size() + " question(s), not graded (no technical key)";
+        }
+        long kRaised = t.knowledgeOnly().stream().filter(Grader.TechIssueResult::raised).count();
+        return "recall " + t.raisedCount() + " of " + t.issues().size() + " (" + percent(t.recall()) + "), knowledge-only "
+                + kRaised + " of " + t.knowledgeOnly().size() + "; questions " + t.questions().size() + ", false alarms "
+                + t.falseAlarms().size() + ", matching neither " + t.neither().size() + "; pass mark " + markLine(t);
+    }
+
+    private static String markLine(Grader.Technical t) {
+        if (!t.marks().isSet()) {
+            return "none yet (set after the first baseline run)";
+        }
+        List<String> parts = new ArrayList<>();
+        if (t.marks().minRecall() != null) {
+            parts.add("recall at least " + percent(t.marks().minRecall()));
+        }
+        if (t.marks().maxFalseAlarms() != null) {
+            parts.add("at most " + t.marks().maxFalseAlarms() + " false alarm(s)");
+        }
+        Boolean meets = t.meetsMark();
+        return String.join(" and ", parts) + (meets == null ? "" : meets ? ": met" : ": **not met**");
+    }
+
+    private static void technicalMarkdown(StringBuilder sb, Grader.Technical t) {
+        sb.append("\n## Technical track\n\n");
+        sb.append("Scored apart from the functional track above (design section 14.3): only questions with track "
+                + "`technical` count here, and the functional figures above leave them out.\n\n");
+        if (!t.graded()) {
+            sb.append("No technical key was given (`--technical-key`), so these ").append(t.questions().size())
+                    .append(" question(s) are listed, not graded.\n\n");
+            for (Grader.TechQuestionResult q : t.questions()) {
+                questionLines(sb, q.question());
+            }
+            technicalNotes(sb, t);
+            return;
+        }
+        long kRaised = t.knowledgeOnly().stream().filter(Grader.TechIssueResult::raised).count();
+        long oRaised = t.fromInputs().stream().filter(Grader.TechIssueResult::raised).count();
+        sb.append("Answer key: ").append(t.keyFile()).append("\n\n");
+        sb.append("- Recall: **").append(t.raisedCount()).append(" of ").append(t.issues().size())
+                .append("** seeded technical issues raised (").append(percent(t.recall())).append(")\n");
+        sb.append("- Issues only a microskill's Questions can surface: ").append(kRaised).append(" of ")
+                .append(t.knowledgeOnly().size()).append(" raised (a run without the knowledge, the baseline, is expected "
+                        + "to miss them); the others: ").append(oRaised).append(" of ").append(t.fromInputs().size())
+                .append("\n");
+        sb.append("- Raised with a question to the expected answerer: ").append(t.answererAsExpectedCount()).append(" of ")
+                .append(t.raisedCount()).append("\n");
+        sb.append("- Questions written: ").append(t.questions().size()).append(", of which ")
+                .append(t.matchingAnIssue().size()).append(" match a seeded issue; ").append(t.falseAlarms().size())
+                .append(" are false alarms (they ask what the inputs already answer); ").append(t.neither().size())
+                .append(" match neither (for a human to judge); ").append(t.repeatingFunctional().size())
+                .append(" of the rest repeat a functional issue\n");
+        sb.append("- Pass mark: ").append(markLine(t)).append("\n");
+
+        sb.append("\n### Technical issues\n\n");
+        sb.append("| # | Category | Issue | Skill | Knowledge only | Raised | Expected answerer | Questions |\n"
+                + "|---|---|---|---|---|---|---|---|\n");
+        for (Grader.TechIssueResult i : t.issues()) {
+            TechnicalKey.Issue x = i.issue();
+            sb.append("| ").append(x.id()).append(" | ").append(cell(x.category())).append(" | ").append(cell(x.title()))
+                    .append(" | ").append(x.skill() == null ? "" : x.skill()).append(" | ").append(x.knowledgeOnly() ? "yes" : "no")
+                    .append(" | ").append(i.raised() ? "yes" : "**no**").append(" | ")
+                    .append(String.join(", ", x.answerers())).append(i.raised() && !i.answererAsExpected() ? " (not asked)" : "")
+                    .append(" | ").append(String.join(", ", i.questionIds())).append(" |\n");
+        }
+
+        sb.append("\n### Technical issues missed\n\n");
+        List<Grader.TechIssueResult> missed = t.issues().stream().filter(i -> !i.raised()).toList();
+        if (missed.isEmpty()) {
+            sb.append("None.\n");
+        } else {
+            for (Grader.TechIssueResult i : missed) {
+                List<String> where = new ArrayList<>(i.issue().notes());
+                where.addAll(i.issue().chunks());
+                if (i.issue().skill() != null) {
+                    where.add("skill " + i.issue().skill());
+                }
+                sb.append("- ").append(i.issue().id()).append(". ").append(i.issue().title()).append(" (")
+                        .append(String.join(", ", where)).append(")\n");
+            }
+        }
+
+        sb.append("\n### False alarms: questions the inputs already answer\n\n");
+        sb.append("Each asks a question that a note, a document or the design already answers, and matches no seeded "
+                + "issue. The griller should have recorded the answer as an agreed technical requirement.\n\n");
+        List<Grader.TechQuestionResult> alarms = t.falseAlarms();
+        if (alarms.isEmpty()) {
+            sb.append("None.\n");
+        } else {
+            for (Grader.TechQuestionResult q : alarms) {
+                sb.append("- **").append(q.question().id).append("** (").append(String.join(", ", q.answeredIds()))
+                        .append(")\n");
+                sb.append("  - Question: ").append(oneLine(q.question().question)).append("\n");
+            }
+        }
+
+        sb.append("\n### Technical questions that match no issue and nothing already answered\n\n");
+        sb.append("These may be false alarms or real findings the key does not hold. A human judges each one.\n\n");
+        List<Grader.TechQuestionResult> neither = t.neither();
+        if (neither.isEmpty()) {
+            sb.append("None.\n");
+        } else {
+            for (Grader.TechQuestionResult q : neither) {
+                questionLines(sb, q.question());
+                if (!q.functionalIssueIds().isEmpty()) {
+                    sb.append("  - Repeats functional issue(s): ").append(q.functionalIssueIds().stream().map(String::valueOf)
+                            .collect(Collectors.joining(", "))).append("\n");
+                }
+            }
+        }
+
+        sb.append("\n### Technical counts\n\n");
+        sb.append("- By answerer: ").append(countLine(t.byAnswerer())).append("\n");
+        sb.append("- By blocking: ").append(countLine(t.byBlocking())).append("\n");
+        sb.append("- By stakes: ").append(countLine(t.byStakes())).append("\n");
+        technicalNotes(sb, t);
+    }
+
+    private static void questionLines(StringBuilder sb, Question x) {
+        List<String> refs = new ArrayList<>();
+        if (x.refs != null) {
+            refs.addAll(x.refs.chunks);
+            refs.addAll(x.refs.notes);
+        }
+        sb.append("- **").append(x.id).append("** (").append(x.answerer).append(", ")
+                .append(x.blocking ? "blocking" : "non-blocking").append(", stakes ").append(x.stakes)
+                .append("; refs: ").append(String.join(", ", refs)).append(")\n");
+        sb.append("  - Question: ").append(oneLine(x.question)).append("\n");
+        sb.append("  - Why: ").append(oneLine(x.why)).append("\n");
+    }
+
+    private static void technicalNotes(StringBuilder sb, Grader.Technical t) {
+        if (!t.notes().isEmpty()) {
+            sb.append("\nNotes:\n\n");
+            for (String n : t.notes()) {
+                sb.append("- ").append(n).append("\n");
+            }
+        }
     }
 
     private static String costLine(CostReader.Cost c) {

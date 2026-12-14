@@ -12,7 +12,7 @@ This harness runs slice 1b end to end: the Order Status API is built from the sa
 | `expect.yaml` | The grader's key. It lives outside the workspace and the scripts refuse to put it in. |
 | `service-skeleton/` | A Spring Boot 4.0.7, Java 25 service: `pom.xml`, one main class, no API code. |
 | `fixtures/` | The stage 4 and 5 outputs: `questions.json`, `clarifications.md`, `deviation-patches.yaml`, with `{{...}}` placeholders the script fills. |
-| `team-kit/` | The sample team kit (`team.yaml`, a plugin with one skill). The script makes a bare repo from it with the release tag `v1.0.0`. |
+| `team-kit/` | The sample team kit (`team.yaml`, a plugin with one skill). The script makes a bare repo from it with the release tag `v1.0.0`. With `-WithKnowledge`, the platform's sample microskills go into its `knowledge\` folder first. |
 | `framework/aisdlc-evals/` | The grader, `aisdlc-evals grade-build`, in `aisdlc-evals.jar`. |
 
 All scripts use Windows PowerShell 5.1 syntax. The laptop's 5.1 blocks script files under its default policy, so run them with `pwsh -File`. Do not use `-ExecutionPolicy Bypass`.
@@ -76,6 +76,8 @@ Stages 0 to 5 are seeded, and stages 7, 10 and 11 run in the jar with no model, 
    Then `state advance` to stage 5 and the stage 5 loop: the script is the front end, holds the tokens, and accepts the two patch asks itself (`step --after <id> --token <t> --choice accept`). It stops if stage 5 asks anything else or wants an agent. Then `state advance` to stage 6.
 7. Commits everything, so the tree is clean when the planner starts, and checks that no key file is in the workspace.
 
+**`-WithKnowledge`** (slice 2, WP59): the sample team kit also holds the platform's five sample microskills. The script copies `framework\platform\samples\team-kit\knowledge\` (or `-KnowledgeDir`) into the kit's `knowledge\` folder before the kit's commit and its tag `v1.0.0`, so `setup` finds them in the team kit and puts them in the catalogue. `run.json` then says `"knowledge": true`. When the samples are missing (they come with WP57), the script stops before it makes anything, and says where it looked. Without the switch nothing changes: the kit has no `knowledge\` folder, as before.
+
 **`-NoFeature`** (slice 1c, for `..\ui\Invoke-UiRun.ps1`, the laptop run in the UI): with this switch the script does steps 1 to 4 (the sandbox install, the kit, the setup, and the workspace with its bare origin and the sample `.docx` and contract committed under `source\`) and stops before `aisdlc start`: no feature is started and nothing is seeded. It still commits (when something is left), checks that the tree is clean, writes `run.json` with `"feature"` set and `"started": false`, and prints the run folder. Without the switch nothing changes.
 
 ## What `Invoke-BuildEval.ps1` does
@@ -105,6 +107,8 @@ The order of the run:
 4. After the last phase: stage 11 in the jar (`step`), `state advance` to complete.
 5. `aisdlc precheck --force` on the top branch, as the human; the newest precheck result is saved as `final-precheck.json`.
 6. The grader.
+
+**`-WithKnowledge`** says that the workspace was made with `New-BuildEvalWorkspace.ps1 -WithKnowledge`. The run itself does not change: the microskills are already in the sandbox's team kit and catalogue, and the jar puts them into the briefs. The switch must agree with `run.json`: the script stops when one says knowledge and the other does not, so a run with the knowledge is never taken for one without it. The dry run prints a `knowledge:` line. The full build eval with `-WithKnowledge` is one of slice 2's deferred model checks (spec section 13.3, item 7).
 
 `state advance` is never run with `--override`. If a stage's exit check refuses, a model run fails or times out, or the jar stops, the script writes what happened to `runs.json` and `halted`, skips the rest, and grades what exists. It exits with 1 then.
 
@@ -149,4 +153,4 @@ A smoke run (`-MaxPhases n`) grades the first n phases and does not grade comple
 
 ## Tests
 
-`mvn -B -q -o -pl aisdlc-evals verify` in `framework/` runs the unit tests of both graders. The `grade-build` tests build fixture workspaces with real git in temp folders (no network): a good run, a missing PR, a red final precheck, a missing patch, and the other ways each check can fail.
+`mvn -B -q -o -pl aisdlc-evals verify` in `framework/` runs the unit tests of both graders. `TechnicalScriptsTest` parses every script here with the PowerShell parser, checks that `-WithKnowledge` exists and every default is as before, and runs the refusals and the dry run (skipped without `pwsh`). The `grade-build` tests build fixture workspaces with real git in temp folders (no network): a good run, a missing PR, a red final precheck, a missing patch, and the other ways each check can fail.

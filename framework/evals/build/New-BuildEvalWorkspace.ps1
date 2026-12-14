@@ -33,6 +33,10 @@ nothing is seeded. It still commits (when something is left), checks that the tr
 "feature" set and "started": false. That workspace is for evals\ui\Invoke-UiRun.ps1, which starts the feature in the UI.
 Without the switch nothing changes.
 
+With -WithKnowledge (slice 2, WP59) the sample team kit also holds the platform's sample microskills: they are copied into
+kit-work\knowledge\ before the kit's commit and its tag v1.0.0, so setup finds them in the team kit. run.json then says
+"knowledge": true, and Invoke-BuildEval.ps1 needs -WithKnowledge too. Without the switch nothing changes.
+
 Prints the run folder as its last output line. Pass it to Invoke-BuildEval.ps1 (or, with -NoFeature, to Invoke-UiRun.ps1).
 
 Windows PowerShell 5.1 syntax. Run with PowerShell 7 here: pwsh -File New-BuildEvalWorkspace.ps1 ... (no -ExecutionPolicy Bypass).
@@ -62,6 +66,10 @@ on its first run unless it points at a local distribution).
 .PARAMETER NoFeature
 Stop before "aisdlc start": make the sandbox install, the service repo with its bare origin and the sample files under source\,
 but start no feature and seed nothing. run.json gets "started": false. For Invoke-UiRun.ps1.
+.PARAMETER WithKnowledge
+Put the sample microskills into the sample team kit's knowledge\ folder. Stops with a message when they are missing.
+.PARAMETER KnowledgeDir
+The sample microskills (default: framework\platform\samples\team-kit\knowledge). Used with -WithKnowledge.
 #>
 [CmdletBinding()]
 param(
@@ -75,7 +83,9 @@ param(
     [string]$Mvn = 'mvn',
     [switch]$MavenOffline,
     [string[]]$WrapperArgs = @(),
-    [switch]$NoFeature
+    [switch]$NoFeature,
+    [switch]$WithKnowledge,
+    [string]$KnowledgeDir = ''
 )
 
 Set-StrictMode -Version 2.0
@@ -104,6 +114,11 @@ if ($SampleDir -eq '') { $SampleDir = Join-Path (Join-Path $projectRoot 'docs') 
 # ---- inputs ----
 foreach ($p in @($CliPath, $DistDir, $SampleDir, (Join-Path $here 'fixtures'), (Join-Path $here 'service-skeleton'), (Join-Path $here 'team-kit'))) {
     if (-not (Test-Path -LiteralPath $p)) { throw ('Not found: ' + $p) }
+}
+$skillDirs = @()
+if ($WithKnowledge) {
+    if ($KnowledgeDir -eq '') { $KnowledgeDir = Join-Path $framework 'platform\samples\team-kit\knowledge' }
+    $skillDirs = @(Get-KnowledgeSamples $KnowledgeDir)
 }
 $cli = (Resolve-Path -LiteralPath $CliPath).Path
 $dist = (Resolve-Path -LiteralPath $DistDir).Path
@@ -149,6 +164,14 @@ Write-Step ('run folder ' + $run)
 
 # ---- 1. the sample team kit: a local bare repo with one release tag ----
 Copy-Item -LiteralPath (Join-Path $here 'team-kit') -Destination $kitWork -Recurse
+if ($WithKnowledge) {
+    $kitKnowledge = Join-Path $kitWork 'knowledge'
+    New-Item -ItemType Directory -Force -Path $kitKnowledge | Out-Null
+    foreach ($skill in $skillDirs) {
+        Copy-Item -LiteralPath $skill.FullName -Destination (Join-Path $kitKnowledge $skill.Name) -Recurse
+    }
+    Write-Step ('team kit: ' + $skillDirs.Count + ' sample microskill(s) in knowledge\ (-WithKnowledge)')
+}
 foreach ($cmd in @(@('init', '-q'), @('symbolic-ref', 'HEAD', 'refs/heads/main'), @('config', 'user.name', 'aisdlc-eval'),
         @('config', 'user.email', 'aisdlc-eval@invalid'), @('config', 'core.autocrlf', 'false'), @('add', '-A'),
         @('commit', '-q', '-m', 'Sample team kit'), @('tag', 'v1.0.0'))) {
@@ -333,6 +356,9 @@ if ($NoFeature) {
     $info['started'] = $false
     $info['docx'] = $docxName
     $info['contractFile'] = $contractFileName
+}
+if ($WithKnowledge) {
+    $info['knowledge'] = $true
 }
 Write-TextFile (Join-Path $run 'run.json') ($info | ConvertTo-Json -Depth 4)
 Write-Output $run

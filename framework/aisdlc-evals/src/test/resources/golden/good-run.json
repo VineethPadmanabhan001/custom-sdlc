@@ -1,0 +1,541 @@
+{
+  "schema": 1,
+  "feature": "sample-order-status",
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "answerKey": "answer-key.yaml",
+  "summary": {
+    "issues": 16,
+    "issuesRaised": 16,
+    "recall": 1.0,
+    "questions": 16,
+    "questionsMatchingAnIssue": 16,
+    "questionsMatchingNoIssue": 0,
+    "questionsAboutDeviations": 0,
+    "questionsMatchingNeither": 0,
+    "deviations": 5,
+    "deviationsCovered": 5
+  },
+  "issues": [
+    {
+      "id": 1,
+      "title": "Flow step 4 tests OMS status D, which table 5.1 does not have",
+      "category": "Consistency",
+      "chunks": [
+        "api-flow",
+        "oms-order-header"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-001"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 2,
+      "title": "Status derivation has no row for EXCEPTION, RETURNED or an unavailable carrier",
+      "category": "Completeness",
+      "chunks": [
+        "status-derivation",
+        "carrier-gateway-shipment"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-002"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 3,
+      "title": "OMS status C (Completed) maps to DELIVERED without asking the carrier",
+      "category": "Ambiguity",
+      "chunks": [
+        "status-derivation",
+        "oms-order-header"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-003"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 4,
+      "title": "customerReference is mandatory in the API but its source custRef is optional in OMS",
+      "category": "Consistency",
+      "chunks": [
+        "oms-order-header",
+        "final-api-mapping"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-004"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 5,
+      "title": "createdAt conversion from epoch milliseconds states no time zone",
+      "category": "Ambiguity",
+      "chunks": [
+        "final-api-mapping",
+        "oms-order-header"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-005"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 6,
+      "title": "shipment.carrier maps the carrier code to a name with no table and no owner",
+      "category": "Completeness",
+      "chunks": [
+        "final-api-mapping",
+        "carrier-gateway-shipment"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-006"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 7,
+      "title": "payment.currency comes from currencyCode, which the Payment Service table does not have",
+      "category": "Consistency",
+      "chunks": [
+        "final-api-mapping",
+        "payment-service-payment-summary"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-007"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 8,
+      "title": "capturedAmount is a string with a decimal comma and the rule only says convert to a number",
+      "category": "Ambiguity",
+      "chunks": [
+        "payment-service-payment-summary",
+        "final-api-mapping"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-008"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 9,
+      "title": "The carrier returns a list of shipments but the API has one shipment object",
+      "category": "Completeness",
+      "chunks": [
+        "carrier-gateway-shipment",
+        "final-api-mapping"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-009"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 10,
+      "title": "Payment Service is called for every request whatever the caller's scope",
+      "category": "Security",
+      "chunks": [
+        "high-level-functional-requirements",
+        "api-flow",
+        "consumers-and-security",
+        "final-api-mapping"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-010"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 11,
+      "title": "Nothing tells the client that shipment data is partial when the carrier failed",
+      "category": "Completeness",
+      "chunks": [
+        "high-level-functional-requirements",
+        "final-api-mapping"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-011"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 12,
+      "title": "No handling for OMS errors other than 404 or for Payment Service failures and time-outs",
+      "category": "Completeness",
+      "chunks": [
+        "api-flow"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-012"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 13,
+      "title": "Time-outs are \"to be agreed\" yet up to three sequential calls must fit in 500 ms at p95",
+      "category": "NFR",
+      "chunks": [
+        "non-functional-requirements",
+        "high-level-functional-requirements",
+        "api-flow"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-013"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 14,
+      "title": "The audit record is written after the response although audit is a Must",
+      "category": "Ambiguity",
+      "chunks": [
+        "api-flow",
+        "high-level-functional-requirements"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-014"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 15,
+      "title": "lastScan.ts has no format and is not mapped",
+      "category": "Ambiguity",
+      "chunks": [
+        "carrier-gateway-shipment"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-015"
+      ],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 16,
+      "title": "lines[] and channel are in the OMS table but not in the final mapping",
+      "category": "Scope",
+      "chunks": [
+        "oms-order-header",
+        "final-api-mapping",
+        "open-points"
+      ],
+      "raised": true,
+      "questions": [
+        "GQ-016"
+      ],
+      "chunkConfirmedQuestions": []
+    }
+  ],
+  "missed": [],
+  "questions": [
+    {
+      "id": "GQ-001",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": true,
+      "stakes": "high",
+      "chunks": [],
+      "question": "Step 4 of the API flow tests for OMS status D (delivered), but table 5.1 lists only N, P, S, C and X. Does OMS ever return D, or should step 4 test only S?",
+      "why": "The flow and the OMS table disagree about the status codes, so the carrier call may be skipped or wrongly made.",
+      "issues": [
+        1
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-002",
+      "round": 1,
+      "answerer": "api-designer",
+      "blocking": true,
+      "stakes": "high",
+      "chunks": [],
+      "question": "What status does the API return for OMS S combined with carrier status EXCEPTION or RETURNED, and for S when the carrier call fails?",
+      "why": "Table 5.2 has no row for these combinations, so the derived status is undefined.",
+      "issues": [
+        2
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-003",
+      "round": 1,
+      "answerer": "ba",
+      "blocking": true,
+      "stakes": "high",
+      "chunks": [],
+      "question": "Does OMS status C (Completed) mean the order was delivered, or only invoiced? Table 5.2 maps C straight to DELIVERED without asking the carrier.",
+      "why": "If Completed means invoiced, customers see DELIVERED for parcels still in transit.",
+      "issues": [
+        3
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-004",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": true,
+      "stakes": "high",
+      "chunks": [],
+      "question": "What does the API return when the OMS field custRef is empty, given that customerReference is mandatory in table 6? Omit the field, return null, or fail?",
+      "why": "custRef is optional in OMS but mandatory in the API.",
+      "issues": [
+        4
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-005",
+      "round": 1,
+      "answerer": "api-designer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Is createdAt returned in UTC with a Z suffix, or in a local offset? The design only says to convert epoch milliseconds to ISO-8601.",
+      "why": "No time zone is stated, so clients may parse the value differently.",
+      "issues": [
+        5
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-006",
+      "round": 1,
+      "answerer": "ba",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Where is the list that maps carrier codes to carrier names for shipment.carrier, who owns it, and what is returned for an unknown code?",
+      "why": "The rule says to map the code to the carrier's name but gives no table.",
+      "issues": [
+        6
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-007",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Does the Payment Service return a currency? The final mapping reads payment.currency from currencyCode, but table 5.4 has no such field.",
+      "why": "The source of the currency is missing.",
+      "issues": [
+        7
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-008",
+      "round": 1,
+      "answerer": "api-designer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "What locale and precision apply when converting capturedAmount such as \"125,50\" to a number, and what happens if it cannot be parsed?",
+      "why": "The amount has a decimal comma and the rule only says convert to a number.",
+      "issues": [
+        8
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-009",
+      "round": 1,
+      "answerer": "ba",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "The Carrier Gateway returns a list of shipments but the API has a single shipment object. Can an order have several shipments, and which one is returned?",
+      "why": "The mapping cannot be built without a rule.",
+      "issues": [
+        9
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-010",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Should the API skip the Payment Service call and omit payment when the caller lacks the orders.payment.read scope?",
+      "why": "Step 5 calls payment for every request regardless of scope.",
+      "issues": [
+        10
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-011",
+      "round": 1,
+      "answerer": "api-designer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "How does the client tell an order that has not shipped yet from one where the carrier was unavailable and shipment details were left out?",
+      "why": "FR-06 omits shipment details, but nothing in the response says the data is partial.",
+      "issues": [
+        11
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-012",
+      "round": 1,
+      "answerer": "ba",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "What does the API return when OMS returns a 5xx error or when the Payment Service fails or times out?",
+      "why": "Only the 404 case and the carrier time-out are handled.",
+      "issues": [
+        12
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-013",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "What are the time-outs for each back-end call, and can the carrier and payment calls run in parallel to fit the 500 ms p95 target?",
+      "why": "Up to three sequential calls must fit in 500 ms but the timeouts are to be agreed.",
+      "issues": [
+        13
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-014",
+      "round": 1,
+      "answerer": "api-designer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Must the audit record be written before the response is returned, and what happens if the audit write fails?",
+      "why": "Audit is a Must (FR-07) but step 7 writes it after step 6.",
+      "issues": [
+        14
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-015",
+      "round": 1,
+      "answerer": "ba",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Is lastScan.ts needed? If so, in what format?",
+      "why": "The field is in table 5.3 but is not mapped to the response and has no format.",
+      "issues": [
+        15
+      ],
+      "deviations": []
+    },
+    {
+      "id": "GQ-016",
+      "round": 1,
+      "answerer": "developer",
+      "blocking": false,
+      "stakes": "medium",
+      "chunks": [],
+      "question": "Are order lines and channel deliberately left out of the response? They are in the OMS table but not in the final mapping.",
+      "why": "Section 8 flags lines as an open point; channel is not mentioned.",
+      "issues": [
+        16
+      ],
+      "deviations": []
+    }
+  ],
+  "unmatchedQuestions": [],
+  "deviationQuestions": [],
+  "counts": {
+    "byAnswerer": {
+      "api-designer": 5,
+      "ba": 5,
+      "developer": 6
+    },
+    "byBlocking": {
+      "blocking": 4,
+      "non-blocking": 12
+    },
+    "byStakes": {
+      "high": 4,
+      "medium": 12
+    }
+  },
+  "deviations": [
+    {
+      "id": "C1",
+      "title": "Path parameter and field orderId in the design, orderNumber in the contract",
+      "covered": true,
+      "findings": [
+        "F-002",
+        "F-003"
+      ],
+      "missing": []
+    },
+    {
+      "id": "C2",
+      "title": "Status RECEIVED in the design, enum value NEW in the contract",
+      "covered": true,
+      "findings": [
+        "F-004"
+      ],
+      "missing": []
+    },
+    {
+      "id": "C3",
+      "title": "shipment.carrier (the carrier's name) in the design, shipment.carrierCode in the contract",
+      "covered": true,
+      "findings": [
+        "F-005",
+        "F-006"
+      ],
+      "missing": []
+    },
+    {
+      "id": "C4",
+      "title": "payment.amount is a number in the design and number/double in the contract (money as binary floating point)",
+      "covered": true,
+      "findings": [
+        "F-007"
+      ],
+      "missing": []
+    },
+    {
+      "id": "C5",
+      "title": "customerReference is mandatory in the design and not required in the contract",
+      "covered": true,
+      "findings": [
+        "F-008"
+      ],
+      "missing": []
+    }
+  ],
+  "cost": null,
+  "notes": []
+}

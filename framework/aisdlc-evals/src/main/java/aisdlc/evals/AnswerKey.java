@@ -92,6 +92,10 @@ public final class AnswerKey {
     }
 
     static AnswerKey parse(JsonNode root, String where) {
+        if (TechnicalKey.TRACK.equals(root.path("track").asText(""))) {
+            throw AisdlcException.usage(where + " is a key of the technical track; give it with --technical-key, and the "
+                    + "functional key (answer-key.yaml or answer-key-2.yaml) with --key");
+        }
         List<Issue> issues = new ArrayList<>();
         Set<Integer> seen = new HashSet<>();
         for (JsonNode n : array(root, "issues", where)) {
@@ -124,7 +128,7 @@ public final class AnswerKey {
     }
 
     /** Reads a "match" list: a list of term groups. */
-    private static List<Group> groups(JsonNode match, String where) {
+    static List<Group> groups(JsonNode match, String where) {
         List<Group> groups = new ArrayList<>();
         for (JsonNode g : match) {
             List<String> terms = new ArrayList<>();
@@ -142,7 +146,7 @@ public final class AnswerKey {
         return groups;
     }
 
-    private static JsonNode array(JsonNode parent, String name, String where) {
+    static JsonNode array(JsonNode parent, String name, String where) {
         JsonNode n = parent.path(name);
         if (!n.isArray()) {
             throw AisdlcException.usage(where + ": \"" + name + "\" must be a list");
@@ -150,7 +154,7 @@ public final class AnswerKey {
         return n;
     }
 
-    private static String text(JsonNode n, String name) {
+    static String text(JsonNode n, String name) {
         String s = n.path(name).asText("");
         if (s.isBlank()) {
             throw AisdlcException.usage("answer key: \"" + name + "\" is missing in " + n);

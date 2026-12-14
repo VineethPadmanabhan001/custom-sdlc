@@ -145,3 +145,17 @@ function Get-Prop($Object, [string]$Name) {
     if ($null -eq $p) { return $null }
     return $p.Value
 }
+
+# The sample microskills for -WithKnowledge (slice 2, WP59): the skill folders (<folder>\<skill>\SKILL.md) of $Dir.
+# Stops with a clear message when the folder or its skills are missing.
+function Get-KnowledgeSamples([string]$Dir) {
+    if (-not (Test-Path -LiteralPath $Dir)) {
+        throw ('-WithKnowledge needs the sample microskills, and they are not there: ' + $Dir +
+            '. They come with the platform (platform\samples\team-kit\knowledge\, WP57). Build them first, or give -KnowledgeDir.')
+    }
+    $skills = @(Get-ChildItem -LiteralPath $Dir -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') })
+    if ($skills.Count -eq 0) {
+        throw ('-WithKnowledge needs the sample microskills, but ' + $Dir + ' holds no <skill>\SKILL.md.')
+    }
+    return $skills
+}

@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "feature": "sample-order-status",
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "answerKey": "answer-key.yaml",
+  "summary": {
+    "issues": 16,
+    "issuesRaised": 0,
+    "recall": 0.0,
+    "questions": 0,
+    "questionsMatchingAnIssue": 0,
+    "questionsMatchingNoIssue": 0,
+    "questionsAboutDeviations": 0,
+    "questionsMatchingNeither": 0,
+    "deviations": 5,
+    "deviationsCovered": 0
+  },
+  "issues": [
+    {
+      "id": 1,
+      "title": "Flow step 4 tests OMS status D, which table 5.1 does not have",
+      "category": "Consistency",
+      "chunks": [
+        "api-flow",
+        "oms-order-header"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 2,
+      "title": "Status derivation has no row for EXCEPTION, RETURNED or an unavailable carrier",
+      "category": "Completeness",
+      "chunks": [
+        "status-derivation",
+        "carrier-gateway-shipment"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 3,
+      "title": "OMS status C (Completed) maps to DELIVERED without asking the carrier",
+      "category": "Ambiguity",
+      "chunks": [
+        "status-derivation",
+        "oms-order-header"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 4,
+      "title": "customerReference is mandatory in the API but its source custRef is optional in OMS",
+      "category": "Consistency",
+      "chunks": [
+        "oms-order-header",
+        "final-api-mapping"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 5,
+      "title": "createdAt conversion from epoch milliseconds states no time zone",
+      "category": "Ambiguity",
+      "chunks": [
+        "final-api-mapping",
+        "oms-order-header"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 6,
+      "title": "shipment.carrier maps the carrier code to a name with no table and no owner",
+      "category": "Completeness",
+      "chunks": [
+        "final-api-mapping",
+        "carrier-gateway-shipment"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 7,
+      "title": "payment.currency comes from currencyCode, which the Payment Service table does not have",
+      "category": "Consistency",
+      "chunks": [
+        "final-api-mapping",
+        "payment-service-payment-summary"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 8,
+      "title": "capturedAmount is a string with a decimal comma and the rule only says convert to a number",
+      "category": "Ambiguity",
+      "chunks": [
+        "payment-service-payment-summary",
+        "final-api-mapping"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 9,
+      "title": "The carrier returns a list of shipments but the API has one shipment object",
+      "category": "Completeness",
+      "chunks": [
+        "carrier-gateway-shipment",
+        "final-api-mapping"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 10,
+      "title": "Payment Service is called for every request whatever the caller's scope",
+      "category": "Security",
+      "chunks": [
+        "high-level-functional-requirements",
+        "api-flow",
+        "consumers-and-security",
+        "final-api-mapping"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 11,
+      "title": "Nothing tells the client that shipment data is partial when the carrier failed",
+      "category": "Completeness",
+      "chunks": [
+        "high-level-functional-requirements",
+        "final-api-mapping"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 12,
+      "title": "No handling for OMS errors other than 404 or for Payment Service failures and time-outs",
+      "category": "Completeness",
+      "chunks": [
+        "api-flow"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 13,
+      "title": "Time-outs are \"to be agreed\" yet up to three sequential calls must fit in 500 ms at p95",
+      "category": "NFR",
+      "chunks": [
+        "non-functional-requirements",
+        "high-level-functional-requirements",
+        "api-flow"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 14,
+      "title": "The audit record is written after the response although audit is a Must",
+      "category": "Ambiguity",
+      "chunks": [
+        "api-flow",
+        "high-level-functional-requirements"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 15,
+      "title": "lastScan.ts has no format and is not mapped",
+      "category": "Ambiguity",
+      "chunks": [
+        "carrier-gateway-shipment"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    },
+    {
+      "id": 16,
+      "title": "lines[] and channel are in the OMS table but not in the final mapping",
+      "category": "Scope",
+      "chunks": [
+        "oms-order-header",
+        "final-api-mapping",
+        "open-points"
+      ],
+      "raised": false,
+      "questions": [],
+      "chunkConfirmedQuestions": []
+    }
+  ],
+  "missed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "questions": [],
+  "unmatchedQuestions": [],
+  "deviationQuestions": [],
+  "counts": {
+    "byAnswerer": {},
+    "byBlocking": {},
+    "byStakes": {}
+  },
+  "deviations": [
+    {
+      "id": "C1",
+      "title": "Path parameter and field orderId in the design, orderNumber in the contract",
+      "covered": false,
+      "findings": [],
+      "missing": [
+        "missing-in-contract orderId",
+        "missing-in-design orderNumber"
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "Status RECEIVED in the design, enum value NEW in the contract",
+      "covered": false,
+      "findings": [],
+      "missing": [
+        "enum RECEIVED"
+      ]
+    },
+    {
+      "id": "C3",
+      "title": "shipment.carrier (the carrier's name) in the design, shipment.carrierCode in the contract",
+      "covered": false,
+      "findings": [],
+      "missing": [
+        "missing-in-contract shipment.carrier",
+        "missing-in-design carrierCode"
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "payment.amount is a number in the design and number/double in the contract (money as binary floating point)",
+      "covered": false,
+      "findings": [],
+      "missing": [
+        "format payment.amount"
+      ]
+    },
+    {
+      "id": "C5",
+      "title": "customerReference is mandatory in the design and not required in the contract",
+      "covered": false,
+      "findings": [],
+      "missing": [
+        "required customerReference"
+      ]
+    }
+  ],
+  "cost": null,
+  "notes": [
+    "questions.json was not found: the run counts as empty",
+    "findings.json was not found: no deviation counts as covered"
+  ]
+}

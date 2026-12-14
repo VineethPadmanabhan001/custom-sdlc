@@ -67,9 +67,11 @@ public final class SdkRun {
      * @param allow      the {@code --allow} list
      * @param answers    the scripted answers; {@link ScriptedAnswers#none()} for none
      * @param key        the answer key; null to skip grading
+     * @param technical  how the technical track is graded (slice 2): its key and pass mark; {@link GradeCommand.Technical#NONE}
+     *                   for none
      */
     public record Options(String feature, int stage, boolean batch, Path out, List<Path> pluginDirs, Duration timeout,
-                          RunLimits limits, AllowList allow, ScriptedAnswers answers, Path key) {
+                          RunLimits limits, AllowList allow, ScriptedAnswers answers, Path key, GradeCommand.Technical technical) {
 
         public Options {
             Objects.requireNonNull(feature, "feature");
@@ -79,6 +81,13 @@ public final class SdkRun {
             limits = limits == null ? RunLimits.none() : limits;
             allow = allow == null ? AllowList.parse(AllowList.DEFAULT) : allow;
             answers = answers == null ? ScriptedAnswers.none() : answers;
+            technical = technical == null ? GradeCommand.Technical.NONE : technical;
+        }
+
+        /** Without the technical track's grading (as before slice 2). */
+        public Options(String feature, int stage, boolean batch, Path out, List<Path> pluginDirs, Duration timeout,
+                       RunLimits limits, AllowList allow, ScriptedAnswers answers, Path key) {
+            this(feature, stage, batch, out, pluginDirs, timeout, limits, allow, answers, key, GradeCommand.Technical.NONE);
         }
     }
 
@@ -180,7 +189,7 @@ public final class SdkRun {
         writeRun(out, o, result, recorder, permissions, asks, started);
         RunSnapshot.take(workspace, feature, out.resolve("run"), git);
         if (o.key() != null) {
-            GradeCommand.run(workspace, feature, o.key(), out, List.of(out.resolve("usage.json")), log);
+            GradeCommand.run(workspace, feature, o.key(), o.technical(), out, List.of(out.resolve("usage.json")), log);
         }
         log.print("sdk-run " + feature + ": " + outcome + " after " + millis / 1000 + " s; " + o.limits().sessions()
                 + " session(s), cost " + String.format(java.util.Locale.ROOT, "%.2f", o.limits().cost())

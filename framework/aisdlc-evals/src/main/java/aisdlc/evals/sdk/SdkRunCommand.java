@@ -8,6 +8,7 @@ import aisdlc.core.AisdlcException;
 import aisdlc.core.ProcessRunner;
 import aisdlc.engine.Engine;
 import aisdlc.evals.AnswerKey;
+import aisdlc.evals.GradeCommand;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +63,18 @@ public final class SdkRunCommand implements Callable<Integer> {
             + " report.json to --out. It is also what --answers uses to find a question's issue.")
     Path key;
 
+    @Option(names = "--technical-key", description = "The technical track's key (slice 2). With --key, the grader scores the"
+            + " technical questions apart against it.")
+    Path technicalKey;
+
+    @Option(names = "--technical-min-recall", paramLabel = "<0..1>", description = "The technical pass mark's recall (as grade)."
+            + " Absent by default.")
+    Double technicalMinRecall;
+
+    @Option(names = "--technical-max-false-alarms", paramLabel = "<n>", description = "The technical pass mark's most false"
+            + " alarms (as grade). Absent by default.")
+    Integer technicalMaxFalseAlarms;
+
     @Option(names = "--max-sessions", defaultValue = "0", description = "Open no more than n sessions (0: no limit).")
     int maxSessions;
 
@@ -94,6 +107,13 @@ public final class SdkRunCommand implements Callable<Integer> {
                 throw AisdlcException.usage("the plugin folder does not exist: " + p);
             }
         }
+        if (technicalKey != null && key == null) {
+            throw AisdlcException.usage("--technical-key needs --key: the grader scores both tracks");
+        }
+        GradeCommand.Technical technical = GradeCommand.Technical.of(technicalKey, technicalMinRecall, technicalMaxFalseAlarms);
+        if (technicalKey != null) {
+            aisdlc.evals.TechnicalKey.load(technicalKey); // a wrong key stops the run before any model call
+        }
         AllowList list = AllowList.parse(allow.isEmpty() ? AllowList.DEFAULT : allow);
         AnswerKey answerKey = key == null ? null : AnswerKey.load(key);
         ScriptedAnswers scripts = answers == null ? ScriptedAnswers.none() : ScriptedAnswers.load(answers, answerKey);
@@ -110,7 +130,7 @@ public final class SdkRunCommand implements Callable<Integer> {
         CopilotEngine copilot = EngineFactory.create("legacy", found.connection());
         try {
             SdkRun.Options options = new SdkRun.Options(feature, stageNumber, batch, out, pluginDirs,
-                    Duration.ofMinutes(timeoutMinutes), new RunLimits(maxSessions, maxCost), list, scripts, key);
+                    Duration.ofMinutes(timeoutMinutes), new RunLimits(maxSessions, maxCost), list, scripts, key, technical);
             SdkRun.Result r = SdkRun.run(engine, () -> copilot, options, ProcessRunner.system(), w);
             return r.success() ? 0 : AisdlcException.CHECK_FAILED;
         } finally {

@@ -1,0 +1,52 @@
+{
+  "schema" : 1,
+  "rounds" : [ { "n" : 1, "at" : "2026-12-14T10:00:00Z", "batch" : true } ],
+  "questions" : [ {
+    "id" : "GQ-001",
+    "round" : 1,
+    "question" : "If the client times out and sends the same POST again, does it get the original 201 response or a 409?",
+    "why" : "A mobile client on a bad network will resubmit.",
+    "recommended" : "The original 201.",
+    "answerer" : "api-designer",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ "request" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-002",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "The refund request needs the rmaNo from the warehouse call. How can the two run in parallel, as DN-001 asks?",
+    "why" : "Step 8 sends the return authorisation number.",
+    "recommended" : "Keep them in sequence.",
+    "answerer" : "tech-lead",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ "api-flow" ], "findings" : [ ], "notes" : [ "DN-001" ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-003",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "May a customer read another customer's return by its returnId, or is ownership checked on the read?",
+    "why" : "FR-07 covers only creating a return.",
+    "recommended" : "Check the owner and answer 404 otherwise.",
+    "answerer" : "tech-lead",
+    "blocking" : true,
+    "stakes" : "high",
+    "refs" : { "chunks" : [ "consumers-and-security" ], "findings" : [ ] },
+    "status" : "open"
+  }, {
+    "id" : "GQ-004",
+    "round" : 1,
+    "track" : "technical",
+    "question" : "What timeout should each back-end call have?",
+    "why" : "resilience.timeouts asks it.",
+    "recommended" : "2 seconds.",
+    "answerer" : "tech-lead",
+    "blocking" : false,
+    "stakes" : "low",
+    "refs" : { "chunks" : [ "non-functional-requirements" ], "findings" : [ ] },
+    "status" : "open"
+  } ]
+}

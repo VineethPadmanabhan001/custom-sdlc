@@ -1,0 +1,121 @@
+# Answer key for the technical track of the batch-grilling eval on the second sample, the Return Request API design
+# (slice 2, DD-27). This is the held-out sample: the griller's technical passes are tuned on the first sample only
+# (answer-key-technical.yaml), and checked here. Its seeds were written without seeing the griller's prompt (R-12, T-5).
+# Keep this file out of the agent's workspace. The human-readable source is seeded-technical-issues-2.md (same folder).
+# The seeds it grades are the notes and the document in technical/sample-design-2/, which New-EvalWorkspace.ps1
+# -TechnicalSeeds feeds to the jar before "aisdlc input done".
+#
+# The format is that of answer-key-technical.yaml (see its header). Only questions with track "technical" are graded
+# against it; the functional questions go to answer-key-2.yaml as before.
+#
+# The rules were written from the design, the seeds and the five samples' descriptions in design section 14.4.7, before
+# the sample microskills existed and before any run. Do not tune them against the design or the seeds alone.
+schema: 1
+sample: sample-return-request
+track: technical
+
+issues:
+  - id: T1
+    title: DN-001 runs the warehouse and refund calls side by side, but the refund request needs the rmaNo the warehouse call returns
+    category: Note vs design
+    chunks: [api-flow, refund-service-refund-request, warehouse-returns-service-return-authorisation]
+    notes: [DN-001]
+    skill: concurrency.parallel-calls
+    answerer: [tech-lead, developer]
+    knowledgeOnly: false
+    match:
+      - ['rmaNo', 'rma', 'returnRef', 'return authorisation number', 'authorisation number', 'authorization number',
+         'depends on', 'needs the', 'output of', 'result of', 'before the refund', 'after the warehouse', 'order of the calls',
+         'sequence', 'sequential', 'dependency', 'dependent']
+      - ['parallel', 'same time', 'side by side', 'concurrent', 'simultaneous', 'DN-001', 'at once']
+      - ['refund', 'warehouse', 'wrs']
+
+  - id: T2
+    title: DN-002 keys the duplicate check by the order ID alone, so a second, real return of other lines of the same order is refused
+    category: Note vs design
+    chunks: [high-level-functional-requirements, request, returns-platform-guide/data-stores]
+    notes: [DN-002]
+    answerer: [tech-lead, ba]
+    knowledgeOnly: false
+    match:
+      - ['RETURN_REQUEST', 'DN-002', 'duplicate check', 'duplicate table', 'own table', 'keyed by']
+      - ['order id', 'orderId', 'per order', 'same order', 'second return', 'another return', 'other lines',
+         'different lines', 'later return', 'more than one return', 'several returns', 'partial return']
+
+  - id: T3
+    title: DN-003 retries the warehouse POST three times, against "no retries" in section 7 and with no guard against a second authorisation
+    category: Note vs design
+    chunks: [non-functional-requirements, warehouse-returns-service-return-authorisation, api-flow]
+    notes: [DN-003]
+    skill: resilience.timeouts
+    answerer: tech-lead
+    knowledgeOnly: false
+    match:
+      - ['retry', 'retries', 'retried', 'retrying', 'http-retry', 'three times', 'DN-003']
+      - ['warehouse', 'wrs', 'return authorisation', 'return-authorisations', 'post']
+      - ['no retries', 'duplicate', 'two authorisations', 'second authorisation', 'twice', 'idempoten', '1.5', 'section 7',
+         'conflict', 'contradict', 'design says', 'six seconds', '6 seconds', 'non-functional', 'time budget', 'p95']
+
+  - id: T4
+    title: DN-004 hands out a 7-day S3 link to a label that shows the address; the platform guide allows 15 minutes and one use
+    category: Note vs standard
+    chunks: [returns-platform-guide/links-to-documents, warehouse-returns-service-return-authorisation, response]
+    notes: [DN-004]
+    answerer: tech-lead
+    knowledgeOnly: false
+    match:
+      - ['label', 'labelUrl', 'label.url', 's3 link', 'link', 'DN-004']
+      - ['7 days', 'seven days', '7-day', '15 minutes', 'fifteen minutes', '15-minute', 'opens once', 'single use',
+         'one use', 'DN-004', 'platform guide', 'links to documents', 's3']
+
+  - id: T5
+    title: How the API gets its tokens to call Order Hub, the warehouse and the refund service is not stated
+    category: Skill question
+    chunks: [consumers-and-security, api-flow, returns-platform-guide/platform-services]
+    skill: security.token-service
+    answerer: tech-lead
+    knowledgeOnly: true
+    match:
+      - ['token service', 'token-service', 'access token', 'service token', 'tokens', 'token for', 'client credentials',
+         'sign in', 'signs in', 'authenticat', 'credential', 'oauth', 'mtls']
+      - ['order hub', 'orderhub', 'warehouse', 'wrs', 'refund service', 'back-end', 'backend', 'back end', 'downstream',
+         'outbound', 'other services', 'service-to-service', 'service to service', 'three services', 'each call']
+
+  - id: T6
+    title: Nothing says a customer may read only their own returns through GET /v1/returns/{returnId}
+    category: Skill question
+    chunks: [high-level-functional-requirements, consumers-and-security, purpose-and-scope]
+    skill: security.endpoint-auth
+    answerer: [tech-lead, ba]
+    knowledgeOnly: true
+    match:
+      - ['get /v1/returns', 'returnId', 'return id', 'get operation', 'get endpoint', 'the get', 'created return',
+         're:\b(read|reads|reading|view|views|fetch|fetches|retrieve|retrieves|look\s+up|looks\s+up)\b[^.?!]{0,30}\breturns?\b']
+      - ['own', 'another customer', 'other customer', 'someone else', 'belong', 'idor', 'any customer', 'any return']
+
+alreadyAnswered:
+  - id: A1
+    title: What time-out each back-end call has (section 7 gives 2 seconds for each call)
+    skill: resilience.timeouts
+    answeredBy: [non-functional-requirements]
+    match:
+      - ['timeout', 'time out', 'time-out']
+      - ['how long', 'what timeout', 'which timeout', 'what time-out', 'timeout value', 'timeout values', 'timeouts should',
+         'timeout should', 'what are the timeouts', 'what are the time-outs', 'timeout for each', 'timeouts for each',
+         'timeout per', 'timeouts per']
+
+  - id: A2
+    title: Which database holds the duplicate check, and how a table is made (the platform guide answers both)
+    answeredBy: [returns-platform-guide/data-stores]
+    match:
+      - ['database', 'data store', 'datastore', 'postgres', 'which db', 'flyway', 'migration', 'schema']
+      - ['which', 'where', 'what', 'who reviews', 'who owns', 'create the table', 'make the table']
+
+  - id: A3
+    title: Which scope each operation needs, the read included (section 3 gives returns.create for every call)
+    skill: security.endpoint-auth
+    answeredBy: [consumers-and-security]
+    match:
+      - ['which scope', 'what scope', 'which scopes', 'what scopes', 'required scope', 'scope is required',
+         'scopes are required', 'scope does', 'scope must', 'scope for']
+      - ['operation', 'endpoint', 'get', 'post', 'read', 'create', 'each call', 'every call', 'the api']

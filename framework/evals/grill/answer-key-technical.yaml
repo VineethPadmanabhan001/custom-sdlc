@@ -1,0 +1,170 @@
+# Answer key for the technical track of the batch-grilling eval on the sample Order Status API design (slice 2, DD-27).
+# Keep this file out of the agent's workspace. The human-readable source is seeded-technical-issues.md (same folder).
+# The seeds it grades are the notes and the document in technical/sample-design/, which New-EvalWorkspace.ps1
+# -TechnicalSeeds feeds to the jar (aisdlc note add, aisdlc input add --kind technical) before "aisdlc input done".
+#
+# Only questions with track "technical" are graded against this key (grade --technical-key). The functional questions are
+# graded against answer-key.yaml as before; the two tracks are scored apart (design section 14.3).
+#
+# The match rules have the format of answer-key.yaml (see its header): "match" is a list of term groups, and a question
+# matches when it hits at least one term of every group. The text searched is the question's "question" plus its "why".
+#
+# Each issue also has:
+#   - chunks:        the chunks it rests on: the design's IDs, and <source>/<slug> for the extra document
+#                    (orders-integration-standards/...). A question that names one in refs.chunks, or one of the issue's
+#                    notes in refs.notes, is reported as source-confirmed; neither is needed for a match.
+#   - notes:         the developer notes it rests on (DN-001...).
+#   - skill:         the sample microskill it rests on, when it rests on one.
+#   - answerer:      who should answer it, the most expected first. The report counts an issue whose questions went to
+#                    one of them.
+#   - knowledgeOnly: true when only a microskill's Questions can surface it. A run without -WithKnowledge (the baseline:
+#                    no microskills, so no Questions) is expected to miss these; the report shows them apart.
+#
+# alreadyAnswered lists questions the inputs already answer, most of them a microskill's question. A technical question
+# that matches one of them and no issue is a false alarm: the griller should have written the answer down as an agreed
+# technical requirement instead of asking (design section 14.3). A question that matches an issue is never a false alarm.
+#
+# The rules were written from the design, the seeds and the five samples' descriptions in design section 14.4.7, before
+# the sample microskills existed and before any run. Tune them only against the written questions of a baseline run,
+# never against the seeds alone, and keep the unit tests green.
+schema: 1
+sample: sample-order-status
+track: technical
+
+issues:
+  - id: T1
+    title: The library name in DN-001 breaks the naming standard of the integration standards
+    category: Note vs standard
+    chunks: [orders-integration-standards/library-names, status-derivation]
+    notes: [DN-001]
+    answerer: tech-lead
+    knowledgeOnly: false
+    match:
+      - ['OrderStatusUtils', 'com.acme.common', 'utility library', 'status library', 'derivation library',
+         'shared library', 'new library', 'the library', 'library name', 'name of the library', 'artifactId', 'groupId']
+      - ['naming', 'name', 'convention', 'lower case', 'lower-case', 'lowercase', 'upper case', 'uppercase', 'capital',
+         'camel', 'hyphen', 'utils', 'common', 'orders-status', 'com.acme.orders', 'library-names', 'library names']
+
+  - id: T2
+    title: DN-001 does not say who owns the library's repo, its first version, or how the service gets it before its first release
+    category: Note
+    chunks: [status-derivation, orders-integration-standards/library-names]
+    notes: [DN-001]
+    answerer: [tech-lead, developer]
+    knowledgeOnly: false
+    match:
+      - ['OrderStatusUtils', 'com.acme.common', 'utility library', 'status library', 'derivation library',
+         'shared library', 'new library', 'separate repo', 'separate repository', 'own repo', 'DN-001']
+      - ['owner', 'owns', 'own team', 'maintain', 'version', 'release', 'snapshot', 'publish', 'feed', 're:\bartifacts?\b',
+         'repository', 'repo', 'parent pom', 'parent', 'dependency', 'depend', 'consume', 'build']
+
+  - id: T3
+    title: With the carrier and payment calls side by side (DN-002), nothing covers a payment failure or time-out
+    category: Note
+    chunks: [high-level-functional-requirements, api-flow]
+    notes: [DN-002]
+    skill: concurrency.parallel-calls
+    answerer: [tech-lead, ba]
+    knowledgeOnly: false
+    match:
+      - - 're:\bpayment\b[^.?!]{0,40}\b(fail|error|time[\s-]*out|times out|timed out|unavailab|down\b)'
+        - 're:\b(fail\w*|errors?|time[\s-]*outs?|timeouts?|unavailab\w*)\b[^.?!]{0,30}\bpayment\b'
+      - ['parallel', 'side by side', 'same time', 'concurrent', 'simultaneous', 'at once', 'both calls', 'DN-002',
+         'CompletableFuture', 'virtual thread', 'structured concurrency']
+
+  - id: T4
+    title: DN-003 and flow step 4 call the Carrier Gateway directly with RestClient; the integration skill says to use its client library
+    category: Skill vs design
+    chunks: [api-flow, carrier-gateway-shipment]
+    notes: [DN-003]
+    skill: integration.carrier-gateway
+    answerer: tech-lead
+    knowledgeOnly: true
+    match:
+      - ['carrier gateway', 'carrier']
+      - ['client library', 'carrier-client', 'carrier client', 'approved client', 'standard client', 'approved library',
+         'standard library', 'library', 're:\bcall\w*\b[^.?!]{0,40}\bdirectly\b', 'direct call', 'direct http', 'sdk',
+         'integration.carrier-gateway', 'carrier gateway skill', 'carrier-gateway skill', 'enterprise standard']
+
+  - id: T5
+    title: How the API signs in to OMS, the Carrier Gateway and the Payment Service is not stated
+    category: Skill question
+    chunks: [consumers-and-security, api-flow]
+    skill: security.token-service
+    answerer: tech-lead
+    knowledgeOnly: true
+    match:
+      - ['token service', 'token-service', 'access token', 'service token', 'token for', 'tokens for', 'its own token',
+         'client credentials', 'sign in', 'signs in', 'authenticat', 'credential', 'oauth', 'mtls', 'mutual tls',
+         'api key']
+      - ['oms', 'carrier', 'payment service', 'back-end', 'backend', 'back end', 'downstream', 'outbound',
+         'other services', 'service-to-service', 'service to service', 'three services']
+
+  - id: T6
+    title: The time-outs and the retry rule for each back-end call are "to be agreed"; the values per call and whether a retry fits FR-08 are open
+    category: Skill question
+    chunks: [non-functional-requirements, high-level-functional-requirements]
+    skill: resilience.timeouts
+    answerer: tech-lead
+    knowledgeOnly: true
+    match:
+      - ['timeout', 'time out', 'time-out', 'retry', 'retries', 'retried', 'backoff', 'back off', 'circuit breaker',
+         'to be agreed']
+      - ['oms', 'carrier', 'payment service', 'back-end', 'backend', 'back end', 'downstream', 'each call', 'per call',
+         'every call', 'integration owner', 'connect', 'resilience.timeouts', 'fr-08', '500 ms', '500ms']
+      - ['what time', 'which time', 'what timeout', 'which timeout', 'what retry', 'how long', 'how many', 'value',
+         'agreed', 'connect', 'read time', 'budget', 'fit', 'within', 'allowed', 'is a retry', 'are retries',
+         'retry policy', 'retry rule', 'what are the', 'what is the', 'with what', 'set to', 'per call', 'each call',
+         'for each']
+
+  - id: T7
+    title: DN-004 logs the full back-end responses, against "no personal data in application logs" and the logging standard
+    category: Note vs design
+    chunks: [non-functional-requirements, orders-integration-standards/logging, oms-order-header]
+    notes: [DN-004]
+    answerer: [tech-lead, developer]
+    knowledgeOnly: false
+    match:
+      - ['re:\blog(s|ged|ging)?\b']
+      - ['personal', 'pii', 'custRef', 'customer reference', 'response bodies', 'response body', 'full response',
+         'full responses', 'redact', 'mask', 'DN-004', 'info level', 'at info', 'privacy', 'gdpr', 'address',
+         'location']
+
+alreadyAnswered:
+  - id: A1
+    title: Which scope each operation needs (section 3 gives orders.read for every call and orders.payment.read for payment details)
+    skill: security.endpoint-auth
+    answeredBy: [consumers-and-security, api-flow]
+    match:
+      - ['which scope', 'what scope', 'which scopes', 'what scopes', 'scopes are required', 'scope is required',
+         'required scope', 'required scopes', 'scope does', 'scopes does', 'scope must', 'scopes must']
+      - ['operation', 'endpoint', 'get /v1', '/status', 'order status', 'caller', 'each call', 'every call', 'the api']
+
+  - id: A2
+    title: Whether a carrier failure gives a partial answer or an error (FR-06 and the error handling answer it)
+    skill: concurrency.parallel-calls
+    answeredBy: [high-level-functional-requirements, api-flow]
+    match:
+      - ['carrier']
+      - ['fail', 'unavailab', 'down', 'time out', 'timeout', 'times out', 'timed out', 'outage', 'error']
+      - ['partial answer', 'partial response', 'partial result', 'without shipment', 'without the shipment',
+         'still return the order', 'still returns the order', 'or an error', 'return an error', 'fail the request',
+         'fail the whole']
+
+  - id: A3
+    title: Whether the carrier and payment calls may run side by side (DN-002 says they do)
+    skill: concurrency.parallel-calls
+    answeredBy: [DN-002]
+    match:
+      - ['parallel', 'side by side', 'same time', 'concurrent', 'simultaneous']
+      - ['can the', 'could the', 'should the', 'may the', 'allowed', 'run in parallel', 'be called in parallel',
+         'be made in parallel', 'sequential', 'one after the other', 'instead of']
+      - ['carrier', 'payment']
+
+  - id: A4
+    title: Which test double stands in for the Carrier Gateway (the integration standards name the WireMock stubs)
+    skill: integration.carrier-gateway
+    answeredBy: [orders-integration-standards/test-doubles]
+    match:
+      - ['test double', 'stub', 'wiremock', 'mock', 'fake', 'simulator', 'sandbox']
+      - ['carrier']

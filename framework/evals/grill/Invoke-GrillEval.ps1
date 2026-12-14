@@ -26,6 +26,18 @@ Both routes use the same workspace (New-EvalWorkspace.ps1), the same rendered pl
 5. Saves what the run left (questions, findings, state, brief, tool log) in <Out>\run, and grades with the existing grader.
 Everything is written under -Out, which must be outside the workspace and outside this project (so the agent cannot read the key or the reports).
 
+The technical track (slice 2, WP59), off by default. Give the same switches as to New-EvalWorkspace.ps1:
+  -TechnicalSeeds  the workspace holds the technical seeds (its notes.md). The grader scores the technical questions apart,
+                   against the technical key: -TechnicalKey, or the one that goes with -Key (answer-key.yaml gives
+                   answer-key-technical.yaml, answer-key-2.yaml gives answer-key-technical-2.yaml). The run has no
+                   microskills unless -WithKnowledge is given too: AISDLC_TEAM_DIR is cleared for the run (the baseline).
+  -WithKnowledge   the workspace's team kit (<workspace>-kit, or -KitDir) holds the sample microskills; AISDLC_TEAM_DIR
+                   points at it for the run, so the matched microskills' Questions reach the technical run.
+  A workspace made with a switch must be run with it, and the other way round; the script stops otherwise.
+  The technical track has no pass mark until its first baseline run sets one: -TechnicalMinRecall and
+  -TechnicalMaxFalseAlarms pass it to the grader (--technical-min-recall, --technical-max-false-alarms); both are absent
+  by default. With neither switch the script does exactly what it did before.
+
 Windows PowerShell 5.1 syntax. Run with PowerShell 7 here: pwsh -File Invoke-GrillEval.ps1 ... (no -ExecutionPolicy Bypass).
 
 .PARAMETER Workspace
@@ -64,6 +76,18 @@ Stops the run after this many minutes (default 45).
 The java command (default: java).
 .PARAMETER DryRun
 Print every command and stop. Starts no model and changes nothing.
+.PARAMETER TechnicalSeeds
+The workspace was made with New-EvalWorkspace.ps1 -TechnicalSeeds: grade the technical track with the technical key.
+.PARAMETER TechnicalKey
+The technical track's key (default: the one that goes with -Key). Must be outside the workspace.
+.PARAMETER WithKnowledge
+The workspace was made with New-EvalWorkspace.ps1 -WithKnowledge: run with its team kit, so the microskills reach the griller.
+.PARAMETER KitDir
+The team kit with the microskills (default: <Workspace>-kit, where New-EvalWorkspace.ps1 makes it).
+.PARAMETER TechnicalMinRecall
+The technical pass mark's recall, from 0 to 1. Below 0 (the default) means no mark: it is set after the first baseline run.
+.PARAMETER TechnicalMaxFalseAlarms
+The technical pass mark's most false alarms. Below 0 (the default) means no mark.
 #>
 [CmdletBinding()]
 param(
@@ -84,11 +108,18 @@ param(
     [int]$MaxSessions = -1,
     [int]$TimeoutMinutes = 45,
     [string]$Java = 'java',
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$TechnicalSeeds,
+    [string]$TechnicalKey = '',
+    [switch]$WithKnowledge,
+    [string]$KitDir = '',
+    [double]$TechnicalMinRecall = -1,
+    [int]$TechnicalMaxFalseAlarms = -1
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'TechnicalSeeds.ps1')
 
 function Get-FullPath([string]$Path) {
     if (-not [System.IO.Path]::IsPathRooted($Path)) {
@@ -139,9 +170,28 @@ if ($Jar -eq '') { $Jar = Join-Path $framework 'aisdlc-cli\target\aisdlc.jar' }
 if ($GraderJar -eq '') { $GraderJar = Join-Path $framework 'aisdlc-evals\target\aisdlc-evals.jar' }
 if ($PlatformHome -eq '') { $PlatformHome = Join-Path $framework 'platform' }
 
+# The technical track: which key grades it, and which team kit (if any) the run sees.
+$technical = $TechnicalSeeds -or $WithKnowledge
+if (($TechnicalKey -eq '') -and $TechnicalSeeds) {
+    $TechnicalKey = Get-TechnicalKeyFor $Key
+    if ($TechnicalKey -eq '') {
+        throw ('-TechnicalSeeds: give -TechnicalKey; no technical key goes with the key name ' + (Split-Path -Leaf $Key))
+    }
+}
+if (($TechnicalKey -eq '') -and (($TechnicalMinRecall -ge 0) -or ($TechnicalMaxFalseAlarms -ge 0))) {
+    throw 'A technical pass mark needs the technical key: give -TechnicalSeeds or -TechnicalKey.'
+}
+if ($TechnicalMinRecall -gt 1) {
+    throw '-TechnicalMinRecall is from 0 to 1, for example 0.8.'
+}
+if ($KitDir -eq '') { $KitDir = Get-EvalKitDir $Workspace }
+
 $inputs = @($Workspace, $CliPath, $Key, $GraderJar)
 if ($PluginDir -eq '') { $inputs += @($Jar, $PlatformHome) } else { $inputs += $PluginDir }
 if ($Answers -ne '') { $inputs += $Answers }
+if ($TechnicalKey -ne '') { $inputs += $TechnicalKey }
+if ($TechnicalSeeds) { $inputs += (Join-Path $Workspace ('docs\aisdlc\' + $Feature + '\notes.md')) }
+if ($WithKnowledge) { $inputs += (Join-Path $KitDir 'knowledge') }
 foreach ($p in $inputs) {
     Assert-Exists $p
 }
@@ -156,6 +206,9 @@ $answersFull = ''
 if ($Answers -ne '') { $answersFull = Resolve-Existing $Answers }
 $pluginSource = ''
 if ($PluginDir -ne '') { $pluginSource = Resolve-Existing $PluginDir }
+$technicalKeyFull = ''
+if ($TechnicalKey -ne '') { $technicalKeyFull = Resolve-Existing $TechnicalKey }
+$kitFull = Get-FullPath $KitDir
 
 # Copilot must never run with its working folder inside the project, and the key and reports must be out of its reach.
 if (Test-Inside $ws $projectRoot) {
@@ -173,12 +226,27 @@ if ((-not $DryRun) -and (-not (Test-Path -LiteralPath (Join-Path $ws '.git')))) 
 if ($Answers -ne '' -and (Test-Inside $answersFull $ws)) {
     throw 'The answers file must be outside the workspace.'
 }
+if ($technicalKeyFull -ne '' -and (Test-Inside $technicalKeyFull $ws)) {
+    throw 'The technical answer key must be outside the workspace.'
+}
+# A workspace made with a technical switch is run with it, and the other way round.
+$notesInWorkspace = Join-Path $ws ('docs\aisdlc\' + $Feature + '\notes.md')
+if ((-not $TechnicalSeeds) -and (Test-Path -LiteralPath $notesInWorkspace)) {
+    throw ('The workspace holds technical seeds (' + $notesInWorkspace + '): give -TechnicalSeeds, so the technical track is graded.')
+}
+if ((-not $WithKnowledge) -and (Test-Path -LiteralPath (Join-Path $kitFull 'knowledge'))) {
+    throw ('The workspace was made with -WithKnowledge (' + $kitFull + '): give -WithKnowledge too, or make a fresh workspace for the baseline.')
+}
 $questionsBefore = Join-Path $ws ('docs\aisdlc\' + $Feature + '\questions.json')
 if (Test-Path -LiteralPath $questionsBefore) {
     throw ('The workspace already holds questions.json; make a fresh one with New-EvalWorkspace.ps1: ' + $questionsBefore)
 }
 if ($MaxSessions -lt 0) {
     if ($Answers -ne '') { $MaxSessions = 8 } else { $MaxSessions = 2 }
+    if ($technical) {
+        # a round runs the functional and then the technical griller: one more session each round
+        if ($Answers -ne '') { $MaxSessions = 12 } else { $MaxSessions = 3 }
+    }
 }
 
 $javaCmd = $Java
@@ -242,15 +310,42 @@ if ($MaxSessions -gt 0) {
 if ($MaxCredits -gt 0) {
     $sdkArgs += @('--max-cost', [string]$MaxCredits)
 }
+# The technical track's grading, the same on both routes.
+$technicalArgs = @()
+if ($technicalKeyFull -ne '') {
+    $technicalArgs += @('--technical-key', $technicalKeyFull)
+    if ($TechnicalMinRecall -ge 0) {
+        $technicalArgs += @('--technical-min-recall', $TechnicalMinRecall.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    }
+    if ($TechnicalMaxFalseAlarms -ge 0) {
+        $technicalArgs += @('--technical-max-false-alarms', [string]$TechnicalMaxFalseAlarms)
+    }
+}
+$sdkArgs += $technicalArgs
 
 $renderArgs = @('-jar', $jarFull, 'plugin', 'render', '--to', $pluginDir)
 $snapshotArgs = @('-jar', $graderFull, 'snapshot', '--workspace', $ws, '--feature', $Feature, '--to', $runDir)
 $gradeArgs = @('-jar', $graderFull, 'grade', '--workspace', $ws, '--feature', $Feature, '--key', $keyFull,
-    '--out', $outFull, '--cli-output', $jsonl, '--cli-output', $usageFile)
+    '--out', $outFull, '--cli-output', $jsonl, '--cli-output', $usageFile) + $technicalArgs
+# The team kit the run sees: the eval's kit with -WithKnowledge; none for the technical baseline; else as it was.
+$teamDirLine = ''
+if ($WithKnowledge) {
+    $teamDirLine = 'AISDLC_TEAM_DIR=' + $kitFull
+}
+elseif ($TechnicalSeeds) {
+    $teamDirLine = 'AISDLC_TEAM_DIR cleared (the baseline: no microskills)'
+}
 
 if ($DryRun) {
     Write-Step ('dry run, route ' + $Route + ': nothing is started or changed')
     Write-Step ('env: AISDLC_HOME=' + $platform + '; PATH=' + $binDir + ';...; GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=true')
+    if ($technical) {
+        Write-Step ('env: ' + $teamDirLine)
+        $keyLine = 'technical key ' + $technicalKeyFull
+        if ($technicalKeyFull -eq '') { $keyLine = 'no technical key: the technical questions are listed, not graded' }
+        Write-Step ('technical track: seeds ' + $(if ($TechnicalSeeds) { 'yes' } else { 'no' }) + ', knowledge ' +
+            $(if ($WithKnowledge) { 'yes (' + $kitFull + ')' } else { 'no' }) + '; ' + $keyLine)
+    }
     Write-Step ('working folder: ' + $ws)
     if ($pluginSource -ne '') {
         Write-Step ('copy the rendered plugin ' + $pluginSource + ' to ' + $pluginDir)
@@ -273,6 +368,9 @@ if ($DryRun) {
     }
     if ($Answers -ne '') {
         Write-Step 'a several-rounds run: more than one premium request'
+    }
+    elseif ($technical) {
+        Write-Step 'a batch run with the technical track: one prompt; its round runs the functional griller, then the technical one'
     }
     else {
         Write-Step 'a batch run: one premium request'
@@ -330,8 +428,22 @@ try {
     # 4. Run the stage in the workspace.
     $previousPath = $env:PATH
     $previousHooks = $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS
+    $previousTeam = $env:AISDLC_TEAM_DIR
     $env:PATH = $binDir + ';' + $env:PATH
     $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS = 'true'
+    if ($WithKnowledge) {
+        $env:AISDLC_TEAM_DIR = $kitFull
+    }
+    elseif ($TechnicalSeeds) {
+        $env:AISDLC_TEAM_DIR = $null
+    }
+    if ($technical) {
+        Write-Step ('technical track: ' + $teamDirLine)
+        $catalogue = Get-UserHomeCatalogue
+        if ($catalogue -ne '') {
+            Write-Warning ('The user home has a knowledge catalogue (' + $catalogue + '). If the jar reads it, its microskills reach this run, the baseline too.')
+        }
+    }
     $runExit = $null
     try {
         if ($Route -eq 'cli') {
@@ -371,6 +483,7 @@ try {
     finally {
         $env:PATH = $previousPath
         $env:GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS = $previousHooks
+        $env:AISDLC_TEAM_DIR = $previousTeam
     }
 
     # 5. Keep what the run left, then grade (sdk-run did both itself).
@@ -379,7 +492,7 @@ try {
         foreach ($line in @($snapOut)) { Write-Host ('    ' + $line) }
         if (-not (Test-Path -LiteralPath $usageFile)) {
             $gradeArgs = @('-jar', $graderFull, 'grade', '--workspace', $ws, '--feature', $Feature, '--key', $keyFull,
-                '--out', $outFull, '--cli-output', $jsonl)
+                '--out', $outFull, '--cli-output', $jsonl) + $technicalArgs
         }
         Write-Step 'grade'
         $gradeOut = & $javaCmd @gradeArgs

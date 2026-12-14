@@ -40,6 +40,11 @@ Each model run is one CLI -p call:
 - No --model is passed: the agents run on the tier models the plugin carries.
 - There is no mvnw permission: agents build only through "aisdlc test", and the jar runs Maven.
 
+-WithKnowledge (slice 2, WP59): the workspace was made with New-BuildEvalWorkspace.ps1 -WithKnowledge, so the sandbox team
+kit holds the sample microskills and setup put them in the catalogue. The run itself is the same; the switch says which run
+this is, and the script stops when it and run.json disagree ("knowledge": true), so a run with the knowledge is never
+taken for one without it. Without the switch, and with a workspace made without it, nothing changes.
+
 Windows PowerShell 5.1 syntax. Run with PowerShell 7 here: pwsh -File Invoke-BuildEval.ps1 ... (no -ExecutionPolicy Bypass).
 
 .PARAMETER RunDir
@@ -68,6 +73,8 @@ The number recorded for the plan PR (default 101); the phase PRs follow (102, 10
 The java command (default: java).
 .PARAMETER DryRun
 Print the command lines for the plan, build and review runs and stop. Starts nothing, changes nothing.
+.PARAMETER WithKnowledge
+The workspace was made with New-BuildEvalWorkspace.ps1 -WithKnowledge (its run.json says "knowledge": true).
 #>
 [CmdletBinding()]
 param(
@@ -83,7 +90,8 @@ param(
     [string[]]$AllowTool = @('shell(aisdlc:*)', 'shell(git status)', 'shell(git diff:*)', 'shell(git show:*)', 'shell(git log:*)', 'write'),
     [int]$FirstPrNumber = 101,
     [string]$Java = 'java',
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$WithKnowledge
 )
 
 Set-StrictMode -Version 2.0
@@ -102,6 +110,14 @@ $runFull = (Resolve-Path -LiteralPath $RunDir).Path.TrimEnd('\')
 $runJson = Join-Path $runFull 'run.json'
 if (-not (Test-Path -LiteralPath $runJson)) { throw ('Not a run folder (no run.json): ' + $runFull) }
 $info = Get-Content -LiteralPath $runJson -Raw | ConvertFrom-Json
+# The sample microskills are in the sandbox team kit only when the workspace was made with -WithKnowledge.
+$madeWithKnowledge = ($info.PSObject.Properties.Name -contains 'knowledge') -and ($info.knowledge -eq $true)
+if ($WithKnowledge -and (-not $madeWithKnowledge)) {
+    throw ('-WithKnowledge: the workspace was made without the sample microskills (run.json has no "knowledge": true). Make one with New-BuildEvalWorkspace.ps1 -WithKnowledge.')
+}
+if ((-not $WithKnowledge) -and $madeWithKnowledge) {
+    throw ('The workspace was made with -WithKnowledge (run.json says "knowledge": true): give -WithKnowledge too.')
+}
 $ws = [string]$info.workspace
 $origin = [string]$info.origin
 $userHome = [string]$info.userHome
@@ -150,6 +166,9 @@ if ($DryRun) {
     Write-Step 'dry run: nothing is started or changed'
     Write-Step ('env: AISDLC_USER_HOME=' + $userHome + '; JAVA_HOME=' + $Jdk25Home + '; PATH=' + $binDir + ';...; GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=true')
     Write-Step ('working folder: ' + $ws)
+    if ($WithKnowledge) {
+        Write-Step 'knowledge: the sample microskills are in the sandbox team kit (made with -WithKnowledge)'
+    }
     foreach ($pair in @(@('plan', 'plan'), @('build-p1', 'build'), @('review-p1', 'review'))) {
         $script:CurrentSkill = $pair[1]
         $plugin = Join-Path (Join-Path $outFull 'plugins') $pair[0]
@@ -313,6 +332,9 @@ try {
             throw ('The workspace is not at stage 6 (it was used already). Make a fresh one with New-BuildEvalWorkspace.ps1.')
         }
         Write-Step ('expected cost: 1 + 2 x phases premium requests' + $(if ($MaxPhases -gt 0) { '; ' + (1 + 2 * $MaxPhases) + ' with -MaxPhases ' + $MaxPhases } else { '' }))
+        if ($WithKnowledge) {
+            Write-Step 'knowledge: the sample microskills are in the sandbox team kit (made with -WithKnowledge)'
+        }
 
         # stage 6: the plan
         Invoke-ModelStage 'plan' 'plan'
