@@ -76,14 +76,12 @@ final class TeamKit {
             }
             cloned = true;
         }
+        Position before = cloned ? null : position(dir);
         try {
             SemVer tag = highestTag(dir);
             checkout(dir, tag.tag());
             LintResult lint = lint(dir, platformPlugin, lintLimits);
             if (!lint.ok()) {
-                if (cloned) {
-                    Dirs.deleteRecursively(dir);
-                }
                 throw AisdlcException.checkFailed("the team kit " + team + " (" + tag.tag() + ") fails lint-kit:\n"
                         + describe(lint) + "\nSetup stopped. Fix the kit and tag a new release.");
             }
@@ -91,10 +89,33 @@ final class TeamKit {
             KitLayout layout = KitLayout.of(dir);
             return new Ready(dir, tag.tag(), commit, pluginName(layout), layout.pluginRoot(), cloned);
         } catch (RuntimeException e) {
+            // on every failure path: a kit this call cloned is removed, one that was here goes back to where it was (A24)
             if (cloned && Files.isDirectory(dir)) {
                 Dirs.deleteRecursively(dir);
+            } else if (before != null) {
+                restore(dir, before);
             }
             throw e;
+        }
+    }
+
+    /** Where a kit's work tree stands: the branch it is on, or else the commit of its detached head. */
+    private record Position(String branch, String commit) { }
+
+    private Position position(Path dir) {
+        ProcessRunner.Result branch = git(dir, GIT_TIMEOUT, "symbolic-ref", "--quiet", "--short", "HEAD");
+        return new Position(branch.ok() && !branch.out().isBlank() ? branch.out().strip() : null, head(dir));
+    }
+
+    /** Puts the kit back where it was; a failure to do so is a warning, the original error is the one to report. */
+    private void restore(Path dir, Position was) {
+        String target = was.branch() != null ? was.branch() : was.commit();
+        if (target == null) {
+            return;
+        }
+        ProcessRunner.Result r = git(dir, GIT_TIMEOUT, "-c", "advice.detachedHead=false", "checkout", "--quiet", target);
+        if (!r.ok()) {
+            env.say("WARN  could not put the team kit back where it was (" + tail(r) + "); check " + dir);
         }
     }
 
@@ -115,19 +136,23 @@ final class TeamKit {
             warnings.add(e.getMessage() + "; the kit stays on " + oldTag);
             return null;
         }
-        if (!latest.tag().equals(oldTag)) {
-            checkout(dir, latest.tag());
-        }
-        LintResult lint = lint(dir, platformPlugin, lintLimits);
-        if (!lint.ok()) {
-            if (!latest.tag().equals(oldTag) && oldTag != null) {
-                checkout(dir, oldTag);
+        Position before = position(dir);
+        try {
+            if (!latest.tag().equals(oldTag)) {
+                checkout(dir, latest.tag());
             }
-            warnings.add("the team kit at " + latest.tag() + " fails lint-kit, so it stays on " + oldTag + ":\n" + describe(lint));
-            return null;
+            LintResult lint = lint(dir, platformPlugin, lintLimits);
+            if (!lint.ok()) {
+                restore(dir, before);
+                warnings.add("the team kit at " + latest.tag() + " fails lint-kit, so it stays on " + oldTag + ":\n" + describe(lint));
+                return null;
+            }
+            KitLayout layout = KitLayout.of(dir);
+            return new Ready(dir, latest.tag(), head(dir), pluginName(layout), layout.pluginRoot(), false);
+        } catch (RuntimeException e) {
+            restore(dir, before);
+            throw e;
         }
-        KitLayout layout = KitLayout.of(dir);
-        return new Ready(dir, latest.tag(), head(dir), pluginName(layout), layout.pluginRoot(), false);
     }
 
     private SemVer highestTag(Path dir) {
@@ -178,6 +203,10 @@ final class TeamKit {
         JsonNode name = node.get("name");
         if (name == null || !name.isTextual() || name.asText().isBlank()) {
             throw AisdlcException.checkFailed("the team kit's plugin.json has no name");
+        }
+        if (!aisdlc.lint.PluginNames.isValid(name.asText())) {
+            throw AisdlcException.checkFailed("the team kit's plugin name '" + name.asText() + "' is not usable: "
+                    + aisdlc.lint.PluginNames.rule());
         }
         return name.asText();
     }

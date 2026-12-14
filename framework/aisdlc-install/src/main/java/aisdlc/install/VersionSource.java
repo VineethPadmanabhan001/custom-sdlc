@@ -65,6 +65,19 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
      * {@code aisdlc-ui-<v>.jar}) into {@code <user home>\<v>\}. An older unpack of the same version is replaced.
      */
     public static VersionSource unpack(Path dir, UserHome home, String source) {
+        return unpack(dir, home, source, false);
+    }
+
+    /**
+     * As above. With {@code requireUi}, a folder without {@code aisdlc-ui-<v>.jar} is refused before anything changes: an
+     * update would otherwise leave the old UI jar in place and report success (review m15).
+     */
+    public static VersionSource unpack(Path dir, UserHome home, String source, boolean requireUi) {
+        return unpack(dir, home, source, requireUi, runningJar());
+    }
+
+    /** As above; {@code running} is the jar this code runs from (null: none), which cannot be replaced on Windows. */
+    static VersionSource unpack(Path dir, UserHome home, String source, boolean requireUi, Path running) {
         if (!Files.isDirectory(dir)) {
             throw AisdlcException.usage("folder not found: " + dir);
         }
@@ -85,7 +98,7 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
         Matcher m = PLATFORM_ZIP.matcher(zip.getFileName().toString());
         m.matches();
         String version = m.group(1);
-        if (!SAFE_VERSION.matcher(version).matches()) {
+        if (!isSafeVersion(version)) {
             throw AisdlcException.usage("not a usable version in " + zip.getFileName() + ": " + version);
         }
         Path jar = dir.resolve("aisdlc-" + version + ".jar");
@@ -93,15 +106,33 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
             throw AisdlcException.usage(dir + " holds no aisdlc-" + version + ".jar");
         }
         Path ui = dir.resolve("aisdlc-ui-" + version + ".jar");
+        if (requireUi && !Files.isRegularFile(ui)) {
+            throw AisdlcException.usage(dir + " holds no aisdlc-ui-" + version + ".jar. An update replaces the UI jar too:"
+                    + " put the UI jar of the same version in the folder.");
+        }
         Path target = home.root().resolve(version);
-        Dirs.deleteRecursively(target);
+        Path targetJar = target.resolve("bin").resolve("aisdlc.jar");
+        // an unpack of the version that is running: its jar is in use and cannot be deleted or replaced (review M4)
+        boolean jarInUse = running != null && Files.isRegularFile(targetJar) && sameFile(running, targetJar);
+        if (jarInUse) {
+            deleteExcept(target, targetJar);
+        } else {
+            Dirs.deleteRecursively(target);
+        }
         unzip(zip, target);
         if (!Files.isRegularFile(target.resolve("platform.yaml"))) {
             throw AisdlcException.usage(zip.getFileName() + " is not a platform zip: it has no platform.yaml at its root");
         }
         try {
             Files.createDirectories(target.resolve("bin"));
-            Files.copy(jar, target.resolve("bin").resolve("aisdlc.jar"), StandardCopyOption.REPLACE_EXISTING);
+            if (jarInUse) {
+                if (Files.mismatch(jar, targetJar) != -1) {
+                    throw AisdlcException.refused("version " + version + " is the one running this command, and its jar differs from"
+                            + " the one in " + dir + ", so it cannot be replaced while it runs. Use a new version number.");
+                }
+            } else {
+                Files.copy(jar, targetJar, StandardCopyOption.REPLACE_EXISTING);
+            }
             Path uiTarget = null;
             if (Files.isRegularFile(ui)) {
                 uiTarget = target.resolve("bin").resolve("aisdlc-ui.jar");
@@ -110,6 +141,29 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
             return new VersionSource(version, target, target.resolve("bin").resolve("aisdlc.jar"), uiTarget, source);
         } catch (IOException e) {
             throw AisdlcException.internal("cannot copy the jars into " + target + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean sameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Deletes everything under {@code folder} except the one file {@code keep} (and the folders that hold it). */
+    private static void deleteExcept(Path folder, Path keep) {
+        Path kept = keep.toAbsolutePath().normalize();
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (Path p : (Iterable<Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) {
+                if (p.equals(folder) || p.toAbsolutePath().normalize().equals(kept) || kept.startsWith(p.toAbsolutePath().normalize())) {
+                    continue;
+                }
+                Files.delete(p);
+            }
+        } catch (IOException e) {
+            throw AisdlcException.refused("cannot clear " + folder + ": " + e.getMessage() + " (is a program using a file in it?)");
         }
     }
 
@@ -136,6 +190,19 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
             }
         } catch (IOException e) {
             throw AisdlcException.usage("cannot unpack " + zip + ": " + e.getMessage());
+        }
+    }
+
+    /** A version is a folder name under the user home and under {@code downloads}: a plain name, no {@code ..} (review A10). */
+    public static boolean isSafeVersion(String version) {
+        return version != null && SAFE_VERSION.matcher(version).matches() && !version.contains("..");
+    }
+
+    /** Refuses a version that is not a plain name; {@code update --version} calls it before any folder is resolved. */
+    public static void requireSafeVersion(String version) {
+        if (!isSafeVersion(version)) {
+            throw AisdlcException.usage("not a usable version: '" + version
+                    + "' (letters, digits, . _ + and -, starting with a letter or digit, no ..)");
         }
     }
 

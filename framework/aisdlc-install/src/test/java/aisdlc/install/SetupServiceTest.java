@@ -37,7 +37,7 @@ class SetupServiceTest {
         byte[] raw = Files.readAllBytes(bin.resolve("aisdlc.cmd"));
         String cmd = new String(raw, java.nio.charset.StandardCharsets.UTF_8);
         assertThat(cmd).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir
-                + "\"\r\njava -jar \"%~dp0aisdlc.jar\" %*\r\n");
+                + "\"\r\njava -jar \"%AISDLC_HOME%\\bin\\aisdlc.jar\" %* & call exit /b %%errorlevel%%\r\n");
         // aisdlc-ui.cmd (14.3): the two variables, the two the UI's CLI child needs, and loader.path always the runtime folder
         assertThat(Files.readString(bin.resolve("aisdlc-ui.cmd"))).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home
                 + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir + "\"\r\nset \"COPILOT_TELEMETRY_DISABLED=true\"\r\n"

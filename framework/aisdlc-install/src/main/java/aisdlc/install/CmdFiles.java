@@ -15,9 +15,20 @@ public final class CmdFiles {
     private CmdFiles() {
     }
 
-    /** {@code aisdlc.cmd}: names the platform home and the team kit, then starts the stable jar. LF-separated; {@link #write} makes CRLF. */
+    /**
+     * {@code aisdlc.cmd}: names the platform home and the team kit, then starts the versioned jar of the active version,
+     * {@code %AISDLC_HOME%\bin\aisdlc.jar} (review M4). It does not start the stable copy in {@code <user home>\bin}: on
+     * Windows a running jar cannot be replaced, so {@code update} (and {@code setup} run again) could not switch that
+     * copy while it ran from it. The stable copy stays what the hooks name (O-11). LF-separated; {@link #write} makes CRLF.
+     */
     public static String aisdlcCmd(Path platformHome, Path teamDir) {
-        return cmd(platformHome, teamDir, "aisdlc.jar");
+        return cmd(platformHome, teamDir, "%AISDLC_HOME%\\bin\\aisdlc.jar");
+    }
+
+    /** As {@link #aisdlcCmd(Path, Path)}, for a version whose jar is not at {@code <platform home>\bin\aisdlc.jar}. */
+    public static String aisdlcCmd(Path platformHome, Path teamDir, Path jar) {
+        Path inHome = platformHome.resolve("bin").resolve("aisdlc.jar");
+        return jar == null || jar.equals(inHome) ? aisdlcCmd(platformHome, teamDir) : cmd(platformHome, teamDir, escape(jar));
     }
 
     /**
@@ -36,7 +47,8 @@ public final class CmdFiles {
 
     private static String cmd(Path platformHome, Path teamDir, String jar) {
         StringBuilder sb = header(platformHome, teamDir);
-        sb.append("java -jar \"%~dp0").append(jar).append("\" %*\n");
+        // after java returns, cmd would read its next line at the old offset of a file that update has rewritten: leave at once
+        sb.append("java -jar \"").append(jar).append("\" %* & call exit /b %%errorlevel%%\n");
         return sb.toString();
     }
 

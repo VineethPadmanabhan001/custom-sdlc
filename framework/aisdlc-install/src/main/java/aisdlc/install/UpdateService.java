@@ -33,6 +33,10 @@ public final class UpdateService {
         if (o.from() != null && o.version() != null && !o.version().isBlank()) {
             throw AisdlcException.usage("give --version or --from, not both");
         }
+        if (o.from() == null) {
+            // the version names a folder that is deleted and filled: a plain name only (review A10)
+            VersionSource.requireSafeVersion(o.version());
+        }
         if (env.copilot() == null) {
             throw AisdlcException.refused("the Copilot CLI was not found on the PATH");
         }
@@ -67,13 +71,17 @@ public final class UpdateService {
         // 3. the version
         VersionSource src;
         if (o.from() != null) {
-            src = VersionSource.unpack(o.from(), env.userHome(), InstallInfo.SOURCE_FROM);
+            src = VersionSource.unpack(o.from(), env.userHome(), InstallInfo.SOURCE_FROM, true);
         } else {
-            Path download = env.userHome().root().resolve("downloads").resolve(o.version());
+            Path downloads = env.userHome().root().resolve("downloads").toAbsolutePath().normalize();
+            Path download = downloads.resolve(o.version()).normalize();
+            if (!downloads.equals(download.getParent())) {
+                throw AisdlcException.usage("not a usable version: '" + o.version() + "'");
+            }
             Dirs.deleteRecursively(download);
             MavenFeed.forEnvironment(env).fetch(o.version(), download);
             try {
-                src = VersionSource.unpack(download, env.userHome(), InstallInfo.SOURCE_MAVEN);
+                src = VersionSource.unpack(download, env.userHome(), InstallInfo.SOURCE_MAVEN, true);
             } finally {
                 Dirs.deleteRecursively(download);
             }
@@ -85,6 +93,18 @@ public final class UpdateService {
         // 3b. the engine JAR, with ui.runtime.source: mirror (14.2); nothing with cli
         UiRuntime.fetchIfMirror(env, config, src.platformHome());
 
+        // 5. the command: before the state files are migrated, so a failure here changes no state (review M4)
+        Path teamDir = old.team == null ? null : Path.of(old.team.dir);
+        new BinFolder(env.userHome()).activate(src, teamDir);
+        env.say("OK    command files rewritten for " + src.version() + "; stable jar replaced");
+        // install.json follows the jars at once, so a later failure leaves an install that says what is there
+        old.version = src.version();
+        old.platformHome = src.platformHome().toString();
+        old.jar = env.userHome().stableJar().toString();
+        old.installedAt = env.clock().iso();
+        old.source = src.source();
+        old.write(env.userHome().installJson());
+
         // 4. state files
         RepoRegistry.Migration m = registry.migrate();
         m.migrated().forEach(s -> env.say("OK    state migrated: " + s));
@@ -92,11 +112,6 @@ public final class UpdateService {
         if (m.migrated().isEmpty()) {
             env.say("OK    no state file needed migrating");
         }
-
-        // 5. the command
-        Path teamDir = old.team == null ? null : Path.of(old.team.dir);
-        new BinFolder(env.userHome()).activate(src, teamDir);
-        env.say("OK    command files rewritten for " + src.version() + "; stable jar replaced");
 
         // 6. the platform plugin again
         InstallInfo rec = new InstallInfo();
@@ -120,7 +135,7 @@ public final class UpdateService {
                 t.tag = kit.tag();
                 t.commit = kit.commit();
                 t.plugin = kit.pluginName();
-                PluginPublisher.Published teamPlugin = publisher.publish(kit.pluginName(), kit.pluginSource());
+                PluginPublisher.Published teamPlugin = publisher.publishKit(kit.pluginName(), aisdlc.lint.KitLayout.of(kit.dir()));
                 publisher.report(teamPlugin);
                 rec.putPlugin(teamPlugin.plugin());
             } else {
@@ -128,7 +143,7 @@ public final class UpdateService {
                 // the kit stays as it was: render and install the old tag's plugin again, so it matches the new models
                 Path pluginSource = aisdlc.lint.KitLayout.of(Path.of(old.team.dir)).pluginRoot();
                 if (Files.isDirectory(pluginSource)) {
-                    PluginPublisher.Published teamPlugin = publisher.publish(old.team.plugin, pluginSource);
+                    PluginPublisher.Published teamPlugin = publisher.publishKit(old.team.plugin, aisdlc.lint.KitLayout.of(Path.of(old.team.dir)));
                     publisher.report(teamPlugin);
                     rec.putPlugin(teamPlugin.plugin());
                 }

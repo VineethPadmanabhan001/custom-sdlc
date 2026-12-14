@@ -32,11 +32,13 @@ final class BinFolder {
             }
         }
         removeLeftovers();
+        // the jars first, the command files last: a failure before the command files leaves commands that still start the
+        // old version's own jar, which is untouched (review M4)
         replace(source.jar(), home.stableJar());
-        CmdFiles.write(home.binDir().resolve(CmdFiles.AISDLC_CMD), CmdFiles.aisdlcCmd(source.platformHome(), teamDir));
         if (source.uiJar() != null) {
             replace(source.uiJar(), home.binDir().resolve("aisdlc-ui.jar"));
         }
+        CmdFiles.write(home.binDir().resolve(CmdFiles.AISDLC_CMD), CmdFiles.aisdlcCmd(source.platformHome(), teamDir, source.jar()));
         CmdFiles.write(home.binDir().resolve(CmdFiles.UI_CMD), CmdFiles.uiCmd(source.platformHome(), teamDir));
     }
 

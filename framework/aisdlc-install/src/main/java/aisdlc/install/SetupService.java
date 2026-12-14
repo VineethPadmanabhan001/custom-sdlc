@@ -95,7 +95,7 @@ public final class SetupService {
         publisher.report(platform);
         rec.putPlugin(platform.plugin());
         if (kit != null) {
-            PluginPublisher.Published teamPlugin = publisher.publish(kit.pluginName(), kit.pluginSource());
+            PluginPublisher.Published teamPlugin = publisher.publishKit(kit.pluginName(), aisdlc.lint.KitLayout.of(kit.dir()));
             publisher.report(teamPlugin);
             rec.putPlugin(teamPlugin.plugin());
         }

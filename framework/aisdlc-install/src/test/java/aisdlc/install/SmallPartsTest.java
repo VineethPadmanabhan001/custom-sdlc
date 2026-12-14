@@ -46,7 +46,7 @@ class SmallPartsTest {
     void aPercentInAPathIsEscapedInTheCommandFile() {
         String text = CmdFiles.aisdlcCmd(Path.of("C:\\100%\\home"), null);
 
-        assertThat(text).isEqualTo("@echo off\nsetlocal\nset \"AISDLC_HOME=C:\\100%%\\home\"\njava -jar \"%~dp0aisdlc.jar\" %*\n");
+        assertThat(text).isEqualTo("@echo off\nsetlocal\nset \"AISDLC_HOME=C:\\100%%\\home\"\njava -jar \"%AISDLC_HOME%\\bin\\aisdlc.jar\" %* & call exit /b %%errorlevel%%\n");
     }
 
     @Test
