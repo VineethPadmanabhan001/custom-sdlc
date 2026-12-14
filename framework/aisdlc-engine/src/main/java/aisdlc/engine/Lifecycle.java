@@ -98,7 +98,9 @@ public final class Lifecycle {
         boolean ov = overridden;
         List<String> fl = failures;
         int phase = s.phase;
+        String[] ended = new String[1];
         FeatureState done = engine.store().update(feature, st -> {
+            ended[0] = st.run == null ? null : st.run.id;
             if (ov) {
                 st.overrides.add(new FeatureState.Override(from, ExitChecks.name(from) + ": " + String.join("; ", fl),
                         override, engine.clock().iso()));
@@ -112,7 +114,7 @@ public final class Lifecycle {
             st.record(engine.clock(), "state.advance", d);
             moveOn(st);
         });
-        return finish(feature, from, done, failures, overridden);
+        return finish(feature, from, done, failures, overridden, ended[0]);
     }
 
     /**
@@ -139,7 +141,9 @@ public final class Lifecycle {
         int phase = Math.max(1, s.phase);
         boolean perPhase = Stages.isPhaseStage(stage) && !FeatureState.MODE_UNDERSTAND.equals(s.mode);
         String skipPhase = perPhase ? "P" + phase : null;
+        String[] ended = new String[1];
         FeatureState done = engine.store().update(feature, st -> {
+            ended[0] = st.stage == stage && st.run != null ? st.run.id : null;
             st.skipped.add(new FeatureState.Skip(stage, skipPhase, reason, engine.clock().iso()));
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("stage", stage);
@@ -152,7 +156,7 @@ public final class Lifecycle {
                 moveOn(st);
             }
         });
-        return finish(feature, from, done, List.of(), false);
+        return finish(feature, from, done, List.of(), false, ended[0]);
     }
 
     private void refuseWhenNotMovable(String feature, FeatureState s) {
@@ -267,10 +271,11 @@ public final class Lifecycle {
         return true;
     }
 
-    private Moved finish(String feature, int from, FeatureState done, List<String> failures, boolean overridden) {
+    private Moved finish(String feature, int from, FeatureState done, List<String> failures, boolean overridden,
+                         String endedRun) {
         boolean complete = Engine.isComplete(done);
         String hand = null;
-        guards.write(null, null);
+        guards.release(endedRun);
         if (complete) {
             hand = handStep(feature, done);
             guards.removeIfNoOpenFeature();
@@ -338,7 +343,7 @@ public final class Lifecycle {
         notes.add("Closed feature " + feature + ". Its state is kept in " + engine.paths().rel(archive) + ".");
         notes.add("The folder " + engine.featureRel(feature) + " and the branch " + s.branches.get("plan") + " stay.");
         if (s.run != null) {
-            guards.write(null, null);
+            guards.release(s.run.id);
         }
         notes.add(guards.removeIfNoOpenFeature() ? "No open feature is left, so the repo's guards were removed."
                 : "Other features are open, so the repo's guards stay.");

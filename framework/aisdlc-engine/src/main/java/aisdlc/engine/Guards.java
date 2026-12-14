@@ -33,6 +33,46 @@ final class Guards {
         GuardState.write(engine.root(), r, web);
     }
 
+    /**
+     * Ends run {@code endedRunId} (null: the feature had none) in {@code guard.json} (A2). The file holds one run, so
+     * "no run" is written only when it holds the run that ended, or a run that no feature holds live any more. Another
+     * feature's live run stays, and so does its agent step. A file that cannot be read stays (fail closed) while another
+     * feature has a live run.
+     */
+    void release(String endedRunId) {
+        GuardState current = GuardState.read(engine.root());
+        if (current.present() && heldByAnother(current, endedRunId)) {
+            return;
+        }
+        write(null, null);
+    }
+
+    private boolean heldByAnother(GuardState current, String endedRunId) {
+        if (!current.unreadable() && current.run() == null) {
+            return false;
+        }
+        String held = current.unreadable() ? null : current.run().id();
+        if (held != null && held.equals(endedRunId)) {
+            return false;
+        }
+        for (String f : engine.store().list()) {
+            FeatureState s;
+            try {
+                s = engine.store().read(f);
+            } catch (AisdlcException e) {
+                return true; // a state that cannot be read may hold the run: keep the guards
+            }
+            if (s.run == null || s.run.id == null || s.run.id.equals(endedRunId)
+                    || engine.clock().isExpired(s.run.leaseUntil)) {
+                continue;
+            }
+            if (held == null || held.equals(s.run.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Removes the hook and {@code guard.json} when no open feature is left in the repo. */
     boolean removeIfNoOpenFeature() {
         if (!engine.openFeatures().isEmpty()) {

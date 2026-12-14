@@ -349,7 +349,6 @@ public final class StepEngine {
         }
         endRun(feature, "abandoned");
         engine.store().update(feature, st -> st.openStep = null);
-        guards.write(null, null);
         return ("Ended the open run of " + feature + ". " + msg.toString().trim() + " The next `aisdlc step` starts fresh.")
                 .replace("  ", " ");
     }
@@ -647,8 +646,10 @@ public final class StepEngine {
     }
 
     private void endRun(String feature, String why) {
+        String[] ended = new String[1];
         engine.store().update(feature, st -> {
             if (st.run != null) {
+                ended[0] = st.run.id;
                 Map<String, Object> d = new LinkedHashMap<>();
                 d.put("id", st.run.id);
                 d.put("why", why);
@@ -656,7 +657,7 @@ public final class StepEngine {
                 st.run = null;
             }
         });
-        guards.write(null, null);
+        guards.release(ended[0]);
     }
 
     /**

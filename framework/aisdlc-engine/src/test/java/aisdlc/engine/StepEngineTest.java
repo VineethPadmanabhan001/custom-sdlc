@@ -531,6 +531,67 @@ class StepEngineTest {
         assertThat(env.state().openStep).isNull();
     }
 
+    // ---- A2: guard.json holds one run; only the end of that run clears it ----
+
+    @Test
+    void aLifecycleCommandOnAnotherFeatureLeavesTheRunningAgentStepInTheGuards() throws IOException {
+        env.readyForGrill();
+        step();
+        String alphaRun = env.state().run.id;
+        new StartService(env.engine).start("beta", "full");
+        env.git.checkout("aisdlc/order-status/plan");
+        assertThat(env.lifecycle.advance("beta", "probe").ok()).isTrue();
+        assertThat(env.guardJson().path("run").path("id").asText()).isEqualTo(alphaRun);
+        assertThat(env.guardJson().path("run").path("agentStep").path("feature").asText()).isEqualTo(TestEnv.FEATURE);
+        env.lifecycle.skip("beta", 1, "no design document");
+        assertThat(env.guardJson().path("run").path("id").asText()).isEqualTo(alphaRun);
+        env.lifecycle.close("beta");
+        assertThat(env.guardJson().path("run").path("id").asText()).isEqualTo(alphaRun);
+    }
+
+    @Test
+    void endingAnotherFeaturesExpiredRunOrAbandoningItLeavesTheRunningAgentStepInTheGuards() throws IOException {
+        env.readyForGrill();
+        step();
+        String alphaRun = env.state().run.id;
+        new StartService(env.engine).start("beta", "full");
+        env.git.checkout("aisdlc/order-status/plan");
+        env.engine.store().update("beta", s -> {
+            s.run = new FeatureState.Run();
+            s.run.id = "R-beta-old";
+            s.run.startedAt = "2026-12-13T08:00:00Z";
+            s.run.leaseUntil = "2026-12-13T09:00:00Z";
+            s.run.frontEnd = "cli";
+        });
+        assertExit(3, () -> env.steps.step("beta", "cli", false)).hasMessageContaining("order-status");
+        assertThat(env.engine.store().read("beta").run).as("beta's expired run was ended").isNull();
+        assertThat(env.guardJson().path("run").path("id").asText()).isEqualTo(alphaRun);
+        env.engine.store().update("beta", s -> {
+            s.run = new FeatureState.Run();
+            s.run.id = "R-beta-old2";
+            s.run.leaseUntil = "2026-12-13T09:00:00Z";
+        });
+        env.steps.abandon("beta", false);
+        assertThat(env.guardJson().path("run").path("id").asText()).isEqualTo(alphaRun);
+    }
+
+    @Test
+    void endingTheRunThatTheGuardsHoldClearsIt() throws IOException {
+        env.readyForGrill();
+        step();
+        new StartService(env.engine).start("beta", "full");
+        env.git.checkout("aisdlc/order-status/plan");
+        env.lifecycle.advance("beta", "probe");
+        env.steps.abandon(TestEnv.FEATURE, false);
+        assertThat(env.guardJson().path("run").isNull()).isTrue();
+        step();
+        env.minutes(241);
+        env.engine.store().update(TestEnv.FEATURE, s -> s.openStep = null);
+        assertThat(env.guardJson().path("run").isNull()).isFalse();
+        env.lifecycle.advance(TestEnv.FEATURE, "expired run, moving on");
+        assertThat(env.guardJson().path("run").isNull()).as("the feature's own run ended with the move").isTrue();
+    }
+
     @Test
     void onlyOneFeatureRunsAtATime() throws IOException {
         env.readyForGrill();
