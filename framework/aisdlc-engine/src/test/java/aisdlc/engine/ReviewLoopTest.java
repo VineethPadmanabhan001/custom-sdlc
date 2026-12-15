@@ -196,7 +196,7 @@ class ReviewLoopTest {
         assertThat(TextFiles.read(fx.env.root.resolve(ReviewFixture.APP))).as("restored").isEqualTo("class App { }\n");
         FeatureState.Attempt a1 = fx.state().work.get("P1-review").attempts.get(0);
         assertThat(a1.result).isEqualTo("red");
-        assertThat(a1.ref).isEqualTo("refs/aisdlc/attempts/P1-review/1");
+        assertThat(a1.ref).isEqualTo("refs/aisdlc/attempts/order-status/P1-review/1");
         assertThat(fx.env.git.exec("show-ref", "--verify", "--quiet", a1.ref).exitCode()).isZero();
         assertThat(fx.tests.calls).isEmpty();
     }
@@ -293,7 +293,7 @@ class ReviewLoopTest {
         assertThat(Files.exists(fx.env.root.resolve("src/main/java/Stray.java"))).isFalse();
         assertThat(TextFiles.read(fx.env.root.resolve(ReviewFixture.APP))).isEqualTo("class App { }\n");
         assertThat(fx.findings().rounds.get(0).treeChanged).isTrue();
-        String ref = "refs/aisdlc/attempts/P1-review-round-1/1";
+        String ref = "refs/aisdlc/attempts/order-status/P1-review-round-1/1";
         assertThat(fx.env.git.exec("show-ref", "--verify", "--quiet", ref).exitCode()).isZero();
         assertThat(fx.env.git.run("show", ref + ":src/main/java/Stray.java").out()).contains("class Stray");
         assertThat(fx.state().history).anyMatch(h -> h.event.equals("review.round") && Boolean.TRUE.equals(h.detail.get("treeChanged"))

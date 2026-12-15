@@ -103,7 +103,7 @@ public record UsagePage(Totals total, String models, int silent, List<StageRow> 
             groups.computeIfAbsent(String.format(Locale.ROOT, "%02d|%s", l.stage(), phase == null ? "" : phase),
                     k -> new ArrayList<>()).add(l);
             String name = e == null ? capital(Agent.shortName(l.agent())) + " run" : e.text().replaceFirst(":.*$", "");
-            runs.add(new Run(name, stageName(l.stage()) + (phase == null ? "" : ", phase " + phase.substring(1)), why.getOrDefault(
+            runs.add(new Run(name, StageTexts.numbered(l.stage()) + (phase == null ? "" : ", phase " + phase.substring(1)), why.getOrDefault(
                     l.step(), ""), e == null ? null : base + "/runs/" + l.step(), l));
         }
 
@@ -132,7 +132,7 @@ public record UsagePage(Totals total, String models, int silent, List<StageRow> 
                     int stage = Integer.parseInt(g.getKey().substring(0, 2));
                     String phase = g.getKey().substring(3);
                     boolean page = stage >= 1 && stage <= Stages.LAST;
-                    stages.add(new StageRow("stage-" + stage + (phase.isEmpty() ? "" : "-" + phase), stageName(stage)
+                    stages.add(new StageRow("stage-" + stage + (phase.isEmpty() ? "" : "-" + phase), StageTexts.numbered(stage)
                             + (phase.isEmpty() ? "" : ", phase " + phase.substring(1)), !page ? null : base + "/stages/" + stage
                             + (phase.isEmpty() ? "" : "?phase=" + phase), String.join("; ", who), t.steps(), briefs.get(g.getKey()), t));
                 });
@@ -167,6 +167,9 @@ public record UsagePage(Totals total, String models, int silent, List<StageRow> 
                     return attempt(w, a, escalationAgent);
                 }
             }
+        }
+        if (e.stage() == 6 && e.actor().equals("Griller")) {
+            return "The technical requirements of the quick change";
         }
         List<Trail.Entry> same = before.stream().filter(x -> x.kind() == Trail.Kind.AGENT_RUN && x.stage() == e.stage()
                 && x.actor().equals(e.actor()) && java.util.Objects.equals(x.phase(), e.phase())
@@ -247,10 +250,6 @@ public record UsagePage(Totals total, String models, int silent, List<StageRow> 
     /** {@code USD 3.75}: one AI credit is USD 0.01. */
     public static String usd(Double c) {
         return c == null ? "" : String.format(Locale.ROOT, "USD %,.2f", c / 100);
-    }
-
-    private static String stageName(int stage) {
-        return stage < 1 ? "Start" : stage > Stages.LAST ? "After completion" : stage + " " + StageTexts.name(stage);
     }
 
     private static String capital(String x) {

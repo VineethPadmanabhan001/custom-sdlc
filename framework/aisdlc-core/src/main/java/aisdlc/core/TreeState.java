@@ -87,11 +87,11 @@ public final class TreeState {
     // ---- snapshot ----
 
     /**
-     * Saves the tree under {@code refs/aisdlc/attempts/<work id>/<n>}: a commit of the tree hash's tree, with
+     * Saves the tree under {@code refs/aisdlc/attempts/<feature>/<work id>/<n>}: a commit of the tree hash's tree, with
      * {@code startCommit} as its parent. The ref is local and is never pushed.
      */
     public Saved snapshot(String workId, int n, String startCommit, String feature) {
-        String ref = Paths.attemptRef(workId, n);
+        String ref = Paths.attemptRef(feature, workId, n);
         String tree = hash(feature);
         Map<String, String> env = Map.of(
                 "GIT_AUTHOR_NAME", "aisdlc", "GIT_AUTHOR_EMAIL", "aisdlc@aisdlc.invalid",

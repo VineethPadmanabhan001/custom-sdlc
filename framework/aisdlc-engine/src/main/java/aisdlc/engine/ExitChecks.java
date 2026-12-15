@@ -39,6 +39,13 @@ public final class ExitChecks {
         }
     }
 
+    /** The failures as {@link #run} would give them, for a page: nothing is written. */
+    public List<String> look(String feature, FeatureState state, int stage) {
+        StageHandler h = registry.handler(stage);
+        List<String> out = h == null ? null : h.exitLook(feature, state);
+        return out == null ? new ArrayList<>() : new ArrayList<>(out);
+    }
+
     public List<String> run(String feature, FeatureState state, int stage) {
         StageHandler h = registry.handler(stage);
         if (h == null) {

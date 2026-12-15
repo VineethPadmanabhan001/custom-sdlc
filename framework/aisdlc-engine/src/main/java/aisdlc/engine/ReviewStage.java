@@ -27,7 +27,7 @@ import java.util.Optional;
  *       than {@code review.maxRounds} rounds: an {@code agent} answer for the reviewer ({@code agents.review}, brief
  *       {@code review}). Otherwise {@code stop} {@code review-rounds}, unless nothing blocking is left open.</li>
  *   <li>After the reviewer ({@link #afterAgent}): files it changed outside the feature and contract folders are saved under
- *       {@code refs/aisdlc/attempts/P<n>-review-round-<r>/1} and restored, and the round is marked {@code treeChanged}
+ *       {@code refs/aisdlc/attempts/<feature>/P<n>-review-round-<r>/1} and restored, and the round is marked {@code treeChanged}
  *       (O-23). A blocking finding of an earlier round that is still open after a fix counts as a failed fix attempt
  *       (DD-4, N-7).</li>
  *   <li>No open blocking finding: {@code done}. Otherwise a fix attempt on the work {@code P<n>-review}
@@ -256,8 +256,8 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
         if (pid == null || round < 1) {
             return "the reviewer step " + step.id() + " carries no phase or round";
         }
-        String ref = ctx.attempts().saveAndRestoreOutside(ctx.feature(), "refs/aisdlc/attempts/" + pid + "-review-round-" + round
-                + "/1");
+        String ref = ctx.attempts().saveAndRestoreOutside(ctx.feature(), aisdlc.core.Paths.attemptRef(ctx.feature(), pid
+                + "-review-round-" + round, 1));
         ReviewFindings f;
         try {
             f = ReviewFindings.read(engine.paths(), ctx.feature(), pid);

@@ -221,9 +221,8 @@ public final class StepEngine {
             if (report.choice() != null) {
                 throw AisdlcException.usage("step " + os.id + " is an agent step: report it without --choice");
             }
-            boolean writes = DOCUMENT_ROLES.contains(view.role());
             DocumentVersions versions = new DocumentVersions(engine);
-            List<DocumentVersions.Version> found = writes ? versions.written(feature, s, os) : List.of();
+            List<DocumentVersions.Version> found = versions.written(feature, s, os, view.role());
             problem = owner.afterAgent(ctx, view, report);
             kept = versions.keep(feature, found);
             if (report.reportedModel() != null) {
@@ -357,7 +356,7 @@ public final class StepEngine {
 
     /**
      * Ends an open run at once (human-only). The open agent step's tree is saved and restored, and nothing is counted
-     * (N-20): an attempt by the {@link AttemptLoop} under {@code refs/aisdlc/attempts/<work>/<n>-abandoned}, any other
+     * (N-20): an attempt by the {@link AttemptLoop} under {@code refs/aisdlc/attempts/<feature>/<work>/<n>-abandoned}, any other
      * agent step (griller, planner, reviewer) under {@code refs/aisdlc/attempts/<step id>/1-abandoned} when it changed
      * anything outside the feature and contract folders. With {@code adopt} the agent's work is kept and checked as if it had been
      * reported; for an attempt, the checks run at the next {@code step}.

@@ -199,12 +199,12 @@ class TaskCommandTest {
         assertThat(stop.stop.options).containsExactly("aisdlc task reset P1-T1");
 
         assertThat(cmd("task", "reset", "P1-T1")).as(lastErr).isZero();
-        assertThat(lastOut).contains("refs/aisdlc/attempts/P1-T1/1").contains("no count changed");
+        assertThat(lastOut).contains("refs/aisdlc/attempts/order-status/P1-T1/1").contains("no count changed");
         FeatureState.Work w = work(env, "P1-T1");
         assertThat(w.pendingCheck).isNull();
         assertThat(w.failed).isZero();
         assertThat(env.root.resolve(STATUS)).doesNotExist();
-        assertThat(env.git.exec("show", "refs/aisdlc/attempts/P1-T1/1:" + STATUS).out()).contains("half done");
+        assertThat(env.git.exec("show", "refs/aisdlc/attempts/order-status/P1-T1/1:" + STATUS).out()).contains("half done");
 
         Answer again = steps.step(TestEnv.FEATURE, "cli", false);
         assertThat(again.agent.work).isEqualTo("P1-T1");

@@ -55,6 +55,7 @@ public record MeasuresPage(List<Tile> tiles, List<Row> times, List<Row> counts, 
         int merged = 0;
         long after = 0;
         long afterAgent = 0;
+        int unknown = 0;
         for (JsonNode p : m.path("prs")) {
             if (!p.path("mergedAt").isNull()) {
                 merged++;
@@ -64,6 +65,7 @@ public record MeasuresPage(List<Tile> tiles, List<Row> times, List<Row> counts, 
             }
             after += p.path("commitsAfterOpen").path("agent").asLong() + p.path("commitsAfterOpen").path("human").asLong();
             afterAgent += p.path("commitsAfterOpen").path("agent").asLong();
+            unknown += p.path("commitsAfterOpen").has("problem") ? 1 : 0;
         }
         int tasks = m.path("tasks").size();
         List<Tile> tiles = new ArrayList<>();
@@ -97,7 +99,8 @@ public record MeasuresPage(List<Tile> tiles, List<Row> times, List<Row> counts, 
         counts.add(new Row("Plan revisions after the lock", figure(c, "revisions"), "From the plan's revision log"));
         counts.add(new Row("Tasks done by hand", figure(c, "handTasks") + " of " + tasks, "Recorded by you"));
         counts.add(new Row("Changes after a pull request was prepared", count((int) after, "commit"), afterAgent
-                + " by an agent, " + (after - afterAgent) + " by a person"));
+                + " by an agent, " + (after - afterAgent) + " by a person" + (unknown == 0 ? "" : ". Not known for "
+                + count(unknown, "pull request"))));
         return new MeasuresPage(tiles, times, List.copyOf(counts), null);
     }
 

@@ -103,7 +103,7 @@ class TreeStateTest {
 
         TreeState.Saved saved = tree.snapshot("P1-T2", 1, start, FEATURE);
 
-        assertThat(saved.ref()).isEqualTo("refs/aisdlc/attempts/P1-T2/1");
+        assertThat(saved.ref()).isEqualTo("refs/aisdlc/attempts/" + FEATURE + "/P1-T2/1");
         assertThat(tree.refExists(saved.ref())).isTrue();
         assertThat(tree.resolve(saved.ref())).isEqualTo(saved.commit());
         assertThat(git.run("rev-parse", saved.commit() + "^").out().trim()).isEqualTo(start);
@@ -119,7 +119,7 @@ class TreeStateTest {
         assertThat(git.headCommit()).isEqualTo(start);
         assertThat(read("src/New.java")).isEqualTo("class New {}\n");
         // and a second attempt gets its own ref
-        assertThat(tree.snapshot("P1-T2", 2, start, FEATURE).ref()).isEqualTo("refs/aisdlc/attempts/P1-T2/2");
+        assertThat(tree.snapshot("P1-T2", 2, start, FEATURE).ref()).isEqualTo("refs/aisdlc/attempts/" + FEATURE + "/P1-T2/2");
         tree.deleteRef(saved.ref());
         assertThat(tree.refExists(saved.ref())).isFalse();
     }

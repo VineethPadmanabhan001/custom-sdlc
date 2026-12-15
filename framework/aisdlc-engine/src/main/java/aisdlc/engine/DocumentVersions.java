@@ -57,11 +57,15 @@ public final class DocumentVersions {
 
     /**
      * The documents an agent step changed, stored but not yet recorded: called when the step is reported, before the stage
-     * looks at its result, since a result that is refused may put the file back.
+     * looks at its result, since a result that is refused may put the file back. Only the document the step's agent writes
+     * is looked at: the tool's own entry in the other one is not that agent's work.
      */
-    List<Version> written(String feature, FeatureState s, FeatureState.OpenStep step) {
+    List<Version> written(String feature, FeatureState s, FeatureState.OpenStep step, String role) {
         List<Version> out = new ArrayList<>();
         for (String doc : DOCUMENTS) {
+            if (!(doc.equals(DocumentLocks.PLAN) ? "planner" : "griller").equals(role)) {
+                continue;
+            }
             try {
                 Path file = doc.equals(DocumentLocks.PLAN) ? engine.paths().planMd(feature) : engine.paths().clarificationsMd(feature);
                 if (!Files.isRegularFile(file)) {

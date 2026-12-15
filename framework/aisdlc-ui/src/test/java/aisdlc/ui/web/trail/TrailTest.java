@@ -1,5 +1,6 @@
 package aisdlc.ui.web.trail;
 
+import aisdlc.ui.web.approvals.ScreenPermissionBroker;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aisdlc.core.FeatureState;
@@ -158,11 +159,11 @@ class TrailTest {
             FeatureState.Attempt a = new FeatureState.Attempt();
             a.n = i;
             a.result = i == 2 ? "red" : "green";
-            a.ref = i == 2 ? "refs/aisdlc/attempts/P1-review/2" : null;
+            a.ref = i == 2 ? "refs/aisdlc/attempts/order-status/P1-review/2" : null;
             w.attempts.add(a);
         }
         assertThat(Trail.saved(w, w.attempts.get(0))).as("a later commit holds it").isNull();
-        assertThat(Trail.saved(w, w.attempts.get(1))).isEqualTo("refs/aisdlc/attempts/P1-review/2");
+        assertThat(Trail.saved(w, w.attempts.get(1))).isEqualTo("refs/aisdlc/attempts/order-status/P1-review/2");
         assertThat(Trail.saved(w, w.attempts.get(2))).isEqualTo("c2");
     }
 
@@ -282,6 +283,8 @@ class TrailTest {
         request("r6", "REFUSED_BY_GUARD", PermissionPolicy.REFUSED + "git push is for people");
         request("r7", "ALLOWED_BY_CHOICE", PermissionPolicy.BY_CHOICE);
         request("r8", "NOT_AVAILABLE", null);
+        s.openStep = new FeatureState.OpenStep();
+        s.openStep.id = "S-1";
         List<Entry> all = all();
         assertThat(all).allSatisfy(e -> assertThat(e.kind()).isEqualTo(Kind.APPROVAL))
                 .allSatisfy(e -> assertThat(e.phase()).isEqualTo("P1"));
@@ -297,5 +300,93 @@ class TrailTest {
         assertThat(all.get(3).proof()).isEqualTo("aisdlc test\nYour reason: use the fast test");
         assertThat(all.get(5).proof()).contains("git push is for people");
         assertThat(all).filteredOn(Entry::minor).hasSize(1);
+    }
+
+    private void attempt(String work, int n, String result, String ref) {
+        FeatureState.Work w = s.work.computeIfAbsent(work, k -> new FeatureState.Work());
+        FeatureState.Attempt a = new FeatureState.Attempt();
+        a.n = n;
+        a.result = result;
+        a.ref = ref;
+        w.attempts.add(a);
+    }
+
+    @Test
+    void aFailedAttemptSaysWhyItFailedAndOnlyClaimsWhatWasKept() {
+        attempt("P1-T1", 1, "unchanged", null);
+        event("attempt.failed", "work", "P1-T1", "attempt", 1, "result", "unchanged");
+        assertThat(last().text()).isEqualTo("The agent changed no file, so the attempt failed. No check was needed.");
+        attempt("P1-T1", 2, "outside-files", "refs/x/2");
+        event("attempt.failed", "work", "P1-T1", "attempt", 2, "result", "outside-files", "ref", "refs/x/2");
+        assertThat(last().text()).startsWith("The agent changed only files that the task does not name")
+                .endsWith("The attempt was saved, and the code put back.");
+        attempt("P1-T1", 3, "red", "refs/x/3");
+        event("attempt.failed", "work", "P1-T1", "attempt", 3, "result", "red", "ref", "refs/x/3", "precheck", "PC-0003",
+                "missingTests", List.of("OrderTest"));
+        assertThat(last().text()).startsWith("Ran the full check PC-0003. It was green, but tests that the task names did not run");
+        attempt("P1-T1", 4, "red", "refs/x/4");
+        event("attempt.failed", "work", "P1-T1", "attempt", 4, "result", "red", "ref", "refs/x/4");
+        assertThat(last().text()).isEqualTo("Ran the full check: red. The attempt was saved, and the code put back.");
+    }
+
+    @Test
+    void aFixOfAnEarlierPhaseDoesNotMoveTheFeature() {
+        for (String id : List.of("P1", "P2")) {
+            FeatureState.Phase p = new FeatureState.Phase();
+            p.id = id;
+            s.phases.add(p);
+        }
+        event("state.advance", "from", 7);
+        event("phase.branch", "phase", "P1", "branch", "b1", "base", "main");
+        event("step.issued", "id", "S-1", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P1-T1");
+        event("state.advance", "from", 8, "phase", "P1");
+        event("state.advance", "from", 9, "phase", "P1");
+        event("state.advance", "from", 10, "phase", "P1");
+        event("phase.branch", "phase", "P2", "branch", "b2", "base", "b1");
+        event("fix.started", "phase", "P1", "work", "P1-fix-1", "branch", "b1");
+        event("step.issued", "id", "S-2", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P1-fix-1");
+        event("attempt.green", "work", "P1-fix-1", "attempt", 1);
+        event("fix.done");
+        event("step.issued", "id", "S-3", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P2-T1");
+        event("attempt.green", "work", "P2-T1", "attempt", 1);
+        assertThat(all().stream().filter(e -> !e.minor()).map(Entry::phase).toList()).containsExactly(null, "P1", "P1", "P1", "P1", "P1",
+                "P2", "P1", "P1", "P1", "P2", "P2", "P2");
+    }
+
+    @Test
+    void completionIsNoStage() {
+        event("state.advance", "from", 12);
+        event("feature.complete");
+        assertThat(last().where()).isEqualTo("Completion");
+        s.history.clear();
+        s.mode = FeatureState.MODE_UNDERSTAND;
+        event("state.advance", "from", 5);
+        event("feature.complete");
+        assertThat(last().where()).as("the plan is not part of an Understand only feature").isEqualTo("Completion");
+        event("mode.full");
+        assertThat(last().where()).isEqualTo("6 Plan");
+    }
+
+    @Test
+    void theGrillerOfAQuickChangeWritesTheTechnicalRequirements() {
+        event("step.issued", "id", "S-1", "kind", "agent", "agent", "aisdlc:griller", "stage", 6);
+        event("step.reported", "id", "S-1");
+        assertThat(last().text()).isEqualTo("Griller run 1: wrote the technical requirements.");
+    }
+
+    /** What the tool fills in is not the developer's word, and a request of a run that is over waits for nobody. */
+    @Test
+    void aRequestNeverPutsWordsInTheDevelopersMouth() {
+        request("r1", "DENIED", ScreenPermissionBroker.DENIED);
+        request("r2", "DENIED", PermissionPolicy.FAILED);
+        request("r3", "WAITING", null);
+        s.openStep = new FeatureState.OpenStep();
+        s.openStep.id = "S-9";
+        List<Entry> all = all();
+        assertThat(all).extracting(e -> e.actor() + ": [" + e.mark() + "] " + e.text()).containsExactly(
+                "You: [Denied] Did not let the builder agent run a command.",
+                "Tool: [Refused] Did not let the builder agent run a command: the tool's own check of the request failed.",
+                "Builder: [Not answered] Asked to run a command. The run ended before it was answered.");
+        assertThat(all).extracting(Entry::proof).allSatisfy(p -> assertThat(p).doesNotContain("Your reason"));
     }
 }

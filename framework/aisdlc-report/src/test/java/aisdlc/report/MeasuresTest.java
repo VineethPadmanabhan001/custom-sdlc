@@ -123,8 +123,9 @@ class MeasuresTest {
         assertThat(p1.get("handMinutes").asLong()).isEqualTo(20);
         assertThat(p1.get("waitingMinutes").asLong()).isEqualTo(1195);
         assertThat(p1.get("outcome").asText()).isEqualTo("minor");
+        // "problem" is there only when the commits could not be counted, as here: the branch is not in this repo
         assertThat(p1.get("commitsAfterOpen").fieldNames()).toIterable().containsExactly("agent", "human", "linesAgent",
-                "linesHuman");
+                "linesHuman", "problem");
     }
 
     @Test

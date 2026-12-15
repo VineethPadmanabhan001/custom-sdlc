@@ -348,6 +348,9 @@ public final class Measures {
         o.put("human", r.count(false));
         o.put("linesAgent", r.lines(true));
         o.put("linesHuman", r.lines(false));
+        if (r.problem() != null) {
+            o.put("problem", r.problem()); // the zeros above then mean "not known"
+        }
         return o;
     }
 

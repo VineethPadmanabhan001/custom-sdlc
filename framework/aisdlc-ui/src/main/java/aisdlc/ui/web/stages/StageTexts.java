@@ -40,6 +40,11 @@ public final class StageTexts {
 
     private static final String NOTHING = "Nothing here can be changed.";
 
+    /** {@code 4 Questions}; before the first stage {@code Start}, after the last one {@code Completion}. */
+    public static String numbered(int stage) {
+        return stage < 1 ? "Start" : stage > Stages.LAST ? "Completion" : stage + " " + name(stage);
+    }
+
     private static final List<Text> TEXTS = List.of(
             new Text(0, "Start", null, null, null, null, null, "No agent works in this stage.", NOTHING),
             new Text(1, "Gather inputs", UNDERSTAND,

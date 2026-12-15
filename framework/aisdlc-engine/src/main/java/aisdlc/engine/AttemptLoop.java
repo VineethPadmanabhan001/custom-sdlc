@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  *       Pending ({@code precheck.inStep: false}): {@code human} {@code run-precheck}. Red only because of unaccepted
  *       skipped or missing tests or test-config changes: an {@code ask} of type {@code tests}; accept (with a reason)
  *       records {@code acceptedSkips} and counts as green; reject counts as red. Other red: counted, saved under
- *       {@code refs/aisdlc/attempts/<work>/<n>} and the tree restored to {@code startCommit}.</li>
+ *       {@code refs/aisdlc/attempts/<feature>/<work>/<n>} and the tree restored to {@code startCommit}.</li>
  *   <li>{@code green}: first the task-tests check (WP41): every test the work names ({@link WorkSpec#tests()}, a task's
  *       {@code Tests}) must have passed in the precheck ({@link TaskTests}); one that did not makes the attempt red,
  *       kind {@code task-tests}, counted, saved and restored, and the next brief names the tests. Then
@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
  * After a failure {@link WorkSpec#onRed} is called and resume returns empty, so the owner's {@code decide} runs and
  * calls {@link #next} for the next attempt; its brief carries the failed attempt's summary.
  *
- * <p>{@code step --abandon} saves the tree under {@code refs/aisdlc/attempts/<work>/<n>-abandoned}, restores it, and
+ * <p>{@code step --abandon} saves the tree under {@code refs/aisdlc/attempts/<feature>/<work>/<n>-abandoned}, restores it, and
  * counts nothing (N-20); {@code --abandon --adopt} sets the pending check as a report would. An expired lease counts as
  * abandoned.
  */
@@ -434,7 +434,7 @@ public final class AttemptLoop implements StepOwner {
 
     /**
      * An attempt step was abandoned (or its lease expired): the tree is saved under
-     * {@code refs/aisdlc/attempts/<work>/<n>-abandoned} when it changed, and restored; nothing is counted. With
+     * {@code refs/aisdlc/attempts/<feature>/<work>/<n>-abandoned} when it changed, and restored; nothing is counted. With
      * {@code adopt} the engine has already called {@link #afterAgent}, so the checks are pending and nothing is undone.
      * An abandoned ask leaves its check pending: the next {@code step} asks again.
      */
@@ -449,7 +449,7 @@ public final class AttemptLoop implements StepOwner {
         if (w == null || w.startCommit == null) {
             return;
         }
-        String ref = saveAndRestore(ctx.feature(), "refs/aisdlc/attempts/" + workId + "/" + n + "-abandoned", w.startCommit,
+        String ref = saveAndRestore(ctx.feature(), Paths.attemptRef(ctx.feature(), workId, n) + "-abandoned", w.startCommit,
                 step.dataString(D_START_TREE));
         ctx.update(st -> {
             FeatureState.Attempt a = attempt(st.work.get(workId), n);
@@ -729,7 +729,7 @@ public final class AttemptLoop implements StepOwner {
         String precheckId = pc.get(PC_PRECHECK) == null ? null : String.valueOf(pc.get(PC_PRECHECK));
         String ref = null;
         if (!"unchanged".equals(result)) {
-            ref = saveAndRestore(ctx.feature(), Paths.attemptRef(spec.id(), n), w.startCommit, str(pc.get(PC_START_TREE)));
+            ref = saveAndRestore(ctx.feature(), Paths.attemptRef(ctx.feature(), spec.id(), n), w.startCommit, str(pc.get(PC_START_TREE)));
         }
         String savedRef = ref;
         CheckRunner.CheckResult check = precheckId == null ? null
@@ -848,7 +848,7 @@ public final class AttemptLoop implements StepOwner {
         String ref = null;
         if (w.startCommit != null) {
             int n = w.attempts.isEmpty() ? 1 : w.attempts.get(w.attempts.size() - 1).n;
-            String name = Paths.attemptRef(workId, n);
+            String name = Paths.attemptRef(feature, workId, n);
             if (new TreeState(engine.root()).refExists(name)) {
                 name = name + "-reset";
             }
@@ -871,7 +871,8 @@ public final class AttemptLoop implements StepOwner {
      * Saves the tree (outside the feature folder) under {@code ref} as a commit whose parent is {@code startCommit},
      * then restores the tree to how it was when the attempt was issued: {@code startCommit}, plus the contract folder's
      * uncommitted state of then (N-10 allows it; {@code startTree} holds it). Does nothing when nothing changed. A ref
-     * that exists already is kept (a repeated call after a cut-off does not overwrite the saved attempt).
+     * that exists already is kept (a repeated call after a cut-off does not overwrite the saved attempt); one that started
+     * from another commit belongs to an earlier attempt of that number, so this one gets the next free name.
      *
      * @param startTree the tree hash when the attempt was issued; null: the tree of {@code startCommit}
      * @return the ref, or null when nothing changed
@@ -883,7 +884,11 @@ public final class AttemptLoop implements StepOwner {
         String base = startTree != null ? startTree : startCommitTree;
         String tree = trees.hash(feature);
         if (tree.equals(base)) {
-            return trees.refExists(ref) ? ref : null;
+            return trees.refExists(ref) && startsFrom(ref, start) ? ref : null;
+        }
+        String wanted = ref;
+        for (int i = 2; trees.refExists(ref) && !startsFrom(ref, start); i++) {
+            ref = wanted + "-" + i; // a state rebuilt from its files counts the attempts from 1 again
         }
         if (!trees.refExists(ref)) {
             String commit = commitTree(tree, start, "aisdlc saved tree " + ref);
@@ -899,6 +904,11 @@ public final class AttemptLoop implements StepOwner {
             }
         }
         return ref;
+    }
+
+    private boolean startsFrom(String ref, String start) {
+        String parent = new TreeState(engine.root()).resolve(ref + "^");
+        return parent != null && parent.equals(engine.git().exec("rev-parse", "--verify", "-q", start + "^{commit}").out().trim());
     }
 
     /**

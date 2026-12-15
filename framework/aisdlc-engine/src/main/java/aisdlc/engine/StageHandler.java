@@ -48,6 +48,14 @@ public interface StageHandler extends StepOwner {
     List<String> exitCheck(String feature, FeatureState s);
 
     /**
+     * What {@link #exitCheck} would say now, for a page that shows it: it must never write. Default: the check itself, which
+     * reads only in every stage but the plan's.
+     */
+    default List<String> exitLook(String feature, FeatureState s) {
+        return exitCheck(feature, s);
+    }
+
+    /**
      * What the stage's exit check only warns about (slice 2, O-109): {@code state advance} lists these and moves on, with
      * no override. Default: none.
      */

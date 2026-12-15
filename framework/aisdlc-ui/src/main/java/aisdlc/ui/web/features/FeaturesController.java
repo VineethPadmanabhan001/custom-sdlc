@@ -17,7 +17,6 @@ import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.stages.StageTurn;
 import aisdlc.ui.web.stages.Times;
 import aisdlc.ui.web.trail.Trail;
-import aisdlc.ui.web.trail.Trails;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -213,7 +212,7 @@ public class FeaturesController {
         FeatureState s = engine.store().read(f);
         boolean complete = Engine.isComplete(s);
         String base = "/r/" + repo.id() + "/f/" + f;
-        List<ShellDetails.StageItem> stages = ShellDetails.header(engine, base, f).stages().stream()
+        List<ShellDetails.StageItem> stages = ShellDetails.stages(s, base, null).stream()
                 .filter(x -> !"skipped".equals(x.state())).toList();
         ShellDetails.StageItem now = stages.stream().filter(ShellDetails.StageItem::current).findFirst().orElse(null);
         int last = FeatureState.MODE_UNDERSTAND.equals(s.mode) ? Stages.LAST_UNDERSTAND : Stages.LAST;
@@ -235,7 +234,7 @@ public class FeaturesController {
             needs = (yours ? "" : "Nothing. ") + turn.ask().replaceFirst("\\.$", "");
         }
         Trail.Entry e = null;
-        for (Trail.Entry x : Trails.of(engine, repo.id(), f)) {
+        for (Trail.Entry x : Trail.of(base, s, List.of(), List.of(), List.of(), List.of())) { // the history is enough here
             e = x.minor() ? e : x;
         }
         String line = s.quick != null && s.quick.description != null && !s.quick.description.isBlank()

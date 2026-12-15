@@ -100,7 +100,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         int from = Math.max(0, all.size() - SHOWN);
         StageFacts f = new StageFacts(engine, s);
         boolean closed = !current && StageVisits.of(s, stage, phase) != null;
-        List<Check> checks = current ? now(engine, s, stage) : closed ? then(s, stage, phase) : List.of();
+        List<Check> checks = current ? now(engine, f, s, stage) : closed ? then(f, s, stage, phase) : List.of();
         boolean failed = checks.stream().anyMatch(c -> !c.met());
         return new StageRecord(linked(read(f, s, stage, phase), f, stage), List.copyOf(all.subList(from, all.size())), from,
                 linked(produced(f, s, stage, phase), f, stage), checks, failed && current ? "A failed check warns; you can go on with a reason, "
@@ -286,31 +286,31 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
 
     // ---- the checks ----
 
-    /** What the stage's exit check says now: the same one Next runs. It reads only. */
-    private static List<Check> now(Engine engine, FeatureState s, int stage) {
+    /** What the stage's exit check says now: the same one Next runs, but this one only looks. */
+    private static List<Check> now(Engine engine, StageFacts f, FeatureState s, int stage) {
         if (s.stage != stage) {
             return List.of(); // stage 0 on the first stage's page
         }
         List<String> failures;
         try {
-            failures = new ExitChecks(StepRegistry.standard(engine)).run(s.feature, s, stage);
+            failures = new ExitChecks(StepRegistry.standard(engine)).look(s.feature, s, stage);
         } catch (RuntimeException e) {
             return List.of();
         }
         if (failures.isEmpty()) {
-            return List.of(new Check(true, met(stage)));
+            return List.of(new Check(true, met(f, s, stage)));
         }
         return failures.stream().map(x -> new Check(false, StageTexts.check(x))).toList();
     }
 
     /** What the checks said when the stage was left: what an override was for, or that they passed. */
-    private static List<Check> then(FeatureState s, int stage, String phase) {
+    private static List<Check> then(StageFacts f, FeatureState s, int stage, String phase) {
         StageVisits.Visit v = StageVisits.of(s, stage, phase);
         if (v == null || v.left() == StageVisits.Left.SKIPPED) {
             return List.of();
         }
         if (v.left() == StageVisits.Left.WENT_ON) {
-            return List.of(new Check(true, met(stage)));
+            return List.of(new Check(true, met(f, s, stage)));
         }
         List<Check> out = new ArrayList<>();
         for (FeatureState.Override o : s.overrides) {
@@ -325,13 +325,15 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
     }
 
     /** What the check of a stage makes sure of, in words, for one that passed. */
-    private static String met(int stage) {
+    private static String met(StageFacts f, FeatureState s, int stage) {
         return switch (stage) {
             case 1 -> "There is an input, and you have said the inputs are complete.";
             case 2 -> "The pinned file is there, unchanged, and reads as an OpenAPI contract.";
-            case 3 -> "The comparison ran on the contract that is pinned now.";
+            case 3 -> f.design() == null ? "There is no design document, so there was nothing to compare."
+                    : "The comparison ran on the contract that is pinned now.";
             case 4 -> "No blocking question is open.";
-            case 5 -> "The record passes the tool's check.";
+            case 5 -> FeatureState.MODE_QUICK.equals(s.mode) ? "Each change to the contract's working copy is accepted."
+                    : "The record passes the tool's check.";
             case 6 -> "The plan passes the tool's check.";
             case 7 -> "The plan's pull request is prepared, and its number recorded.";
             case 8 -> "Every task of the phase is done.";

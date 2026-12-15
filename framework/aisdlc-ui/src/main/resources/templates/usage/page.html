@@ -31,7 +31,7 @@
         <thead><tr><th scope="col">Stage</th><th scope="col">Agent</th><th scope="col">Runs</th><th scope="col">Largest brief</th><th scope="col">Agent time</th><th scope="col">Tokens in</th><th scope="col">Tokens out</th><th scope="col">AI credits</th></tr></thead>
         <tbody>
           <tr class="stage-total" th:each="s : ${usage.stages()}" th:id="${s.id()}">
-            <td><a href="#" th:if="${s.href()}" th:href="@{${s.href()}}" th:text="${s.name()}">4 Questions</a><span th:unless="${s.href()}" th:text="${s.name()}">After completion</span></td>
+            <td><a href="#" th:if="${s.href()}" th:href="@{${s.href()}}" th:text="${s.name()}">4 Questions</a><span th:unless="${s.href()}" th:text="${s.name()}">Completion</span></td>
             <td th:text="${s.agents()}">Griller, claude-sonnet-5.5</td>
             <td th:text="${s.runs()}">3</td>
             <td th:text="${s.brief() == null ? 'not measured' : usage.n(s.brief())}">41,200</td>

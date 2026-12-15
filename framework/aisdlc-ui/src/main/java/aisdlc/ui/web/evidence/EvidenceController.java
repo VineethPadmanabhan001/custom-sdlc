@@ -133,7 +133,14 @@ public class EvidenceController {
             throw new NotFoundException("no agent run " + step + " in " + feature);
         }
         String session = null;
+        boolean here = false;
+        String front = null;
         for (FeatureState.HistoryEntry h : s.history) {
+            if ("run.started".equals(h.event) && h.detail != null) {
+                front = String.valueOf(h.detail.get("frontEnd"));
+            }
+            here |= "ui".equals(front) && "step.issued".equals(h.event) && h.detail != null
+                    && step.equals(String.valueOf(h.detail.get("id")));
             if ("step.session".equals(h.event) && h.detail != null && step.equals(String.valueOf(h.detail.get("id")))
                     && h.detail.get("sdkSessionId") != null) {
                 session = h.detail.get("sdkSessionId").toString();
@@ -144,7 +151,9 @@ public class EvidenceController {
         List<Fact> facts = facts(run, usage(t, step));
         TerminalSessions ts = sessions.getIfAvailable();
         if (session == null) {
-            note = "This run was made from a terminal, so the UI has no record of its session. Its brief and its checks are "
+            note = here ? s.openStep != null && step.equals(s.openStep.id) ? "The run has just started. Its steps show here once "
+                    + "Copilot has opened the session." : "Copilot never opened a session for this run, so it has no steps."
+                    : "This run was made from a terminal, so the UI has no record of its session. Its brief and its checks are "
                     + "kept all the same.";
         } else {
             RunActivity a = new RunActivity(feature, Clock.system());

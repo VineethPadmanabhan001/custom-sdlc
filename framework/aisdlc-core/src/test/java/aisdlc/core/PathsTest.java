@@ -115,9 +115,9 @@ class PathsTest {
         assertThat(Paths.shortName("aisdlc/order-status/plan")).isEqualTo("plan");
         assertThat(Paths.shortName("aisdlc/order-status/p12")).isEqualTo("p12");
         assertThat(Paths.shortName("main")).isEqualTo("main");
-        assertThat(Paths.attemptRef("P1-T2", 3)).isEqualTo("refs/aisdlc/attempts/P1-T2/3");
-        assertThat(Paths.attemptRef("P1-T2-violations", 1)).isEqualTo("refs/aisdlc/attempts/P1-T2-violations/1");
-        assertThat(Paths.attemptRef("P1-review", 1)).isEqualTo("refs/aisdlc/attempts/P1-review/1");
+        assertThat(Paths.attemptRef("order-status", "P1-T2", 3)).isEqualTo("refs/aisdlc/attempts/order-status/P1-T2/3");
+        assertThat(Paths.attemptRef("order-status", "P1-T2-violations", 1)).isEqualTo("refs/aisdlc/attempts/order-status/P1-T2-violations/1");
+        assertThat(Paths.attemptRef("order-status", "P1-review", 1)).isEqualTo("refs/aisdlc/attempts/order-status/P1-review/1");
     }
 
     @Test
@@ -128,8 +128,8 @@ class PathsTest {
         assertThatThrownBy(() -> p.auditReport("order-status", "..")).isInstanceOf(AisdlcException.class);
         assertThatThrownBy(() -> p.effectiveContract("a/b")).isInstanceOf(AisdlcException.class);
         assertThatThrownBy(() -> p.reviewFindingsJson("order-status", 0)).isInstanceOf(AisdlcException.class);
-        assertThatThrownBy(() -> Paths.attemptRef("P1/T2", 1)).isInstanceOf(AisdlcException.class);
-        assertThatThrownBy(() -> Paths.attemptRef("P1-T2", 0)).isInstanceOf(AisdlcException.class);
+        assertThatThrownBy(() -> Paths.attemptRef("order-status", "P1/T2", 1)).isInstanceOf(AisdlcException.class);
+        assertThatThrownBy(() -> Paths.attemptRef("order-status", "P1-T2", 0)).isInstanceOf(AisdlcException.class);
         assertThatThrownBy(() -> Paths.shortName(" ")).isInstanceOf(AisdlcException.class);
     }
 }

@@ -250,12 +250,15 @@ public final class Paths {
         return b.substring(b.lastIndexOf('/') + 1);
     }
 
-    /** The git ref that saves attempt {@code n} of a work item: {@code refs/aisdlc/attempts/<work id>/<n>}. Local only. */
-    public static String attemptRef(String workId, int n) {
+    /**
+     * The git ref that saves attempt {@code n} of a work item: {@code refs/aisdlc/attempts/<feature>/<work id>/<n>}. The
+     * feature is in it because every feature has a {@code P1-T1}. Local only.
+     */
+    public static String attemptRef(String feature, String workId, int n) {
         if (n < 1) {
             throw AisdlcException.internal("attempt number must be 1 or more: " + n);
         }
-        return "refs/aisdlc/attempts/" + segment(workId, "work id") + "/" + n;
+        return "refs/aisdlc/attempts/" + Feature.require(feature) + "/" + segment(workId, "work id") + "/" + n;
     }
 
     private static String segment(String value, String what) {

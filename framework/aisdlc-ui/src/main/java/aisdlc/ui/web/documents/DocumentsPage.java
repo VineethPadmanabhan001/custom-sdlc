@@ -9,6 +9,7 @@ import aisdlc.engine.GatherInputs;
 import aisdlc.engine.ReviewFindings;
 import aisdlc.ingest.InputModel;
 import aisdlc.questions.Question;
+import aisdlc.questions.QuestionRules;
 import aisdlc.runner.ApprovalLog;
 import aisdlc.ui.web.stages.FindingsPage;
 import aisdlc.ui.web.stages.StageFacts;
@@ -136,11 +137,12 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
         String differences = facts.differences();
         add(out, "findings", "findings.md", differences == null ? "Differences between design and contract" : differences
                 + " between design and contract", 3, null, "Tool", "Fixed", "", p.findingsMd(f), null);
-        long open = facts.questions().stream().filter(q -> q.answer == null).count();
+        long open = facts.questions().stream().filter(QuestionRules::isOpen).count();
+        long answered = facts.questions().stream().filter(q -> q.answer != null).count();
         int all = facts.questions().size();
         add(out, "questions", "questions.md", all == 0 ? "The questions with their answers" : StageFacts.count(all, "question")
-                + " with their answers", 4, null, "Griller agent. Answers by " + answerers(facts.questions()), open == 0
-                ? "All answered" : (all - open) + " answered, " + open + " open", open == 0 ? "" : "warn", p.questionsMd(f), null);
+                + " with their answers", 4, null, "Griller agent. Answers by " + answerers(facts.questions()), answered == all
+                ? "All answered" : answered + " answered, " + open + " open", open == 0 ? "" : "warn", p.questionsMd(f), null);
         boolean locked = s.documents.clarifications.lockedAt != null;
         String clar = facts.clarifications();
         add(out, "clarifications", "clarifications.md", "The working spec" + (clar == null ? "" : ": " + clar), 5, null,

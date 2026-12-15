@@ -10,7 +10,7 @@
   <p><a href="#" th:href="@{${compare.base()}(doc=${compare.id()})}">Back to Documents</a></p>
   <section class="card">
     <h1 th:text="${compare.document() + ': version ' + compare.from().n() + ' to version ' + compare.to().n()}">plan.md: version 1 to version 2</h1>
-    <p class="lead">Each version is the text as an agent left it at the end of a run. The tool's own ticks in the plan make no version.</p>
+    <p class="lead">Each version is the text as an agent left it at the end of a run. A change made by hand between two runs shows in the later version. The tool's own ticks in the plan make no version.</p>
     <form method="get" action="#" th:action="@{${compare.base() + '/' + compare.id() + '/compare'}}" class="field-row compare-form">
       <label for="from">From</label>
       <select id="from" name="from"><option th:each="v : ${compare.versions()}" th:value="${v.n()}" th:selected="${v.n() == compare.from().n()}" th:text="${'Version ' + v.n() + ', ' + when.at(v.at())}">Version 1</option></select>

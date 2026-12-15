@@ -34,10 +34,14 @@ class DocumentVersionsTest {
     }
 
     private List<DocumentVersions.Version> write(FeatureState s, String step) {
+        return write(s, step, "griller");
+    }
+
+    private List<DocumentVersions.Version> write(FeatureState s, String step, String role) {
         FeatureState.OpenStep os = new FeatureState.OpenStep();
         os.id = step;
         DocumentVersions versions = new DocumentVersions(env.engine);
-        List<DocumentVersions.Version> found = versions.written(F, s, os);
+        List<DocumentVersions.Version> found = versions.written(F, s, os, role);
         env.engine.store().update(F, st -> versions.keep(F, found).forEach(d -> st.record(env.clock, DocumentVersions.WRITTEN, d)));
         return DocumentVersions.of(env.state(), "clarifications.md");
     }
@@ -70,10 +74,23 @@ class DocumentVersionsTest {
         Files.delete(clarifications);
         Path plan = env.featureDir().resolve("plan.md");
         TextFiles.write(plan, BuildFakes.plan(false));
-        write(env.state(), "S-1");
+        write(env.state(), "S-1", "planner");
         TextFiles.write(plan, BuildFakes.plan(false).replaceFirst("- \\[ \\]", "- [x]"));
-        write(env.state(), "S-2");
+        write(env.state(), "S-2", "planner");
         assertThat(DocumentVersions.of(env.state(), "plan.md")).hasSize(1);
+    }
+
+    /** The tool adds its own entry to the plan's revision log after the planner's step: no work of the next griller. */
+    @Test
+    void aStepIsOnlyCreditedWithTheDocumentItsAgentWrites() throws Exception {
+        Path plan = env.featureDir().resolve("plan.md");
+        TextFiles.write(plan, BuildFakes.plan(false));
+        write(env.state(), "S-1", "planner");
+        TextFiles.write(plan, TextFiles.read(plan) + "\nAn entry of the tool.\n");
+        write(env.state(), "S-2", "griller");
+        assertThat(DocumentVersions.of(env.state(), "plan.md")).extracting(DocumentVersions.Version::step).containsExactly("S-1");
+        assertThat(DocumentVersions.of(env.state(), "clarifications.md")).extracting(DocumentVersions.Version::step)
+                .containsExactly("S-2");
     }
 
     @Test

@@ -6,6 +6,7 @@ import aisdlc.questions.Question;
 import aisdlc.runner.ApprovalLog;
 import aisdlc.runner.PermissionPolicy;
 import aisdlc.runner.UsageLine;
+import aisdlc.ui.web.approvals.ScreenPermissionBroker;
 import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.stages.Times;
 import aisdlc.watch.Agent;
@@ -74,8 +75,7 @@ public final class Trail {
 
         /** {@code 4 Questions}, or {@code 8 Build, phase 1}. */
         public String where() {
-            return (stage < 1 ? "Start" : stage + " " + StageTexts.name(stage))
-                    + (phase == null ? "" : ", phase " + phase.substring(1));
+            return StageTexts.numbered(stage) + (phase == null ? "" : ", phase " + phase.substring(1));
         }
     }
 
@@ -194,13 +194,22 @@ public final class Trail {
         for (int i = 0; i < all.size(); i++) {
             FeatureState.HistoryEntry h = all.get(i);
             Map<String, Object> d = h.detail == null ? Map.of() : h.detail;
-            if (d.get("phase") != null && str(d, "phase").matches("P\\d{1,4}")) {
-                current = Integer.parseInt(str(d, "phase").substring(1));
+            String named = str(d, "phase").matches("P\\d{1,4}") ? str(d, "phase") : null;
+            if (named != null && MOVES.contains(h.event)) {
+                current = Integer.parseInt(named.substring(1));
             }
             if ("step.issued".equals(h.event) && d.get("stage") instanceof Number n) {
                 stage = n.intValue();
+            } else if ("phase.added".equals(h.event)) {
+                stage = Stages.PHASE_FIRST;
+            } else if ("feature.complete".equals(h.event)) {
+                stage = Stages.COMPLETE;
+            } else if ("mode.full".equals(h.event)) {
+                stage = Stages.LAST_UNDERSTAND + 1;
             }
-            phase = Stages.isPhaseStage(stage) ? "P" + current : null;
+            // a fix for an earlier phase, or its pull request, says so itself: the feature stays in the phase it is in
+            String work = str(d, "work").matches("P\\d{1,4}-.*") ? str(d, "work").replaceFirst("-.*$", "") : null;
+            phase = !Stages.isPhaseStage(stage) ? null : work != null ? work : named != null ? named : "P" + current;
             event(h, d, all.subList(i + 1, all.size()));
             if ("state.advance".equals(h.event) || "stage.skipped".equals(h.event)
                     || "state.skip".equals(h.event) && num(d, "stage") == stage) {
@@ -214,6 +223,10 @@ public final class Trail {
             }
         }
     }
+
+    /** The events that say which phase the feature itself is in. */
+    private static final java.util.Set<String> MOVES = java.util.Set.of("phase.branch", "phase.added", "state.advance",
+            "state.skip", "stage.skipped", "state.rebuilt");
 
     /** Pairs the engine records with the result first and its cause second; people read them the other way round. */
     private static final Map<String, String> CAUSE = Map.of("task.done", "attempt.green", "review.fix-committed", "attempt.green",
@@ -297,9 +310,7 @@ public final class Trail {
                     str(d, "branch") + ", on top of " + str(d, "base"));
             case "contract-setup.generated" -> tool(h, "Generated the contract tests' setup (" + str(d, "task") + ").", null);
             case "attempt.green" -> check(h, "Ran the full check " + precheck(d) + ": green.", null, precheck(d));
-            case "attempt.failed" -> check(h, "Ran the full check" + (precheck(d) == null ? "" : " " + precheck(d)) + ": "
-                    + ("red".equals(str(d, "result")) ? "red" : str(d, "result")) + ". The attempt was saved, and the code put "
-                    + "back.", summary(d), precheck(d));
+            case "attempt.failed" -> check(h, failed(d), summary(d), precheck(d));
             case "attempt.infrastructure" -> check(h, "The full check " + precheck(d) + " could not judge the code: the build "
                     + "itself failed.", null, precheck(d));
             case "attempt.choice" -> decision(h, "Decided on attempt " + num(d, "attempt") + " of " + str(d, "work") + ": "
@@ -331,8 +342,7 @@ public final class Trail {
                     tool(h, "The check of the fix was green. Committed it.", commit(d));
                 }
             }
-            case "review.fix-failed", "fix.attempt-failed" -> check(h, "The check of the fix was " + str(d, "result") + ". The "
-                    + "attempt was saved, and the code put back.", null, precheck(d));
+            case "review.fix-failed", "fix.attempt-failed" -> minor(h, "The fix did not pass.");
             case "fix.started" -> you(h, "Started a fix for pull request comments on phase "
                     + str(d, "phase").replaceFirst("^P", "") + ".", str(d, "branch"));
             case "fix.done" -> tool(h, "The fix for the pull request comments is done.", null);
@@ -392,6 +402,22 @@ public final class Trail {
             }
             default -> minor(h, "Recorded \"" + h.event + "\".");
         }
+    }
+
+    /** Why an attempt failed. Only a red result had a red check; nothing is saved when nothing changed. */
+    private String failed(Map<String, Object> d) {
+        String check = precheck(d) == null ? "" : " " + precheck(d);
+        String why = switch (str(d, "result")) {
+            case "unchanged" -> "The agent changed no file, so the attempt failed. No check was needed.";
+            case "outside-files" -> "The agent changed only files that the task does not name, so the attempt failed. No check "
+                    + "was needed.";
+            case "red" -> d.get("missingTests") == null ? "Ran the full check" + check + ": red."
+                    : "Ran the full check" + check + ". It was green, but tests that the task names did not run, so the attempt "
+                    + "failed.";
+            default -> "The attempt failed: " + str(d, "result") + ".";
+        };
+        FeatureState.Attempt a = attempt(d);
+        return why + (d.get("ref") == null && (a == null || a.ref == null) ? "" : " The attempt was saved, and the code put back.");
     }
 
     private void advance(FeatureState.HistoryEntry h, Map<String, Object> d) {
@@ -507,7 +533,8 @@ public final class Trail {
             return "worked a late answer into the record";
         }
         return switch (agent) {
-            case "griller" -> stage == 5 ? "wrote the clarifications record" : "worked on the questions";
+            case "griller" -> stage == 5 ? "wrote the clarifications record" : stage == 6 ? "wrote the technical requirements"
+                    : "worked on the questions";
             case "planner" -> detailOf(mine, "plan.revised") != null ? "revised the plan" : "wrote the plan";
             case "builder", "builder-opus" -> work != null && work.contains("review") ? "fixed what the review found"
                     : work != null && work.contains("fix") ? "worked on the pull request comments" : "wrote a test and the code";
@@ -596,8 +623,10 @@ public final class Trail {
             switch (a.decision()) {
                 case "WAITING" -> {
                     who = Who.AGENT;
-                    text = "Asked to " + what + ". It waits for you.";
-                    mark = "Approval asked";
+                    // the UI was stopped hard: nobody can answer a request of a step that is over
+                    boolean open = s.openStep != null && (a.step() == null || a.step().equals(s.openStep.id));
+                    text = "Asked to " + what + (open ? ". It waits for you." : ". The run ended before it was answered.");
+                    mark = open ? "Approval asked" : "Not answered";
                 }
                 case "ALLOWED_ONCE" -> text = "Allowed the " + agent + " to " + what + ", once.";
                 case "ALLOWED_FOR_RUN" -> text = "Allowed the " + agent + " to " + what + ", and for the rest of this run: "
@@ -606,10 +635,16 @@ public final class Trail {
                     if (a.note() != null && (a.note().equals(PermissionPolicy.TURN_ENDED) || a.note().startsWith("the aisdlc run ended"))) {
                         who = Who.TOOL;
                         text = "The " + agent + " ended before you answered its request to " + what + ".";
+                    } else if (a.note() != null && a.note().startsWith(PermissionPolicy.FAILED)) {
+                        who = Who.TOOL;
+                        text = "Did not let the " + agent + " " + what + ": the tool's own check of the request failed.";
+                        mark = "Refused";
                     } else {
                         text = "Did not let the " + agent + " " + what + ".";
                         mark = "Denied";
-                        why = a.note() == null || a.note().isBlank() ? why : "Your reason: " + a.note();
+                        // the agent is told this when the developer gave no reason; it is not the developer's word
+                        why = a.note() == null || a.note().isBlank() || a.note().equals(ScreenPermissionBroker.DENIED) ? why
+                                : "Your reason: " + a.note();
                     }
                 }
                 case "ALLOWED_BY_CHOICE" -> {

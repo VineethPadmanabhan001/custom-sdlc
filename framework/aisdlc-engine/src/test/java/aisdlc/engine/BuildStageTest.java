@@ -257,7 +257,7 @@ class BuildStageTest {
         assertThat(third.agent.escalated).isTrue();
         assertThat(third.agent.attempt).isEqualTo(3);
         assertThat(env.root.resolve(STATUS)).as("each retry starts clean (R-19)").doesNotExist();
-        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/P1-T1/2")).isTrue();
+        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/order-status/P1-T1/2")).isTrue();
         assertThat(brief(third)).contains("Precheck PC-0001: red (test): one").contains("+class Status { int v = 2; }");
 
         write(env, STATUS, "class Status { int v = 3; }\n");

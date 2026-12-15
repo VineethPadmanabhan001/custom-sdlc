@@ -261,6 +261,12 @@ public final class PlanStage implements StageHandler {
     public List<String> exitCheck(String feature, FeatureState s) {
         // `state advance` counts the phases from the state, also when the plan was edited by hand and no step ran
         ReviseRuns.syncPhases(engine, feature);
+        return exitLook(feature, s);
+    }
+
+    /** Without the phases: a draft the planner is still writing must not put its phases into the state. */
+    @Override
+    public List<String> exitLook(String feature, FeatureState s) {
         return new ArrayList<>(PlanCheck.check(engine.root(), feature).messages());
     }
 

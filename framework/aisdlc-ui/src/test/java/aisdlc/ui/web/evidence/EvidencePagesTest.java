@@ -166,7 +166,7 @@ class EvidencePagesTest {
                 a.result = i == 1 ? "red" : "green";
                 a.counted = true;
                 a.precheck = i == 1 ? "PC-0001" : null;
-                a.ref = i == 1 ? "refs/aisdlc/attempts/P1-T1/1" : null;
+                a.ref = i == 1 ? "refs/aisdlc/attempts/order-status/P1-T1/1" : null;
                 a.summary = i == 1 ? "1 of 3 tests failed" : null;
                 w.attempts.add(a);
             }
@@ -296,5 +296,40 @@ class EvidencePagesTest {
                 "/attempts/P1-T9/1", "/attempts/--output=x/1", "/attempts/P1-T1/..%2f1")) {
             missing(base + path);
         }
+    }
+
+    /** A page only looks: the planner may be writing the plan while a developer has its page open. */
+    @Test
+    void aStagePageNeverWritesTheState() throws Exception {
+        TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false));
+        env.engine.store().update(F, s -> s.phases.clear());
+        for (int stage = 1; stage <= 12; stage++) {
+            env.setStage(stage);
+            String before = TextFiles.read(env.engine.paths().stateFile(F));
+            mvc.perform(signedInGet(base + "/stages/" + stage, port.get(), cookie)).andExpect(status().isOk());
+            assertThat(TextFiles.read(env.engine.paths().stateFile(F))).as("stage " + stage).isEqualTo(before);
+        }
+    }
+
+    @Test
+    void aRunOfTheUiWhoseSessionNeverOpenedIsNotCalledATerminalRun() throws Exception {
+        env.setStage(4);
+        env.engine.store().update(F, s -> {
+            s.record(env.clock, "run.started", detail("id", "R-1", "frontEnd", "ui"));
+            s.record(env.clock, "step.issued", detail("id", "S-ui", "kind", "agent", "agent", "aisdlc:griller", "stage", 4));
+            s.record(env.clock, "run.started", detail("id", "R-2", "frontEnd", "cli"));
+            s.record(env.clock, "step.issued", detail("id", "S-cli", "kind", "agent", "agent", "aisdlc:griller", "stage", 4));
+        });
+        assertThat(page(base + "/runs/S-ui")).contains("Copilot never opened a session for this run")
+                .doesNotContain("made from a terminal");
+        assertThat(page(base + "/runs/S-cli")).contains("made from a terminal");
+    }
+
+    @Test
+    void aRemovedLineThatLooksLikeAHeaderIsStillAChange() {
+        String diff = "diff --git a/x.sql b/x.sql\nindex 1..2 100644\n--- a/x.sql\n+++ b/x.sql\n@@ -1,2 +1,2 @@\n--- an old remark\n"
+                + "+++ a new one\n same\ndiff --git a/y b/y\n--- a/y\n+++ b/y\n@@ -1 +1 @@\n-a\n+b";
+        assertThat(Evidence.DiffLine.of(diff)).extracting(Evidence.DiffLine::kind).containsExactly("file", "file", "file", "file",
+                "hunk", "del", "add", "same", "file", "file", "file", "hunk", "del", "add");
     }
 }

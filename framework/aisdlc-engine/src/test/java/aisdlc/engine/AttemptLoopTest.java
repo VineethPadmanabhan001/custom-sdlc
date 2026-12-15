@@ -158,14 +158,14 @@ class AttemptLoopTest {
 
         // the first red attempt is saved under its ref, and the tree is back at the start
         TreeState trees = new TreeState(env.root);
-        assertThat(trees.refExists("refs/aisdlc/attempts/P1-T1/1")).isTrue();
-        assertThat(env.git.exec("show", "refs/aisdlc/attempts/P1-T1/1:" + APP).out()).contains("int v = 1");
+        assertThat(trees.refExists("refs/aisdlc/attempts/order-status/P1-T1/1")).isTrue();
+        assertThat(env.git.exec("show", "refs/aisdlc/attempts/order-status/P1-T1/1:" + APP).out()).contains("int v = 1");
         assertThat(env.root.resolve(APP)).doesNotExist();
         FeatureState.Work w = work();
         assertThat(w.failed).isEqualTo(1);
         assertThat(w.attempts.get(0).result).isEqualTo("red");
         assertThat(w.attempts.get(0).counted).isTrue();
-        assertThat(w.attempts.get(0).ref).isEqualTo("refs/aisdlc/attempts/P1-T1/1");
+        assertThat(w.attempts.get(0).ref).isEqualTo("refs/aisdlc/attempts/order-status/P1-T1/1");
         assertThat(build.reds).hasSize(1);
 
         // attempt 2: the builder again, with the failed attempt in its brief
@@ -198,7 +198,7 @@ class AttemptLoopTest {
         assertThat(stop.stop.options).containsExactly("aisdlc plan revise --split P1-T1", "aisdlc task done P1-T1 --by-hand");
         assertThat(work().status).isEqualTo("stopped");
         assertThat(work().failed).isEqualTo(4);
-        assertThat(trees.refExists("refs/aisdlc/attempts/P1-T1/4")).isTrue();
+        assertThat(trees.refExists("refs/aisdlc/attempts/order-status/P1-T1/4")).isTrue();
         assertThat(env.state().run).isNull();
         assertThat(env.state().history).anyMatch(h -> h.event.equals("run.ended") && "stop".equals(h.detail.get("why")));
         assertThat(step().stop.kind).as("no more attempts can be granted (O-50)").isEqualTo("attempts-exhausted");
@@ -231,7 +231,7 @@ class AttemptLoopTest {
         assertThat(w.attempts.get(0).result).isEqualTo("unchanged");
         assertThat(w.attempts.get(0).counted).isTrue();
         assertThat(w.attempts.get(0).ref).isNull();
-        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/P1-T1/1")).isFalse();
+        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/order-status/P1-T1/1")).isFalse();
         assertThat(next.kind).isEqualTo("agent");
         assertThat(next.agent.attempt).isEqualTo(2);
         assertThat(brief(next)).contains("changed nothing outside the feature folder");
@@ -273,7 +273,7 @@ class AttemptLoopTest {
         assertThat(w.failed).isEqualTo(1);
         assertThat(w.attempts.get(0).result).isEqualTo("outside-files");
         assertThat(w.attempts.get(0).summary).contains("README.md").contains("notes/extra.txt");
-        assertThat(env.git.exec("show", "refs/aisdlc/attempts/P1-T1/1:notes/extra.txt").out()).contains("new file");
+        assertThat(env.git.exec("show", "refs/aisdlc/attempts/order-status/P1-T1/1:notes/extra.txt").out()).contains("new file");
         assertThat(TextFiles.read(env.root.resolve("README.md"))).isEqualTo("# repo\n");
         assertThat(env.root.resolve("notes/extra.txt")).doesNotExist();
         assertThat(checks.requests).isEmpty();
@@ -348,12 +348,12 @@ class AttemptLoopTest {
         code("class App { }\n");
         after(a);
         String msg = steps.registry().attempts().reset(TestEnv.FEATURE, "P1-T1");
-        assertThat(msg).contains("refs/aisdlc/attempts/P1-T1/1");
+        assertThat(msg).contains("refs/aisdlc/attempts/order-status/P1-T1/1");
         FeatureState.Work w = work();
         assertThat(w.pendingCheck).isNull();
         assertThat(w.failed).isZero();
         assertThat(env.root.resolve(APP)).doesNotExist();
-        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/P1-T1/1")).isTrue();
+        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/order-status/P1-T1/1")).isTrue();
         assertThat(step().agent.attempt).as("a fresh attempt, nothing counted").isEqualTo(1);
     }
 
@@ -503,8 +503,8 @@ class AttemptLoopTest {
         String msg = steps.abandon(TestEnv.FEATURE, false);
         assertThat(msg).contains("does not count");
         TreeState trees = new TreeState(env.root);
-        assertThat(trees.refExists("refs/aisdlc/attempts/P1-T1/1-abandoned")).isTrue();
-        assertThat(env.git.exec("show", "refs/aisdlc/attempts/P1-T1/1-abandoned:" + APP).out()).contains("half done");
+        assertThat(trees.refExists("refs/aisdlc/attempts/order-status/P1-T1/1-abandoned")).isTrue();
+        assertThat(env.git.exec("show", "refs/aisdlc/attempts/order-status/P1-T1/1-abandoned:" + APP).out()).contains("half done");
         assertThat(env.root.resolve(APP)).doesNotExist();
         FeatureState.Work w = work();
         assertThat(w.failed).isZero();
@@ -527,7 +527,7 @@ class AttemptLoopTest {
         assertThat(again.kind).isEqualTo("agent");
         assertThat(work().attempts.get(0).result).isEqualTo("abandoned");
         assertThat(work().failed).isZero();
-        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/P1-T1/1-abandoned")).isTrue();
+        assertThat(new TreeState(env.root).refExists("refs/aisdlc/attempts/order-status/P1-T1/1-abandoned")).isTrue();
     }
 
     @Test
@@ -626,5 +626,30 @@ class AttemptLoopTest {
         assertThat(env.state().openStep.tokenSha256).isEqualTo(Ids.sha256(a.token));
         assertThat(TextFiles.read(env.root.resolve(".aisdlc/local/order-status.json"))).doesNotContain(a.token);
         assertThat(brief(a)).doesNotContain(a.token);
+    }
+
+    /** Every feature has a P1-T1, and a state rebuilt from its files counts from 1 again: neither may hide saved code. */
+    @Test
+    void savedCodeOfAnEarlierAttemptOfTheSameNumberIsNeverTakenForThisOne() throws Exception {
+        TreeState trees = new TreeState(env.root);
+        AttemptLoop loop = StepRegistry.standard(env.engine).attempts();
+        String first = env.git.headCommit();
+        code("class App { int old = 1; }\n");
+        String ref = aisdlc.core.Paths.attemptRef(TestEnv.FEATURE, "P1-T1", 1);
+        assertThat(loop.saveAndRestore(TestEnv.FEATURE, ref, first, null)).isEqualTo(ref);
+        assertThat(aisdlc.core.Paths.attemptRef("other", "P1-T1", 1)).isNotEqualTo(ref);
+
+        TextFiles.write(env.root.resolve("README.md"), "moved on\n");
+        env.git.run("add", "README.md");
+        env.git.run("commit", "-q", "-m", "moved on");
+        String second = env.git.headCommit();
+        assertThat(loop.saveAndRestore(TestEnv.FEATURE, ref, second, null)).as("nothing changed").isNull();
+        code("class App { int fresh = 2; }\n");
+        String now = loop.saveAndRestore(TestEnv.FEATURE, ref, second, null);
+        assertThat(now).isEqualTo(ref + "-2");
+        assertThat(trees.resolve(now + "^")).isEqualTo(second);
+        assertThat(env.git.exec("show", now + ":" + APP).out()).contains("fresh");
+        assertThat(env.git.exec("show", ref + ":" + APP).out()).contains("old");
+        assertThat(env.root.resolve(APP)).doesNotExist();
     }
 }

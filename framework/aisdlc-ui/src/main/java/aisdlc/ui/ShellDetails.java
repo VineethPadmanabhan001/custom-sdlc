@@ -96,24 +96,34 @@ public final class ShellDetails {
             FeatureState s = engine.store().read(feature);
             String description = s.quick == null || s.quick.description == null || s.quick.description.isBlank()
                     ? null : s.quick.description.strip();
-            int now = s.stage == 0 && !Engine.isComplete(s) ? StagePages.now(s) : -1;
-            List<StageItem> items = new ArrayList<>();
-            StageFacts facts = new StageFacts(engine, s);
-            for (TimelineModel.StageRow r : TimelineModel.rows(s)) {
-                if (r.stage() < 1) {
-                    continue; // stage 0 sets the feature up; it has no place in the list (plan, step 3a)
-                }
-                // a feature at stage 0 is at the start of its first stage, as its page shows it (plan, step 3a)
-                String state = r.stage() == now ? "current" : r.status();
-                StageTexts.Text t = StageTexts.of(r.stage());
-                items.add(new StageItem(r.stage(), t.name(), t.group(), state,
-                        base + "/stages/" + r.stage(), r.phase(), "not-reached".equals(state) || "skipped".equals(state) ? null
-                                : facts.line(r.stage(), "P" + Math.max(1, s.phase), "current".equals(state))));
-            }
-            return new FeatureHeader(StageTexts.modeName(s.mode), description, Engine.isComplete(s), List.copyOf(items));
+            return new FeatureHeader(StageTexts.modeName(s.mode), description, Engine.isComplete(s), stages(s, base,
+                    new StageFacts(engine, s)));
         } catch (RuntimeException e) {
             return FeatureHeader.NONE;
         }
+    }
+
+    /**
+     * The stage list of a feature, stage 1 on.
+     *
+     * @param facts where each stage's line comes from; null for the features list, which shows the states only and must not
+     *              read every document of every feature
+     */
+    public static List<StageItem> stages(FeatureState s, String base, StageFacts facts) {
+        int now = s.stage == 0 && !Engine.isComplete(s) ? StagePages.now(s) : -1;
+        List<StageItem> items = new ArrayList<>();
+        for (TimelineModel.StageRow r : TimelineModel.rows(s)) {
+            if (r.stage() < 1) {
+                continue; // stage 0 sets the feature up; it has no place in the list (plan, step 3a)
+            }
+            // a feature at stage 0 is at the start of its first stage, as its page shows it (plan, step 3a)
+            String state = r.stage() == now ? "current" : r.status();
+            StageTexts.Text t = StageTexts.of(r.stage());
+            items.add(new StageItem(r.stage(), t.name(), t.group(), state, base + "/stages/" + r.stage(), r.phase(),
+                    facts == null || "not-reached".equals(state) || "skipped".equals(state) ? null
+                            : facts.line(r.stage(), "P" + Math.max(1, s.phase), "current".equals(state))));
+        }
+        return List.copyOf(items);
     }
 
     /**

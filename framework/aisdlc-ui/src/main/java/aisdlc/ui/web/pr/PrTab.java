@@ -97,7 +97,7 @@ public record PrTab(List<Row> rows, List<Branch> branches, boolean todo) {
                 : r.recordedAt() != null ? "Since " + when.at(r.recordedAt()) : "Prepared " + when.at(r.preparedAt());
         return new Row(r.number() == null ? "No number yet" : "#" + r.number(), title, r.branch(), r.target(), r.stateText(), tone(r),
                 since, r.outcome() == null ? r.number() == null ? "None yet" : "You record it with the merge" : r.outcomeText(),
-                r.number() == null ? "None yet" : after.getOrDefault(r.branch(), "None"), r.slug());
+                r.number() == null ? "None yet" : after.getOrDefault(r.branch(), "Not known"), r.slug());
     }
 
     private static String pr(PrPage.PrRow r) {
@@ -113,7 +113,7 @@ public record PrTab(List<Row> rows, List<Branch> branches, boolean todo) {
         };
     }
 
-    /** The commits after each pull request opened, in words, from the measures; nothing when they cannot be counted. */
+    /** The commits after each pull request opened, in words, from the measures; left out when they cannot be counted. */
     private static Map<String, String> after(Engine engine, String feature) {
         Map<String, String> out = new HashMap<>();
         try {
@@ -121,8 +121,8 @@ public record PrTab(List<Row> rows, List<Branch> branches, boolean todo) {
                 JsonNode c = pr.path("commitsAfterOpen");
                 int agent = c.path("agent").asInt(0);
                 int human = c.path("human").asInt(0);
-                if (agent + human > 0 && pr.path("branch").isTextual()) {
-                    out.put(pr.path("branch").asText(), (agent == 0 ? "" : agent + (agent == 1 ? " commit" : " commits")
+                if (pr.path("branch").isTextual() && c.isObject() && !c.has("problem")) {
+                    out.put(pr.path("branch").asText(), agent + human == 0 ? "None" : (agent == 0 ? "" : agent + (agent == 1 ? " commit" : " commits")
                             + " by an agent") + (agent > 0 && human > 0 ? ", " : "") + (human == 0 ? "" : human
                             + (human == 1 ? " commit" : " commits") + " by people"));
                 }

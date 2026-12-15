@@ -1,6 +1,5 @@
 package aisdlc.ui.web.audit;
 
-import aisdlc.engine.Stages;
 import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.stages.Times;
 import aisdlc.ui.web.trail.Trail;
@@ -72,14 +71,10 @@ public record AuditPage(String base, Trail.Who who, Trail.Kind show, Integer sta
         }
         List<Option> stages = new ArrayList<>();
         for (int x : known) {
-            stages.add(new Option(String.valueOf(x), stageName(x), s != null && s == x));
+            stages.add(new Option(String.valueOf(x), StageTexts.numbered(x), s != null && s == x));
         }
         return new AuditPage(base, w, k, s, every, List.copyOf(shown), trail.size(), hidden, List.copyOf(whos),
                 List.copyOf(shows), List.copyOf(stages));
-    }
-
-    private static String stageName(int stage) {
-        return stage < 1 ? "Start" : stage >= Stages.COMPLETE ? "After completion" : stage + " " + StageTexts.name(stage);
     }
 
     static String name(Trail.Kind k) {
@@ -169,7 +164,7 @@ public record AuditPage(String base, Trail.Who who, Trail.Kind show, Integer sta
             filters.add("only: " + name(show).toLowerCase(Locale.ROOT));
         }
         if (stage != null) {
-            filters.add("stage: " + stageName(stage));
+            filters.add("stage: " + StageTexts.numbered(stage));
         }
         b.append(entries.size()).append(" of ").append(total).append(" entries")
                 .append(filters.isEmpty() ? "" : " (" + cell(String.join("; ", filters)) + ")").append(".");

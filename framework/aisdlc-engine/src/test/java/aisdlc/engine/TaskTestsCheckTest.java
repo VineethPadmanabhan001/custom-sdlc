@@ -176,7 +176,7 @@ class TaskTestsCheckTest {
         assertThat(first.precheck).isEqualTo("PC-0001");
         assertThat(first.summary).isEqualTo("red (task-tests): the precheck PC-0001 was green, but these tests the task names "
                 + "did not run: OmsClientTest");
-        assertThat(first.ref).isEqualTo("refs/aisdlc/attempts/P1-T1/1");
+        assertThat(first.ref).isEqualTo("refs/aisdlc/attempts/order-status/P1-T1/1");
         assertThat(env.git.exec("show", first.ref + ":" + APP_YML).out()).contains("timeout: 2s");
         assertThat(env.root.resolve(APP_YML)).as("the tree is restored").doesNotExist();
         assertThat(env.git.headCommit()).as("nothing was committed").isEqualTo(start);

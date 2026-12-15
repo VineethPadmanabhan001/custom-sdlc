@@ -211,4 +211,16 @@ class StateToolsTest {
         assertThat(work.forQuestion(TestEnv.FEATURE, "GQ-009").isEmpty()).isTrue();
         assertThat(work.text(work.forQuestion(TestEnv.FEATURE, "GQ-009"))).contains("no task relies on GQ-009");
     }
+
+    /** A page shows what the plan's check says while the planner is still writing: only Next takes the phases over. */
+    @Test
+    void lookingAtThePlansCheckLeavesTheStateAlone() {
+        env.engine.store().update(TestEnv.FEATURE, s -> s.phases.clear());
+        FeatureState s = env.state();
+        ExitChecks checks = new ExitChecks(env.engine);
+        assertThat(checks.look(TestEnv.FEATURE, s, 6)).isEqualTo(new PlanStage(env.engine).exitLook(TestEnv.FEATURE, s));
+        assertThat(env.state().phases).isEmpty();
+        checks.run(TestEnv.FEATURE, s, 6);
+        assertThat(env.state().phases).hasSize(2);
+    }
 }

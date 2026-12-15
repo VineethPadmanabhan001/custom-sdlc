@@ -46,11 +46,13 @@ public record Evidence(String title, String status, String tone, String what, Li
         /** The lines of a {@code git diff}, at most {@value #MAX}. */
         public static List<DiffLine> of(String diff) {
             List<DiffLine> out = new java.util.ArrayList<>();
+            boolean head = true; // a removed line that starts with "-- " looks like a header, so only the place tells
             for (String line : diff.split("\n", -1)) {
+                head = line.startsWith("diff --git") || head && !line.startsWith("@@");
                 if (out.size() >= MAX) {
                     break;
                 }
-                out.add(new DiffLine(kind(line), line.endsWith("\r") ? line.substring(0, line.length() - 1) : line));
+                out.add(new DiffLine(head ? "file" : kind(line), line.endsWith("\r") ? line.substring(0, line.length() - 1) : line));
             }
             return out;
         }
@@ -61,10 +63,6 @@ public record Evidence(String title, String status, String tone, String what, Li
         }
 
         private static String kind(String line) {
-            if (line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("--- ") || line.startsWith("+++ ")
-                    || line.startsWith("new file") || line.startsWith("deleted file")) {
-                return "file";
-            }
             return line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "same";
         }
     }
