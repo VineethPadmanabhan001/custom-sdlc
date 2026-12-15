@@ -51,7 +51,7 @@
     </div>
     <div class="card-foot muted">
       <span th:text="${#lists.size(audit.entries()) + ' of ' + audit.total() + ' entries.'}">15 of 43 entries.</span>
-      <a href="#" id="show-all" th:if="${audit.hidden() > 0}" th:href="@{${audit.everythingHref()}}" th:text="${'Show ' + audit.hidden() + ' more: the tool\'s own housekeeping'}">Show 12 more</a>
+      <a href="#" id="show-all" th:if="${audit.hidden() > 0}" th:href="@{${audit.everythingHref()}}" th:text="${'Show ' + audit.hidden() + ' more: housekeeping of the tool'}">Show 12 more</a>
       <a href="#" id="show-fewer" th:if="${audit.all()}" th:href="@{${audit.plainHref()}}">Leave out the tool's own housekeeping</a>
       <span>Approvals given in a terminal are not listed: Copilot asks there itself, and the tool cannot see it.</span>
     </div>

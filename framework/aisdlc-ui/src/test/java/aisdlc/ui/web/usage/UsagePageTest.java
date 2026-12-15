@@ -178,68 +178,75 @@ class UsagePageTest {
     // ---- per stage and per step ----
 
     @Test
-    void fixtureLinesAreSummedPerStageAndPerFeature() throws Exception {
+    void theRunsAreSummedPerStageAndPerFeatureInAiCreditsAndTokensOnly() throws Exception {
         record(
                 line(4, "S-1", null, "aisdlc:griller", "sess-a", "claude-sonnet-5.5", 1000, 200, 500, 10, 30, 1.0, 65_000, "idle"),
                 line(8, "S-2", "P1-T1", "aisdlc:builder", "sess-b", "claude-sonnet-5.5", 2000, 400, 800, 20, 40, 2.5, 120_000, "idle"),
                 line(8, "S-3", "P1-T2", "aisdlc:builder", "sess-c", "claude-opus-5", 3000, 600, 1200, 30, 50, 3.25, 3_723_000, "error"),
+                line(8, "S-5", "P2-T1", "aisdlc:builder", "sess-e", "claude-sonnet-5.5", 5, 5, 0, 0, 0, 1.0, 1_000, "idle"),
                 line(9, "S-4", null, "aisdlc:reviewer", "sess-d", "claude-sonnet-5.5", 100, 20, 0, 0, 0, 0.5, 6_000, "idle"));
         String html = page();
 
-        // per agent step: agent, model, the five token counts, cost, time, outcome
+        // every run, with its five token counts, its time and how it ended
         Matcher steps = Pattern.compile("<tr class=\"step\">(.*?)</tr>", Pattern.DOTALL).matcher(html);
         List<String> rows = new java.util.ArrayList<>();
         while (steps.find()) {
             rows.add(steps.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|").strip());
         }
-        assertThat(rows).hasSize(4);
-        assertThat(rows.get(2)).isEqualTo("|S-3|P1-T2|aisdlc:builder|claude-opus-5|3000|600|1200|30|50|3.25|n/a|1h 02m 03s|error|");
+        assertThat(rows).hasSize(5);
+        assertThat(rows.get(2)).isEqualTo("|Builder run|8 Build, phase 1|claude-opus-5|3,000|600|1,200|30|50|not reported|1 h 2 min|error|");
 
-        // stage 8: two steps summed
-        String s8 = section(html, "stage-8");
-        assertThat(s8).contains("Stage <span>8</span>: <span>build</span>");
-        assertThat(cells(s8, "stage-total")).containsExactly("Stage total (2 steps)", "5000", "1000", "2000", "50", "90",
-                "5.75", "n/a", "1h 04m 03s", "");
-        assertThat(cells(section(html, "stage-4"), "stage-total")).contains("1000", "200", "500", "10", "30", "1.0", "1m 05s");
-        assertThat(cells(section(html, "stage-9"), "stage-total")).contains("100", "20", "0", "0", "0", "0.5", "6s");
+        // a phase stage has a row for each phase
+        assertThat(row(html, "stage-8-P1")).containsExactly("8 Build, phase 1", "Builder, claude-sonnet-5.5; Builder, claude-opus-5",
+                "2", "not measured", "1 h 4 min", "5,000", "1,000", "not reported");
+        assertThat(row(html, "stage-8-P2")).startsWith("8 Build, phase 2");
+        assertThat(row(html, "stage-4")).containsExactly("4 Questions", "Griller, claude-sonnet-5.5", "1", "not measured",
+                "1 min 5 s", "1,000", "200", "not reported");
+        assertThat(html).contains("href=\"" + w.url().replace("/usage", "/stages/8?phase=P1") + "\"");
 
-        // the feature total over every stage
-        Matcher total = Pattern.compile("id=\"feature-total\".*?<tbody>\\s*<tr>(.*?)</tr>", Pattern.DOTALL).matcher(html);
-        assertThat(total.find()).isTrue();
-        assertThat(total.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|").strip())
-                .isEqualTo("|4|6100|1220|2500|60|120|7.25|n/a|1h 05m 14s|");
-        assertThat(html).doesNotContain("id=\"no-usage\"");
+        // the feature's sums
+        assertThat(html).contains("5 agent runs", "4 on claude-sonnet-5.5, 1 on claude-opus-5", "7,330 tokens", "6,105 in, 1,225 out",
+                "AI credits not reported", "by tokens,").doesNotContain("id=\"no-usage\"");
+        assertThat(html).as("the user, 2026-12-15: AI credits only").doesNotContainIgnoringCase("premium");
+    }
+
+    private static List<String> row(String html, String id) {
+        Matcher row = Pattern.compile("<tr class=\"stage-total\" id=\"" + id + "\">(.*?)</tr>", Pattern.DOTALL).matcher(html);
+        assertThat(row.find()).as(id).isTrue();
+        Matcher cell = Pattern.compile("<td>(.*?)</td>", Pattern.DOTALL).matcher(row.group(1));
+        List<String> out = new java.util.ArrayList<>();
+        while (cell.find()) {
+            out.add(cell.group(1).replaceAll("<[^>]+>", "").strip());
+        }
+        return out;
     }
 
     @Test
-    void briefSizesAreShownPerStageWithTheOnesOverTheLimit() throws Exception {
+    void theLargestBriefOfAStageIsShownAndTheOnesOverTheLimitAreCounted() throws Exception {
         // slice 2 (DD-31 rule 4): from step.issued's briefChars and the brief.large warnings
         w.env.engine.store().update(FEATURE, s -> {
-            s.history.removeIf(h -> "step.issued".equals(h.event) || "brief.large".equals(h.event));
-            for (Object[] b : new Object[][] {{"B-1", 4, 1200}, {"B-2", 4, 70000}, {"B-3", 8, 5000}}) {
+            for (Object[] b : new Object[][] {{"S-b1", 1200}, {"S-b2", 70000}}) {
                 java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
                 d.put("id", b[0]);
                 d.put("kind", "agent");
-                d.put("stage", b[1]);
+                d.put("stage", 4);
                 d.put("agent", "aisdlc:griller");
-                d.put("briefChars", b[2]);
-                d.put("briefLines", 40);
+                d.put("briefChars", b[1]);
                 s.history.add(new aisdlc.core.FeatureState.HistoryEntry("2026-12-13T10:00:00Z", "step.issued", d));
             }
             s.history.add(new aisdlc.core.FeatureState.HistoryEntry("2026-12-13T10:00:00Z", "brief.large",
-                    new java.util.LinkedHashMap<>(java.util.Map.of("id", "B-2", "briefChars", 70000, "maxChars", 60000))));
+                    new java.util.LinkedHashMap<>(java.util.Map.of("id", "S-b2", "briefChars", 70000, "maxChars", 60000))));
         });
+        record(line(4, "S-b1", null, "aisdlc:griller", "a", "m", 1, 1, 0, 0, 0, 0, 1000, "idle"),
+                line(4, "S-b2", null, "aisdlc:griller", "b", "m", 9, 9, 0, 0, 0, 0, 1000, "idle"));
         String html = page();
-        assertThat(html).contains("id=\"brief-sizes\"").doesNotContain("id=\"no-briefs\"");
-        String table = html.substring(html.indexOf("id=\"brief-sizes\""), html.indexOf("id=\"terminal-runs\""));
-        assertThat(table).contains("<td>2</td>", "<td>71200</td>", "<td>70000</td>", "<td>1</td>", "<td>5000</td>");
-        BriefSizes sizes = BriefSizes.of(w.env.engine.store().read(FEATURE));
-        assertThat(sizes.rows()).extracting(BriefSizes.Row::stage).containsExactly(4, 8);
-        assertThat(sizes.rows().get(0).overLimit()).isEqualTo(1);
-        assertThat(sizes.rows().get(1).overLimit()).isZero();
+        assertThat(row(html, "stage-4")).contains("70,000");
+        assertThat(html).contains("1 were over the size limit of the team");
+        // each run leads to its steps, and says why it ran
+        assertThat(html).contains("href=\"" + w.url().replace("/usage", "/runs/S-b1") + "\"", "First read of the inputs",
+                "Another round, after the answers");
         w.env.engine.store().update(FEATURE, s -> s.history.removeIf(h -> "step.issued".equals(h.event)
                 || "brief.large".equals(h.event)));
-        assertThat(page()).contains("id=\"no-briefs\"");
     }
 
     @Test
@@ -260,7 +267,7 @@ class UsagePageTest {
         assertThat(html).contains("&lt;img src=x onerror=alert(1)&gt;")
                 .contains("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
         assertThat(html).doesNotContain("<img").doesNotContain("<script>alert");
-        assertThat(cells(section(html, "stage-8"), "stage-total")).contains("1", "2", "3", "4", "5");
+        assertThat(html).contains(">1</td>", ">2</td>", ">3</td>", ">4</td>", ">5</td>");
     }
 
     // ---- terminal runs (O-79) ----
@@ -293,39 +300,38 @@ class UsagePageTest {
 
         String html = page();
         String term = section(html, "terminal-runs");
-        assertThat(term).contains("from the CLI's session log", "Total of <span>3</span> sessions");
+        assertThat(term).contains("every session in this repo that this UI did not start", "3 sessions in all");
         assertThat(term).contains(">term-1<", ">term-2<", ">term-3<")
                 .doesNotContain("ui-session").doesNotContain("elsewhere").doesNotContain(">quiet<");
         assertThat(cells(term, "terminal-total")).containsExactly(
-                "Total of 3 sessions (from the CLI's session log)", "1307", "133", "110", "11", "3", "n/a");
+                "3 sessions in all", "1,307", "133", "not reported");
         // each session's own totals
-        Matcher t1 = Pattern.compile("<tr class=\"terminal\">\\s*<td class=\"mono\">term-1</td>(.*?)</tr>", Pattern.DOTALL)
+        Matcher t1 = Pattern.compile("<tr class=\"terminal\">\\s*<td class=\"mono break\">term-1</td>(.*?)</tr>", Pattern.DOTALL)
                 .matcher(term);
         assertThat(t1.find()).isTrue();
         assertThat(t1.group(1).replaceAll("<[^>]+>", "|").replaceAll("\\s+", " ").replaceAll("(\\| ?)+", "|"))
-                .endsWith("|2|300|30|110|11|3|n/a|");
+                .endsWith("|300|30|not reported|");
         // the stage table is untouched by them
-        assertThat(cells(section(html, "stage-4"), "stage-total")).contains("10", "10");
+        assertThat(row(html, "stage-4")).contains("10");
     }
 
-    /** B-21: AI credits are summed per step, stage and feature; a line without them reads n/a and adds nothing. */
+    /** B-21: AI credits are summed per stage and feature; a run without them adds nothing, and the page says how many. */
     @Test
-    void aiCreditsAreShownAndSummedBesidePremiumRequests() throws Exception {
+    void aiCreditsAreSummedWithTheirPriceAndTheMostExpensiveRunsComeFirst() throws Exception {
         UsageLine a = new UsageLine("2026-12-14T10:00:00Z", FEATURE, 8, "S-1", "P1-T1", "aisdlc:builder", "sess-a", "m",
                 100, 10, 0, 0, 0, 1.0, 20.1778, 9, 1000, "ui", "idle");
         UsageLine b = new UsageLine("2026-12-14T10:05:00Z", FEATURE, 8, "S-2", "P1-T2", "aisdlc:builder", "sess-b", "m",
-                100, 10, 0, 0, 0, 1.0, 12.5, 4, 1000, "ui", "idle");
+                900, 10, 0, 0, 0, 1.0, 112.5, 4, 1000, "ui", "idle");
         record(a, b, line(9, "S-3", null, "aisdlc:reviewer", "sess-c", "m", 1, 1, 0, 0, 0, 1.0, 1000, "idle"));
         String html = page();
-        assertThat(html).contains("<th>Premium requests</th><th>AI credits</th>");
-        assertThat(cells(section(html, "stage-8"), "stage-total")).contains("2.0", "32.68");
-        assertThat(cells(section(html, "stage-9"), "stage-total")).contains("1.0", "n/a");
-        Matcher total = Pattern.compile("id=\"feature-total\".*?<tbody>\\s*<tr>(.*?)</tr>", Pattern.DOTALL).matcher(html);
-        assertThat(total.find()).isTrue();
-        assertThat(total.group(1)).contains(">3.0<", ">32.68<");
+        assertThat(row(html, "stage-8-P1")).endsWith("133");
+        assertThat(row(html, "stage-9")).endsWith("not reported");
+        assertThat(html).contains("133 AI credits", "USD 1.33, without 1 runs that have no figure").doesNotContain("by tokens");
+        String top = section(html, "top-runs");
+        assertThat(top.indexOf(">113<")).as("the dearest first").isPositive().isLessThan(top.indexOf(">20.2<"));
         // the line keeps its credits through the file
         assertThat(new UsageRecorder(w.env.engine.paths()).read(FEATURE)).extracting(UsageLine::aiCredits)
-                .containsExactly(20.1778, 12.5, null);
+                .containsExactly(20.1778, 112.5, null);
     }
 
     /** B-21: CLI 1.0.96 nests a usage record's figures under data.usage, with the credits in copilotUsage. */
@@ -338,7 +344,7 @@ class UsagePageTest {
                 + "\"initiator\":\"agent\",\"copilotUsage\":{\"totalNanoAiu\":1391050000}}}}");
         String term = section(page(), "terminal-runs");
         assertThat(cells(term, "terminal-total")).containsExactly(
-                "Total of 1 sessions (from the CLI's session log)", "15300", "117", "5540", "9747", "0", "4.00");
+                "1 session", "15,300", "117", "4.0");
     }
 
     // ---- unknown names ----
@@ -350,25 +356,50 @@ class UsagePageTest {
         mvc.perform(get("/r/" + RepoRegistry.idOf(w.env.root) + "/f/Not_A_Feature/usage")).andExpect(status().isNotFound());
     }
 
-    // ---- the table on its own ----
+    // ---- why a run ran, and what made runs repeat ----
 
     @Test
-    void theTableGroupsByStageInOrderAndFormatsCostAndTime() {
-        UsageTable t = UsageTable.of(List.of(
-                line(9, "S-4", null, "r", "s4", "m", 1, 1, 1, 1, 1, 0.1, 1, "idle"),
-                line(4, "S-1", null, "g", "s1", "m", 2, 2, 2, 2, 2, 0.2, 2, "idle"),
-                line(9, "S-5", null, "r", "s5", "m", 3, 3, 3, 3, 3, 0.3, 3, "idle")));
-        assertThat(t.stages()).extracting(UsageTable.StageGroup::stage).containsExactly(4, 9);
-        assertThat(t.stages().get(1).totals().input()).isEqualTo(4);
-        assertThat(t.stages().get(1).totals().costText()).isEqualTo("0.4");
-        assertThat(t.total().steps()).isEqualTo(3);
-        assertThat(t.total().reasoning()).isEqualTo(6);
-        assertThat(UsageTable.of(List.of()).empty()).isTrue();
-        assertThat(UsageTable.time(0)).isEqualTo("0s");
-        assertThat(UsageTable.time(59_999)).isEqualTo("59s");
-        assertThat(UsageTable.time(61_000)).isEqualTo("1m 01s");
-        assertThat(UsageTable.time(3_661_000)).isEqualTo("1h 01m 01s");
-        assertThat(UsageTable.cost(0)).isEqualTo("0.0");
-        assertThat(UsageTable.cost(12.3456789)).isEqualTo("12.3457");
+    void theRecordsSayWhyARunRanAndWhatMadeRunsRepeat() {
+        aisdlc.core.FeatureState s = new aisdlc.core.FeatureState();
+        s.feature = FEATURE;
+        aisdlc.core.FeatureState.Work w = new aisdlc.core.FeatureState.Work();
+        w.kind = "task";
+        for (int i = 1; i <= 3; i++) {
+            aisdlc.core.FeatureState.Attempt a = new aisdlc.core.FeatureState.Attempt();
+            a.n = i;
+            a.step = "S-" + i;
+            a.agent = i == 3 ? "aisdlc:builder-opus" : "aisdlc:builder";
+            a.result = i == 3 ? "green" : "red";
+            a.counted = true;
+            w.attempts.add(a);
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("id", "S-" + i);
+            d.put("kind", "agent");
+            d.put("stage", 8);
+            d.put("agent", a.agent);
+            d.put("work", "P1-T2");
+            s.history.add(new aisdlc.core.FeatureState.HistoryEntry("2026-12-13T10:0" + i + ":00Z", "step.issued", d));
+        }
+        s.work.put("P1-T2", w);
+        List<UsageLine> lines = List.of(line(8, "S-1", "P1-T2", "aisdlc:builder", "a", "m", 3, 0, 0, 0, 0, 0, 1, "idle"),
+                line(8, "S-2", "P1-T2", "aisdlc:builder", "b", "m", 2, 0, 0, 0, 0, 0, 1, "idle"),
+                line(8, "S-3", "P1-T2", "aisdlc:builder-opus", "c", "m", 1, 0, 0, 0, 0, 0, 1, "idle"));
+        UsagePage p = UsagePage.of("/r/x/f/" + FEATURE, s, lines, aisdlc.ui.web.trail.Trail.of("/r/x/f/" + FEATURE, s, lines,
+                List.of(), List.of(), List.of()), "aisdlc:builder-opus");
+        assertThat(p.runs()).extracting(UsagePage.Run::why).containsExactly("First attempt on the task",
+                "Again, after 1 failed attempt on the task", "The second builder agent, after 2 failed attempts on the task");
+        assertThat(p.top()).extracting(r -> r.line().step()).containsExactly("S-1", "S-2", "S-3");
+        assertThat(p.repeats()).extracting(r -> r.what() + ": " + r.text()).containsExactly("Failed build attempts: 2, on P1-T2",
+                "Moves to the second builder agent: 1", "Documents sent back by you: None", "Code review rounds: None yet");
+    }
+
+    @Test
+    void theFiguresAreWrittenAsPeopleWriteThem() {
+        assertThat(UsagePage.n(771700)).isEqualTo("771,700");
+        assertThat(UsagePage.credits(null)).isEqualTo("not reported");
+        assertThat(UsagePage.credits(3.19)).isEqualTo("3.2");
+        assertThat(UsagePage.credits(1438.6)).isEqualTo("1,439");
+        assertThat(UsagePage.usd(375.0)).isEqualTo("USD 3.75");
+        assertThat(UsagePage.took(3_723_000)).isEqualTo("1 h 2 min");
     }
 }

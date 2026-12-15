@@ -42,7 +42,7 @@ public final class StageFacts {
     // ---- the documents ----
 
     /** {@code 23 sections, 9c1e04a}, or null without a design. */
-    String design() {
+    public String design() {
         Path file = engine.paths().designManifest(feature);
         if (!Files.isRegularFile(file)) {
             return null;
@@ -55,13 +55,13 @@ public final class StageFacts {
     }
 
     /** How many documents beside the design. */
-    int documents() {
+    public int documents() {
         Integer n = read(() -> new GatherInputs(engine).list(feature).size());
         return n == null ? 0 : n;
     }
 
     /** {@code 3 notes, 1 withdrawn}, or null without one. */
-    String notes() {
+    public String notes() {
         return read(() -> {
             List<Notes.Note> all = new GatherInputs(engine).notes(feature).all();
             long gone = all.stream().filter(n -> !n.active()).count();
@@ -70,7 +70,7 @@ public final class StageFacts {
     }
 
     /** The pinned contract's name, or null. */
-    String contractName() {
+    public String contractName() {
         PinFile p = pin();
         return p == null ? null : p.file;
     }
@@ -87,14 +87,14 @@ public final class StageFacts {
     }
 
     /** {@code 6 differences}, or null before the comparison ran. */
-    String differences() {
+    public String differences() {
         return read(() -> {
             FindingsFile f = FindingsFile.read(engine.paths().findingsJson(feature));
             return f == null ? null : f.findings.isEmpty() ? "no difference" : count(f.findings.size(), "difference");
         });
     }
 
-    List<Question> questions() {
+    public List<Question> questions() {
         if (questions == null) {
             questions = Trails.questions(engine, feature);
         }
@@ -102,7 +102,7 @@ public final class StageFacts {
     }
 
     /** {@code 14 questions: 9 answered, 5 open}, or null without one. */
-    String questionsLine() {
+    public String questionsLine() {
         List<Question> q = questions();
         if (q.isEmpty()) {
             return null;
@@ -113,7 +113,7 @@ public final class StageFacts {
     }
 
     /** {@code 12 requirements, 2 deviations}, or null before the record is written. */
-    String clarifications() {
+    public String clarifications() {
         Path file = engine.paths().clarificationsMd(feature);
         return !Files.isRegularFile(file) ? null : read(() -> {
             ClarificationsDoc d = ClarificationsDoc.parse(TextFiles.read(file));
@@ -125,7 +125,7 @@ public final class StageFacts {
     }
 
     /** {@code 2 phases, 9 tasks}, or null before the plan is written. */
-    String plan() {
+    public String plan() {
         return read(() -> {
             PlanDoc p = planDoc();
             return p == null ? null : count(p.phases().size(), "phase") + ", " + count(p.tasks().size(), "task");
@@ -139,12 +139,12 @@ public final class StageFacts {
 
     /** {@code locked, 3be9a12}, or {@code not locked yet}. */
     static String lock(FeatureState.DocLock lock) {
-        return lock == null || lock.acceptedBlob == null ? "not locked yet" : "locked, "
+        return lock == null || lock.lockedAt == null || lock.acceptedBlob == null ? "not locked yet" : "locked, "
                 + FindingsPage.shortHash(lock.acceptedBlob);
     }
 
     /** {@code 4 comments} on a document, or null. */
-    String comments(String document) {
+    public String comments(String document) {
         long n = Trails.comments(engine, feature).stream().filter(c -> document.equals(c.document())).count();
         return n == 0 ? null : count((int) n, "comment");
     }
@@ -165,7 +165,7 @@ public final class StageFacts {
     }
 
     /** {@code round 2, 3 findings}, or null before the first round. */
-    String review(String phase) {
+    public String review(String phase) {
         return phase == null ? null : read(() -> {
             ReviewFindings f = ReviewFindings.read(engine.paths(), feature, phase);
             return f == null || f.rounds.isEmpty() ? null : "round " + f.lastRound().n + ", "
@@ -267,7 +267,7 @@ public final class StageFacts {
         }
     }
 
-    static String count(int n, String word) {
+    public static String count(int n, String word) {
         return n + " " + word + (n == 1 ? "" : "s");
     }
 }

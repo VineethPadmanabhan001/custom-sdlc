@@ -76,6 +76,8 @@
        th:attr="aria-current=${shell.view == 'workflow' ? 'page' : null}">Workflow</a>
     <a href="#" th:href="@{/r/{repo}/f/{feature}/audit(repo=${r},feature=${f})}"
        th:attr="aria-current=${shell.view == 'audit' ? 'page' : null}">Audit trail</a>
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/documents(repo=${r},feature=${f})}"
+       th:attr="aria-current=${shell.view == 'documents' ? 'page' : null}">Documents</a>
     <a href="#" th:href="@{/r/{repo}/f/{feature}/pr(repo=${r},feature=${f})}"
        th:attr="aria-current=${shell.view == 'pull-requests' ? 'page' : null}">Pull requests</a>
     <a href="#" th:href="@{/r/{repo}/f/{feature}/usage(repo=${r},feature=${f})}"

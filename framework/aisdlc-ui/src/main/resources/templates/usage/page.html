@@ -1,141 +1,117 @@
 <!DOCTYPE html>
 <!--/*
-  The usage page (slice 1c, section 9.10; WP36): per stage and per agent step, from usage.jsonl (section 11), then
-  the terminal runs from the CLI's session log. It writes nothing. Text goes out with th:text only.
+  The Usage and cost tab (slice 1c, section 9.10; UI redesign, step 7): what the agent runs used, from usage.jsonl (section
+  11), and the terminal runs from the CLI's session log. AI credits and tokens only. It writes nothing. Every text goes out
+  with th:text.
 */-->
-<html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page(title='Usage', content=~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': usage and cost'}, content=~{::main})}">
 <body>
-<main class="screen usage">
-  <h1>Usage</h1>
-  <p class="muted">
-    What each agent step used, from the usage lines the UI records when a step's session ends. Tokens, premium requests and AI
-    credits are what Copilot reports (one AI credit is USD 0.01; n/a when the engine reports none). Steps run in a
-    terminal are not here; they are below, when the CLI's session log has them.
-  </p>
+<main class="screen usage tab-page" id="usage">
+  <div class="tab-head"><div>
+    <h1>Usage and cost</h1>
+    <p class="muted">What each agent run from this UI used, as Copilot reports it. One AI credit is USD 0.01. The tool's own steps (checks, commits, comparisons) use no model and cost nothing here.</p>
+  </div></div>
 
-  <p th:if="${table.empty()}" id="no-usage">No agent step has been run from the UI for this feature yet.</p>
+  <p class="card empty-card" th:if="${usage.empty()}" id="no-usage">No agent has run from this UI for this feature yet.</p>
 
-  <section class="panel" id="feature-total" th:unless="${table.empty()}">
-    <h2>Feature total</h2>
-    <table class="totals">
-      <thead>
-        <tr><th>Steps</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>Premium requests</th><th>AI credits</th><th>Time</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td th:text="${table.total.steps}">0</td>
-          <td th:text="${table.total.input}">0</td>
-          <td th:text="${table.total.output}">0</td>
-          <td th:text="${table.total.cacheRead}">0</td>
-          <td th:text="${table.total.cacheWrite}">0</td>
-          <td th:text="${table.total.reasoning}">0</td>
-          <td th:text="${table.total.costText()}">0.0</td>
-          <td th:text="${table.total.creditsText()}">n/a</td>
-          <td th:text="${table.total.time()}">0s</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+  <th:block th:unless="${usage.empty()}">
+    <div class="tiles" id="feature-total" th:with="t=${usage.total()}">
+      <div class="card tile"><div class="figure" th:text="${t.steps() + (t.steps() == 1 ? ' agent run' : ' agent runs')}">12 agent runs</div><div class="muted" th:text="${usage.models()}">all on claude-sonnet-5.5</div></div>
+      <div class="card tile"><div class="figure" th:text="${usage.took(t.durationMs())}">57 min 45 s</div><div class="muted">of agent time</div></div>
+      <div class="card tile"><div class="figure" th:text="${t.credits() == null ? 'AI credits not reported' : usage.credits(t.credits()) + ' AI credits'}">375 AI credits</div>
+        <div class="muted" th:text="${t.credits() == null ? 'Copilot gave no figure for these runs' : usage.usd(t.credits()) + (usage.silent() == 0 ? '' : ', without ' + usage.silent() + ' runs that have no figure')}">USD 3.75</div></div>
+      <div class="card tile"><div class="figure" th:text="${usage.n(t.input() + t.output()) + ' tokens'}">853,330 tokens</div><div class="muted" th:text="${usage.n(t.input()) + ' in, ' + usage.n(t.output()) + ' out'}">771,700 in, 81,630 out</div></div>
+    </div>
 
-  <section class="panel stage" th:each="g : ${table.stages}" th:id="${'stage-' + g.stage}">
-    <h2>Stage <span th:text="${g.stage}">8</span>: <span th:text="${g.name}">build</span></h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Step</th><th>Work</th><th>Agent</th><th>Model</th>
-          <th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th>
-          <th>Premium requests</th><th>AI credits</th><th>Time</th><th>Outcome</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr class="step" th:each="r : ${g.rows}">
-          <td class="mono" th:text="${r.line.step}">S-1</td>
-          <td th:text="${r.line.work}">P1-T2</td>
-          <td th:text="${r.line.agent}">aisdlc:builder</td>
-          <td th:text="${r.line.model}">model</td>
-          <td th:text="${r.line.inputTokens}">0</td>
-          <td th:text="${r.line.outputTokens}">0</td>
-          <td th:text="${r.line.cacheReadTokens}">0</td>
-          <td th:text="${r.line.cacheWriteTokens}">0</td>
-          <td th:text="${r.line.reasoningTokens}">0</td>
-          <td th:text="${r.cost}">0.0</td>
-          <td th:text="${r.credits}">n/a</td>
-          <td th:text="${r.time}">0s</td>
-          <td th:text="${r.line.outcome}">idle</td>
-        </tr>
-      </tbody>
-      <tfoot>
-        <tr class="stage-total">
-          <th colspan="4">Stage total (<span th:text="${g.totals.steps}">1</span> steps)</th>
-          <th th:text="${g.totals.input}">0</th>
-          <th th:text="${g.totals.output}">0</th>
-          <th th:text="${g.totals.cacheRead}">0</th>
-          <th th:text="${g.totals.cacheWrite}">0</th>
-          <th th:text="${g.totals.reasoning}">0</th>
-          <th th:text="${g.totals.costText()}">0.0</th>
-          <th th:text="${g.totals.creditsText()}">n/a</th>
-          <th th:text="${g.totals.time()}">0s</th>
-          <th></th>
-        </tr>
-      </tfoot>
-    </table>
-  </section>
+    <section class="card flush" id="by-stage">
+      <div class="card-title"><h2>By stage</h2>
+        <div class="muted" th:text="${'Only stages where an agent ran are listed. A brief is everything an agent is told for one run.' + (usage.overBrief() == 0 ? '' : ' ' + usage.overBrief() + ' were over the size limit of the team. That warns, and refuses nothing.')}">Only stages where an agent ran.</div></div>
+      <div class="table-scroll"><table class="plain figures">
+        <thead><tr><th scope="col">Stage</th><th scope="col">Agent</th><th scope="col">Runs</th><th scope="col">Largest brief</th><th scope="col">Agent time</th><th scope="col">Tokens in</th><th scope="col">Tokens out</th><th scope="col">AI credits</th></tr></thead>
+        <tbody>
+          <tr class="stage-total" th:each="s : ${usage.stages()}" th:id="${s.id()}">
+            <td><a href="#" th:if="${s.href()}" th:href="@{${s.href()}}" th:text="${s.name()}">4 Questions</a><span th:unless="${s.href()}" th:text="${s.name()}">After completion</span></td>
+            <td th:text="${s.agents()}">Griller, claude-sonnet-5.5</td>
+            <td th:text="${s.runs()}">3</td>
+            <td th:text="${s.brief() == null ? 'not measured' : usage.n(s.brief())}">41,200</td>
+            <td th:text="${usage.took(s.totals().durationMs())}">9 min 53 s</td>
+            <td th:text="${usage.n(s.totals().input())}">184,200</td>
+            <td th:text="${usage.n(s.totals().output())}">12,480</td>
+            <td th:text="${usage.credits(s.totals().credits())}">118</td>
+          </tr>
+        </tbody>
+        <tfoot><tr th:with="t=${usage.total()}"><th scope="row">Feature total</th><td></td><td th:text="${t.steps()}">12</td><td></td><td th:text="${usage.took(t.durationMs())}">57 min 45 s</td><td th:text="${usage.n(t.input())}">771,700</td><td th:text="${usage.n(t.output())}">81,630</td><td th:text="${usage.credits(t.credits())}">375</td></tr></tfoot>
+      </table></div>
+    </section>
 
-  <section class="panel" id="brief-sizes">
-    <h2>Brief sizes</h2>
-    <p class="muted">The brief each agent step was given, per stage: a measure of how much context the jar hands out. A brief over briefs.maxChars is counted as over the limit; nothing is refused.</p>
-    <p th:if="${briefs.empty()}" id="no-briefs">No agent step of this feature has a measured brief yet.</p>
-    <table th:unless="${briefs.empty()}">
-      <thead>
-        <tr><th>Stage</th><th>Briefs</th><th>Characters in all</th><th>Largest</th><th>Over the limit</th></tr>
-      </thead>
-      <tbody>
-        <tr th:each="b : ${briefs.rows}">
-          <td><span th:text="${b.stage}">4</span>: <span th:text="${b.name}">grill</span></td>
-          <td th:text="${b.briefs}">0</td>
-          <td th:text="${b.totalChars}">0</td>
-          <td th:text="${b.largest}">0</td>
-          <td th:text="${b.overLimit}">0</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+    <section class="card flush" id="top-runs">
+      <div class="card-title"><h2>Where the cost went</h2>
+        <div class="muted" th:text="${'The ' + (#lists.size(usage.top()) == 1 ? 'most expensive run' : #lists.size(usage.top()) + ' most expensive runs') + (usage.byTokens() ? ', by tokens,' : '') + ' and why each one ran.'}">The 5 most expensive runs.</div></div>
+      <div class="table-scroll"><table class="plain figures">
+        <thead><tr><th scope="col">Run</th><th scope="col">Why it ran</th><th scope="col">Model</th><th scope="col">Agent time</th><th scope="col" th:text="${usage.byTokens() ? 'Tokens' : 'AI credits'}">AI credits</th></tr></thead>
+        <tbody>
+          <tr th:each="r : ${usage.top()}">
+            <td><a href="#" th:if="${r.href()}" th:href="@{${r.href()}}" th:text="${r.name()}">Griller run 1</a><span th:unless="${r.href()}" th:text="${r.name()}">Griller run</span>
+              <div class="muted small" th:text="${r.where()}">4 Questions</div></td>
+            <td th:text="${r.why()}">First read of the inputs</td>
+            <td th:text="${r.model()}">claude-sonnet-5.5</td>
+            <td th:text="${usage.took(r.line().durationMs())}">4 min 10 s</td>
+            <td th:text="${usage.byTokens() ? usage.n(r.line().inputTokens() + r.line().outputTokens()) : usage.credits(r.line().aiCredits())}">52</td>
+          </tr>
+        </tbody>
+      </table></div>
+      <details class="every-run">
+        <summary>Every run, with cache and reasoning tokens</summary>
+        <div class="table-scroll"><table class="plain figures" id="every-run">
+          <thead><tr><th scope="col">Run</th><th scope="col">Stage</th><th scope="col">Model</th><th scope="col">Tokens in</th><th scope="col">Tokens out</th><th scope="col">From the cache</th><th scope="col">Into the cache</th><th scope="col">Reasoning</th><th scope="col">AI credits</th><th scope="col">Agent time</th><th scope="col">Ended</th></tr></thead>
+          <tbody>
+            <tr class="step" th:each="r : ${usage.runs()}">
+              <td><a href="#" th:if="${r.href()}" th:href="@{${r.href()}}" th:text="${r.name()}">Griller run 1</a><span th:unless="${r.href()}" th:text="${r.name()}">Griller run</span></td>
+              <td th:text="${r.where()}">4 Questions</td>
+              <td th:text="${r.model()}">claude-sonnet-5.5</td>
+              <td th:text="${usage.n(r.line().inputTokens())}">0</td>
+              <td th:text="${usage.n(r.line().outputTokens())}">0</td>
+              <td th:text="${usage.n(r.line().cacheReadTokens())}">0</td>
+              <td th:text="${usage.n(r.line().cacheWriteTokens())}">0</td>
+              <td th:text="${usage.n(r.line().reasoningTokens())}">0</td>
+              <td th:text="${usage.credits(r.line().aiCredits())}">0</td>
+              <td th:text="${usage.took(r.line().durationMs())}">6 s</td>
+              <td th:text="${r.line().outcome() == 'idle' ? 'as it should' : r.line().outcome()}">as it should</td>
+            </tr>
+          </tbody>
+        </table></div>
+      </details>
+    </section>
+  </th:block>
 
-  <section class="panel" id="terminal-runs">
-    <h2>Terminal runs</h2>
-    <p class="muted">From the CLI's session log: the repo's Copilot sessions that the UI did not run, whatever their feature. Best effort.</p>
-    <p th:if="${terminal.empty()}" id="no-terminal">No terminal session of this repo has usage lines in its log.</p>
-    <table th:unless="${terminal.empty()}">
-      <thead>
-        <tr><th>Session</th><th>Last change</th><th>Usage lines</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Reasoning</th><th>AI credits</th></tr>
-      </thead>
-      <tbody>
-        <tr class="terminal" th:each="s : ${terminal.sessions}">
-          <td class="mono" th:text="${s.id}">id</td>
-          <td th:text="${s.modified}">time</td>
-          <td th:text="${s.events}">0</td>
-          <td th:text="${s.input}">0</td>
-          <td th:text="${s.output}">0</td>
-          <td th:text="${s.cacheRead}">0</td>
-          <td th:text="${s.cacheWrite}">0</td>
-          <td th:text="${s.reasoning}">0</td>
-          <td th:text="${s.creditsText()}">n/a</td>
-        </tr>
-      </tbody>
-      <tfoot>
-        <tr class="terminal-total">
-          <th colspan="3">Total of <span th:text="${terminal.count}">1</span> sessions (from the CLI's session log)</th>
-          <th th:text="${terminal.input}">0</th>
-          <th th:text="${terminal.output}">0</th>
-          <th th:text="${terminal.cacheRead}">0</th>
-          <th th:text="${terminal.cacheWrite}">0</th>
-          <th th:text="${terminal.reasoning}">0</th>
-          <th th:text="${terminal.creditsText()}">n/a</th>
-        </tr>
-      </tfoot>
-    </table>
-  </section>
+  <div class="two-cards">
+    <section class="card flush" id="terminal-runs">
+      <div class="card-title"><h2>Runs started from a terminal</h2>
+        <div class="muted">Read from the Copilot CLI's own log, when it has them: every session in this repo that this UI did not start, whatever its feature. They are not in the totals above.</div></div>
+      <p class="empty" th:if="${terminal.empty()}" id="no-terminal">No terminal session of this repo has figures in its log.</p>
+      <div class="table-scroll" th:unless="${terminal.empty()}"><table class="plain figures">
+        <thead><tr><th scope="col">Session</th><th scope="col">Last change</th><th scope="col">Tokens in</th><th scope="col">Tokens out</th><th scope="col">AI credits</th></tr></thead>
+        <tbody>
+          <tr class="terminal" th:each="s : ${terminal.sessions}">
+            <td class="mono break" th:text="${s.id}">id</td>
+            <td th:text="${when.at(s.modified.toString())}">time</td>
+            <td th:text="${usage.n(s.input)}">0</td>
+            <td th:text="${usage.n(s.output)}">0</td>
+            <td th:text="${usage.credits(s.credits)}">0</td>
+          </tr>
+        </tbody>
+        <tfoot><tr class="terminal-total"><th scope="row" colspan="2" th:text="${terminal.count + (terminal.count == 1 ? ' session' : ' sessions in all')}">3 sessions in all</th><td th:text="${usage.n(terminal.input)}">0</td><td th:text="${usage.n(terminal.output)}">0</td><td th:text="${usage.credits(terminal.credits)}">0</td></tr></tfoot>
+      </table></div>
+    </section>
+    <section class="card" id="repeats">
+      <h2>What made runs repeat</h2>
+      <p class="muted">Repeats are where cost grows, so they are counted.</p>
+      <table class="rec"><tbody>
+        <tr th:each="r : ${usage.repeats()}"><th scope="row" th:text="${r.what()}">Failed build attempts</th><td class="muted" th:text="${r.text()}">None</td></tr>
+      </tbody></table>
+    </section>
+  </div>
 </main>
 </body>
 </html>

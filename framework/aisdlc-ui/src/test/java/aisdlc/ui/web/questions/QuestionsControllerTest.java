@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import aisdlc.ui.PageCollector;
+import aisdlc.core.FeatureState;
 import aisdlc.core.Json;
 import aisdlc.engine.Answer;
 import aisdlc.engine.TestEnv;
@@ -422,12 +423,19 @@ class QuestionsControllerTest {
     }
 
     @Test
-    void anAnswerChangesNothingButTheQuestionsFiles() throws Exception {
-        // the feature state is not touched by a Q&A answer: only questions.json and questions.md change
+    void anAnswerChangesNothingOfTheStateButItsHistory() throws Exception {
+        // the answer goes to questions.json and questions.md; the state gains one event that names it (UI redesign, step 5)
         String id = add("Which name?", "developer", false, "medium");
-        String before = Json.compact(h.env.state());
+        FeatureState before = h.env.state();
         mvc.perform(post(h.base() + "/questions/" + id + "/answer").param("text", "x")).andExpect(status().is3xxRedirection());
-        assertThat(Json.compact(h.env.state())).isEqualTo(before);
+        FeatureState after = h.env.state();
+        assertThat(after.history).hasSize(before.history.size() + 1);
+        FeatureState.HistoryEntry e = after.history.remove(after.history.size() - 1);
+        assertThat(e.event).isEqualTo("question.answered");
+        assertThat(e.detail).containsEntry("id", id).containsEntry("by", "developer").doesNotContainValue("x");
+        after.revision = before.revision;
+        after.updatedAt = before.updatedAt;
+        assertThat(Json.compact(after)).isEqualTo(Json.compact(before));
     }
 
     // ---- slice 2: the two tracks and the tech lead (6.1, 6.8) ----

@@ -114,6 +114,9 @@ public class LayoutAdvice {
         if (rest.equals("/audit") || rest.startsWith("/audit/")) {
             return ShellView.AUDIT;
         }
+        if (rest.equals("/documents") || rest.startsWith("/documents/")) {
+            return ShellView.DOCUMENTS;
+        }
         if (rest.equals("/pr") || rest.startsWith("/pr/")) {
             return ShellView.PULL_REQUESTS;
         }

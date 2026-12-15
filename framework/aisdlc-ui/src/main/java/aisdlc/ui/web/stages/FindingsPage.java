@@ -103,7 +103,7 @@ public record FindingsPage(String phase, int rounds, int round, List<Row> findin
                 cites ? m.group(2) : null, e == null || e.note == null || e.note.isBlank() ? null : e.note);
     }
 
-    static String shortHash(String hash) {
+    public static String shortHash(String hash) {
         return hash == null ? "" : hash.length() > 7 ? hash.substring(0, 7) : hash;
     }
 

@@ -13,7 +13,7 @@
   <th:block th:unless="${#lists.isEmpty(r.read())}">
     <div class="caps record-head">Read as input</div>
     <table class="rec"><tbody>
-      <tr th:each="x : ${r.read()}"><th scope="row" class="break"><a href="#" th:if="${x.stage() > 0 and x.stage() != stagePage.stage()}" th:href="@{${stagePage.base() + '/stages/' + x.stage()}}" th:text="${x.name()}">design.md</a><span th:unless="${x.stage() > 0 and x.stage() != stagePage.stage()}" th:text="${x.name()}">design.md</span></th><td class="muted" th:text="${x.detail()}">23 sections</td></tr>
+      <tr th:each="x : ${r.read()}"><th scope="row" class="break"><a href="#" th:if="${x.href()}" th:href="@{${stagePage.base() + x.href()}}" th:text="${x.name()}">design.md</a><span th:unless="${x.href()}" th:text="${x.name()}">design.md</span></th><td class="muted" th:text="${x.detail()}">23 sections</td></tr>
     </tbody></table>
   </th:block>
 
@@ -32,7 +32,7 @@
   <th:block th:unless="${#lists.isEmpty(r.produced())}">
     <div class="caps record-head">Produced</div>
     <table class="rec"><tbody>
-      <tr th:each="x : ${r.produced()}"><th scope="row" class="break" th:text="${x.name()}">questions.md</th><td class="muted" th:text="${x.detail()}">14 questions</td></tr>
+      <tr th:each="x : ${r.produced()}"><th scope="row" class="break"><a href="#" th:if="${x.href()}" th:href="@{${stagePage.base() + x.href()}}" th:text="${x.name()}">design.md</a><span th:unless="${x.href()}" th:text="${x.name()}">design.md</span></th><td class="muted" th:text="${x.detail()}">14 questions</td></tr>
     </tbody></table>
   </th:block>
 

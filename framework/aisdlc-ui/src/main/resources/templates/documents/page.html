@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--/*
+  The Documents tab (UI redesign, step 7): the documents committed with the feature, the records kept on this machine, and
+  the selected document with its history. A document is selected by a link, so it works without JavaScript. Every text goes
+  out with th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': documents'}, content=~{::main})}">
+<body>
+<main class="screen tab-page" id="documents">
+  <div class="with-aside">
+    <div class="tab-page">
+      <div class="tab-head"><div>
+        <h1>Documents</h1>
+        <p class="muted">Every document of this feature and the stage that made it. Committed documents travel with the repo and its pull requests, so a reviewer or an auditor can read them without this tool.</p>
+      </div></div>
+      <section class="card flush">
+        <div class="card-title"><h2>Committed with the feature</h2></div>
+        <p class="empty" th:if="${#lists.isEmpty(documents.docs())}">No document yet. Stage 1 adds the first ones.</p>
+        <div class="table-scroll" th:unless="${#lists.isEmpty(documents.docs())}">
+          <table class="plain docs">
+            <thead><tr><th scope="col">Document</th><th scope="col">What it is</th><th scope="col">Made in</th><th scope="col">Written by</th><th scope="col">State</th><th scope="col">Fingerprint</th></tr></thead>
+            <tbody>
+              <tr th:each="d : ${documents.docs()}" th:with="current=${documents.selected() != null and documents.selected().doc().id() == d.id()}" th:classappend="${current ? 'selected' : ''}">
+                <td class="mono break"><a href="#" th:if="${d.there()}" th:href="@{${documents.base() + '/documents'}(doc=${d.id()})}" th:attr="aria-current=${current ? 'true' : null}" th:text="${d.name()}">plan.md</a><span th:unless="${d.there()}" th:text="${d.name()}">reports/p1.md</span></td>
+                <td th:text="${d.what()}">2 phases, 9 tasks</td>
+                <td th:text="${d.madeIn()}">6 Plan</td>
+                <td th:text="${d.by()}">Planner agent</td>
+                <td><span class="pill" th:classappend="${d.tone()}" th:text="${d.state()}">Locked</span></td>
+                <td class="mono" th:text="${d.hash() == null ? 'none' : d.hash()}">5d1c7aa</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card flush">
+        <div class="card-title"><h2>Kept on this machine only</h2>
+          <div class="muted">Working records the tool writes. They are not committed; the audit reports above carry what a reviewer needs from them.</div></div>
+        <div class="table-scroll">
+          <table class="plain">
+            <thead><tr><th scope="col">Record</th><th scope="col">What it holds</th><th scope="col">Entries</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
+            <tbody>
+              <tr th:each="l : ${documents.local()}">
+                <td><strong th:text="${l.name()}">Agent briefs</strong></td>
+                <td th:text="${l.what()}">What each agent was given</td>
+                <td th:text="${l.entries()}">14</td>
+                <td><a href="#" th:if="${l.entries() > 0}" th:href="@{${l.href()}}" th:text="${l.open()}">Open one</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <aside class="card" id="selected" th:if="${documents.selected()}" th:with="x=${documents.selected()}">
+      <div class="caps">Selected</div>
+      <h2 class="break" th:text="${x.doc().name()}">clarifications.md</h2>
+      <div class="pills"><span class="pill" th:classappend="${x.doc().tone()}" th:text="${x.doc().state()}">Locked</span></div>
+      <p class="muted" th:text="${x.text()}">The working spec.</p>
+      <div class="actions"><a class="button primary" href="#" th:href="@{${x.open()}}">Open</a></div>
+      <th:block th:unless="${#lists.isEmpty(x.history())}">
+        <div class="caps record-head">History of this document</div>
+        <div class="doc-event" th:each="e : ${x.history()}">
+          <div class="muted small" th:text="${when.at(e.at())}">14 Dec 2026, 10:26</div>
+          <div><span class="pill" th:classappend="${e.who().name() == 'YOU' ? 'you' : (e.who().name() == 'AGENT' ? 'brand' : '')}" th:text="${e.actor()}">Griller</span>
+            <span th:text="${e.text()}">Wrote the record.</span>
+            <div class="muted small" th:if="${e.proof()}" th:text="${e.proof()}">claude-sonnet-5.5</div>
+            <div class="proofs" th:unless="${#lists.isEmpty(e.links())}"><a href="#" th:each="l : ${e.links()}" th:href="@{${l.href()}}" th:text="${l.text()}">Brief</a></div></div>
+        </div>
+      </th:block>
+      <th:block th:if="${x.usedBy()}">
+        <div class="caps record-head">Used by</div>
+        <p class="small" th:text="${x.usedBy()}">6 Plan reads it.</p>
+      </th:block>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

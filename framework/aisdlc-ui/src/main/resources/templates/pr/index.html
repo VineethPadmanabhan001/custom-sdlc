@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <!--/*
-  The Pull requests tab (slice 1c, section 9.7; WP35): every pull request of the feature, with the same forms as stages 7
-  and 10 (pr/work.html). The tool never calls Azure DevOps: the developer opens, retargets and merges there, and records it
-  here. Every text goes out with th:text.
+  The Pull requests tab (slice 1c, section 9.7; UI redesign, step 7): what a merge asks for, every pull request of the
+  feature, how the branches sit, and the forms of each open one, the same as on stages 7 and 10 (pr/work.html). The tool
+  never calls Azure DevOps: the developer opens, retargets and merges there, and records it here. Every text goes out with
+  th:text.
 */-->
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${page.feature + ': pull requests'}, content=~{::main})}">
 <body>
-<main class="screen prs" data-refresh-on-run th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
-  <div class="turn-head">
-    <h1>Pull requests</h1>
+<main class="screen prs tab-page" data-refresh-on-run th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+  <div class="tab-head">
+    <div>
+      <h1>Pull requests</h1>
+      <p class="muted">The tool prepares each pull request and pushes its branch. People open, approve and merge it in Azure DevOps. This page tracks them and tells you what to do after a merge.</p>
+    </div>
     <form th:replace="~{pr/work :: check('tab', ${base}, null)}"></form>
   </div>
 
@@ -18,46 +22,61 @@
   <p class="refusal" role="alert" th:each="w : ${page.warnings}" th:text="${w}">A warning.</p>
   <th:block th:replace="~{pr/work :: reports(${page})}"></th:block>
 
-  <p class="muted" id="no-prs" th:if="${page.rows.isEmpty()}">No pull request is prepared yet. The plan's comes at stage 7, each phase's at stage 10.</p>
+  <!--/* what a merge asks for comes first */-->
+  <p class="muted" id="after-merge" th:if="${tab.todo()}">Each phase's branch sits on the branch below it, so reviewers see one phase at a time. When the branch below is merged, the one above is moved onto the target and its pull request is pointed there.</p>
+  <th:block th:each="row : ${page.rows}"><th:block th:if="${row.due != null or row.retarget != null}"><div th:replace="~{pr/work :: after(${row}, 'tab', ${base})}"></div></th:block></th:block>
 
-  <section class="card pr" th:each="row : ${page.rows}" th:id="${'pr-' + row.slug()}">
+  <div class="with-aside">
+    <section class="card flush">
+      <div class="card-title"><h2>Pull requests of this feature</h2></div>
+      <p class="empty" id="no-prs" th:if="${tab.rows().isEmpty()}">No pull request is prepared yet. The plan's comes at stage 7, each phase's at stage 10.</p>
+      <div class="table-scroll" th:unless="${tab.rows().isEmpty()}">
+        <table class="plain pr-table">
+          <thead><tr><th scope="col">Pull request</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Reviewers' verdict</th><th scope="col">Changes after it opened</th></tr></thead>
+          <tbody>
+            <tr th:each="r : ${tab.rows()}">
+              <td><strong th:text="${r.number()}">#1482</strong><div th:text="${r.title()}">Plan</div></td>
+              <td><span class="mono break" th:if="${r.branch()}" th:text="${r.branch()}">aisdlc/f/plan</span><span class="muted" th:unless="${r.branch()}">No branch yet</span>
+                <div class="muted" th:if="${r.target()}">into <span class="mono" th:text="${r.target()}">main</span></div></td>
+              <td><span class="pill" th:classappend="${r.tone()}" th:text="${r.state()}">Merged</span><div class="muted small" th:text="${r.when()}">15 Dec 2026, 09:10</div></td>
+              <td th:text="${r.verdict()}">Merged as it was</td>
+              <td th:text="${r.after()}">None</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <aside class="card" id="branches" th:unless="${tab.branches().isEmpty()}">
+      <h2>How the branches sit</h2>
+      <p class="muted small">The newest is on top. Each goes into the branch named under it.</p>
+      <ol class="stack">
+        <li th:each="b : ${tab.branches()}">
+          <div class="branch"><div class="mono break" th:text="${b.name()}">aisdlc/f/p1</div>
+            <div class="branch-line"><span class="muted" th:text="${b.what()}">Phase 1, building</span><span class="pill" th:classappend="${b.tone()}" th:text="${b.pr()}">#1490 open</span></div></div>
+          <div class="muted small into" th:if="${b.target()}">goes into <span class="mono" th:text="${b.target()}">main</span></div>
+        </li>
+      </ol>
+    </aside>
+  </div>
+
+  <!--/* the forms of each pull request that is not settled */-->
+  <section class="card pr" th:each="row : ${page.rows}" th:if="${row.prepared != null or row.canRecord() or row.canMerge()}" th:id="${'pr-' + row.slug()}">
     <div class="jumps">
-      <h2 th:text="${row.title()}">Plan</h2>
+      <h2 th:text="${row.title() + (row.number == null ? ': open it, then record its number' : ': record the merge')}">Phase 1: record the merge</h2>
       <strong th:if="${row.number != null}" th:text="${'#' + row.number}">#12</strong>
-      <span class="badge" th:classappend="${row.state == 'merged' ? 'ok' : (row.state == 'abandoned' ? 'bad' : 'info')}"
-            th:text="${row.stateText()}">Open</span>
     </div>
-    <dl class="facts">
-      <dt>Branch</dt>
-      <dd class="mono" th:text="${row.branch}">aisdlc/f/plan</dd>
-      <dt>Target</dt>
-      <dd class="mono" th:text="${row.target}">main</dd>
-      <dt>Prepared</dt>
-      <dd th:text="${when.at(row.preparedAt)}">time</dd>
-      <th:block th:if="${row.recordedAt}">
-        <dt>Number recorded</dt>
-        <dd th:text="${when.at(row.recordedAt)}">time</dd>
-      </th:block>
-      <th:block th:if="${row.mergedAt}">
-        <dt>Merged</dt>
-        <dd>
-          <span th:text="${when.at(row.mergedAt)}">time</span>
-          <span class="mono" th:if="${row.mergeCommit}" th:text="${row.mergeCommit}">abc</span>
-          <span class="muted" th:if="${row.mergedBy}" th:text="${'(found by the ' + (row.mergedBy == 'developer' ? 'developer' : 'tool') + ')'}">(developer)</span>
-        </dd>
-      </th:block>
-      <th:block th:if="${row.outcome}">
-        <dt>How the review went</dt>
-        <dd th:text="${row.outcomeText()}">as-is</dd>
-      </th:block>
-    </dl>
     <details th:if="${row.prepared != null}" th:attr="open=${row.number == null ? 'open' : null}">
       <summary>The prepared pull request</summary>
       <div th:replace="~{pr/work :: prepared(${row})}"></div>
     </details>
     <th:block th:if="${row.canRecord()}"><form th:replace="~{pr/work :: record(${row}, 'tab', ${base})}"></form></th:block>
     <th:block th:if="${row.canMerge()}"><form th:replace="~{pr/work :: merged(${row}, 'tab', ${base})}"></form></th:block>
-    <div th:replace="~{pr/work :: after(${row}, 'tab', ${base})}"></div>
+  </section>
+
+  <section class="card three-facts">
+    <div><h3>The tool never merges</h3><p class="muted">Approval stays with people, under your branch policy in Azure DevOps. An agent cannot open, approve or merge.</p></div>
+    <div><h3>Each pull request carries its audit report</h3><p class="muted">What was asked, who answered, every override with its reason, and which commits an agent wrote.</p></div>
+    <div><h3>Changes after opening are counted</h3><p class="muted">Commits made after a pull request opened are split into those by an agent and those by people, as a measure of how much review changed.</p></div>
   </section>
 </main>
 </body>

@@ -337,7 +337,7 @@ class KnowledgeScreensTest {
         String html = mvc.perform(post(w.base() + "/next").param("confirm", "yes")).andExpect(status().is(422))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String panel = from(html, "id=\"next-failures\"");
-        assertThat(panel).contains("a failure", "They also warn:", "a warning about task P1-T2");
+        assertThat(panel).contains("A failure", "They also warn:", "a warning about task P1-T2");
     }
 
     // ---- a feature with no knowledge: every page as before ----

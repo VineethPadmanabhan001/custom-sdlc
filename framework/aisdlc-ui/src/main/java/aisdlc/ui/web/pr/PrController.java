@@ -254,6 +254,7 @@ public class PrController {
                     .part("prs", page), model);
         }
         model.addAttribute("page", page);
+        model.addAttribute("tab", PrTab.of(t.engine(), t.engine().store().read(t.feature()), page));
         return PAGE;
     }
 

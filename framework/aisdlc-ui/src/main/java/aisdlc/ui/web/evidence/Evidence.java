@@ -28,11 +28,11 @@ public record Evidence(String title, String status, String tone, String what, Li
     /** A part of the text: plain text, lines, or the lines of a change. */
     public record Block(String title, String text, List<String> lines, List<DiffLine> diff) {
 
-        static Block text(String title, String text) {
+        public static Block text(String title, String text) {
             return new Block(title, text, List.of(), List.of());
         }
 
-        static Block lines(String title, List<String> lines) {
+        public static Block lines(String title, List<String> lines) {
             return new Block(title, null, List.copyOf(lines), List.of());
         }
     }

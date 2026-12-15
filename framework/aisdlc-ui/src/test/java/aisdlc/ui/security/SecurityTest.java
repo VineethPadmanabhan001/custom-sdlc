@@ -163,6 +163,8 @@ class SecurityTest {
                 "GET /r/{repo}/f/{feature}/attempts/{work}/{n}");
         // the audit trail and its export (step 6)
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/audit", "GET /r/{repo}/f/{feature}/audit/export");
+        // the documents (step 7)
+        assertThat(checked).contains("GET /r/{repo}/f/{feature}/documents", "GET /r/{repo}/f/{feature}/documents/{id}");
     }
 
     @Test

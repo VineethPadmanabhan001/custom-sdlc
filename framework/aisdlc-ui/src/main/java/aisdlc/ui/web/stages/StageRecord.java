@@ -41,14 +41,32 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
     /**
      * A document or a thing, and what is known of it.
      *
-     * @param stage the stage whose page shows it, or 0 when no other page does
+     * @param href where it is shown, below the feature's address, or null
      */
-    public record Row(String name, String detail, int stage) {
+    public record Row(String name, String detail, String href) {
     }
 
-    /** The stage whose page shows each document. */
-    private static final Map<String, Integer> SHOWN_ON = Map.of("design.md", 1, "notes.md", 1, "Other documents", 1,
-            "findings.md", 3, "questions.md", 4, "clarifications.md", 5, "plan.md", 6);
+    /** The page that shows a document: its stage's, or its line in the Documents tab; null for anything else. */
+    private static String shown(String name, String contract) {
+        String review = name.replaceFirst("^reviews/(p\\d+)\\.md$", "$1-review");
+        String report = name.replaceFirst("^reports/(p\\d+|plan)\\.md$", "$1-report");
+        if (!review.equals(name) || !report.equals(name)) {
+            return "/documents?doc=" + (review.equals(name) ? report : review);
+        }
+        return switch (name) {
+            case "findings.md" -> "/stages/3";
+            case "questions.md" -> "/stages/4";
+            case "clarifications.md" -> "/stages/5";
+            case "plan.md" -> "/stages/6";
+            case "design.md", "design/" -> "/documents?doc=design";
+            case "notes.md" -> "/documents?doc=notes";
+            case "Other documents", "inputs/" -> "/documents";
+            case "reviews/clarifications.md" -> "/documents?doc=clarifications-comments";
+            case "reviews/plan.md" -> "/documents?doc=plan-comments";
+            default -> contract != null && (name.equals(contract) || name.equals("contract/" + contract)) ? "/documents?doc=contract"
+                    : null;
+        };
+    }
 
     /** A check: met or not, in words. */
     public record Check(boolean met, String text) {
@@ -84,8 +102,8 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         boolean closed = !current && StageVisits.of(s, stage, phase) != null;
         List<Check> checks = current ? now(engine, s, stage) : closed ? then(s, stage, phase) : List.of();
         boolean failed = checks.stream().anyMatch(c -> !c.met());
-        return new StageRecord(read(f, s, stage, phase), List.copyOf(all.subList(from, all.size())), from,
-                produced(f, s, stage, phase), checks, failed && current ? "A failed check warns; you can go on with a reason, "
+        return new StageRecord(linked(read(f, s, stage, phase), f, stage), List.copyOf(all.subList(from, all.size())), from,
+                linked(produced(f, s, stage, phase), f, stage), checks, failed && current ? "A failed check warns; you can go on with a reason, "
                 + "unless your team made it a blocking one." : null, closed, decisions, ai(Trail.uses(usage), all),
                 approvals(allowed, denied, refused),
                 s.rebuiltAt);
@@ -107,6 +125,15 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
 
     private static String capital(String x) {
         return Character.toUpperCase(x.charAt(0)) + x.substring(1);
+    }
+
+    /** Each document leads to the page that shows it, except on that page itself. */
+    private static List<Row> linked(List<Row> rows, StageFacts f, int stage) {
+        String contract = f.contractName();
+        return rows.stream().map(r -> {
+            String href = shown(r.name(), contract);
+            return new Row(r.name(), r.detail(), ("/stages/" + stage).equals(href) ? null : href);
+        }).toList();
     }
 
     // ---- what it read ----
@@ -253,7 +280,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
 
     private static void row(List<Row> out, String name, String detail) {
         if (name != null && detail != null) {
-            out.add(new Row(name, detail, SHOWN_ON.getOrDefault(name, 0)));
+            out.add(new Row(name, detail, null));
         }
     }
 

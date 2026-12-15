@@ -88,7 +88,8 @@ class PrControllerTest {
     @Test
     void thePageShowsEachPrAndThePreparedOnesLinkTitleAndDescriptionWithCopyButtons() throws Exception {
         String html = page();
-        assertThat(html).contains("#11", ">Merged<", "Merged after small changes", "#12", ">Open<", PanelFixture.PLAN, "main");
+        assertThat(html).contains("#11", ">Merged<", "Merged after small changes", "#12", ">Open<", PanelFixture.PLAN, "main",
+                "recorded by you", "How the branches sit", "goes into", "The branch everything goes into");
         // the prepared PR with a link: Open in ADO, safe target and rel
         assertThat(html).contains("href=\"" + PanelFixture.LINK.replace("&", "&amp;") + "\"", "target=\"_blank\"",
                 "rel=\"noopener noreferrer\"", ">Open in Azure DevOps<");

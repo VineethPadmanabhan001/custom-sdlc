@@ -34,19 +34,11 @@ public class TerminalUsage {
     /** One terminal session. */
     public record Session(String id, Instant modified, long input, long output, long cacheRead, long cacheWrite,
                           long reasoning, Double credits, int events) {
-        /** AI credits as the page shows them (B-21). */
-        public String creditsText() {
-            return UsageTable.credits(credits);
-        }
     }
 
     /** The sessions found, the newest {@link #LISTED}, and the sum of all of them. */
     public record Found(List<Session> sessions, int count, long input, long output, long cacheRead, long cacheWrite,
                         long reasoning, Double credits) {
-        /** AI credits as the page shows them (B-21). */
-        public String creditsText() {
-            return UsageTable.credits(credits);
-        }
 
         public boolean empty() {
             return sessions.isEmpty();
