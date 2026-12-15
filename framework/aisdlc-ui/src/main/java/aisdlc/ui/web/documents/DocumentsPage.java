@@ -7,6 +7,7 @@ import aisdlc.engine.DocumentVersions;
 import aisdlc.engine.Engine;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.ReviewFindings;
+import aisdlc.engine.Stages;
 import aisdlc.ingest.InputModel;
 import aisdlc.questions.Question;
 import aisdlc.questions.QuestionRules;
@@ -145,7 +146,8 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
                 ? "All answered" : answered + " answered, " + open + " open", open == 0 ? "" : "warn", p.questionsMd(f), null);
         boolean locked = s.documents.clarifications.lockedAt != null;
         String clar = facts.clarifications();
-        add(out, "clarifications", "clarifications.md", "The working spec" + (clar == null ? "" : ": " + clar), 5, null,
+        add(out, "clarifications", "clarifications.md", "The working spec" + (clar == null ? "" : ": " + clar),
+                FeatureState.MODE_QUICK.equals(s.mode) && s.quick != null && !s.quick.apiChange ? 6 : 5, null,
                 "Griller agent, reviewed by you", locked ? "Locked" : "Not locked yet", locked ? "ok" : "brand",
                 p.clarificationsMd(f), locked ? s.documents.clarifications.acceptedBlob : null);
         add(out, "patches", "deviation-patches.yaml", "Changes to the contract's working copy that you were asked about", 5, null,
@@ -158,8 +160,9 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
                 "Planner agent, reviewed by you", planLocked ? "Locked" : "Not locked yet", planLocked ? "ok" : "brand",
                 p.planMd(f), planLocked ? s.documents.plan.acceptedBlob : null);
         comments(out, "plan", facts, 6, planLocked, p.planReviewComments(f));
-        if (s.stage >= 7 && !FeatureState.MODE_QUICK.equals(s.mode) || Files.isRegularFile(p.auditReport(f, "plan"))) {
-            report(out, engine, f, "plan", null);
+        boolean quick = FeatureState.MODE_QUICK.equals(s.mode);
+        if (!quick && (s.stage >= 7 || Files.isRegularFile(p.auditReport(f, "plan")))) {
+            report(out, engine, f, "plan", "plan ", 7, null);
         }
         for (int i = 1; i <= s.phases.size(); i++) {
             String id = "P" + i;
@@ -171,9 +174,13 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
                         id, "Reviewer agent", line == null ? "Not written yet" : openBlocking > 0 ? StageFacts.count(openBlocking,
                         "blocking finding") + " open" : "No blocking finding open", openBlocking > 0 ? "warn" : "", review, null);
             }
-            if (Files.isRegularFile(p.auditReport(f, "p" + i)) || s.phase >= i) {
-                report(out, engine, f, "p" + i, id);
+            if (!quick && (Files.isRegularFile(p.auditReport(f, "p" + i)) || s.phase >= i)) {
+                report(out, engine, f, "p" + i, "phase " + i + " ", 10, id);
             }
+        }
+        if (quick && (s.stage >= Stages.PHASE_FIRST || Files.isRegularFile(p.auditReport(f, "plan")))) {
+            // a quick change has one branch and one pull request, and the tool names its report after the branch
+            report(out, engine, f, "plan", "", 10, "P1");
         }
         return List.copyOf(out);
     }
@@ -186,11 +193,10 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
         }
     }
 
-    private static void report(List<Doc> out, Engine engine, String feature, String name, String phase) {
+    private static void report(List<Doc> out, Engine engine, String feature, String name, String of, int stage, String phase) {
         Path file = engine.paths().auditReport(feature, name);
-        doc(out, name + "-report", "reports/" + name + ".md", "Audit report for the " + (phase == null ? "plan" : "phase "
-                + phase.substring(1)) + " pull request", phase == null ? 7 : 10, phase, "Tool", Files.isRegularFile(file) ? "Fixed"
-                : "Not written yet", "", file, null);
+        doc(out, name + "-report", "reports/" + name + ".md", "Audit report for the " + of + "pull request", stage, phase, "Tool",
+                Files.isRegularFile(file) ? "Fixed" : "Not written yet", "", file, null);
     }
 
     /** A document that is listed only once it is there. */
@@ -297,7 +303,7 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
         Predicate<Trail.Entry> about = about(d);
         List<Trail.Entry> history = Trails.of(engine, repoId, s, Trails.usage(engine, s.feature)).stream()
                 .filter(e -> e.kind() != Trail.Kind.APPROVAL && !e.minor() && about.test(e)).toList();
-        return new Selected(d, text(d, s), open(base, d), history, usedBy(d.id()), compare(s, base, d.id()));
+        return new Selected(d, text(d, s), open(base, d), history, usedBy(d.id(), FeatureState.MODE_QUICK.equals(s.mode)), compare(s, base, d.id()));
     }
 
     /** The record and the plan open in their review view; every other document on a page of its own. */
@@ -322,8 +328,9 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
             case "findings" -> e -> e.text().startsWith("Compared the design's mapping table");
             case "questions" -> e -> e.stage() == 4 && e.who() == Trail.Who.AGENT || e.text().startsWith("Answered ");
             case "clarifications" -> named.or(e -> e.stage() == 5 && e.who() == Trail.Who.AGENT
-                    || e.stage() == 5 && e.text().startsWith("Commented on ") || e.text().contains("late answer"));
-            case "plan" -> named.or(e -> e.stage() == 6 && e.who() == Trail.Who.AGENT
+                    || e.stage() == 5 && e.text().startsWith("Commented on ") || e.text().contains("late answer")
+                    || e.text().endsWith("wrote the technical requirements."));
+            case "plan" -> named.or(e -> e.stage() == 6 && e.kind() == Trail.Kind.AGENT_RUN && e.actor().equals("Planner")
                     || e.stage() == 6 && e.text().startsWith("Commented on ") || e.text().contains("plan revision"));
             case "patches" -> named.or(e -> e.text().contains("change to the contract's working copy"));
             case "clarifications-comments" -> e -> e.stage() == 5 && e.text().startsWith("Commented on ");
@@ -346,8 +353,9 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
                     ? "It is locked when the plan stage opens." : "It was locked when the plan stage opened; a later change needs a "
                     + "recorded reason.");
             case "plan" -> "The phases and tasks the build follows. The tool ticks a task when its check is green; no agent can. "
-                    + (s.documents.plan.lockedAt == null ? "It is locked when its pull request goes out."
-                    : "It was locked when its pull request went out; a later change is a recorded revision.");
+                    + (s.documents.plan.lockedAt == null ? "It is locked when " + (FeatureState.MODE_QUICK.equals(s.mode) ? "the build starts."
+                    : "its pull request goes out.") : "It was locked when " + (FeatureState.MODE_QUICK.equals(s.mode)
+                    ? "the build started" : "its pull request went out") + "; a later change is a recorded revision.");
             case "description" -> "What you asked for, as you typed it. A quick change starts from this instead of a design document.";
             case "patches" -> "Where the record differs from the pinned contract, as a change to the tool's working copy of it. The pinned "
                     + "file is never changed.";
@@ -359,7 +367,23 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
         };
     }
 
-    private static String usedBy(String id) {
+    private static String usedBy(String id, boolean quick) {
+        if (quick) {
+            switch (id) {
+                case "notes", "description" -> {
+                    return "6 Plan reads it.";
+                }
+                case "clarifications" -> {
+                    return "6 Plan, 8 Build and 9 Code review read it.";
+                }
+                case "plan" -> {
+                    return "8 Build and 9 Code review read it.";
+                }
+                default -> {
+                    // the same as in the full workflow
+                }
+            }
+        }
         return switch (id) {
             case "design" -> "3 Check design against contract, 4 Questions and 5 Clarifications record read it.";
             case "notes" -> "4 Questions and 5 Clarifications record read it.";

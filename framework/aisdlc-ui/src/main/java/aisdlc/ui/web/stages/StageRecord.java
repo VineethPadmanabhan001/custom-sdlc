@@ -239,7 +239,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
             case 7 -> pr(out, f, null, "plan");
             case 8 -> work(out, s, phase);
             case 9 -> row(out, "reviews/" + lower(phase) + ".md", f.review(phase));
-            case 10 -> pr(out, f, phase, lower(phase));
+            case 10 -> pr(out, f, phase, FeatureState.MODE_QUICK.equals(s.mode) ? "plan" : lower(phase));
             case 12 -> row(out, "Retro report", f.line(12, null, false));
             default -> {
                 // stage 11 makes nothing new: each pull request already carries its own audit report

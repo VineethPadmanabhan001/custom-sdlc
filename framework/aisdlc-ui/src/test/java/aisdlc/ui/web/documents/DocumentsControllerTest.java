@@ -8,6 +8,7 @@ import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.BuildFakes;
 import aisdlc.engine.GatherInputs;
+import aisdlc.engine.StartService;
 import aisdlc.engine.TestEnv;
 import aisdlc.questions.Notes;
 import aisdlc.ui.PageCollector;
@@ -110,6 +111,30 @@ class DocumentsControllerTest {
                 "href=\"" + base + "/documents/design\">Open</a>", "Used by");
         // a name that is not in the list selects the default, and reaches no file
         assertThat(page(base + "/documents?doc=..%2F..%2Fpom.xml")).contains("The phases and tasks the build follows.");
+    }
+
+    /** A quick change has no plan pull request: its one report is named after its one branch (seen with real agents). */
+    @Test
+    void aQuickChangeHasOneReportAndItsRecordComesFromThePlanStage() throws Exception {
+        TestEnv quick = new TestEnv(tmp.resolve("quick"), true);
+        TextFiles.write(quick.featureDir().resolve("quick-description.txt"), "Warn when a carrier call is slow.\n");
+        new StartService(quick.engine).start(F, "quick", quick.featureDir().resolve("quick-description.txt"), "no");
+        TextFiles.write(quick.featureDir().resolve("plan.md"), BuildFakes.plan(false));
+        TextFiles.write(quick.featureDir().resolve("clarifications.md"), "# Clarifications\n\n## Technical requirements\n\nNone.\n");
+        quick.engine.store().update(F, s -> {
+            FeatureState.Phase p = new FeatureState.Phase();
+            p.id = "P1";
+            s.phases.add(p);
+            s.phase = 1;
+            s.documents.plan.lockedAt = quick.clock.iso();
+        });
+        quick.setStage(10);
+        TextFiles.write(quick.engine.paths().auditReport(F, "plan"), "# Report\n");
+        WebFixture.listRepos(fixture.home, quick.root);
+        String b = "/r/" + WebFixture.id(quick.root) + "/f/" + F;
+        assertThat(page(b + "/documents")).contains("reports/plan.md", "Audit report for the pull request", "It was locked when the build "
+                + "started", "8 Build and 9 Code review read it.").doesNotContain("reports/p1.md", "Audit report for the plan");
+        assertThat(page(b + "/documents?doc=clarifications")).containsPattern("(?s)clarifications\\.md.{0,400}?6 Plan");
     }
 
     @Test

@@ -58,7 +58,7 @@
       <div class="muted" th:unless="${page.exists()}">It does not exist yet for this feature.</div>
       <div class="muted" th:if="${page.exists() and page.notYet()}">This document is not at its review stage yet. You can read it and comment on it; the comments go back once its stage is reached.</div>
       <div class="muted" th:if="${page.exists() and page.step()}">Read it line by line. Press Comment on a line to say what should change.</div>
-      <div class="muted" th:if="${page.exists() and page.revise()}">It is locked since its pull request was prepared. A comment sent back opens a recorded plan revision.</div>
+      <div class="muted" th:if="${page.exists() and page.revise()}">It is locked. A comment sent back opens a recorded plan revision.</div>
       <div class="muted" th:if="${page.exists() and page.locked()}">It is locked since stage 6, so it cannot be sent back. Raise a line as a question instead: your text becomes a question for you, and an answer that changes a locked fact starts a griller run for it.</div>
     </div>
 
