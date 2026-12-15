@@ -239,6 +239,18 @@ class TrailTest {
     }
 
     @Test
+    void aReasonThatSaysNothingIsLeftOutAndAPathIsTheReposOwn() {
+        approvals.add(new ApprovalLog.Line(at(2), at(1), "r1", 4, "S-1", null, "aisdlc:griller", "read", "docs\\x.md",
+                "Read file: docs\\x.md", "ALLOWED_ONCE", null));
+        approvals.add(new ApprovalLog.Line(at(3), at(1), "r2", 4, "S-1", null, "aisdlc:griller", "shell", "aisdlc test",
+                "Running command", "ALLOWED_ONCE", null));
+        assertThat(all()).extracting(Entry::proof).containsExactly("docs\\x.md", "aisdlc test");
+        assertThat(Trails.inRepo("Read file: D:\\ws\\docs\\x.md", "D:\\ws")).isEqualTo("Read file: docs\\x.md");
+        assertThat(Trails.inRepo("D:\\ws", "D:\\ws")).isEqualTo("the repo");
+        assertThat(Trails.inRepo("D:/ws/docs/x.md and C:\\other", "D:\\ws")).isEqualTo("docs/x.md and C:\\other");
+    }
+
+    @Test
     void aContractPinnedEarlyStillBelongsToItsOwnStage() {
         event("ingest", "source", "design.docx");
         event("state.advance", "from", 0);

@@ -591,7 +591,7 @@ public final class Trail {
             Who who = a.byDeveloper() ? Who.YOU : Who.TOOL;
             String text;
             String mark = null;
-            String why = a.intention() == null ? null : "The agent's reason: " + a.intention();
+            String why = saysNothing(a) ? null : "The agent's reason: " + a.intention();
             boolean minor = false;
             switch (a.decision()) {
                 case "WAITING" -> {
@@ -629,6 +629,13 @@ public final class Trail {
                     who == Who.YOU ? "You" : who == Who.AGENT ? capital(a.agent() == null ? "Agent" : Agent.shortName(a.agent()))
                             : "Tool", text, join(a.target(), why), List.of(), Kind.APPROVAL, mark, minor));
         }
+    }
+
+    /** The engine fills in "Running command" or "Read file: x" when an agent gives no reason of its own. */
+    private static boolean saysNothing(ApprovalLog.Line a) {
+        String why = a.intention() == null ? "" : a.intention().strip();
+        return why.isEmpty() || why.matches("(?i)(running command|create file|edit file|write file|read file|view file)\\.?")
+                || why.matches("(?is)[a-z ]{3,30}: .*") && a.target() != null && why.endsWith(a.target().strip());
     }
 
     private static String wants(String kind) {

@@ -42,10 +42,19 @@ public final class Trails {
     /** The permission requests of the runs from this UI; those of a terminal run are not recorded anywhere. */
     public static List<ApprovalLog.Line> approvals(Engine engine, String feature) {
         try {
-            return new ApprovalLog(engine.paths()).read(feature);
+            String root = engine.root().toAbsolutePath().normalize().toString();
+            return new ApprovalLog(engine.paths()).read(feature).stream().map(a -> new ApprovalLog.Line(a.at(), a.askedAt(), a.id(),
+                    a.stage(), a.step(), a.work(), a.agent(), a.kind(), inRepo(a.target(), root), inRepo(a.intention(), root),
+                    a.decision(), a.note())).toList();
         } catch (RuntimeException e) {
             return List.of();
         }
+    }
+
+    /** A text with the repo's own folder left out of its paths: {@code docs\\aisdlc\\x.md}, not the whole address on this disk. */
+    static String inRepo(String text, String root) {
+        return text == null ? null : text.replace(root + "\\", "").replace(root + "/", "").replace(root.replace('\\', '/') + "/", "")
+                .replace(root, "the repo");
     }
 
     public static List<Question> questions(Engine engine, String feature) {
