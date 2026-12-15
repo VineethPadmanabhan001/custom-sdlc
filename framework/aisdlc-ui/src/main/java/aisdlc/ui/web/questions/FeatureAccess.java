@@ -72,13 +72,4 @@ public final class FeatureAccess {
     public static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s;
     }
-
-    /** The address a POST of a screen redirects to: its own page with {@code ?result=<code>}. The code is fixed. */
-    public static String redirect(Target t, String page, String code) {
-        return "redirect:" + t.base() + page + "?result=" + code;
-    }
-
-    /** What a screen shows to ask before a human-only button runs a jar command (6.7). */
-    public record Confirmation(String title, String question, String action, Map<String, String> fields, String cancel) {
-    }
 }

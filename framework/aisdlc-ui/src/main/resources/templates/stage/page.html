@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!--/*
+  A stage's page (UI redesign, step 3; ui-redesign.md section 3): the header, "Your turn" on the current stage, the
+  stage's work area, the card that leads on, and beside them the notes, the notices and the agent activity. The work area
+  is a fragment of the screen that has always shown it. Every form works without JavaScript; the human-only buttons carry
+  data-confirm and a hidden confirm field (B-7). Text from agents and documents goes out with th:text only.
+
+  Kept for app.js and the UI run (markup-contract.txt, page "timeline"): section#current with data-status, data-stage and
+  data-complete, which holds no nested section; data-refresh-on-run.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${stagePage.feature + ': ' + stagePage.heading}, content=~{::main})}">
+<body>
+<main class="stage-page" id="stage" data-refresh-on-run th:with="base=${stagePage.base()}" th:attr="data-page-stage=${stagePage.stage}">
+  <div class="stage-col">
+
+    <!--/* what the last button did, or why it was refused */-->
+    <p id="result" class="result ok" role="status" th:if="${resultText}" th:text="${resultText}">Done.</p>
+    <p id="refusal" class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">Refused.</p>
+
+    <!--/* the exit checks that did not let the stage go: a failed check takes a reason, a blocking one does not (DD-8) */-->
+    <div class="card warn next-failures" id="next-failures" th:if="${moved != null}">
+      <h3 th:text="${moved.status() == 'blocked' ? 'A check that blocks has failed' : 'These checks failed'}">These checks failed</h3>
+      <ul>
+        <li class="failure" th:each="f : ${moved.failures()}" th:text="${f}">failure</li>
+      </ul>
+      <th:block th:if="${not #lists.isEmpty(moved.warnings())}">
+        <p>They also warn:</p>
+        <ul>
+          <li class="warning" th:each="w : ${moved.warnings()}" th:text="${w}">warning</li>
+        </ul>
+      </th:block>
+      <form method="post" action="#" th:action="@{${base + '/next'}}" th:if="${moved.status() == 'failed'}"
+            class="override-form" data-confirm="Go on to the next stage although its checks fail? The override is recorded with your reason.">
+        <input type="hidden" name="override" value="yes">
+        <input type="hidden" name="confirm" value="">
+        <label for="override-reason">Why go on anyway?</label>
+        <textarea id="override-reason" name="reason" rows="2" required th:text="${overrideReason}"></textarea>
+        <div class="actions"><button type="submit">Go on anyway</button><span class="muted">Your reason goes into the record and the pull request.</span></div>
+      </form>
+    </div>
+
+    <!--/* slice 2 (O-109): what the checks of the last Next only warned about */-->
+    <div class="card warn" id="advance-warnings" th:if="${not #lists.isEmpty(advanceWarnings)}">
+      <h3 th:text="${'You moved on with ' + (#lists.size(advanceWarnings) == 1 ? '1 warning.' : #lists.size(advanceWarnings) + ' warnings.')}">You moved on with 1 warning.</h3>
+      <ul>
+        <li class="warning" th:each="w : ${advanceWarnings}" th:text="${w}">warning</li>
+      </ul>
+    </div>
+
+    <!--/* a page of a stage the workflow is not at */-->
+    <div class="card stage-away" th:if="${box == null}">
+      <div class="what">
+        <span class="ask" th:if="${stagePage.done()}">You are looking at a finished stage.</span>
+        <span class="ask" th:if="${stagePage.skipped()}">This stage was skipped.</span>
+        <span class="ask" th:if="${stagePage.notReached()}">This stage has not started yet.</span>
+        <span th:text="${stagePage.now}">The workflow is now at stage 8, Build.</span>
+        <div class="muted" id="finished-note" th:if="${stagePage.done()}" th:text="${stagePage.text.finished()}">Nothing here can be changed.</div>
+      </div>
+      <a class="button" href="#" th:href="@{${stagePage.nowHref}}">Go to the current stage</a>
+    </div>
+
+    <!--/* the stage */-->
+    <div class="card stage-head">
+      <div class="card-head">
+        <span class="caps" th:text="${'Stage ' + stagePage.stage + ' of ' + stagePage.last}">Stage 4 of 12</span>
+        <span class="pill" id="stage-status" th:classappend="${stagePage.status.tone()}" th:text="${stagePage.status.text()}">Waiting for you</span>
+      </div>
+      <h1 th:text="${stagePage.heading}">Questions</h1>
+      <p class="lead" th:text="${stagePage.text.what()}">What the stage does.</p>
+      <nav class="chips phases" aria-label="Phases" th:if="${not #lists.isEmpty(stagePage.phases)}">
+        <a class="chip" href="#" th:each="p : ${stagePage.phases}" th:href="@{${p.href()}}" th:text="${p.name()}"
+           th:attr="aria-current=${p.selected() ? 'page' : null}">Phase 1</a>
+      </nav>
+      <div class="facts-line">
+        <span th:each="f : ${stagePage.facts}"><span class="label" th:text="${f.label() + ' '}">Done by </span><span th:classappend="${f.code() ? 'mono' : ''}" th:text="${f.text()}">Griller agent</span></span>
+      </div>
+    </div>
+
+    <!--/* "Your turn": the one thing that waits for the developer */-->
+    <section class="card" id="current" th:if="${box != null}" th:classappend="${turn.yours() ? 'your-turn' : 'turn'}"
+             th:attr="data-status=${box.status},data-stage=${box.complete ? 13 : stagePage.stage},data-complete=${box.complete ? 'yes' : 'no'}">
+      <div class="turn-head">
+        <div class="what">
+          <div class="caps" th:text="${turn.caps()}">Your turn</div>
+          <div class="ask" th:text="${turn.ask()}">Answer 3 questions.</div>
+          <div class="turn-text" th:if="${turn.text()}" th:text="${turn.text()}">What it means.</div>
+          <div class="turn-text" id="unsent" th:if="${review != null and review.canSendBack() and stagePage.next != null and stagePage.next.inTurn()}"
+               th:text="${'You have comments that are not sent yet. ' + (review.doc == 'plan' ? 'The planner agent runs again on them.' : 'The griller agent runs again on them. The run does not count as a failed attempt.')}">You have comments that are not sent yet.</div>
+        </div>
+        <div th:replace="~{stage/turn :: buttons}"></div>
+      </div>
+      <div th:replace="~{stage/turn :: parts}"></div>
+    </section>
+
+    <!--/* the work area */-->
+    <th:block th:if="${inputs != null}"><div th:replace="~{inputs/work :: work(${inputs})}"></div></th:block>
+    <th:block th:if="${differences != null}"><div th:replace="~{stage/work :: differences(${differences})}"></div></th:block>
+    <th:block th:if="${questions != null}"><div th:replace="~{questions/work :: work(${questions})}"></div></th:block>
+    <th:block th:if="${review != null}"><div th:replace="~{review/work :: work(${review})}"></div></th:block>
+    <th:block th:if="${prs != null}"><div th:replace="~{pr/work :: work(${prs}, ${prLabel})}"></div></th:block>
+    <th:block th:if="${progress != null}"><div th:replace="~{progress/work :: work(${progress}, ${stagePage.phase}, ${settled})}"></div></th:block>
+    <th:block th:if="${findings != null}"><div th:replace="~{stage/work :: findings(${findings}, ${base}, ${settled})}"></div></th:block>
+    <th:block th:if="${measures != null}"><div th:replace="~{stage/work :: measures(${measures}, ${base})}"></div></th:block>
+    <th:block th:if="${retro != null}"><div th:replace="~{retro/work :: work(${retro})}"></div></th:block>
+
+    <!--/* where it goes from here */-->
+    <div class="card next-card" id="next" th:if="${stagePage.next != null}">
+      <div class="turn-head">
+        <div class="what">
+          <div class="ask" th:text="${stagePage.next.title()}">Next: 5 Clarifications record</div>
+          <div class="muted" th:text="${stagePage.next.text()}">What comes.</div>
+          <div class="muted" th:if="${stagePage.next.inTurn()}">Continue at the top of this page, when you have read it.</div>
+          <div class="muted" th:if="${stagePage.next.blocked()}" id="next-blocked" th:text="${stagePage.next.blocked()}">Not now.</div>
+        </div>
+        <form method="post" action="#" th:if="${stagePage.next.button() != null and !stagePage.next.inTurn()}" th:action="@{${base + '/next'}}" class="main-next"
+              data-confirm="Move to the next stage? The checks of this stage run first.">
+          <input type="hidden" name="confirm" value="">
+          <button type="submit" th:class="${stagePage.next.main() ? 'primary next highlighted' : 'next'}" th:text="${stagePage.next.button()}">Continue to stage 5</button>
+        </form>
+      </div>
+      <p class="notice-inline" id="next-warning" th:if="${stagePage.next.warning()}" th:text="${stagePage.next.warning()}">The questioning agent has not run yet.</p>
+      <p class="muted small" th:if="${stagePage.next.button()}">The tool checks this stage first. When a check fails you can still go on with a reason, unless your team made that check a blocking one.</p>
+      <th:block th:if="${stagePage.skippable and stagePage.stage != 2}"><div th:replace="~{stage/turn :: skip}"></div></th:block>
+    </div>
+    <div class="card" th:if="${stagePage.skippable and stagePage.notReached()}">
+      <div th:replace="~{stage/turn :: skip}"></div>
+    </div>
+  </div>
+
+  <aside class="stage-aside" aria-label="About this stage" th:if="${activity != null or not #lists.isEmpty(stagePage.notes) or not #lists.isEmpty(stagePage.notices)}">
+    <div class="card" id="stage-notes" th:if="${not #lists.isEmpty(stagePage.notes)}">
+      <h3>Notes on this stage</h3>
+      <p class="note-line" th:each="b : ${stagePage.notes}"><span class="badge" th:classappend="${b.css() + ' badge-' + b.kind()}" th:text="${b.text()}">override</span></p>
+    </div>
+    <div class="card" id="notices" th:if="${not #lists.isEmpty(stagePage.notices)}">
+      <h3>Notices on this feature</h3>
+      <div class="notice-item" th:each="n : ${stagePage.notices}" th:id="${n.id()}">
+        <strong th:text="${n.title()}">Dependency map not built</strong>
+        <div class="muted" th:text="${n.text()}">What it means.</div>
+      </div>
+    </div>
+    <th:block th:if="${activity != null}"><div th:replace="~{stage/activity :: card(${activity})}"></div></th:block>
+  </aside>
+  <script th:if="${activity != null and activity.working()}" th:src="@{/live.js}" defer></script>
+</main>
+</body>
+</html>

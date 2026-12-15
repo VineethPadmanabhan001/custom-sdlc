@@ -11,6 +11,7 @@ import aisdlc.ui.RepoRegistry;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiRunners;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,6 +50,11 @@ public final class FeatureTargets {
     /** The repo with this URL ID; 404 when the UI does not show it. */
     public RepoRegistry.Repo repo(String repoId) {
         return repos.require(repoId);
+    }
+
+    /** The repo at this path, when the UI shows it. */
+    public Optional<RepoRegistry.Repo> shows(Path root) {
+        return root == null ? Optional.empty() : repos.find(RepoRegistry.idOf(root));
     }
 
     /** The feature; 404 when the repo is not shown, the name is not a feature name, or the feature has no state. */

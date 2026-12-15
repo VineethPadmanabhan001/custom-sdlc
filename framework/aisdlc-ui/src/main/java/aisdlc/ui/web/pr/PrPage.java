@@ -48,14 +48,38 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
         public boolean canMerge() {
             return number != null && "open".equals(state);
         }
+
+        /** A name for the row's element IDs: {@code plan} or {@code P1}. */
+        public String slug() {
+            return label;
+        }
+
+        /** {@code Plan} or {@code Phase 1}. */
+        public String title() {
+            return label.matches("P\\d+") ? "Phase " + label.substring(1) : "Plan";
+        }
+
+        /** The state in words. */
+        public String stateText() {
+            return switch (state) {
+                case "merged" -> "Merged";
+                case "abandoned" -> "Not merged";
+                case "open" -> "Open";
+                default -> "Prepared, not opened";
+            };
+        }
+
+        /** The reviewers' verdict in words, or null. */
+        public String outcomeText() {
+            return outcome == null ? null : PrPage.outcomeText(outcome);
+        }
     }
 
     /**
      * The prepared PR: the link that opens it in ADO (null when the remote is not ADO, O-41), then the two branches to pick
-     * by hand, the title and the description with a copy button each, and DD-18's four steps.
+     * by hand, the title and the description with a copy button each.
      */
-    public record Prepared(String link, String byHand, String title, String description, boolean fileMissing,
-                           List<String> steps) {
+    public record Prepared(String link, String byHand, String title, String description, boolean fileMissing) {
     }
 
     /** A retarget the jar prepared: the developer does it in ADO's web page, then records it. */
@@ -113,18 +137,40 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
             FeatureState.Retarget rt = pendingRetarget(pr);
             RetargetStep step = rt == null || !open ? null : new RetargetStep(rt.target, rt.preparedAt, retargetText(pr, rt.target));
             String onto = open ? dueOnto(state, pr) : null;
-            Due due = onto == null ? null : new Due(pr.target, onto, "The PR below (" + pr.target + ") is merged into " + onto
-                    + ". Restack this phase onto " + onto + ", then retarget this PR to " + onto + ".");
+            Due due = onto == null ? null : new Due(pr.target, onto, "The pull request below (" + pr.target + ") is merged into "
+                    + onto + ". Move this phase onto " + onto + ", then change this pull request's target to " + onto + ".");
             rows.add(new PrRow(pr.phase == null ? "plan" : pr.phase, pr.branch, pr.target, pr.number, s, pr.preparedAt,
                     pr.recordedAt, pr.merged == null ? null : pr.merged.at, pr.merged == null ? null : pr.merged.commit,
                     pr.merged == null ? null : pr.merged.by, pr.outcome, pr.completedIntoPhaseBranch, prepared, step, due));
             if (pr.completedIntoPhaseBranch) {
-                warnings.add("The PR of " + pr.branch + " was completed into the phase branch " + pr.target + ". Phase "
+                warnings.add("The pull request of " + pr.branch + " was completed into the phase branch " + pr.target + ". Phase "
                         + "branches have no branch policy, so no reviewer was required. Move the work onto the base branch "
-                        + "through a PR the policy accepts.");
+                        + "through a pull request the policy accepts.");
             }
         }
         return new PrPage(repoId, state.feature, rows, warnings, report, restack, resultText, error);
+    }
+
+    /** A verdict as a person reads it: {@code minor} is "Merged after small changes". */
+    static String outcomeText(String outcome) {
+        return switch (outcome) {
+            case "as-is" -> "Merged as it was";
+            case "minor" -> "Merged after small changes";
+            case "major" -> "Merged after large changes";
+            case "abandoned" -> "Not merged, abandoned";
+            default -> outcome;
+        };
+    }
+
+    /** The row of the plan ({@code plan}) or of a phase ({@code P1}); the newest when there is more than one, or null. */
+    public PrRow row(String label) {
+        PrRow found = null;
+        for (PrRow r : rows) {
+            if (r.label().equals(label)) {
+                found = r;
+            }
+        }
+        return found;
     }
 
     /** The targets a restack may move onto: those a merge below makes due. */
@@ -166,14 +212,8 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
         }
         String link = safeLink(pr.link);
         String target = pr.target == null ? "the branch below" : pr.target;
-        List<String> steps = new ArrayList<>();
-        steps.add(link != null ? "Open the pull request page in ADO with the button above."
-                : "Open a pull request in ADO by hand: source branch " + pr.branch + ", target branch " + target + ".");
-        steps.add("Paste the title and the description (use the Copy buttons).");
-        steps.add("Create the pull request. Its target is " + target + "; never complete a PR into a phase branch.");
-        steps.add("Record its number here.");
         return new Prepared(link, link == null ? AdoLinks.byHandText(pr.branch, target) : null, title, description,
-                text == null, steps);
+                text == null);
     }
 
     /** The link only when it is an address on the web; anything else is no link (the state is the jar's, but it is checked). */
@@ -187,10 +227,10 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
     }
 
     private static String retargetText(FeatureState.Pr pr, String to) {
-        String which = pr.number == null ? "the PR of " + pr.branch + " (its number is not recorded)"
-                : "PR " + pr.number + " (" + pr.branch + ")";
-        return "Retarget " + which + " from " + pr.target + " to " + to + " in the web page of the pull request. "
-                + "Then record the retarget here.";
+        String which = pr.number == null ? "the pull request of " + pr.branch + " (its number is not recorded)"
+                : "pull request " + pr.number + " (" + pr.branch + ")";
+        return "Change the target of " + which + " from " + pr.target + " to " + to + ", on the pull request's own page. "
+                + "Then record it here.";
     }
 
     private static FeatureState.Retarget pendingRetarget(FeatureState.Pr pr) {
@@ -202,7 +242,7 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
     }
 
     /** Where an open PR's target has moved to: the target of the merged PR whose branch it still targets, and so on. */
-    private static String dueOnto(FeatureState s, FeatureState.Pr pr) {
+    static String dueOnto(FeatureState s, FeatureState.Pr pr) {
         String target = pr.target;
         String to = null;
         int guard = 0;

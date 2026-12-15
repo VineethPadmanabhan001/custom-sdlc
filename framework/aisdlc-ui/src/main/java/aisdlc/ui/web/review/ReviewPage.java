@@ -59,6 +59,11 @@ public record ReviewPage(String repo, String feature, String doc, String file, b
         public boolean heading() {
             return "heading".equals(kind);
         }
+
+        /** True when the line has an ID of its own ({@code D-001}) that its text does not name. */
+        public boolean namedApart() {
+            return anchor != null && anchor.matches("[A-Z]+\\d*(-[A-Z]*\\d+)?") && !shown.contains(anchor);
+        }
     }
 
     /** The action for a document at a stage (9.8). */

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!--
+<!--/*
   The layout of every screen (slice 1c, section 9.1; UI redesign, step 2). A screen's template replaces its own <html>
   with this fragment and hands over its <main>:
 
@@ -15,7 +15,7 @@
   Kept for app.js and the UI run (markup-contract.txt): #approval-banner (approvals only: app.js hides it when none
   waits, and the UI run reads its hidden attribute), #approval-link, #run-changed, span.engine, body data-repo and
   data-feature. "Needs you" is an element of its own.
--->
+*/-->
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
 <head>
   <meta charset="utf-8">
@@ -34,13 +34,13 @@
     <a class="needs-you" th:if="${needs.count() > 0}" href="/" th:href="@{${needs.href()}}"><span class="dot warn"></span><span th:text="${needs.text()}">Needs you: 1</span></a>
     <span class="needs-none" th:unless="${needs.count() > 0}" th:text="${needs.text()}">Nothing needs you</span>
   </th:block>
-  <span class="with-dot"><span class="dot" th:classappend="${shell != null ? shell.engine.tone() : ''}"></span><span class="engine" th:text="${shell != null ? shell.engine.text() : ''}">engine</span></span>
+  <span class="with-dot"><span class="dot" th:classappend="${shell != null ? shell.engine.tone() : ''}"></span><span class="engine-short" th:text="${shell != null ? shell.engine.shortText() : ''}" th:title="${shell != null ? shell.engine.text() : ''}">Copilot connected</span></span>
   <details class="settings">
     <summary>Settings</summary>
     <div class="menu">
       <div class="menu-facts">
         <div th:if="${shell?.version}"><span class="muted">aisdlc UI </span><span th:text="${shell.version}">version</span></div>
-        <div><span class="muted">Copilot engine </span><span th:text="${shell != null ? shell.engine.text() : ''}">engine</span></div>
+        <div><span class="muted">Copilot engine </span><span class="engine" th:text="${shell != null ? shell.engine.text() : ''}">engine</span></div>
       </div>
       <a class="menu-item" th:if="${shell?.repoId}" href="#" th:href="@{/r/{repo}/sessions(repo=${shell.repoId})}">
         <span class="menu-title">Terminal sessions</span>
@@ -87,7 +87,7 @@
     <th:block th:each="s, it : ${head.stages()}">
       <div class="group caps" th:if="${head.startsGroup(it.index)}" th:text="${s.group()}">Understand</div>
       <a class="stage-item" th:classappend="${s.state()}" href="#" th:href="@{${s.href()}}"
-         th:attr="aria-current=${s.current() ? 'step' : null}">
+         th:attr="aria-current=${stagePage != null and stagePage.stage == s.stage() ? 'page' : null}">
         <th:block th:switch="${s.state()}">
           <svg th:case="'done'" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="9" fill="#107c10"/><path d="M6 10.5l2.5 2.5L14 7.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <svg th:case="'current'" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="8" fill="#ffffff" stroke="#0f6cbd" stroke-width="2"/><circle cx="10" cy="10" r="4" fill="#0f6cbd"/></svg>
@@ -101,7 +101,6 @@
         </span>
       </a>
     </th:block>
-    <a class="stage-foot" href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${r},feature=${f})}">Agent activity</a>
   </nav>
   <div class="stage-main"><div th:replace="${content}">the screen</div></div>
 </div>

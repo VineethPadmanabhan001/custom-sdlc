@@ -112,8 +112,8 @@ class KnowledgeWaiveTest {
         assertThat(html).contains("Please confirm", "Waive resilience.timeouts for task P1-T2?",
                 "action=\"" + w.base() + "/knowledge/waive\"", "name=\"id\" value=\"resilience.timeouts\"",
                 "name=\"task\" value=\"P1-T2\"", "name=\"back\" value=\"plan\"", "name=\"confirm\" value=\"yes\"",
-                "name=\"reason\" required size=\"80\" value=\"no back-end call here\"",
-                "href=\"" + w.base() + "/review/plan\"", "Back to the review of plan.md");
+                "name=\"reason\" rows=\"3\" required>no back-end call here</textarea>",
+                "href=\"" + w.base() + "/stages/6\"", "Back to Plan, without waiving", "What it covers", "Owner");
         assertThat(html).doesNotContain("name=\"rule\"").doesNotContain("id=\"refusal\"");
         assertThat(knowledge().waivers).isEmpty();
         verify(actions, never()).knowledgeWaive(anyString(), anyString(), anyString(), any(), any());
@@ -121,8 +121,8 @@ class KnowledgeWaiveTest {
         // a rule waiver says it closes the findings that cite the rule
         String rule = body(send(waive("security.endpoint-auth", "the gateway checks it").param("task", "P1-T2")
                 .param("rule", "M2").param("back", "progress")));
-        assertThat(rule).contains("Waive rule M2 of security.endpoint-auth for task P1-T2? The open review findings that "
-                + "cite the rule are closed", "name=\"rule\" value=\"M2\"");
+        assertThat(rule).contains("Waive rule M2 of security.endpoint-auth for task P1-T2?", "The rule", "Owner",
+                "The open review findings that cite this rule are closed", "name=\"rule\" value=\"M2\"");
         // and a feature waiver names the whole feature
         assertThat(body(send(waive("integration.carrier-gateway", "a false match").param("back", "clarifications"))))
                 .contains("Waive integration.carrier-gateway for the whole feature?");
@@ -135,7 +135,7 @@ class KnowledgeWaiveTest {
         mvc.perform(waive("integration.carrier-gateway", "  the design names another gateway ").param("back",
                         "clarifications").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", w.base() + "/review/clarifications?result=waived"));
+                .andExpect(header().string("Location", w.base() + "/stages/5?result=waived"));
         verify(actions).knowledgeWaive(F, "integration.carrier-gateway", "the design names another gateway", null, null);
         FeatureState.Waiver waiver = knowledge().waivers.get(0);
         assertThat(waiver.id).isEqualTo("integration.carrier-gateway");
@@ -150,7 +150,7 @@ class KnowledgeWaiveTest {
         mvc.perform(waive("resilience.timeouts", "no back-end call in this task").param("task", "P1-T2")
                         .param("back", "plan").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", w.base() + "/review/plan?result=waived"));
+                .andExpect(header().string("Location", w.base() + "/stages/6?result=waived"));
         assertThat(knowledge().waivers).extracting(x -> x.id + " " + x.task + " " + x.rule)
                 .containsExactly("resilience.timeouts P1-T2 null");
     }
@@ -160,7 +160,7 @@ class KnowledgeWaiveTest {
         mvc.perform(waive("security.endpoint-auth", "the gateway denies by default").param("task", "P1-T2")
                         .param("rule", "M2").param("back", "progress").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", w.base() + "/progress?result=waived"));
+                .andExpect(header().string("Location", w.base() + "/stages/8?result=waived"));
         verify(actions).knowledgeWaive(F, "security.endpoint-auth", "the gateway denies by default", "P1-T2", "M2");
         assertThat(knowledge().waivers).extracting(x -> x.id + " " + x.task + " " + x.rule)
                 .containsExactly("security.endpoint-auth P1-T2 M2");
@@ -174,10 +174,10 @@ class KnowledgeWaiveTest {
         mvc.perform(waive("resilience.timeouts", "not here").param("task", "P1-T2").param("back", "https://example.org/")
                         .param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", w.base() + "/progress?result=waived"));
+                .andExpect(header().string("Location", w.base() + "/stages/8?result=waived"));
         mvc.perform(waive("resilience.timeouts", "not here either").param("task", "P1-T1").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", w.base() + "/progress?result=waived"));
+                .andExpect(header().string("Location", w.base() + "/stages/8?result=waived"));
     }
 
     // ---- refusals: 422 with the page, the message and what was typed ----
@@ -204,8 +204,8 @@ class KnowledgeWaiveTest {
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
         String html = body(r);
         assertThat(html).contains("no skill nothing.here is in the knowledge catalogue");
-        assertThat(html).contains("value=\"a reason &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x "
-                + "onerror=alert(1)&gt;\"");
+        assertThat(html).contains("required>a reason &lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x "
+                + "onerror=alert(1)&gt;</textarea>");
         assertThat(html).doesNotContain("<script>alert(1)").doesNotContain("<img src=x");
 
         r = send(waive(KnowledgeEnv.HOSTILE, "a reason").param("confirm", "yes"));

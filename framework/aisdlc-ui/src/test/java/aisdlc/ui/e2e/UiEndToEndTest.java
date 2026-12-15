@@ -193,10 +193,13 @@ class UiEndToEndTest {
         RunView v = next();
         assertThat(v.answer().human.action).isEqualTo("gather-inputs");
         Page stage1 = timeline();
-        assertThat(stage1.html()).contains("Stage 1: Gather inputs", "class=\"human-ingest\"", "class=\"human-input-done\"",
-                "href=\"" + base + "/inputs\"");
-        humanButton("human-ingest", Map.of("path", env.resource("order-status-api-design.docx").toString()), "ingested");
-        assertThat(timeline().html()).contains("the design (order-status-api-design.docx)");
+        assertThat(stage1.html()).contains("Stage 1 of 12", "class=\"input-design\"", "class=\"human-input-done\"",
+                "aria-current=\"page\"");
+        assertThat(web.submitAndFollow(stage1.formWithClass("input-design"), Map.of("path",
+                env.resource("order-status-api-design.docx").toString(), "confirm", "yes")))
+                .isEqualTo(base + "/stages/1?result=design-ingested");
+        assertThat(web.get(base + "/stages/1?result=design-ingested").html()).contains("The design was read in.",
+                ">order-status-api-design.docx<");
         humanButton("human-input-done", Map.of(), "inputs-done");
         assertThat(env.state().inputs.doneAt).isNotNull();
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
@@ -205,11 +208,11 @@ class UiEndToEndTest {
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         assertThat(next().answerKind()).isEqualTo(Answer.DONE);
 
-        // ---- stage 4: the griller asks GQ-001; the developer answers on the Q&A screen; round 2 settles it ----
+        // ---- stage 4: the griller asks GQ-001; the developer answers on the stage's page; round 2 settles it ----
         v = next();
         assertThat(v.status()).isEqualTo(RunView.Status.WAITING_FOR_DEVELOPER);
-        assertThat(timeline().html()).contains("The workflow is waiting for your answer to", "GQ-001",
-                Browser.escape(StoryAgents.QUESTION), "href=\"" + base + "/questions\"");
+        assertThat(timeline().html()).contains("Answer 1 question.", "href=\"#GQ-001\"",
+                "The workflow is waiting for this answer.", Browser.escape(StoryAgents.QUESTION));
         Thread.sleep(1100); // an answer counts for the next round when it is recorded in a later second
         v = answer("GQ-001", "orderId, as the design says");
         assertThat(v.answerKind()).as(v.reason()).isEqualTo(Answer.DONE);
@@ -225,14 +228,14 @@ class UiEndToEndTest {
         assertThat(v.answer().ask.type).isEqualTo(Answer.ASK_PATCH);
         assertThat(decide("accept", "D-005").answerKind()).isEqualTo(Answer.DONE);
 
-        // ---- stage 6: the plan; stage 7: the plan PR on the PR panel ----
+        // ---- stage 6: the plan; stage 7: the plan PR ----
         assertThat(next().answerKind()).isEqualTo(Answer.DONE);
         assertThat(aisdlc.plan.PlanCheck.check(env.root, F).messages()).isEmpty();
         v = next();
         assertThat(v.answer().human.action).isEqualTo("open-pr");
         assertThat(v.answer().human.pr.target).isEqualTo("main");
-        assertThat(timeline().html()).contains("class=\"pr-link\"", "href=\"" + base + "/pr\"");
-        recordPr(PLAN_BRANCH, 101);
+        assertThat(timeline().html()).contains("pr-link", "href=\"#handoff\"", "Three steps");
+        recordPr(PLAN_BRANCH, 101, "/stages/7");
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
 
         // ---- stage 8, P1: the generated contract-test setup, then the builder (its test run approved once) ----
@@ -248,7 +251,7 @@ class UiEndToEndTest {
         v = next();
         assertThat(v.answer().human.pr.branch).isEqualTo(P1);
         assertThat(v.answer().human.pr.target).isEqualTo(PLAN_BRANCH);
-        recordPr(P1, 102);
+        recordPr(P1, 102, "/stages/10?phase=P1");
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
 
         // ---- stage 8, P2: the test run allowed for the rest of the run; a file list accepted; red; then green ----
@@ -275,7 +278,7 @@ class UiEndToEndTest {
         assertThat(next().answerKind()).isEqualTo(Answer.DONE);
         v = next();
         assertThat(v.answer().human.pr.target).isEqualTo(P1);
-        recordPr(P2, 103);
+        recordPr(P2, 103, "/stages/10?phase=P2");
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         v = next();
         assertThat(v.answer().message).contains("aisdlc report --measures").contains("Audit summary for order-status");
@@ -306,8 +309,8 @@ class UiEndToEndTest {
 
     /**
      * Stage 12, the retro (slice 2, DD-32): Next from stage 11 moves to it and runs it at once. The story has no knowledge,
-     * so the evidence holds no signal: {@code done} "nothing to review", and no model is called. Its row links to the Retro
-     * screen, which says no retro has run yet. Next then completes the feature (stage 13).
+     * so the evidence holds no signal: {@code done} "nothing to review", and no model is called. Its page says
+     * no retro has run yet. Next then completes the feature (stage 13).
      */
     private void stageTwelveThenComplete() throws Exception {
         int sessions = h.copilot().sessions().size();
@@ -317,9 +320,8 @@ class UiEndToEndTest {
         assertThat(env.state().stage).isEqualTo(12);
         assertThat(h.copilot().sessions()).as("no signal, no model call").hasSize(sessions);
         String html = timeline().html();
-        assertThat(html).contains("Stage 12: retro", "class=\"retro-link\"", "href=\"" + base + "/retro\"");
-        String retro = web.get(base + "/retro").html();
-        assertThat(retro).contains("id=\"no-retro\"", "id=\"no-signals\"", "id=\"no-runs\"", "class=\"retro-run\"");
+        assertThat(html).contains("Stage 12 of 12", "Last step: complete the feature", "No retro has run yet for this feature.",
+                "id=\"no-signals\"", "id=\"no-runs\"", "class=\"retro-run\"");
         String done = web.submitAndFollow(timeline().formWithClass("main-next"), Map.of("confirm", "yes"));
         assertThat(done).isEqualTo(base + "/?result=complete");
         runner.awaitSettled(F, WebFixture.WAIT);
@@ -343,12 +345,12 @@ class UiEndToEndTest {
             w.at = "2026-12-15T10:00:00Z";
             st.knowledgeOrNew().waivers.add(w);
         });
-        Page retro = web.get(base + "/retro");
-        assertThat(retro.html()).contains("data-key=\"" + RETRO_SIGNAL + "\"", ">new<", "id=\"no-retro\"");
+        Page retro = web.get(base + "/stages/12");
+        assertThat(retro.html()).contains("data-key=\"" + RETRO_SIGNAL + "\"", ">New<", "No retro has run yet");
         int sessions = h.copilot().sessions().size();
 
         String to = web.submitAndFollow(retro.formWithClass("retro-run"), Map.of("confirm", "yes"));
-        assertThat(to).isEqualTo(base + "/retro?result=agent-running");
+        assertThat(to).isEqualTo(base + "/stages/12?result=agent-running");
         RunView v = settle();
         assertThat(v.answerKind()).as(v.reason()).isEqualTo(Answer.DONE);
         assertThat(v.answer().message).contains("The feature is complete");
@@ -365,16 +367,16 @@ class UiEndToEndTest {
         assertThat(env.featureDir().resolve("retro-suggestions.json")).as("read, then deleted").doesNotExist();
         assertThat(settings).as("the guards are removed again once the run ends").doesNotExist();
 
-        String html = web.get(base + "/retro?result=agent-running").html();
-        assertThat(html).contains("the retro agent runs", "RS-1: new:messaging.kafka-retry", "RS-2: new:messaging.dead-letter",
-                "from model memory, check it", "data-copy=\"#proposed-1\"", "id=\"proposed-2\"", ">seen<",
-                "data-step=\"" + s.retro.runs.get(0).step + "\"").doesNotContain("id=\"no-retro\"");
-        assertThat(html.indexOf("RS-2: new:messaging.dead-letter")).as("the one from model memory is last")
-                .isLessThan(html.indexOf("RS-1: new:messaging.kafka-retry"));
+        String html = web.get(base + "/stages/12?result=agent-running").html();
+        assertThat(html).contains("the retro agent runs", ">new:messaging.kafka-retry<", ">new:messaging.dead-letter<",
+                "From model memory, check it", "data-copy=\"#proposed-1\"", "id=\"proposed-2\"", ">Seen by a run<",
+                "data-step=\"" + s.retro.runs.get(0).step + "\"").doesNotContain("No retro has run yet");
+        assertThat(html.indexOf("data-suggestion=\"RS-2\"")).as("the one from model memory is last").isPositive()
+                .isLessThan(html.indexOf("data-suggestion=\"RS-1\""));
 
         // nothing new: no model is called
-        to = web.submitAndFollow(web.get(base + "/retro").formWithClass("retro-run"), Map.of("confirm", "yes"));
-        assertThat(to).isEqualTo(base + "/retro?result=nothing-new");
+        to = web.submitAndFollow(web.get(base + "/stages/12").formWithClass("retro-run"), Map.of("confirm", "yes"));
+        assertThat(to).isEqualTo(base + "/stages/12?result=nothing-new");
         assertThat(web.get(to).html()).contains("Nothing new to review: no model was called.");
         assertThat(h.copilot().sessions()).hasSize(sessions + 1);
         assertThat(env.state().retro.runs).hasSize(1);
@@ -489,7 +491,8 @@ class UiEndToEndTest {
         start(Map.of("name", F, "mode", "quick", "description", "Return the order identifier as orderId.",
                 "apiChange", "yes"));
         assertThat(env.state().skipped).extracting(k -> k.stage).containsExactlyInAnyOrder(1, 3, 4, 7);
-        assertThat(timeline().html()).contains("Quick change: Return the order identifier as orderId.");
+        // a quick change starts at the first stage it does not skip
+        assertThat(timeline().html()).contains("Return the order identifier as orderId.", ">Quick change<", "Stage 2 of 12");
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         assertThat(next().answerKind()).isEqualTo(Answer.HUMAN);
         assertThat(env.state().stage).isEqualTo(2);
@@ -544,7 +547,7 @@ class UiEndToEndTest {
         assertThat(v.answer().human.pr.branch).isEqualTo(PLAN_BRANCH);
         assertThat(v.answer().human.pr.target).isEqualTo("main");
         assertThat(v.answer().human.pr.title).isEqualTo("P1: The quick change (order-status)");
-        recordPr(PLAN_BRANCH, prNumber);
+        recordPr(PLAN_BRANCH, prNumber, "/stages/10?phase=P1");
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         assertThat(next().answerKind()).isEqualTo(Answer.DONE); // stage 11
         stageTwelveThenComplete(); // stage 12, the retro (no signal, no model call), then complete
@@ -638,8 +641,8 @@ class UiEndToEndTest {
     }
 
     /**
-     * Waits until the run settles. Each permission request that reaches the screen on the way is approved on the live
-     * panel: <b>Allow once</b>, or <b>Allow for the rest of this run</b> while {@link #approveForTheRun} is set.
+     * Waits until the run settles. Each permission request that reaches the screen on the way is approved:
+     * <b>Allow once</b> on the stage's page, or <b>Allow for this run</b> on the live panel while {@link #approveForTheRun} is set.
      */
     private RunView settle() throws Exception {
         while (true) {
@@ -651,23 +654,25 @@ class UiEndToEndTest {
                         .isIn(RunView.Status.IDLE, RunView.Status.WAITING_FOR_DEVELOPER);
                 return v;
             }
-            assertThat(timeline().html()).contains("data-status=\"WAITING_FOR_APPROVAL\"", "is waiting");
+            // once from the current stage's "Your turn"; for the run from the live panel: each comes back to its page
+            Page stage = timeline();
+            assertThat(stage.html()).contains("data-status=\"WAITING_FOR_APPROVAL\"", "agent is waiting", Story.TEST_COMMAND);
             Page live = web.get(base + "/live");
-            assertThat(live.html()).contains(Story.TEST_COMMAND, "Allow once", "Allow for the rest of this run");
+            assertThat(live.html()).contains(Story.TEST_COMMAND, "Allow once", "Allow for this run");
             String how = approveForTheRun ? "run" : "once";
-            Form f = live.formWithClass(approveForTheRun ? "approve-run" : "approve-once");
-            assertThat(web.submitAndFollow(f, Map.of())).isEqualTo(base + "/live?result="
-                    + (approveForTheRun ? "allowed-for-run" : "allowed"));
+            Form f = approveForTheRun ? live.formWithClass("approve-run") : stage.formWithClass("approve-once");
+            assertThat(web.submitAndFollow(f, Map.of())).isEqualTo(base
+                    + (approveForTheRun ? "/live?result=allowed-for-run" : "/?result=allowed"));
             approvals.add(how);
         }
     }
 
-    /** Answers the question on the Q&amp;A screen; the run carries on. */
+    /** Answers the question on stage 4's page; the run carries on. */
     private RunView answer(String questionId, String text) throws Exception {
-        Page qa = web.get(base + "/questions");
+        Page qa = web.get(base + "/stages/4");
         assertThat(qa.html()).contains(questionId, Browser.escape(StoryAgents.QUESTION));
         Form form = qa.form("the answer of " + questionId, f -> f.action().endsWith("/questions/" + questionId + "/answer"));
-        assertThat(web.submitAndFollow(form, Map.of("text", text))).isEqualTo(base + "/questions?result=answered");
+        assertThat(web.submitAndFollow(form, Map.of("text", text))).isEqualTo(base + "/stages/4?result=answered");
         return settle();
     }
 
@@ -681,14 +686,16 @@ class UiEndToEndTest {
         return settle();
     }
 
-    /** Records the PR number of {@code branch} on the PR panel, confirmed. */
-    private void recordPr(String branch, int number) throws Exception {
-        Page pr = web.get(base + "/pr");
-        assertThat(pr.html()).contains(Browser.escape(branch), "The prepared pull request");
-        Form form = pr.formTo("/pr/record", Map.of("branch", branch));
-        assertThat(web.submitAndFollow(form, Map.of("number", String.valueOf(number), "confirm", "yes")))
-                .isEqualTo(base + "/pr?result=recorded");
-        assertThat(web.get(base + "/pr?result=recorded").html()).contains("The PR number is recorded.");
+    /** Records the PR number of {@code branch} on its stage's page, confirmed; the Pull requests tab shows it too. */
+    private void recordPr(String branch, int number, String stage) throws Exception {
+        Page page = web.get(base + stage);
+        assertThat(page.html()).contains(Browser.escape(branch), "Copy the description");
+        Form form = page.formTo("/pr/record", Map.of("branch", branch));
+        String to = base + stage + (stage.contains("?") ? "&" : "?") + "result=recorded";
+        assertThat(web.submitAndFollow(form, Map.of("number", String.valueOf(number), "confirm", "yes"))).isEqualTo(to);
+        assertThat(web.get(to).html()).contains("The pull request&#39;s number is recorded.",
+                "You opened pull request " + number + " and recorded its number");
+        assertThat(web.get(base + "/pr").html()).contains(">#" + number + "<");
     }
 
     // ---- secrets (section 1) ----

@@ -56,7 +56,7 @@ public final class PrecheckJobs implements DisposableBean {
             throw AisdlcException.refused("a precheck of this repo is running already; wait for it to end");
         }
         String key = key(repoId, feature);
-        last.put(key, new Status(true, "The precheck is running.", clock.iso()));
+        last.put(key, new Status(true, "The full check is running.", clock.iso()));
         try {
             pool.execute(() -> {
                 try {
@@ -64,7 +64,7 @@ public final class PrecheckJobs implements DisposableBean {
                     last.put(key, new Status(false, describe(o), clock.iso()));
                 } catch (RuntimeException e) {
                     LOG.warn("{}: the forced precheck failed: {}", feature, e.getMessage());
-                    last.put(key, new Status(false, "The precheck could not run: " + firstLine(e.getMessage()),
+                    last.put(key, new Status(false, "The full check could not run: " + firstLine(e.getMessage()),
                             clock.iso()));
                 } finally {
                     runningRepos.remove(repoId);
@@ -108,10 +108,10 @@ public final class PrecheckJobs implements DisposableBean {
     private static String describe(PrecheckService.Outcome o) {
         PrecheckResult r = o.result();
         if (r == null) {
-            return "The precheck ended without a result.";
+            return "The full check ended without a result.";
         }
         String what = r.green() ? "green" : r.red() ? "red" : r.infrastructure() ? "an infrastructure failure" : r.result;
-        return "The precheck " + (r.id == null ? "" : r.id + " ") + "is " + what + (o.reused() ? " (reused)" : "") + ".";
+        return "The full check " + (r.id == null ? "" : r.id + " ") + "is " + what + (o.reused() ? " (reused)" : "") + ".";
     }
 
     private static String key(String repoId, String feature) {

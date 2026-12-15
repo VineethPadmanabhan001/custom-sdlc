@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!--
+<!--/*
   The live run panel (slice 1c, D-060, section 9.5; WP34). Without JavaScript: the waiting approvals with their three
   buttons, the agents, the last 200 items and the build lines, with Refresh. With it, live.js follows the stream
   (.../live/stream) and keeps each list up to date. Text goes in with th:text here and textContent in live.js.
--->
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${feature} + ' live', content=~{::main})}">
 <body>
@@ -15,8 +15,7 @@
 
   <th:block th:switch="${result}">
     <p class="result ok" th:case="'allowed'">The request was allowed once.</p>
-    <p class="result ok" th:case="'allowed-for-run'">The request was allowed, and so will be the ones like it for the rest of
-      this run.</p>
+    <p class="result ok" th:case="'allowed-for-run'">The request was allowed, and so will be the ones like it for the rest of this run.</p>
     <p class="result ok" th:case="'denied'">The request was denied. The agent sees your reason.</p>
   </th:block>
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
@@ -32,35 +31,7 @@
   <section class="approvals" id="approvals" aria-live="polite">
     <h2>Waiting approvals</h2>
     <p id="no-approvals" class="muted" th:hidden="${!#lists.isEmpty(approvals)}">No request waits.</p>
-    <div class="approval panel" th:each="a : ${approvals}" th:data-request="${a.requestId}">
-      <p class="what"><span class="badge warn" th:text="${a.kind}">shell</span>
-        <code class="target" th:text="${a.command != null ? a.command : (a.path != null ? a.path : (a.url != null ? a.url : a.toolName))}">aisdlc test</code></p>
-      <p class="muted intention" th:if="${a.intention}" th:text="${a.intention}">why</p>
-      <div class="actions">
-        <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="approve-once">
-          <input type="hidden" name="decision" value="once">
-          <input type="hidden" name="repo" th:value="${repoId}">
-          <input type="hidden" name="feature" th:value="${feature}">
-          <button type="submit" class="primary">Allow once</button>
-        </form>
-        <form method="post" action="#" th:each="s : ${a.scopes}" th:action="@{/approvals/{id}(id=${a.requestId})}"
-              class="approve-run">
-          <input type="hidden" name="decision" value="run">
-          <input type="hidden" name="scope" th:value="${s.key}">
-          <input type="hidden" name="repo" th:value="${repoId}">
-          <input type="hidden" name="feature" th:value="${feature}">
-          <button type="submit" th:text="${'Allow for the rest of this run: ' + s.label}">Allow for the rest of this run</button>
-        </form>
-        <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="deny">
-          <input type="hidden" name="decision" value="deny">
-          <input type="hidden" name="repo" th:value="${repoId}">
-          <input type="hidden" name="feature" th:value="${feature}">
-          <input type="text" name="reason" maxlength="500" placeholder="A reason the agent will see (optional)"
-                 aria-label="Reason for the agent">
-          <button type="submit" class="danger">Deny</button>
-        </form>
-      </div>
-    </div>
+    <th:block th:each="a : ${approvals}"><div th:replace="~{live/approval :: approval(${a}, ${repoId}, ${feature}, 'live')}"></div></th:block>
   </section>
 
   <section class="agents-section">
@@ -85,7 +56,7 @@
     <p class="muted">The last 200 items. <a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a></p>
     <ol class="items" id="items">
       <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
-        <span class="time" th:text="${i.time}">time</span>
+        <span class="time" th:text="${when.seconds(i.time)}">time</span>
         <span class="agent" th:text="${i.label}">griller</span>
         <span class="tool" th:text="${i.tool}">powershell</span>
         <span class="summary" th:text="${i.summary}">summary</span>

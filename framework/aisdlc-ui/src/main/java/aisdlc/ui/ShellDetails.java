@@ -4,11 +4,11 @@ import aisdlc.core.FeatureState;
 import aisdlc.engine.Engine;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
+import aisdlc.ui.web.stages.StagePages;
 import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.timeline.TimelineModel;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -21,14 +21,6 @@ public final class ShellDetails {
     private static final Set<RunView.Status> NOT_YOUR_TURN = Set.of(RunView.Status.STEPPING, RunView.Status.AGENT_RUNNING,
             RunView.Status.HELD_ELSEWHERE, RunView.Status.WAITING_FOR_APPROVAL);
 
-    /**
-     * Where each stage's work is shown until the stage pages exist (step 3): the old screen, under the feature's base.
-     */
-    private static final Map<Integer, String> SCREENS = Map.ofEntries(Map.entry(1, "/inputs"), Map.entry(2, "/"),
-            Map.entry(3, "/"), Map.entry(4, "/questions"), Map.entry(5, "/review/clarifications"),
-            Map.entry(6, "/review/plan"), Map.entry(7, "/pr"), Map.entry(8, "/progress"), Map.entry(9, "/"),
-            Map.entry(10, "/pr"), Map.entry(11, "/"), Map.entry(12, "/retro"));
-
     private ShellDetails() {
     }
 
@@ -39,7 +31,7 @@ public final class ShellDetails {
      * @param name   the display name
      * @param group  the group it is shown under
      * @param state  done, current, not-reached or skipped (the timeline's words)
-     * @param href   where its work is shown
+     * @param href   its page
      * @param phase  the phase, on the current row of a phase stage; else null
      */
     public record StageItem(int stage, String name, String group, String state, String href, String phase) {
@@ -102,17 +94,17 @@ public final class ShellDetails {
             FeatureState s = engine.store().read(feature);
             String description = s.quick == null || s.quick.description == null || s.quick.description.isBlank()
                     ? null : s.quick.description.strip();
-            boolean starting = s.stage == 0 && !Engine.isComplete(s);
+            int now = s.stage == 0 && !Engine.isComplete(s) ? StagePages.now(s) : -1;
             List<StageItem> items = new ArrayList<>();
             for (TimelineModel.StageRow r : TimelineModel.rows(s)) {
                 if (r.stage() < 1) {
                     continue; // stage 0 sets the feature up; it has no place in the list (plan, step 3a)
                 }
-                // a feature at stage 0 is at the start of stage 1, as its page will show it (plan, step 3a)
-                String state = starting && r.stage() == 1 ? "current" : r.status();
+                // a feature at stage 0 is at the start of its first stage, as its page shows it (plan, step 3a)
+                String state = r.stage() == now ? "current" : r.status();
                 StageTexts.Text t = StageTexts.of(r.stage());
                 items.add(new StageItem(r.stage(), t.name(), t.group(), state,
-                        base + SCREENS.getOrDefault(r.stage(), "/"), r.phase()));
+                        base + "/stages/" + r.stage(), r.phase()));
             }
             return new FeatureHeader(StageTexts.modeName(s.mode), description, Engine.isComplete(s), List.copyOf(items));
         } catch (RuntimeException e) {

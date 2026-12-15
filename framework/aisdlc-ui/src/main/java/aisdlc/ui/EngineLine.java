@@ -28,6 +28,16 @@ public record EngineLine(String sdk, String cliVersion, Integer protocol, Boolea
         return Boolean.TRUE.equals(signedIn) ? "ok" : "";
     }
 
+    /** The top bar's short words (UI redesign, step 3); {@link #text} with the versions is in the Settings menu. */
+    public String shortText() {
+        return switch (tone()) {
+            case "ok" -> "Copilot connected";
+            case "warn" -> "Copilot: not signed in";
+            case "bad" -> "Copilot is not connected";
+            default -> "Copilot not started yet";
+        };
+    }
+
     /** One line of plain text, such as {@code SDK legacy \u00b7 CLI 1.0.96 \u00b7 protocol 3 \u00b7 signed in}. */
     public String text() {
         List<String> parts = new ArrayList<>();

@@ -346,8 +346,8 @@ public final class TimelineModel {
         boolean intoFull = complete && FeatureState.MODE_UNDERSTAND.equals(s.mode);
         return new Box(st.name(), v.reason(), agentStatus || st == RunView.Status.ENGINE_PROBLEM ? label(v.agent()) : null,
                 v.stepId(), kind, shown || question != null || decision != null ? a.message : null,
-                shown ? a.reason : null, decision, question, human, stopKind, stopWork, options, main, !complete,
-                agentStatus, canAbandon, v.otherFeature(), intoFull, complete);
+                shown ? a.reason : null, decision, question, human, stopKind, stopWork, options, main,
+                !complete && st.settled() && (s.openStep == null || idle), agentStatus, canAbandon, v.otherFeature(), intoFull, complete);
     }
 
     static Main main(RunView.Status st, String kind, HumanControl human, boolean complete) {

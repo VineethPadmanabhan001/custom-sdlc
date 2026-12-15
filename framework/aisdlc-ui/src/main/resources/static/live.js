@@ -3,7 +3,8 @@
  * Text goes into the page through textContent only (section 1); elements are made with createElement.
  * Every page works without this file: it shows a snapshot with Refresh.
  *
- *   main#live        the run panel: follows data-stream (events answer, item, agents, permission, build, usage) and keeps
+ *   #live            the run panel, or "Agent activity" on the current stage's page (UI redesign, step 3), which shows
+ *                    the last data-max-items steps and opens the stream only while an agent works: follows data-stream (events answer, item, agents, permission, build, usage) and keeps
  *                    the run line, the waiting approvals (with their three buttons), the agents, the items and the
  *                    build lines up to date.
  *   main#live-agent  one agent: follows its stream (item, output, agents, usage); a shell command's output lines go
@@ -46,6 +47,18 @@
     return typeof ms === 'number' ? Math.floor(ms / 1000) + ' s' : '';
   }
 
+  // a step's time as the server writes it (Times.seconds): 09:12:04, on this machine's clock
+  function clock(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) {
+      return iso;
+    }
+    function two(n) {
+      return (n < 10 ? '0' : '') + n;
+    }
+    return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
+  }
+
   function setText(id, text) {
     var e = document.getElementById(id);
     if (e) {
@@ -76,7 +89,7 @@
   function itemRow(i) {
     var li = el('li', 'item kind-' + word(i.kind));
     li.setAttribute('data-seq', String(i.seq));
-    li.appendChild(el('span', 'time', i.time));
+    li.appendChild(el('span', 'time', clock(i.time)));
     li.appendChild(document.createTextNode(' '));
     li.appendChild(el('span', 'agent', i.label));
     li.appendChild(document.createTextNode(' '));
@@ -133,17 +146,19 @@
     form.appendChild(input);
   }
 
-  function approvalForm(p, repo, feature, decision, cls) {
+  function approvalForm(p, repo, feature, decision, cls, back) {
     var form = el('form', cls);
     form.setAttribute('method', 'post');
     form.setAttribute('action', '/approvals/' + encodeURIComponent(String(p.requestId)));
     hidden(form, 'decision', decision);
     hidden(form, 'repo', repo);
     hidden(form, 'feature', feature);
+    hidden(form, 'back', back);
     return form;
   }
 
-  function approvalPanel(p, repo, feature) {
+  // the same markup as templates/live/approval.html: change both together
+  function approvalPanel(p, repo, feature, back) {
     var box = el('div', 'approval panel');
     box.setAttribute('data-request', String(p.requestId));
     var what = el('p', 'what');
@@ -152,25 +167,28 @@
     what.appendChild(el('code', 'target', p.command || p.path || p.url || p.toolName || ''));
     box.appendChild(what);
     if (p.intention) {
+      box.appendChild(el('div', 'label-line', 'Why the agent wants it'));
       box.appendChild(el('p', 'muted intention', p.intention));
     }
+    box.appendChild(el('div', 'label-line', 'Why you are asked'));
+    box.appendChild(el('p', 'muted', 'Nothing you allowed in this run covers this request.'));
     var actions = el('div', 'actions');
-    var once = approvalForm(p, repo, feature, 'once', 'approve-once');
+    var once = approvalForm(p, repo, feature, 'once', 'approve-once', back);
     once.appendChild(el('button', 'primary', 'Allow once'));
     actions.appendChild(once);
     (p.scopes || []).forEach(function (s) {
-      var run = approvalForm(p, repo, feature, 'run', 'approve-run');
+      var run = approvalForm(p, repo, feature, 'run', 'approve-run', back);
       hidden(run, 'scope', s.key);
-      run.appendChild(el('button', null, 'Allow for the rest of this run: ' + s.label));
+      run.appendChild(el('button', null, 'Allow for this run: ' + s.label));
       actions.appendChild(run);
     });
-    var deny = approvalForm(p, repo, feature, 'deny', 'deny');
+    var deny = approvalForm(p, repo, feature, 'deny', 'deny', back);
     var reason = el('input');
     reason.setAttribute('type', 'text');
     reason.setAttribute('name', 'reason');
     reason.setAttribute('maxlength', '500');
-    reason.setAttribute('placeholder', 'A reason the agent will see (optional)');
-    reason.setAttribute('aria-label', 'Reason for the agent');
+    reason.setAttribute('placeholder', 'Reason the agent will see (optional)');
+    reason.setAttribute('aria-label', 'Reason the agent will see');
     deny.appendChild(reason);
     deny.appendChild(el('button', 'danger', 'Deny'));
     actions.appendChild(deny);
@@ -195,6 +213,8 @@
     var feature = main.getAttribute('data-feature-name');
     var agentBase = main.getAttribute('data-agent-base');
     var allBuilds = main.getAttribute('data-all-builds') === 'yes';
+    var back = main.getAttribute('data-back') === 'stage' ? 'stage' : 'live';
+    var maxItems = parseInt(main.getAttribute('data-max-items') || '', 10) || MAX_ITEMS;
     var lastSeq = lastSeqOf(main);
     var items = document.getElementById('items');
     var builds = document.getElementById('builds');
@@ -228,7 +248,7 @@
         }
         lastSeq = i.seq;
         items.appendChild(itemRow(i));
-        trim(items, MAX_ITEMS);
+        trim(items, maxItems);
       },
       agents: function (list) {
         agentRows(document.getElementById('agents'), list, agentBase);
@@ -240,7 +260,7 @@
         var shown = findByAttr(approvals, '.approval', 'data-request', p.requestId);
         if (p.state === 'WAITING') {
           if (!shown) {
-            approvals.appendChild(approvalPanel(p, repo, feature));
+            approvals.appendChild(approvalPanel(p, repo, feature, back));
           }
         } else if (shown) {
           shown.parentNode.removeChild(shown);
@@ -308,7 +328,7 @@
         if (i.tool) {
           li.setAttribute('data-tool', String(i.tool));
         }
-        li.appendChild(el('span', 'time', i.time));
+        li.appendChild(el('span', 'time', clock(i.time)));
         li.appendChild(document.createTextNode(' '));
         li.appendChild(el('span', 'tool', i.tool));
         li.appendChild(document.createTextNode(' '));

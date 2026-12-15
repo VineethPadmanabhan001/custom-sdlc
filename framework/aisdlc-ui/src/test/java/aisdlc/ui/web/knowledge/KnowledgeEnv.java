@@ -14,6 +14,8 @@ import aisdlc.ui.UiContext;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiSettings;
 import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.StageController;
+import aisdlc.ui.web.stages.StagePages;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
@@ -31,7 +33,7 @@ import org.springframework.context.annotation.Import;
  * marks a skill changed, and findings that cite a rule. The runner is not here: a test mocks {@code UiRunners}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({RepoRegistry.class, UiEngines.class, FeatureTargets.class})
+@Import({RepoRegistry.class, UiEngines.class, FeatureTargets.class, StagePages.class, StageController.class})
 public class KnowledgeEnv {
 
     static final String F = TestEnv.FEATURE;

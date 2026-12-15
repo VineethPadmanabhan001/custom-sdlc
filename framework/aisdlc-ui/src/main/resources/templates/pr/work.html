@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!--/*
+  Pull requests (slice 1c, section 9.7, WP35; UI redesign, step 3b; mock-ups 8 and 19): the three-step hand-off of one pull
+  request on stages 7 and 10, and the parts the Pull requests tab shares. The tool never calls Azure DevOps: the developer
+  opens, retargets and merges there, and records it here. Every text goes out with th:text; the one link out is the
+  prepared pull request's, and only an https or http address. "from" names the page a form is on: stage, or tab.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* stages 7 and 10: the pull request of the plan or of the phase shown */-->
+<div th:fragment="work(page, label)" class="work prs" th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+  <p class="refusal" role="alert" th:each="w : ${page.warnings}" th:text="${w}">A warning.</p>
+  <th:block th:replace="~{pr/work :: reports(${page})}"></th:block>
+  <th:block th:with="row=${page.row(label)}">
+    <section class="card" id="handoff" th:if="${row == null}">
+      <h2>The pull request</h2>
+      <p class="muted">It is not prepared yet. The tool commits the documents, pushes the branch and prepares the pull request when this stage runs.</p>
+    </section>
+    <section class="card flush pr" id="handoff" th:if="${row != null}">
+      <div class="card-title"><h2>Three steps</h2></div>
+      <ol class="handoff">
+        <li class="done">
+          <div class="step-title">The tool committed its work and pushed the branch</div>
+          <div class="muted"><span class="mono" th:text="${row.branch}">aisdlc/f/plan</span>, into <span class="mono" th:text="${row.target}">main</span>. <span th:text="${'Prepared ' + when.at(row.preparedAt) + '.'}">Prepared.</span></div>
+        </li>
+        <li th:class="${row.number != null ? 'done' : 'now'}">
+          <div class="step-title" th:if="${row.number == null}">Open the pull request in Azure DevOps, then record its number</div>
+          <div class="step-title" th:if="${row.number != null}" th:text="${'You opened pull request ' + row.number + ' and recorded its number'}">You opened pull request 1490 and recorded its number</div>
+          <div class="muted" th:if="${row.number != null}" th:text="${'Recorded ' + when.at(row.recordedAt) + '. It goes into ' + row.target + '.'}">Recorded</div>
+          <th:block th:if="${row.prepared != null and row.number == null}"><div th:replace="~{pr/work :: prepared(${row})}"></div></th:block>
+          <th:block th:if="${row.canRecord()}"><form th:replace="~{pr/work :: record(${row}, 'stage', ${base})}"></form></th:block>
+        </li>
+        <li th:class="${row.state == 'merged' or row.state == 'abandoned' ? 'done' : (row.number != null ? 'now' : 'later')}">
+          <div class="step-title" th:if="${row.state != 'merged' and row.state != 'abandoned'}">When it is merged, record the merge</div>
+          <div class="step-title" th:if="${row.state == 'merged'}">It is merged</div>
+          <div class="step-title" th:if="${row.state == 'abandoned'}">It was not merged</div>
+          <div class="muted" th:if="${row.mergedAt}" th:text="${when.at(row.mergedAt) + (row.mergedBy == null ? '' : ', found by the ' + (row.mergedBy == 'developer' ? 'developer' : 'tool')) + (row.outcome == null ? '.' : '. ' + row.outcomeText() + '.')}">Merged</div>
+          <div class="muted" th:if="${row.state != 'merged' and row.state != 'abandoned'}">The tool can find the merge on the target branch by itself. You add the one thing it cannot know: how the review went.</div>
+          <div class="field-row" th:if="${row.number != null and row.state != 'merged' and row.state != 'abandoned'}">
+            <th:block th:if="${row.canMerge()}"><form th:replace="~{pr/work :: merged(${row}, 'stage', ${base})}"></form></th:block>
+            <form th:replace="~{pr/work :: check('stage', ${base}, ${row.label})}"></form>
+          </div>
+        </li>
+      </ol>
+    </section>
+    <th:block th:if="${row != null}"><div th:replace="~{pr/work :: after(${row}, 'stage', ${base})}"></div></th:block>
+  </th:block>
+</div>
+
+<!--/* the prepared pull request: the link, the title and the description with a copy button each */-->
+<div th:fragment="prepared(row)" class="prepared">
+  <p class="muted" th:if="${row.prepared.link != null}">The link opens Azure DevOps with the branches filled in. Paste the title and the description.</p>
+  <p class="notice-line" th:if="${row.prepared.link == null}" th:text="${row.prepared.byHand}">No link could be built.</p>
+  <div class="actions">
+    <a class="button primary" th:if="${row.prepared.link != null}" th:href="${row.prepared.link}" href="#" target="_blank" rel="noopener noreferrer">Open in Azure DevOps</a>
+    <th:block th:unless="${row.prepared.fileMissing}">
+      <button type="button" th:attr="data-copy=${'#pr-title-' + row.slug()}">Copy the title</button>
+      <button type="button" th:attr="data-copy=${'#pr-description-' + row.slug()}">Copy the description</button>
+    </th:block>
+  </div>
+  <p class="muted" th:if="${row.prepared.fileMissing}">The file with the title and the description is not there (it is under .aisdlc/local). Run <span class="mono">aisdlc pr open</span> again.</p>
+  <th:block th:unless="${row.prepared.fileMissing}">
+    <div class="label-line">Title</div>
+    <pre class="mono block" th:id="${'pr-title-' + row.slug()}" th:text="${row.prepared.title}">title</pre>
+    <details th:attr="open=${row.number == null ? 'open' : null}">
+      <summary>Description</summary>
+      <pre class="mono block description" th:id="${'pr-description-' + row.slug()}" th:text="${row.prepared.description}">description</pre>
+    </details>
+  </th:block>
+  <p class="muted small" th:text="${'Its target is ' + row.target + '. Never complete a pull request into a phase branch: those have no branch policy.'}">Its target</p>
+</div>
+
+<!--/* record the number */-->
+<form th:fragment="record(row, from, base)" method="post" action="#" th:action="@{${base} + '/pr/record'}" class="pr-record"
+      data-confirm="Record this number as the pull request of this branch?">
+  <input type="hidden" name="branch" th:value="${row.branch}">
+  <input type="hidden" name="from" th:value="${from}">
+  <input type="hidden" name="confirm" value="">
+  <label th:for="${'number-' + row.slug()}">Number Azure DevOps gave it</label>
+  <span class="actions"><input type="number" min="1" required th:id="${'number-' + row.slug()}" name="number" placeholder="1482">
+  <button type="submit">Record the number</button></span>
+</form>
+
+<!--/* record the merge, with the reviewers' verdict */-->
+<form th:fragment="merged(row, from, base)" method="post" action="#" th:action="@{${base} + '/pr/merged'}" class="pr-merged"
+      data-confirm="Record this pull request as merged? Only you can say so.">
+  <input type="hidden" name="number" th:value="${row.number}">
+  <input type="hidden" name="from" th:value="${from}">
+  <input type="hidden" name="confirm" value="">
+  <label th:for="${'outcome-' + row.slug()}">How the review went</label>
+  <span class="actions"><select th:id="${'outcome-' + row.slug()}" name="outcome">
+    <option value="as-is">Merged as it was</option>
+    <option value="minor">Merged after small changes</option>
+    <option value="major">Merged after large changes</option>
+    <option value="abandoned">Not merged, abandoned</option>
+  </select>
+  <button type="submit">Record the merge</button></span>
+</form>
+
+<!--/* look for merges on the target branches */-->
+<form th:fragment="check(from, base, label)" method="post" action="#" th:action="@{${base} + '/pr/status'}" class="pr-check">
+  <input type="hidden" name="from" th:value="${from}">
+  <input type="hidden" name="label" th:if="${label != null}" th:value="${label}">
+  <button type="submit" title="Looks for the merge commit on each target branch, as aisdlc pr status does">Check for merges</button>
+</form>
+
+<!--/* what a merge below asks for: a new target, a move onto it */-->
+<div th:fragment="after(row, from, base)">
+  <section class="card your-turn" th:if="${row.retarget != null}" th:id="${'retarget-' + row.slug()}">
+    <div class="caps">After the merge</div>
+    <div class="ask" th:text="${'Change the target to ' + row.retarget.to + ' in Azure DevOps'}">Change the target</div>
+    <p th:text="${row.retarget.text}">Retarget PR 12 ...</p>
+    <form method="post" action="#" th:action="@{${base} + '/pr/retargeted'}" class="pr-retargeted" data-confirm="Record that the target was changed in Azure DevOps?">
+      <input type="hidden" name="branch" th:value="${row.branch}">
+      <input type="hidden" name="from" th:value="${from}">
+      <input type="hidden" name="confirm" value="">
+      <input type="hidden" name="number" th:value="${row.number}" th:if="${row.number != null}">
+      <label th:for="${'rnumber-' + row.slug()}" th:if="${row.number == null}">Number Azure DevOps gave it</label>
+      <input type="number" min="1" required th:id="${'rnumber-' + row.slug()}" name="number" th:if="${row.number == null}">
+      <div class="actions"><button type="submit" class="primary">I changed the target</button></div>
+    </form>
+  </section>
+  <section class="card your-turn" th:if="${row.due != null}" th:id="${'due-' + row.slug()}">
+    <div class="caps">After the merge</div>
+    <div class="ask" th:text="${'Move this phase onto ' + row.due.onto}">Move this phase onto main</div>
+    <p th:text="${row.due.text}">The PR below is merged.</p>
+    <form method="post" action="#" th:action="@{${base} + '/pr/restack'}" class="pr-restack"
+          data-confirm="Move the phase onto this branch? The tool rebases it and pushes it.">
+      <input type="hidden" name="onto" th:value="${row.due.onto}">
+      <input type="hidden" name="from" th:value="${from}">
+      <input type="hidden" name="confirm" value="">
+      <div class="actions"><button type="submit" class="primary" th:text="${'Move the phase onto ' + row.due.onto}">Move the phase onto main</button></div>
+    </form>
+  </section>
+</div>
+
+<!--/* what Check for merges found, and what a move did */-->
+<th:block th:fragment="reports(page)">
+  <section id="status-report" class="card" th:if="${page.report}">
+    <h2>What the check found</h2>
+    <p class="muted" th:if="${page.report.rows.isEmpty()}">No pull request is prepared yet.</p>
+    <table class="plain" th:unless="${page.report.rows.isEmpty()}">
+      <thead><tr><th>Pull request</th><th>Branch</th><th>Target</th><th>State</th><th>Merge commit</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${page.report.rows}">
+          <td th:text="${r.number != null ? '#' + r.number : 'not recorded'}">#1</td>
+          <td class="mono" th:text="${r.branch}">branch</td>
+          <td class="mono" th:text="${r.target}">main</td>
+          <td th:text="${r.state}">open</td>
+          <td class="mono" th:text="${r.mergeCommit}">abc</td>
+        </tr>
+      </tbody>
+    </table>
+    <p th:each="w : ${page.report.warnings}" th:text="${w}">warning</p>
+  </section>
+  <section id="restack-report" class="card" th:if="${page.restack}">
+    <h2>What the move did</h2>
+    <p class="muted" th:if="${page.restack.moved.isEmpty()}">No phase had to move.</p>
+    <ul>
+      <li th:each="m : ${page.restack.moved}" th:text="${m}">P2 onto main</li>
+    </ul>
+    <h3 th:if="${!page.restack.retargets.isEmpty()}">Change these targets in Azure DevOps</h3>
+    <ul>
+      <li th:each="r : ${page.restack.retargets}" th:text="${r}">Retarget PR 12</li>
+    </ul>
+    <p th:each="n : ${page.restack.notes}" th:text="${n}">note</p>
+  </section>
+</th:block>
+</body>
+</html>

@@ -11,7 +11,6 @@ import aisdlc.runner.activity.BuildFeed;
 import aisdlc.runner.activity.ItemView;
 import aisdlc.runner.activity.RunActivity;
 import aisdlc.ui.NotFoundException;
-import aisdlc.ui.web.approvals.ScreenPermissionBroker;
 import aisdlc.ui.web.features.FeatureTargets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,14 +47,14 @@ public class LiveController {
     public static final int SNAPSHOT = 200;
 
     private final FeatureTargets targets;
-    private final ScreenPermissionBroker broker;
+    private final WaitingRequests waiting;
     private final ScreenRunEvents events;
     private final LiveStreams streams;
 
-    public LiveController(FeatureTargets targets, ScreenPermissionBroker broker, ScreenRunEvents events,
+    public LiveController(FeatureTargets targets, WaitingRequests waiting, ScreenRunEvents events,
                           LiveStreams streams) {
         this.targets = targets;
-        this.broker = broker;
+        this.waiting = waiting;
         this.events = events;
         this.streams = streams;
     }
@@ -93,7 +92,7 @@ public class LiveController {
         model.addAttribute("feature", feature);
         model.addAttribute("view", view);
         model.addAttribute("agentLabel", view.agent() == null ? null : aisdlc.watch.Agent.shortName(view.agent()));
-        model.addAttribute("approvals", approvals(t.repoId(), feature));
+        model.addAttribute("approvals", waiting.of(t.repoId(), feature));
         model.addAttribute("agents", activity.agents());
         model.addAttribute("items", activity.snapshot(SNAPSHOT));
         model.addAttribute("lastSeq", activity.lastSeq());
@@ -234,19 +233,6 @@ public class LiveController {
                     lastTool = c;
                 }
             }
-        }
-        return out;
-    }
-
-    private List<Approval> approvals(String repoId, String feature) {
-        List<Approval> out = new ArrayList<>();
-        for (ScreenPermissionBroker.Pending p : broker.pending(repoId, feature)) {
-            PendingPermission m = events.waiting(repoId, feature, p.requestId()).orElse(null);
-            out.add(m == null
-                    ? new Approval(p.requestId(), p.ask().kind(), null, null, null, null, null, p.offer().scopes(),
-                            p.since().toString())
-                    : new Approval(m.requestId(), m.kind(), m.command(), m.path(), m.url(), m.toolName(), m.intention(),
-                            p.offer().scopes(), p.since().toString()));
         }
         return out;
     }

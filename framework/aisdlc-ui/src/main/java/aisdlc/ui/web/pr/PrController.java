@@ -2,19 +2,16 @@ package aisdlc.ui.web.pr;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
-import aisdlc.core.Paths;
-import aisdlc.core.TextFiles;
-import aisdlc.engine.Engine;
-import aisdlc.ui.RepoRegistry;
-import aisdlc.ui.UiEngines;
+import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.FeatureAccess;
+import aisdlc.ui.web.stages.Confirmation;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.vcs.PrService;
 import jakarta.servlet.http.HttpServletResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Function;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,29 +36,65 @@ public class PrController {
     static final String PAGE = "pr/index";
 
     static final Map<String, String> RESULTS = Map.of(
-            "recorded", "The PR number is recorded.",
-            "retargeted", "The retarget is recorded.",
+            "recorded", "The pull request's number is recorded.",
+            "retargeted", "The new target is recorded.",
             "merged", "The merge is recorded.");
 
-    /** The longest PR file read, in characters. */
-    static final int MAX_FILE = 200_000;
+    /** The value of {@code from} on a form of a stage's page; any other value is the Pull requests tab. */
+    static final String STAGE = "stage";
 
-    private final RepoRegistry repos;
-    private final UiEngines engines;
+    private final FeatureTargets targets;
     private final PrActions actions;
+    private final StagePages pages;
 
-    public PrController(RepoRegistry repos, UiEngines engines, PrActions actions) {
-        this.repos = repos;
-        this.engines = engines;
+    public PrController(FeatureTargets targets, PrActions actions, StagePages pages) {
+        this.targets = targets;
         this.actions = actions;
+        this.pages = pages;
+    }
+
+    /** The page a form was on: the tab, or stage 7 or 10 with the phase of its pull request. */
+    private record From(boolean stage, String label) {
+
+        int number() {
+            return label != null && label.matches("P\\d{1,4}") ? 10 : 7;
+        }
+
+        String phase() {
+            return number() == 10 ? label : null;
+        }
+
+        /** The page's address under the feature, with {@code ?result=<code>} when there is one. */
+        String path(String code) {
+            if (!stage) {
+                return "/pr" + (code == null ? "" : "?result=" + code);
+            }
+            String phase = phase();
+            return "/stages/" + number() + (phase == null ? "" : "?phase=" + phase)
+                    + (code == null ? "" : (phase == null ? "?" : "&") + "result=" + code);
+        }
+
+        String name() {
+            return stage ? StageTexts.name(number()) : "the pull requests";
+        }
+    }
+
+    /** Where the form was, from its {@code from} and the pull request it is about. */
+    private static From from(FeatureTargets.Target t, String from, java.util.function.Predicate<FeatureState.Pr> which) {
+        String label = "plan";
+        for (FeatureState.Pr pr : t.engine().store().read(t.feature()).prs) {
+            if (which.test(pr) && pr.phase != null) {
+                label = pr.phase;
+            }
+        }
+        return new From(STAGE.equals(from), label);
     }
 
     @GetMapping("/r/{repo}/f/{feature}/pr")
     public String page(@PathVariable String repo, @PathVariable String feature,
                        @RequestParam(name = "result", required = false) String result, Model model) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
-        model.addAttribute("page", build(t, null, null, FeatureAccess.sentence(RESULTS, result), null));
-        return PAGE;
+        FeatureTargets.Target t = targets.require(repo, feature);
+        return show(t, new From(false, null), model, null, null, FeatureAccess.sentence(RESULTS, result), null);
     }
 
     /** {@code pr record <n> --branch <b>}: the number of the PR the developer opened. */
@@ -69,9 +102,10 @@ public class PrController {
     public String record(@PathVariable String repo, @PathVariable String feature,
                          @RequestParam(name = "branch", required = false) String branch,
                          @RequestParam(name = "number", required = false) String number,
+                         @RequestParam(name = "from", required = false) String from,
                          @RequestParam(name = "confirm", required = false) String confirm, Model model,
                          HttpServletResponse response) {
-        return recordOrRetarget(repo, feature, branch, number, confirm, false, model, response);
+        return recordOrRetarget(repo, feature, branch, number, from, confirm, false, model, response);
     }
 
     /** {@code pr record <n> --branch <b> --retargeted}: the retarget the jar prepared was done in ADO. */
@@ -79,9 +113,10 @@ public class PrController {
     public String retargeted(@PathVariable String repo, @PathVariable String feature,
                              @RequestParam(name = "branch", required = false) String branch,
                              @RequestParam(name = "number", required = false) String number,
+                             @RequestParam(name = "from", required = false) String from,
                              @RequestParam(name = "confirm", required = false) String confirm, Model model,
                              HttpServletResponse response) {
-        return recordOrRetarget(repo, feature, branch, number, confirm, true, model, response);
+        return recordOrRetarget(repo, feature, branch, number, from, confirm, true, model, response);
     }
 
     /** {@code pr merged <n> --outcome <o>}: the PR was merged (or abandoned), and the reviewers' verdict. */
@@ -89,9 +124,11 @@ public class PrController {
     public String merged(@PathVariable String repo, @PathVariable String feature,
                          @RequestParam(name = "number", required = false) String number,
                          @RequestParam(name = "outcome", required = false) String outcome,
+                         @RequestParam(name = "from", required = false) String fromPage,
                          @RequestParam(name = "confirm", required = false) String confirm, Model model,
                          HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
+        From from = from(t, fromPage, pr -> pr.number != null && String.valueOf(pr.number).equals(number));
         try {
             int n = number(number);
             String o = FeatureAccess.blankToNull(outcome);
@@ -104,60 +141,66 @@ public class PrController {
                 if (o != null) {
                     fields.put("outcome", o);
                 }
-                return confirmation(t, model, "Record PR " + n + " as merged",
-                        "Record that PR " + n + " was merged" + (o == null ? "" : ", with the outcome " + o) + "? Only you "
-                                + "can say so; the jar does not look at ADO.", "/pr/merged", fields);
+                return confirmation(t, from, model, "abandoned".equals(o) ? "Record that pull request " + n + " was not merged?"
+                        : "Record that pull request " + n + " was merged?", "Only you can say so: the tool never looks into "
+                        + "Azure DevOps. The verdict counts in the feature's measures.", "/pr/merged", "Record it", fields,
+                        o == null ? null : PrPage.outcomeText(o));
             }
             actions.human(t.engine()).prMerged(t.feature(), n, o);
         } catch (AisdlcException e) {
-            return refuse(t, model, response, e);
+            return refuse(t, from, model, response, e);
         }
-        return FeatureAccess.redirect(t, "/pr", "merged");
+        return redirect(t, from, "merged");
     }
 
     /** {@code restack --onto <target>}: after the PR below merged, the lowest open phase moves onto the new target. */
     @PostMapping("/r/{repo}/f/{feature}/pr/restack")
     public String restack(@PathVariable String repo, @PathVariable String feature,
                           @RequestParam(name = "onto", required = false) String onto,
+                          @RequestParam(name = "from", required = false) String fromPage,
                           @RequestParam(name = "confirm", required = false) String confirm, Model model,
                           HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
+        FeatureState before = t.engine().store().read(t.feature());
+        From from = from(t, fromPage, pr -> onto != null && onto.equals(PrPage.dueOnto(before, pr)));
         try {
-            if (onto == null || !PrPage.dueTargets(t.engine().store().read(t.feature())).contains(onto)) {
-                throw AisdlcException.usage("No merged PR below asks for a restack onto that branch.");
+            if (onto == null || !PrPage.dueTargets(before).contains(onto)) {
+                throw AisdlcException.usage("No merged pull request below asks for a move onto that branch.");
             }
             if (!"yes".equals(confirm)) {
-                return confirmation(t, model, "Restack onto " + onto,
-                        "Rebase the lowest open phase onto " + onto + " and push it with lease? The working tree must be "
-                                + "clean.", "/pr/restack", Map.of("onto", onto));
+                return confirmation(t, from, model, "Move the lowest open phase onto " + onto + "?", "The tool rebases the "
+                        + "phase's branch and pushes it. It refuses when someone else pushed to it in the meantime. Commit or "
+                        + "stash your own changes first.", "/pr/restack", "Move it", Map.of("onto", onto));
             }
             PrPage.RestackReport report = PrPage.RestackReport.of(actions.human(t.engine()).restack(t.feature(), onto));
-            model.addAttribute("page", build(t, null, report, null, null));
-            return PAGE;
+            return show(t, from, model, null, report, null, null);
         } catch (AisdlcException e) {
-            return refuse(t, model, response, e);
+            return refuse(t, from, model, response, e);
         }
     }
 
     /** {@code pr status}: <b>Check merges</b>. */
     @PostMapping("/r/{repo}/f/{feature}/pr/status")
-    public String status(@PathVariable String repo, @PathVariable String feature, Model model,
+    public String status(@PathVariable String repo, @PathVariable String feature,
+                         @RequestParam(name = "from", required = false) String fromPage,
+                         @RequestParam(name = "label", required = false) String label, Model model,
                          HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
+        From from = from(t, fromPage, pr -> pr.phase != null && pr.phase.equals(label));
         try {
             PrPage.StatusReport report = PrPage.StatusReport.of(actions.status(t.engine(), t.feature()));
-            model.addAttribute("page", build(t, report, null, null, null));
-            return PAGE;
+            return show(t, from, model, report, null, null, null);
         } catch (AisdlcException e) {
-            return refuse(t, model, response, e);
+            return refuse(t, from, model, response, e);
         }
     }
 
     // ---- helpers ----
 
-    private String recordOrRetarget(String repo, String feature, String branch, String number, String confirm,
-                                    boolean retargeted, Model model, HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+    private String recordOrRetarget(String repo, String feature, String branch, String number, String fromPage,
+                                    String confirm, boolean retargeted, Model model, HttpServletResponse response) {
+        FeatureTargets.Target t = targets.require(repo, feature);
+        From from = from(t, fromPage, pr -> branch != null && branch.equals(pr.branch));
         try {
             int n = number(number);
             FeatureState state = t.engine().store().read(t.feature());
@@ -168,15 +211,16 @@ public class PrController {
                 Map<String, String> fields = new LinkedHashMap<>();
                 fields.put("branch", branch);
                 fields.put("number", String.valueOf(n));
-                return confirmation(t, model, retargeted ? "Record the retarget of PR " + n : "Record PR " + n,
-                        retargeted ? "Record that PR " + n + " was retargeted in ADO?" : "Record " + n + " as the number of "
-                                + "the PR of " + branch + "?", retargeted ? "/pr/retargeted" : "/pr/record", fields);
+                return confirmation(t, from, model, retargeted ? "Record that the target of pull request " + n + " was changed?"
+                        : "Record " + n + " as the pull request of " + branch + "?", retargeted
+                        ? "Do this after you changed the target in Azure DevOps." : "The number is the one Azure DevOps gave "
+                        + "the pull request you opened.", retargeted ? "/pr/retargeted" : "/pr/record", "Record it", fields);
             }
             actions.human(t.engine()).prRecord(t.feature(), n, branch, retargeted);
         } catch (AisdlcException e) {
-            return refuse(t, model, response, e);
+            return refuse(t, from, model, response, e);
         }
-        return FeatureAccess.redirect(t, "/pr", retargeted ? "retargeted" : "recorded");
+        return redirect(t, from, retargeted ? "retargeted" : "recorded");
     }
 
     static int number(String s) {
@@ -188,41 +232,46 @@ public class PrController {
         } catch (NumberFormatException e) {
             // refused below
         }
-        throw AisdlcException.usage("A PR number is a whole number of 1 or more.");
+        throw AisdlcException.usage("A pull request's number is a whole number of 1 or more.");
     }
 
-    private String refuse(FeatureAccess.Target t, Model model, HttpServletResponse response, AisdlcException e) {
+    private static String redirect(FeatureTargets.Target t, From from, String code) {
+        return "redirect:/r/" + t.repoId() + "/f/" + t.feature() + from.path(code);
+    }
+
+    private String refuse(FeatureTargets.Target t, From from, Model model, HttpServletResponse response,
+                          AisdlcException e) {
         response.setStatus(422);
-        model.addAttribute("page", build(t, null, null, null, FeatureAccess.oneLine(e.getMessage())));
+        return show(t, from, model, null, null, null, FeatureAccess.oneLine(e.getMessage()));
+    }
+
+    /** The page the form was on, with what was found, done, said or refused. */
+    private String show(FeatureTargets.Target t, From from, Model model, PrPage.StatusReport report,
+                        PrPage.RestackReport restack, String said, String error) {
+        PrPage page = PrPages.build(t.engine(), t.repoId(), t.feature(), report, restack, said, error);
+        if (from.stage()) {
+            return pages.show(StageRequest.of(t, from.number()).phase(from.phase()).said(said).refusal(error)
+                    .part("prs", page), model);
+        }
+        model.addAttribute("page", page);
         return PAGE;
     }
 
-    private static String confirmation(FeatureAccess.Target t, Model model, String title, String question, String path,
-                                       Map<String, String> fields) {
-        model.addAttribute("confirmation", new FeatureAccess.Confirmation(title, question, t.base() + path, fields,
-                t.base() + "/pr"));
-        return "questions/confirm";
+    private static String confirmation(FeatureTargets.Target t, From from, Model model, String question, String what,
+                                       String path, String yes, Map<String, String> fields) {
+        return confirmation(t, from, model, question, what, path, yes, fields, null);
     }
 
-    private PrPage build(FeatureAccess.Target t, PrPage.StatusReport report, PrPage.RestackReport restack,
-                         String resultText, String error) {
-        Engine engine = t.engine();
-        FeatureState state = engine.store().read(t.feature());
-        Function<FeatureState.Pr, String> files = pr -> prFile(engine, t.feature(), pr);
-        return PrPage.of(t.repoId(), state, files, report, restack, resultText, error);
-    }
-
-    /** The PR file of a PR (title, blank line, description), or null when there is none. */
-    private static String prFile(Engine engine, String feature, FeatureState.Pr pr) {
-        try {
-            Path file = engine.paths().prFile(feature, Paths.shortName(pr.branch));
-            if (!Files.isRegularFile(file)) {
-                return null;
-            }
-            String text = TextFiles.read(file);
-            return text.length() <= MAX_FILE ? text : text.substring(0, MAX_FILE);
-        } catch (RuntimeException e) {
-            return null;
+    private static String confirmation(FeatureTargets.Target t, From from, Model model, String question, String what,
+                                       String path, String yes, Map<String, String> fields, String verdict) {
+        String base = "/r/" + t.repoId() + "/f/" + t.feature();
+        Map<String, String> all = new LinkedHashMap<>(fields);
+        all.put("from", from.stage() ? STAGE : "tab");
+        Confirmation c = Confirmation.of(question, base + path, all, yes, base + from.path(null), from.name());
+        if (verdict != null) {
+            c = c.fact("How the review went", verdict);
         }
+        model.addAttribute("c", c.fact("What happens", what));
+        return Confirmation.VIEW;
     }
 }

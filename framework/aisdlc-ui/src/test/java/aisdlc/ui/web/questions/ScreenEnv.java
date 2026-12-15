@@ -9,6 +9,9 @@ import aisdlc.ui.TestUi;
 import aisdlc.ui.UiContext;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiSettings;
+import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.StageController;
+import aisdlc.ui.web.stages.StagePages;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
@@ -21,11 +24,12 @@ import org.springframework.context.annotation.Import;
 /**
  * What the screens of WP35 need around a controller in a {@code @WebMvcTest} slice: a temp git repo with a started feature
  * (the engine test-jar's {@link TestEnv}), the platform home, a user home, and the UI's own {@link UiContext},
- * {@link RepoRegistry} and {@link UiEngines} on them. The repo is the launch repo, so its URL ID is {@link Holder#repoId}.
+ * {@link RepoRegistry} and {@link UiEngines} on them, and the stage pages that show every screen's work (UI redesign,
+ * step 3). The repo is the launch repo, so its URL ID is {@link Holder#repoId}.
  * The runner is not here: a test mocks {@code UiRunners}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({RepoRegistry.class, UiEngines.class})
+@Import({RepoRegistry.class, UiEngines.class, FeatureTargets.class, StagePages.class, StageController.class})
 public class ScreenEnv {
 
     /** The temp folder, the engine's test environment and the repo's URL ID. */

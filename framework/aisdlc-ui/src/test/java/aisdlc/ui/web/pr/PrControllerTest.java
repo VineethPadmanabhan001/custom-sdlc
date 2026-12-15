@@ -20,6 +20,7 @@ import aisdlc.core.TextFiles;
 import aisdlc.engine.HumanActions;
 import aisdlc.engine.TestEnv;
 import aisdlc.ui.UiApplication;
+import aisdlc.ui.UiRunners;
 import aisdlc.ui.web.questions.ScreenEnv;
 import aisdlc.vcs.PrService;
 import aisdlc.vcs.Restack;
@@ -31,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -56,6 +58,8 @@ class PrControllerTest {
     ScreenEnv.Holder h;
     @MockitoSpyBean
     PrActions actions;
+    @MockitoBean
+    UiRunners runners;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -84,26 +88,26 @@ class PrControllerTest {
     @Test
     void thePageShowsEachPrAndThePreparedOnesLinkTitleAndDescriptionWithCopyButtons() throws Exception {
         String html = page();
-        assertThat(html).contains("#11", "merged", "minor", "#12", "open", PanelFixture.PLAN, "main");
+        assertThat(html).contains("#11", ">Merged<", "Merged after small changes", "#12", ">Open<", PanelFixture.PLAN, "main");
         // the prepared PR with a link: Open in ADO, safe target and rel
         assertThat(html).contains("href=\"" + PanelFixture.LINK.replace("&", "&amp;") + "\"", "target=\"_blank\"",
-                "rel=\"noopener noreferrer\"", ">Open in ADO<");
+                "rel=\"noopener noreferrer\"", ">Open in Azure DevOps<");
         // copy buttons point at the title and the description
-        assertThat(html).contains("data-copy=\"#pr-title-1\"", "id=\"pr-title-1\"", "data-copy=\"#pr-description-1\"",
-                "id=\"pr-description-1\"");
+        assertThat(html).contains("data-copy=\"#pr-title-P1\"", "id=\"pr-title-P1\"", "data-copy=\"#pr-description-P1\"",
+                "id=\"pr-description-P1\"");
         // the merged PR has nothing to open
-        assertThat(html).containsOnlyOnce(">Open in ADO<");
+        assertThat(html).containsOnlyOnce(">Open in Azure DevOps<");
     }
 
     @Test
-    void aPrWithoutALinkNamesBothBranchesAndShowsTheFourSteps() throws Exception {
+    void aPrWithoutALinkNamesBothBranches() throws Exception {
         String html = page();
-        String p2 = html.substring(html.indexOf("id=\"pr-2\""));
+        String p2 = html.substring(html.indexOf("id=\"pr-P2\""));
         assertThat(p2).contains("No pull request link could be built for this remote", "source branch " + PanelFixture.P2,
                 "target branch " + PanelFixture.P1);
-        assertThat(p2).doesNotContain(">Open in ADO<");
-        assertThat(p2).contains("The PR file is not there");
-        assertThat(p2).contains("Paste the title and the description", "Create the pull request", "Record its number here.");
+        assertThat(p2).doesNotContain(">Open in Azure DevOps<");
+        assertThat(p2).contains("The file with the title and the description is not there",
+                "Never complete a pull request into a phase branch");
         // the number form of an unrecorded PR
         assertThat(p2).contains("action=\"" + h.base() + "/pr/record\"", "name=\"branch\" value=\"" + PanelFixture.P2 + "\"");
     }
@@ -112,7 +116,7 @@ class PrControllerTest {
     void aPrWithAnOddLinkIsShownWithoutIt() throws Exception {
         h.env.engine.store().update(FEATURE, s -> s.prs.get(1).link = "javascript:alert(1)");
         String html = page();
-        assertThat(html).doesNotContain("javascript:").doesNotContain(">Open in ADO<");
+        assertThat(html).doesNotContain("javascript:").doesNotContain(">Open in Azure DevOps<");
         assertThat(html).contains("No pull request link could be built");
     }
 
@@ -129,11 +133,11 @@ class PrControllerTest {
     void theFormsAreThereForRecordRetargetMergedAndRestack() throws Exception {
         String html = page();
         assertThat(html).contains("action=\"" + h.base() + "/pr/retargeted\"", "action=\"" + h.base() + "/pr/merged\"",
-                "action=\"" + h.base() + "/pr/restack\"", "action=\"" + h.base() + "/pr/status\"", "Restack onto main",
-                "Check merges", "The retarget is done");
+                "action=\"" + h.base() + "/pr/restack\"", "action=\"" + h.base() + "/pr/status\"", "Move the phase onto main",
+                "Check for merges", "I changed the target");
         assertThat(html).contains("<option value=\"as-is\">", "<option value=\"minor\">", "<option value=\"major\">",
                 "<option value=\"abandoned\">");
-        assertThat(html).contains("Retarget PR 12", "web page of the pull request");
+        assertThat(html).contains("Change the target of pull request 12", "on the pull request&#39;s own page");
     }
 
     @Test
@@ -155,14 +159,14 @@ class PrControllerTest {
         assertThat(p2.recordedAt).isNotNull();
         assertThat(pr(PanelFixture.P1).number).isEqualTo(12);
         assertThat(mvc.perform(get(h.base() + "/pr?result=recorded")).andReturn().getResponse().getContentAsString())
-                .contains("The PR number is recorded.");
+                .contains("The pull request&#39;s number is recorded.");
     }
 
     @Test
     void recordAsksFirstWithoutConfirm() throws Exception {
         String html = mvc.perform(post(h.base() + "/pr/record").param("branch", PanelFixture.P2).param("number", "13"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("Record 13 as the number of the PR of " + PanelFixture.P2, "name=\"confirm\" value=\"yes\"",
+        assertThat(html).contains("Record 13 as the pull request of " + PanelFixture.P2, "name=\"confirm\" value=\"yes\"",
                 "name=\"branch\" value=\"" + PanelFixture.P2 + "\"", "name=\"number\" value=\"13\"");
         assertThat(pr(PanelFixture.P2).number).isNull();
     }
@@ -195,7 +199,7 @@ class PrControllerTest {
         assertThat(p1.retargets.get(0).recordedAt).isNotNull();
         assertThat(p1.target).isEqualTo("main");
         String html = page();
-        assertThat(html).doesNotContain("A retarget is prepared").doesNotContain("A merge below makes a restack due");
+        assertThat(html).doesNotContain("class=\"pr-retargeted\"").doesNotContain("class=\"pr-restack\"");
     }
 
     @Test
@@ -226,14 +230,14 @@ class PrControllerTest {
         FeatureState.Pr p1 = pr(PanelFixture.P1);
         assertThat(p1.merged).isNull();
         assertThat(p1.outcome).isEqualTo("abandoned");
-        assertThat(page()).contains("abandoned");
+        assertThat(page()).contains(">Not merged<");
     }
 
     @Test
     void mergedAsksFirstAndRefusesABadOutcomeAndAnUnknownNumber() throws Exception {
         String html = mvc.perform(post(h.base() + "/pr/merged").param("number", "12").param("outcome", "minor"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("Record that PR 12 was merged, with the outcome minor", "name=\"outcome\" value=\"minor\"");
+        assertThat(html).contains("Record that pull request 12 was merged?", "Merged after small changes", "name=\"outcome\" value=\"minor\"");
         assertThat(pr(PanelFixture.P1).merged).isNull();
 
         mvc.perform(post(h.base() + "/pr/merged").param("number", "12").param("outcome", "perfect").param("confirm", "yes"))
@@ -267,7 +271,7 @@ class PrControllerTest {
 
         verify(human).restack(FEATURE, "main");
         assertThat(html).contains("id=\"restack-report\"", "P1 (" + PanelFixture.P1 + ") onto main, pushed",
-                "Retarget these in ADO", "P2 followed P1");
+                "Change these targets in Azure DevOps", "P2 followed P1");
     }
 
     @Test
@@ -275,7 +279,7 @@ class PrControllerTest {
         HumanActions human = fakeHuman(new Restack.Result(List.of(), List.of(), List.of(), "x"));
         String html = mvc.perform(post(h.base() + "/pr/restack").param("onto", "main")).andExpect(status().isOk()).andReturn()
                 .getResponse().getContentAsString();
-        assertThat(html).contains("Restack onto main", "name=\"onto\" value=\"main\"", "name=\"confirm\" value=\"yes\"");
+        assertThat(html).contains("Move the lowest open phase onto main?", "name=\"onto\" value=\"main\"", "name=\"confirm\" value=\"yes\"");
         mvc.perform(post(h.base() + "/pr/restack").param("onto", "develop").param("confirm", "yes")).andExpect(status().is(422));
         mvc.perform(post(h.base() + "/pr/restack").param("confirm", "yes")).andExpect(status().is(422));
         verify(human, never()).restack(anyString(), anyString());
@@ -304,7 +308,7 @@ class PrControllerTest {
         String html = mvc.perform(post(h.base() + "/pr/status")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
 
-        assertThat(html).contains("id=\"status-report\"", "#12 (P1)", "merged", "abcdef0123456789", "is prepared but its "
+        assertThat(html).contains("id=\"status-report\"", ">#12<", "merged", "abcdef0123456789", "is prepared but its "
                 + "number is not recorded");
     }
 
@@ -314,5 +318,38 @@ class PrControllerTest {
         String html = mvc.perform(post(h.base() + "/pr/status")).andExpect(status().is(422)).andReturn().getResponse()
                 .getContentAsString();
         assertThat(html).contains("git is not available");
+    }
+
+    // ---- the same forms on the page of their stage (UI redesign, step 3) ----
+
+    @Test
+    void thePhasesStageShowsItsPullRequestAsThreeStepsAndItsFormsComeBackToIt() throws Exception {
+        h.env.engine.store().update(FEATURE, s -> {
+            s.stage = 10;
+            s.phase = 2;
+        });
+        String stage = h.base() + "/stages/10?phase=P2";
+        String html = PAGES.keep(stage, mvc.perform(get(h.base() + "/stages/10").param("phase", "P2")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(html).contains("Three steps", "The tool committed its work and pushed the branch", PanelFixture.P2,
+                "Open the pull request in Azure DevOps, then record its number", "name=\"from\" value=\"stage\"")
+                .as("only its own pull request").doesNotContain("pr-title-P1");
+        // recorded from the stage: back to the stage, and the step is done
+        mvc.perform(post(h.base() + "/pr/record").param("branch", PanelFixture.P2).param("number", "13")
+                        .param("from", "stage").param("confirm", "yes"))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(stage + "&result=recorded"));
+        html = mvc.perform(get(h.base() + "/stages/10").param("phase", "P2").param("result", "recorded")).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(html).contains("The pull request&#39;s number is recorded.",
+                "You opened pull request 13 and recorded its number", "class=\"pr-merged\"", "Check for merges");
+        // a refusal, and a question without JavaScript, stay with the stage too
+        html = mvc.perform(post(h.base() + "/pr/merged").param("number", "13").param("outcome", "perfect")
+                .param("from", "stage").param("confirm", "yes")).andExpect(status().is(422)).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(html).contains("id=\"refusal\"", "Phase pull request, phase 2");
+        html = mvc.perform(post(h.base() + "/pr/merged").param("number", "13").param("outcome", "as-is")
+                .param("from", "stage")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("Back to Phase pull request", "name=\"from\" value=\"stage\"",
+                "href=\"" + stage + "\"");
     }
 }

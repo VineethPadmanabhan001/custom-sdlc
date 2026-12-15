@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--/*
+  Stage 12's work area (slice 2, 10.5; DD-32; UI redesign, step 3b; mock-up 18): why the retro ran, its suggestions with a
+  copy button for each proposed text (those from the model's memory last, marked), the runs so far, and Run again. The
+  proposed text is in a <pre>, so it can be selected without JavaScript. Run again carries data-confirm and a hidden
+  confirm field; without it the server asks first (B-12). Every text goes out with th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="work(page)" class="work retro" th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+  <p id="moving" class="notice-inline" th:if="${page.moving}">A step is running. The retro can be run again once it ends.</p>
+  <p id="read-problem" class="refusal" th:if="${page.readProblem}" th:text="${page.readProblem}">problem</p>
+
+  <!--/* the evidence, gathered now (read only) */-->
+  <section class="card flush" id="evidence">
+    <div class="card-title">
+      <h2>Reasons to run</h2>
+      <div class="muted">The tool gathers these from the records, in code, before any model is called. A reason no run has seen yet starts a retro run.</div>
+    </div>
+    <p class="muted pad" id="no-signals" th:if="${page.signals.isEmpty()}">The records hold no reason to run the retro.</p>
+    <ul class="signals" th:unless="${page.signals.isEmpty()}">
+      <li class="signal" th:each="e : ${page.signals}" th:attr="data-key=${e.key}"
+          th:classappend="${e.fresh ? 'new' : 'seen'}">
+        <span class="badge" th:classappend="${e.fresh ? 'warn' : ''}" th:text="${e.fresh ? 'New' : 'Seen by a run'}">New</span>
+        <span th:text="${e.text}">The developer waived ...</span>
+        <div class="muted small"><span class="mono" th:text="${e.key}">waiver:x:feature:all</span><span th:unless="${e.skills.isEmpty()}" th:text="${', about ' + #strings.listJoin(e.skills, ', ')}">, about x</span></div>
+      </li>
+    </ul>
+    <details class="pad" id="context" th:unless="${page.context.isEmpty()}">
+      <summary th:text="${'Also given to the agent as background: ' + page.context.size()}">Also given as background: 4</summary>
+      <p class="muted small">Background never starts a run by itself.</p>
+      <ul class="context">
+        <li class="context-item" th:each="e : ${page.context}" th:attr="data-key=${e.key}">
+          <span class="mono small" th:text="${e.key}">attempt:P1-T2:1</span>
+          <pre class="mono block" th:text="${e.text}">P1-T2 attempt 1 was red</pre>
+        </li>
+      </ul>
+    </details>
+    <p class="muted pad" id="no-context" th:if="${page.context.isEmpty()}">No background records.</p>
+
+    <!--/* Run again: a model is called only for a new reason */-->
+    <div class="pad run-again" id="run-again" th:if="${page.reachable and !page.moving}">
+      <form method="post" action="#" th:action="@{${base + '/retro/run'}}" class="retro-run"
+            data-confirm="Run the retro again? A model is called only when there is a new reason.">
+        <input type="hidden" name="confirm" value="">
+        <button type="submit">Run the retro again</button>
+      </form>
+      <div class="muted small">It gathers the records again, and calls the model only when they hold a reason the last run did not have. Review comments on the pull requests are often the best one.</div>
+    </div>
+    <p class="muted pad" id="not-yet" th:if="${page.notYet}" th:text="${page.notYet}">The retro comes at stage 12.</p>
+  </section>
+
+  <!--/* the suggestions, those from the model's memory last */-->
+  <section class="card flush" id="suggestions">
+    <div class="card-title">
+      <h2 th:text="${page.suggestions.size() == 1 ? '1 suggestion' : page.suggestions.size() + ' suggestions'}">3 suggestions</h2>
+      <div class="muted" id="report" th:if="${page.report}"
+           th:text="${'Ordered by how well the evidence supports them' + (page.fromMemory > 0 ? ': those from model memory are last' : '') + '. ' + (page.updatedAt == null ? '' : 'Updated ' + when.at(page.updatedAt) + '. ') + 'Kept on this machine, not committed: ' + page.report}">The report</div>
+      <div class="muted" id="no-suggestions" th:if="${page.suggestions.isEmpty()}"
+           th:text="${page.hasRetro ? 'The retro found nothing to change in the team knowledge.' : 'No retro has run yet for this feature.'}">None yet.</div>
+    </div>
+    <article class="row-item suggestion" th:each="x, i : ${page.suggestions}" th:attr="data-suggestion=${x.id}"
+             th:classappend="${x.fromMemory ? 'from-memory' : ''}">
+      <div class="finding-head">
+        <span class="mono muted" th:text="${x.id}">RS-1</span>
+        <span class="badge info" th:text="${x.kindText()}">Out of date</span>
+        <span class="badge warn memory" th:if="${x.fromMemory}">From model memory, check it</span>
+        <span class="mono strong" th:text="${x.skill}">resilience.timeouts</span>
+      </div>
+      <div class="two-cols">
+        <div>
+          <div class="label-line">Evidence from this feature</div>
+          <div th:if="${x.evidence.isEmpty()}">None in this feature's records. This rests on the model's own memory, which can be old or wrong.</div>
+          <ul th:unless="${x.evidence.isEmpty()}"><li class="mono small evidence-key" th:each="k : ${x.evidence}" th:text="${k}">waiver:x</li></ul>
+        </div>
+        <div>
+          <div class="label-line">How sure, and who decides</div>
+          <div th:text="${x.confidenceText()}">High</div>
+          <div th:text="${'Owner: ' + x.ownerText() + ' (' + x.sourceText() + ')'}">Owner: tech-lead (team)</div>
+        </div>
+      </div>
+      <div class="label-line">Proposed text</div>
+      <pre class="mono block proposed" th:id="${'proposed-' + i.count}" th:text="${x.proposed}">The proposed text</pre>
+      <div class="actions"><button type="button" class="copy" th:attr="data-copy=${'#proposed-' + i.count}">Copy the proposed text</button></div>
+    </article>
+  </section>
+
+  <!--/* the runs so far */-->
+  <section class="card flush" id="runs">
+    <div class="card-title">
+      <h2>The runs so far</h2>
+      <div class="muted" id="no-runs" th:if="${page.runs.isEmpty()}">No retro agent has run. Without a new reason the retro calls no model, and records no run.</div>
+    </div>
+    <table class="plain runs" th:unless="${page.runs.isEmpty()}">
+      <thead><tr><th>Started</th><th>Reported</th><th>Reasons</th><th>New</th><th>Suggestions</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${page.runs}" th:attr="data-step=${r.step}">
+          <td th:text="${when.at(r.issuedAt)}">2026-12-15T10:00:00Z</td>
+          <td th:text="${r.reported() ? when.at(r.reportedAt) : 'not reported yet'}">2026-12-15T10:05:00Z</td>
+          <td th:text="${r.signals}">3</td>
+          <td th:text="${r.newSignals}">1</td>
+          <td th:text="${r.suggestions == null ? 'none recorded' : r.suggestions}">2</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" id="how-a-suggestion">
+    <h2>How a suggestion becomes a rule</h2>
+    <p class="muted">Only through a pull request to the knowledge's own repo, under its branch policy. A person reads every word before it can instruct an agent. This tool never changes the knowledge.</p>
+  </section>
+</div>
+</body>
+</html>

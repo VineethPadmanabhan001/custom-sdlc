@@ -227,8 +227,8 @@ class LiveStreamTest {
         assertThat(h.env.state().prechecks).hasSize(1);
         assertThat(h.env.state().prechecks.get(0).result).isEqualTo("green");
         assertThat(page(timeline + "?result=precheck-started"))
-                .contains("The precheck started. Its build lines show in the live panel.")
-                .containsPattern("<p class=\"precheck-status\">The precheck \\S+ is green\\.</p>");
+                .contains("The full check started. Its result shows here when it ends.")
+                .containsPattern("<p class=\"precheck-status\">The full check \\S+ is green\\.</p>");
     }
 
     @Test

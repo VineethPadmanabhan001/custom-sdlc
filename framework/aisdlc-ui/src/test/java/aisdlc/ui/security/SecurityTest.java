@@ -154,6 +154,9 @@ class SecurityTest {
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/retro", "POST /r/{repo}/f/{feature}/retro/run");
         // slice 2's Confirm of a needs answer (DD-30)
         assertThat(checked).contains("POST /r/{repo}/f/{feature}/human/needs-done");
+        // the stage pages and the measures export (UI redesign, step 3)
+        assertThat(checked).contains("GET /r/{repo}/f/{feature}/", "GET /r/{repo}/f/{feature}/stages/{stage}",
+                "GET /r/{repo}/f/{feature}/measures.json");
     }
 
     @Test

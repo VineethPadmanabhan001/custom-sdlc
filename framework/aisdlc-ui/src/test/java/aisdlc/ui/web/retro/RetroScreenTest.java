@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import aisdlc.ui.PageCollector;
 import aisdlc.core.FeatureState;
@@ -24,8 +25,8 @@ import aisdlc.runner.StageRunner;
 import aisdlc.ui.UiApplication;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiRunners;
-import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.ScreenEnv;
+import aisdlc.ui.web.stages.Times;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -57,7 +58,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @WebMvcTest(controllers = RetroController.class)
 @ContextConfiguration(classes = UiApplication.class)
-@Import({ScreenEnv.class, FeatureTargets.class})
+@Import(ScreenEnv.class)
 class RetroScreenTest {
 
     /** The preview, and the markup contract of the Retro screen (UI redesign, step 0). */
@@ -121,6 +122,11 @@ class RetroScreenTest {
         return h.base() + "/retro";
     }
 
+    /** Stage 12's page, which shows the retro. */
+    private String stage() {
+        return h.base() + "/stages/12";
+    }
+
     private String page(String path) throws Exception {
         MvcResult r = mvc.perform(get(path)).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
@@ -163,25 +169,28 @@ class RetroScreenTest {
     @Test
     void beforeAnyRetroAPlainLineSaysSoAndBeforeStage12ThereIsNoRunAgain() throws Exception {
         h.env.setStage(4);
-        String html = page(base());
-        assertThat(html).contains("id=\"no-retro\"", "No retro has run yet for this feature.", "id=\"not-yet\"",
-                "The retro comes at stage 12, after finish. This feature is at stage 4 (grill).", "id=\"no-signals\"",
-                "id=\"no-context\"", "id=\"no-runs\"", "None yet.").doesNotContain("class=\"retro-run\"");
+        String html = page(stage());
+        assertThat(html).contains("No retro has run yet for this feature.", "id=\"not-yet\"", "The retro comes at stage 12",
+                "id=\"no-signals\"", "id=\"no-context\"", "id=\"no-runs\"", "id=\"no-suggestions\"")
+                .doesNotContain("class=\"retro-run\"");
 
+        // mode understand has no stage 12: its last stage shows the retro once the feature is complete (O-115)
         h.env.engine.store().update(F, s -> {
             s.mode = FeatureState.MODE_UNDERSTAND;
-            s.stage = 3;
+            s.stage = 5;
         });
-        assertThat(page(base())).contains("In mode understand the retro runs on request, once the feature is complete "
-                + "(after stage 5).").doesNotContain("class=\"retro-run\"");
+        assertThat(page(h.base() + "/stages/5")).doesNotContain("class=\"retro-run\"");
+        h.env.engine.store().update(F, s -> s.stage = 6);
+        assertThat(page(h.base() + "/stages/5")).contains("class=\"retro-run\"");
+        mvc.perform(get(stage())).andExpect(status().isNotFound());
 
         // complete, with no retro run: the plain line, and Run again
         h.env.engine.store().update(F, s -> {
             s.mode = FeatureState.MODE_FULL;
             s.stage = 13;
         });
-        html = page(base());
-        assertThat(html).contains("id=\"no-retro\"", "Mode full, stage 13 (complete)", "class=\"retro-run\"",
+        html = page(stage());
+        assertThat(html).contains("No retro has run yet for this feature.", "data-complete=\"yes\"", "class=\"retro-run\"",
                 "action=\"" + base() + "/run\"", "data-confirm=", "name=\"confirm\" value=\"\"")
                 .doesNotContain("id=\"not-yet\"");
     }
@@ -216,46 +225,46 @@ class RetroScreenTest {
         Files.createDirectories(h.env.engine.paths().retroJson(F).getParent());
         Files.writeString(h.env.engine.paths().retroJson(F), Json.pretty(report));
 
-        String html = page(base());
-        assertThat(html).doesNotContain("id=\"no-retro\"").doesNotContain(HOSTILE)
+        String html = page(stage());
+        assertThat(html).doesNotContain("No retro has run yet").doesNotContain(HOSTILE)
                 .contains("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;");
 
         // the signals: the seen one, then the new one, marked
         String seen = between(html, "data-key=\"" + WAIVER_SEEN + "\"", "</li>");
-        assertThat(seen).contains(">waiver<", ">seen<", "skills: security.endpoint-auth",
+        assertThat(seen).contains(">Seen by a run<", ", about security.endpoint-auth",
                 "The developer waived security.endpoint-auth, rule M6 for task P1-T2. Reason: the gateway keeps the session.")
-                .doesNotContain(">new<");
+                .doesNotContain(">New<");
         String fresh = between(html, "data-key=\"" + WAIVER_NEW + "\"", "</li>");
-        assertThat(fresh).contains(">new<", "the whole skill for the whole feature");
-        assertThat(html).contains("Now: 2 signals (1 new), 1 context item.");
+        assertThat(fresh).contains(">New<", "the whole skill for the whole feature");
+        assertThat(html).contains("Also given to the agent as background: 1");
         // the context: the repeated finding with no rule
         assertThat(between(html, "<ul class=\"context\"", "</ul>")).contains("data-key=\"repeat:name the constant\"",
-                ">repeat<", "2 review findings cite no rule");
+                "2 review findings cite no rule");
 
         // the suggestions: RS-2 and RS-3, then RS-1 from model memory, marked
-        String suggestions = between(html, "id=\"suggestions\"", "id=\"evidence\"");
+        String suggestions = between(html, "id=\"suggestions\"", "id=\"runs\"");
         int rs2 = suggestions.indexOf("data-suggestion=\"RS-2\"");
         int rs3 = suggestions.indexOf("data-suggestion=\"RS-3\"");
         int rs1 = suggestions.indexOf("data-suggestion=\"RS-1\"");
         assertThat(rs2).isPositive().isLessThan(rs3);
         assertThat(rs3).isLessThan(rs1);
-        assertThat(suggestions.split("from model memory, check it", -1)).as("one mark").hasSize(2);
-        assertThat(suggestions.substring(rs1)).contains("from model memory, check it", "integration.carrier-gateway",
-                ">team<", ">tech-lead<", ">better-option<", "confidence low", "Use the client&#39;s builder API.");
+        assertThat(suggestions.split("From model memory, check it", -1)).as("one mark").hasSize(2);
+        assertThat(suggestions.substring(rs1)).contains("From model memory, check it", "integration.carrier-gateway",
+                "Owner: tech-lead (team)", ">Better option<", ">Low<", "Use the client&#39;s builder API.");
         assertThat(between(suggestions, "data-suggestion=\"RS-2\"", "</article>")).contains("new:messaging.kafka-retry",
-                "a new skill: the team kit&#39;s owner decides where it goes", ">skill-missing<", "confidence medium");
-        assertThat(between(suggestions, "data-suggestion=\"RS-3\"", "</article>")).contains(">platform-shared<",
-                ">not named<", WAIVER_SEEN + ", ", "repeat:name the constant", "confidence high");
+                "a new skill: the team kit&#39;s owner decides where it goes", ">Skill missing<", ">Medium<");
+        assertThat(between(suggestions, "data-suggestion=\"RS-3\"", "</article>")).contains("Owner: not named (platform-shared)",
+                ">" + WAIVER_SEEN + "<", "repeat:name the constant", ">High<");
         // each proposed text in a <pre>, selectable without JavaScript, with a copy button for app.js
         assertThat(suggestions).contains("<pre class=\"mono block proposed\" id=\"proposed-1\">A skill for Kafka retries.</pre>",
-                "<button type=\"button\" class=\"copy\" data-copy=\"#proposed-1\">Copy</button>",
+                "<button type=\"button\" class=\"copy\" data-copy=\"#proposed-1\">Copy the proposed text</button>",
                 "id=\"proposed-2\"", "data-copy=\"#proposed-3\"");
-        assertThat(suggestions).contains("The report: .aisdlc/local/retro/order-status.md, updated 2026-12-15T10:04:00Z. "
-                + "Suggestions: 3 (1 from model memory).");
+        assertThat(suggestions).contains("3 suggestions", "those from model memory are last",
+                "Kept on this machine, not committed: .aisdlc/local/retro/order-status.md");
 
         // the runs
         String runs = between(html, "id=\"runs\"", "</table>");
-        assertThat(between(runs, "data-step=\"S-R1\"", "</tr>")).contains("2026-12-15T10:05:00Z", ">3<");
+        assertThat(between(runs, "data-step=\"S-R1\"", "</tr>")).contains(Times.local().at("2026-12-15T10:05:00Z"), ">3<");
         assertThat(between(runs, "data-step=\"S-R2\"", "</tr>")).contains("not reported yet", "none recorded");
     }
 
@@ -266,8 +275,8 @@ class RetroScreenTest {
         waiver("resilience.timeouts", null, null, "a false name match");
         MvcResult r = runAgain(false);
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(r)).contains("Please confirm", "Run the retro again?", "calls the model only when a signal is new",
-                "action=\"" + base() + "/run\"", "name=\"confirm\" value=\"yes\"", "href=\"" + base() + "\"");
+        assertThat(body(r)).contains("Please confirm", "Run the retro again?", "calls a model only when they hold a reason",
+                "action=\"" + base() + "/run\"", "name=\"confirm\" value=\"yes\"", "href=\"" + stage() + "\"");
         assertThat(anyStepIssued()).isFalse();
         verify(runner, never()).resume(anyString());
         verify(runner, never()).start(anyString(), anyBoolean());
@@ -278,19 +287,19 @@ class RetroScreenTest {
         // no signal at all
         MvcResult r = runAgain(true);
         assertThat(r.getResponse().getStatus()).isEqualTo(303);
-        assertThat(r.getResponse().getHeader("Location")).isEqualTo(base() + "?result=nothing-new");
+        assertThat(r.getResponse().getHeader("Location")).isEqualTo(stage() + "?result=nothing-new");
         // a signal a reported run saw
         waiver("security.endpoint-auth", "P1-T2", "M6", "the gateway keeps the session");
         h.env.engine.store().update(F, s -> s.retroOrNew().seen.add(WAIVER_SEEN));
         r = runAgain(true);
-        assertThat(r.getResponse().getHeader("Location")).isEqualTo(base() + "?result=nothing-new");
+        assertThat(r.getResponse().getHeader("Location")).isEqualTo(stage() + "?result=nothing-new");
 
         assertThat(anyStepIssued()).as("no agent step, so no model").isFalse();
         assertThat(h.env.state().openStep).isNull();
         assertThat(h.env.state().retro.runs).isEmpty();
         verify(runner, never()).resume(anyString());
         verify(runner, never()).start(anyString(), anyBoolean());
-        assertThat(page(base() + "?result=nothing-new")).contains("id=\"result\"",
+        assertThat(page(stage() + "?result=nothing-new")).contains("id=\"result\"",
                 "Nothing new to review: no model was called.");
     }
 
@@ -299,7 +308,7 @@ class RetroScreenTest {
         waiver("resilience.timeouts", null, null, "a false name match");
         MvcResult r = runAgain(true);
         assertThat(r.getResponse().getStatus()).as(body(r)).isEqualTo(303);
-        assertThat(r.getResponse().getHeader("Location")).isEqualTo(base() + "?result=agent-running");
+        assertThat(r.getResponse().getHeader("Location")).isEqualTo(stage() + "?result=agent-running");
         verify(runner).resume(F); // the runner takes the open UI step and runs the agent (the mock runs nothing)
         verify(runner, never()).start(anyString(), anyBoolean());
         FeatureState s = h.env.state();
@@ -310,25 +319,25 @@ class RetroScreenTest {
             assertThat(x.newSignals).isEqualTo(1);
             assertThat(x.reportedAt).isNull();
         });
-        assertThat(page(base() + "?result=agent-running")).contains("the retro agent runs",
+        assertThat(page(stage() + "?result=agent-running")).contains("the retro agent runs",
                 "data-step=\"" + s.openStep.id + "\"", "not reported yet");
 
         // while that step is open, Run again is refused and points at the timeline
         r = runAgain(true);
         assertThat(r.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(r)).contains("id=\"refusal\"", "is open on the ui front end",
-                "retry, resume or abandon it on the timeline first");
+                "finish it or give it up on the current stage&#39;s page first");
         verify(runner).resume(F);
     }
 
     @Test
     void runAgainAtStage12IsTheStagesOwnStepAsRunOnTheTimeline() throws Exception {
         h.env.setStage(12);
-        String html = page(base());
-        assertThat(html).contains("class=\"retro-run\"", "At stage 12 the retro is the stage's own step");
+        String html = page(stage());
+        assertThat(html).contains("class=\"retro-run\"", "data-stage=\"12\"", "Last step: complete the feature");
         MvcResult r = runAgain(true);
         assertThat(r.getResponse().getStatus()).isEqualTo(303);
-        assertThat(r.getResponse().getHeader("Location")).isEqualTo(base() + "?result=stage-started");
+        assertThat(r.getResponse().getHeader("Location")).isEqualTo(stage() + "?result=stage-started");
         verify(runner).start(F, false);
         verify(runner, never()).resume(anyString());
         assertThat(anyStepIssued()).isFalse();
@@ -344,7 +353,7 @@ class RetroScreenTest {
         assertThat(anyStepIssued()).isFalse();
         verify(runner, never()).resume(anyString());
         verify(runner, never()).start(anyString(), anyBoolean());
-        assertThat(page(base())).contains("id=\"moving\"", "A step is running.");
+        assertThat(page(stage())).contains("id=\"moving\"", "A step is running.");
     }
 
     @Test
@@ -375,7 +384,7 @@ class RetroScreenTest {
 
     @Test
     void theTemplatesEscapeEverythingAndHoldNoScriptOrStyle() throws IOException {
-        for (String name : List.of("templates/retro/index.html", "templates/retro/confirm.html")) {
+        for (String name : List.of("templates/retro/work.html", "templates/stage/confirm.html")) {
             String text;
             try (InputStream in = getClass().getClassLoader().getResourceAsStream(name)) {
                 assertThat(in).as(name).isNotNull();

@@ -3,6 +3,8 @@ package aisdlc.ui.web.timeline;
 import aisdlc.engine.Answer;
 import aisdlc.runner.RunView;
 import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
 import java.time.Instant;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.stereotype.Controller;
@@ -20,17 +22,17 @@ public class TimelineViews {
 
     static volatile RunView next;
 
-    private final TimelineController timeline;
+    private final StagePages pages;
     private final FeatureTargets targets;
 
-    public TimelineViews(TimelineController timeline, FeatureTargets targets) {
-        this.timeline = timeline;
+    public TimelineViews(StagePages pages, FeatureTargets targets) {
+        this.pages = pages;
         this.targets = targets;
     }
 
     @GetMapping("/r/{repo}/f/{feature}/test-timeline")
     public String page(@PathVariable("repo") String repo, @PathVariable("feature") String feature, Model model) {
-        return timeline.render(targets.require(repo, feature), next, model, null, null, null);
+        return pages.show(StageRequest.current(targets.require(repo, feature)), next, model);
     }
 
     /** An idle view whose last answer is {@code a}. */

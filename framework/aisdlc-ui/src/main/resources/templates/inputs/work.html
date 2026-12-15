@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!--/*
+  Stage 1's work area (slice 2, 6.8; DD-26; UI redesign, step 3b; mock-up 2): the design, each extra document and each
+  note, and the forms that add and take back inputs. Every form works without JavaScript; each carries data-confirm and a
+  hidden confirm field, and without it the server asks first (B-12). Every text from a document, a path, a note or a
+  refusal goes out with th:text. While a step runs the forms are not offered: they would be refused.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="work(page)" class="work inputs" th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+  <p id="moving" class="notice-inline" th:if="${page.moving}">A step is running. The inputs can be changed once it ends.</p>
+  <p id="read-problem" class="refusal" th:if="${page.readProblem}" th:text="${page.readProblem}">problem</p>
+
+  <section class="card flush" id="list">
+    <div class="card-title">
+      <h2>Documents</h2>
+      <div class="muted">Each is copied into the feature with a fingerprint, so the record does not move if the original changes.</div>
+    </div>
+
+    <!--/* what the last Add did */-->
+    <div class="report" id="add-report" th:if="${page.report}">
+      <strong th:text="${page.report.added.isEmpty() ? 'Nothing was added.' : 'Added ' + page.report.added.size() + (page.report.added.size() == 1 ? ' document.' : ' documents.')}">Added 2 documents.</strong>
+      <ul class="added" th:unless="${page.report.added.isEmpty()}">
+        <li th:each="a : ${page.report.added}"
+            th:text="${a.name + ' (' + a.format + '), ' + a.chunks + (a.chunks == 1 ? ' section' : ' sections')
+                      + (a.reAdded ? ', added again: ' + a.changedChunks + ' changed, ' + a.removedChunks + ' removed' : '')
+                      + (a.imagesNeedingDescription > 0 ? ', ' + a.imagesNeedingDescription + (a.imagesNeedingDescription == 1 ? ' picture' : ' pictures') + ' to describe' : '')
+                      + ', from ' + a.origin}">name</li>
+      </ul>
+      <th:block th:unless="${page.report.skipped.isEmpty()}">
+        <strong th:text="${'Skipped ' + page.report.skipped.size() + ':'}">Skipped 1:</strong>
+        <ul class="skipped">
+          <li th:each="s : ${page.report.skipped}"><span class="mono" th:text="${s.path}">path</span>: <span th:text="${s.reason}">reason</span></li>
+        </ul>
+      </th:block>
+    </div>
+
+    <p class="muted pad" id="no-design" th:unless="${page.design.present}">No design document yet. A feature can go on without one; stage 3 then has no design mapping table to check.</p>
+    <table class="plain" th:if="${page.design.present or !page.sources.isEmpty()}">
+      <thead><tr><th>Document</th><th>Kind</th><th>Read for</th><th>What was found</th><th>Added</th><th>Fingerprint</th><th><span class="sr">Action</span></th></tr></thead>
+      <tbody>
+        <tr id="design" th:if="${page.design.present}">
+          <td th:text="${page.design.fileName}">design.docx</td>
+          <td>Design</td>
+          <td>Functional and technical</td>
+          <td th:text="${page.design.found()}">23 sections</td>
+          <td th:text="${when.day(page.design.ingestedAt)}" th:title="${when.at(page.design.ingestedAt)}">12 Dec</td>
+          <td class="mono" th:text="${page.design.fingerprint}">9c1e04a</td>
+          <td></td>
+        </tr>
+        <tr class="source" th:each="s : ${page.sources}" th:id="${'source-' + s.name}">
+          <td><span th:text="${s.name}">interface-agreement</span>
+            <div class="muted small mono break" th:text="${s.origin}">C:\work\IA-12.docx</div></td>
+          <td th:text="${s.type()}">Document</td>
+          <td th:text="${s.readFor()}">Functional and technical</td>
+          <td><span th:text="${s.found()}">4 sections</span>
+            <span class="badge warn" th:if="${s.changed}" th:text="${s.changed}">changed since it was added</span></td>
+          <td th:text="${when.day(s.since())}" th:title="${when.at(s.since())}">12 Dec</td>
+          <td class="mono" th:text="${s.fingerprint}">71b0d3e</td>
+          <td>
+            <form method="post" action="#" th:unless="${page.moving}" th:action="@{${base + '/inputs/remove'}}" class="remove-source"
+                  data-confirm="Remove this document? Its files go, and the questions that cite it are marked stale.">
+              <input type="hidden" name="confirm" value="">
+              <input type="hidden" name="name" th:value="${s.name}">
+              <button type="submit" class="link">Remove</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted pad" id="no-sources" th:if="${page.sources.isEmpty()}">No other document yet.</p>
+
+    <div class="add-forms" th:unless="${page.moving}">
+      <form method="post" action="#" th:action="@{${base + '/inputs/add'}}" class="input-add"
+            data-confirm="Add these files or folders to the feature?">
+        <input type="hidden" name="confirm" value="">
+        <label for="add-path">Add files or a folder from this machine, one path per line</label>
+        <textarea id="add-path" name="path" rows="2" required placeholder="C:\work\order-status\security-standard.docx"
+                  th:text="${page.draft != null and page.draft.isFor('add') ? page.draft.path : ''}"></textarea>
+        <div class="field-row">
+          <span><label for="add-kind">Read for</label>
+            <select id="add-kind" name="kind" th:with="k=${page.draft != null and page.draft.isFor('add') ? page.draft.kind : 'both'}">
+              <option value="both" th:selected="${k == null or k == 'both'}">Functional and technical</option>
+              <option value="functional" th:selected="${k == 'functional'}">Functional only</option>
+              <option value="technical" th:selected="${k == 'technical'}">Technical only</option>
+            </select></span>
+          <span><label for="add-name">Name (optional, for one file)</label>
+            <input type="text" id="add-name" name="name"
+                   th:value="${page.draft != null and page.draft.isFor('add') ? page.draft.name : ''}"></span>
+          <button type="submit">Add</button>
+        </div>
+        <p class="muted small">Word, Excel, PowerPoint, Markdown, text and saved HTML. A folder adds its top-level files.</p>
+      </form>
+
+      <form method="post" action="#" th:action="@{${base + '/inputs/url'}}" class="input-url"
+            data-confirm="Fetch this page and add it to the feature?">
+        <input type="hidden" name="confirm" value="">
+        <div class="field-row">
+          <span class="grow"><label for="url-url">Or add a web page</label>
+            <input type="text" id="url-url" name="url" required placeholder="https://docs.spring.io/..."
+                   th:value="${page.draft != null and page.draft.isFor('url') ? page.draft.url : ''}"></span>
+          <span><label for="url-kind">Read for</label>
+            <select id="url-kind" name="kind" th:with="k=${page.draft != null and page.draft.isFor('url') ? page.draft.kind : 'both'}">
+              <option value="both" th:selected="${k == null or k == 'both'}">Functional and technical</option>
+              <option value="functional" th:selected="${k == 'functional'}">Functional only</option>
+              <option value="technical" th:selected="${k == 'technical'}">Technical only</option>
+            </select></span>
+          <button type="submit">Add the page</button>
+        </div>
+        <p class="muted small">Only pages on the documentation allow list can be fetched. For any other page, save it as a file and add the file. The copy taken now is what the feature keeps.</p>
+      </form>
+
+      <form method="post" action="#" th:action="@{${base + '/inputs/design'}}" class="input-design"
+            data-confirm="Read this design into the feature? It replaces the design read in before, if any.">
+        <input type="hidden" name="confirm" value="">
+        <p class="muted small">A feature has one design document: the one compared with the API contract in stage 3.</p>
+        <div class="field-row">
+          <span class="grow"><label for="design-path">The design document (.docx)</label>
+            <input type="text" id="design-path" name="path" required placeholder="C:\work\order-status\Order status design.docx"
+                   th:value="${page.draft != null and page.draft.isFor('design') ? page.draft.path : ''}"></span>
+          <button type="submit" th:text="${page.design.present ? 'Read the design in again' : 'Read the design in'}">Read the design in</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="card flush" id="notes">
+    <div class="card-title">
+      <h2>Your notes</h2>
+      <div class="muted">Direction in your own words. A note ranks like your answer to a question. It is never edited: a wrong note is withdrawn with a reason and replaced, so the record stays true.</div>
+    </div>
+    <p class="muted pad" id="no-notes" th:if="${page.notes.isEmpty()}">No note yet.</p>
+    <article class="row-item note" th:each="n : ${page.notes}" th:id="${n.id}" th:classappend="${n.active ? '' : 'withdrawn'}">
+      <div class="note-main">
+        <span class="mono muted" th:text="${n.id}">DN-001</span>
+        <div class="grow">
+          <div class="note-text" th:text="${n.firstLines}">The note</div>
+          <details th:if="${n.more}">
+            <summary>The whole note</summary>
+            <div class="note-text" th:text="${n.text}">The whole note</div>
+          </details>
+          <div class="muted small" th:text="${'You, ' + when.at(n.addedAt) + ' (' + n.source + ')'}">You, 12 Dec</div>
+          <div class="small" th:unless="${n.active}"><span class="badge warn">Withdrawn</span> <span class="muted" th:text="${when.at(n.withdrawnAt) + ': ' + n.reason}">why</span></div>
+        </div>
+      </div>
+      <details class="withdraw" th:if="${n.active and !page.moving}" th:attr="open=${page.draft != null and page.draft.withdrawOf(n.id) ? 'open' : null}">
+        <summary>Withdraw</summary>
+        <form method="post" action="#" th:action="@{${base + '/inputs/withdraw'}}" class="withdraw-note"
+              data-confirm="Withdraw this note? It stays in notes.md, marked withdrawn with your reason.">
+          <input type="hidden" name="confirm" value="">
+          <input type="hidden" name="id" th:value="${n.id}">
+          <label th:for="${'withdraw-reason-' + n.id}">Why withdraw it?</label>
+          <span class="actions"><input type="text" class="grow" name="reason" required th:id="${'withdraw-reason-' + n.id}"
+                 th:value="${page.draft != null and page.draft.withdrawOf(n.id) ? page.draft.reason : ''}">
+          <button type="submit">Withdraw the note</button></span>
+        </form>
+      </details>
+    </article>
+    <form method="post" action="#" th:unless="${page.moving}" th:action="@{${base + '/inputs/note'}}" class="input-note pad"
+          data-confirm="Add this note? A note is never edited: a wrong one is withdrawn, and a new one replaces it.">
+      <input type="hidden" name="confirm" value="">
+      <label for="note-text">Add a note</label>
+      <textarea id="note-text" name="text" rows="2" required placeholder="One point per note. It is recorded as you type it, with the time."
+                th:text="${page.draft != null and page.draft.isFor('note') ? page.draft.text : ''}"></textarea>
+      <div class="actions"><button type="submit">Add note</button></div>
+    </form>
+  </section>
+</div>
+</body>
+</html>

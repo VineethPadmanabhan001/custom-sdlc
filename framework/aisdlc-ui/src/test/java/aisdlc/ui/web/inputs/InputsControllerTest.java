@@ -29,7 +29,6 @@ import aisdlc.ui.TestUi;
 import aisdlc.ui.UiApplication;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiRunners;
-import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.ScreenEnv;
 import java.io.IOException;
 import java.io.InputStream;
@@ -61,7 +60,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  */
 @WebMvcTest(controllers = InputsController.class)
 @ContextConfiguration(classes = UiApplication.class)
-@Import({ScreenEnv.class, FeatureTargets.class})
+@Import(ScreenEnv.class)
 class InputsControllerTest {
 
     /** The preview of the Inputs screen (UI redesign, step 0); no markup contract of its own. */
@@ -117,8 +116,13 @@ class InputsControllerTest {
         return h.base() + "/inputs";
     }
 
+    /** Stage 1's page, which shows the inputs. */
+    private String stage() {
+        return h.base() + "/stages/1";
+    }
+
     private String page() throws Exception {
-        return PAGES.keep(base(), mvc.perform(get(base())).andExpect(status().isOk()).andReturn().getResponse()
+        return PAGES.keep(stage(), mvc.perform(get(stage())).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8));
     }
 
@@ -166,22 +170,23 @@ class InputsControllerTest {
 
         String html = page();
 
-        String design = between(html, "id=\"design\"", "</article>");
-        assertThat(design).contains("order-status-api-design.docx", "<dt>Chunks</dt>");
-        String source = between(html, "id=\"source-interface\"", "</article>");
-        assertThat(source).contains(">interface<", ">md<", ">technical<", spec.toString(), "<dt>Chunks</dt>",
+        String design = between(html, "id=\"design\"", "</tr>");
+        assertThat(design).contains("order-status-api-design.docx", ">Design<").containsPattern(">\\d+ sections, \\d+ tables?")
+                .as("the start of its fingerprint").containsPattern("class=\"mono\">[0-9a-f]{7}<");
+        String source = between(html, "id=\"source-interface\"", "</tr>");
+        assertThat(source).contains(">interface<", ">Text<", ">Technical<", spec.toString(), ">2 sections<",
                 "changed since it was added", "action=\"" + base() + "/remove\"", "name=\"name\" value=\"interface\"",
                 "data-confirm=");
-        assertThat(between(html, "id=\"source-old-notes\"", "</article>")).contains(">functional<", ">txt<",
+        assertThat(between(html, "id=\"source-old-notes\"", "</tr>")).contains(">Functional<", ">Text<",
                 "no longer at its path");
 
         String note1 = between(html, "id=\"" + dn1 + "\"", "</article>");
-        assertThat(note1).contains(">active<", "developer, in the UI", "Line three", "The whole note",
+        assertThat(note1).contains("developer, in the UI", "Line three", "The whole note",
                 "Line four, not in the first lines", "action=\"" + base() + "/withdraw\"",
-                "name=\"id\" value=\"" + dn1 + "\"", "name=\"reason\"");
-        assertThat(between(note1, "note-text", "</pre>")).doesNotContain("Line four");
+                "name=\"id\" value=\"" + dn1 + "\"", "name=\"reason\"").doesNotContain(">Withdrawn<");
+        assertThat(between(note1, "class=\"note-text\"", "</div>")).doesNotContain("Line four");
         String note2 = between(html, "id=\"" + dn2 + "\"", "</article>");
-        assertThat(note2).contains(">withdrawn<", "the team said no").doesNotContain("/withdraw\"");
+        assertThat(note2).contains(">Withdrawn<", "the team said no").doesNotContain("/withdraw\"");
 
         // escaped, and the forms are there
         assertThat(html).contains("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;")
@@ -189,29 +194,29 @@ class InputsControllerTest {
         assertThat(html).contains("action=\"" + base() + "/design\"", "action=\"" + base() + "/add\"",
                 "action=\"" + base() + "/url\"", "action=\"" + base() + "/note\"");
         assertThat(between(html, "action=\"" + base() + "/add\"", "</form>"))
-                .contains("<option value=\"both\" selected=\"selected\">both</option>", "name=\"name\"");
-        // stage 1, not yet said complete: Inputs complete posts to the timeline's button
-        assertThat(between(html, "id=\"done\"", "</section>")).contains("action=\"" + h.base() + "/human/input-done\"",
-                "Inputs complete");
+                .contains("<option value=\"both\" selected=\"selected\">Functional and technical</option>", "name=\"name\"");
+        // stage 1, not yet said complete: the button is in "Your turn"
+        assertThat(between(html, "id=\"current\"", "</section>")).contains("action=\"" + h.base() + "/human/input-done\"",
+                "Inputs are complete");
     }
 
     @Test
     void anEmptyFeatureSaysSoAndAfterInputDoneTheButtonGoes() throws Exception {
         String html = page();
-        assertThat(html).contains("No design ingested.", "No other document yet.", "No note yet.", "id=\"done\"");
+        assertThat(html).contains("No design document yet.", "No other document yet.", "No note yet.", "class=\"human-input-done\"");
         inputs().noteAdd(FEATURE, "Use the shared pool.", Notes.UI);
         inputs().done(FEATURE);
         html = page();
-        assertThat(html).contains("The inputs were marked complete").doesNotContain("id=\"done\"");
+        assertThat(html).contains("Start this stage.").doesNotContain("class=\"human-input-done\"");
     }
 
     @Test
     void anUnknownFeatureIs404AndAnUnknownResultCodeIsIgnored() throws Exception {
         mvc.perform(get("/r/" + h.repoId + "/f/no-such-feature/inputs")).andExpect(status().isNotFound());
         mvc.perform(get("/r/000000000000/f/" + FEATURE + "/inputs")).andExpect(status().isNotFound());
-        assertThat(body(send(get(base()).param("result", "<b>x</b>")))).doesNotContain("<b>x</b>")
+        assertThat(body(send(get(stage()).param("result", "<b>x</b>")))).doesNotContain("<b>x</b>")
                 .doesNotContain("&lt;b&gt;x");
-        assertThat(body(send(get(base()).param("result", "note-added")))).contains("The note was added.");
+        assertThat(body(send(get(stage()).param("result", "note-added")))).contains("The note was added.");
     }
 
     // ---- the design's path ----
@@ -225,11 +230,11 @@ class InputsControllerTest {
 
         mvc.perform(post(base() + "/design").param("path", "\"" + docx + "\"").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", base() + "?result=design-ingested"));
+                .andExpect(header().string("Location", stage() + "?result=design-ingested"));
         verify(actions).ingest(FEATURE, docx);
         assertThat(h.env.engine.paths().designManifest(FEATURE)).isRegularFile();
         assertThat(h.env.state().ingest.source).isEqualTo("order-status-api-design.docx");
-        assertThat(body(send(get(base()).param("result", "design-ingested")))).contains("The design was ingested.");
+        assertThat(body(send(get(stage()).param("result", "design-ingested")))).contains("The design was read in.");
     }
 
     @Test
@@ -265,9 +270,9 @@ class InputsControllerTest {
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         String html = body(r);
         String report = between(html, "id=\"add-report\"", "</section>");
-        assertThat(report).contains("glossary (txt, technical", "limits (md, technical", "Skipped", "old.doc",
+        assertThat(report).contains("glossary (txt)", "limits (md)", "Skipped 1:", "old.doc",
                 "save it as");
-        assertThat(html).contains("Added 2 source(s); 1 path(s) skipped.");
+        assertThat(html).contains("Added 2 documents, and skipped 1. Below is why.");
         verify(actions).inputAdd(FEATURE, List.of(folder.toString()), "technical", null);
         assertThat(inputs().list(FEATURE)).extracting(s -> s.name() + ":" + s.kind())
                 .containsExactlyInAnyOrder("glossary:technical", "limits:technical");
@@ -334,7 +339,7 @@ class InputsControllerTest {
                 List.of(), 0)).when(actions).inputAddUrl(FEATURE, url, "functional", null);
         mvc.perform(post(base() + "/url").param("url", url).param("kind", "functional").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", base() + "?result=url-added"));
+                .andExpect(header().string("Location", stage() + "?result=url-added"));
         verify(actions).inputAddUrl(FEATURE, url, "functional", null);
     }
 
@@ -368,7 +373,7 @@ class InputsControllerTest {
 
         mvc.perform(post(base() + "/note").param("text", typed).param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", base() + "?result=note-added"));
+                .andExpect(header().string("Location", stage() + "?result=note-added"));
         verify(actions).noteAdd(FEATURE, typed);
         Notes.Note n = inputs().notes(FEATURE).all().get(0);
         assertThat(n.source()).isEqualTo(Notes.UI);
@@ -395,10 +400,10 @@ class InputsControllerTest {
                 false, "medium", List.of(chunk), null, null, Question.TECHNICAL))).get(0).id;
 
         assertConfirmation(send(post(base() + "/remove").param("name", "limits")), "remove",
-                "name=\"name\" value=\"limits\"", "Remove the source limits?");
+                "name=\"name\" value=\"limits\"", "Remove the document limits?");
         mvc.perform(post(base() + "/remove").param("name", "limits").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", base() + "?result=removed"));
+                .andExpect(header().string("Location", stage() + "?result=removed"));
         verify(actions).inputRemove(FEATURE, "limits");
         assertThat(inputs().list(FEATURE)).isEmpty();
         assertThat(h.env.get(q).status).isEqualTo("stale");
@@ -422,7 +427,7 @@ class InputsControllerTest {
                 "withdraw", "name=\"id\" value=\"" + id + "\"", "name=\"reason\" value=\"the team said no\"");
         mvc.perform(post(base() + "/withdraw").param("id", id).param("reason", "the team said no").param("confirm", "yes"))
                 .andExpect(status().isSeeOther())
-                .andExpect(header().string("Location", base() + "?result=withdrawn"));
+                .andExpect(header().string("Location", stage() + "?result=withdrawn"));
         verify(actions).noteWithdraw(FEATURE, id, "the team said no");
         Notes.Note n = inputs().notes(FEATURE).get(id).orElseThrow();
         assertThat(n.active()).isFalse();
@@ -455,7 +460,8 @@ class InputsControllerTest {
         for (MockHttpServletRequestBuilder p : posts) {
             MvcResult r = send(p.param("confirm", "yes"));
             assertThat(r.getResponse().getStatus()).isEqualTo(422);
-            assertThat(body(r)).contains("is running; wait for it to settle, or stop it", "A step is running.");
+            assertThat(body(r)).contains("is running; wait for it to settle, or stop it", "A step is running.")
+                    .as("a form that would be refused is not offered").doesNotContain("class=\"input-add\"");
         }
         verifyNoInteractions(actions);
         assertThat(page()).contains("id=\"moving\"");
@@ -465,7 +471,7 @@ class InputsControllerTest {
 
     @Test
     void theTemplatesEscapeEverythingAndHoldNoScriptOrStyle() throws IOException {
-        for (String name : List.of("templates/inputs/index.html", "templates/inputs/confirm.html")) {
+        for (String name : List.of("templates/inputs/work.html", "templates/stage/confirm.html")) {
             String text;
             try (InputStream in = getClass().getClassLoader().getResourceAsStream(name)) {
                 assertThat(in).as(name).isNotNull();

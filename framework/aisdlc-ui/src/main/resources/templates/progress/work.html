@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--/*
+  Stage 8's work area (slice 1c, section 9.9, WP35; UI redesign, step 3b; mock-ups 4 and 16): the phase's tasks with their
+  attempts and the tool's check, its team knowledge, and the last full check. Reads only; its buttons run jar commands
+  behind a confirmation. Every text goes out with th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="work(page, phase, settled)" class="work progress" th:with="base=${'/r/' + page.repoId + '/f/' + page.feature}">
+
+  <section id="red-until" class="card warn" th:if="${page.redUntil}">
+    <h2 th:text="${'The tests stay red until ' + page.redUntil.task}">The tests stay red until P1-T2</h2>
+    <p th:text="${page.redUntil.reason}">reason</p>
+    <p class="muted small" th:text="${'Since ' + when.at(page.redUntil.since)}">Since</p>
+  </section>
+
+  <section id="fix" class="card warn" th:if="${page.fix}">
+    <h2 th:text="${'A fix for review comments is open on phase ' + page.fix.phase.substring(1)}">A fix is open</h2>
+    <p class="muted small"
+       th:text="${'Fix ' + page.fix.n + ', since ' + when.at(page.fix.startedAt) + (page.fix.returnTo != null ? '. It returns to ' + page.fix.returnTo + ' afterwards.' : '')}">Fix 1</p>
+  </section>
+
+  <p id="plan-problem" class="notice-inline" th:if="${page.planProblem}" th:text="${page.planProblem}">No plan.</p>
+  <section class="card" id="no-phase" th:if="${page.phases.isEmpty()}"><p class="muted">No phase has started yet.</p></section>
+
+  <th:block th:each="p : ${page.phases}">
+    <th:block th:if="${p.id == phase}">
+      <section class="card flush phase" th:id="${p.id}">
+        <div class="card-title">
+          <div class="jumps"><h2>Tasks in this phase</h2><span class="muted" th:text="${p.tasksDone + ' of ' + p.tasksTotal + ' done'}">2 of 5 done</span></div>
+          <div class="muted small" th:text="${'Pull request: ' + (p.prNumber != null ? p.prNumber + ', ' : '') + p.prState + '. Review: ' + p.reviewRounds + (p.reviewRounds == 1 ? ' round, ' : ' rounds, ') + p.openBlocking + ' blocking and ' + p.openNonBlocking + ' other findings open.'}">Pull request</div>
+        </div>
+        <th:block th:if="${!p.tasks.isEmpty()}">
+          <table th:replace="~{progress/fragments :: tasks(${p.tasks}, ${base}, ${settled})}"></table>
+        </th:block>
+        <p class="muted pad" th:if="${p.tasks.isEmpty()}">No task yet.</p>
+        <div class="pad check-line">
+          <div id="last-check" th:if="${page.lastCheck}">
+            <strong>The last full check</strong>
+            <span class="mono" th:text="${page.lastCheck.id}">PC-1</span>
+            <span class="badge" th:classappend="${page.lastCheck.result == 'green' ? 'ok' : (page.lastCheck.result == 'red' ? 'bad' : '')}" th:text="${page.lastCheck.result}">green</span>
+            <span class="muted small" th:text="${when.at(page.lastCheck.at) + (page.lastCheck.work != null ? ', for ' + page.lastCheck.work : '')}">time</span>
+          </div>
+          <form method="post" th:if="${p.canPrecheck and settled}" th:action="@{${base} + '/progress/precheck'}" class="check-again"
+                data-confirm="Run the full check again? It runs the whole build and its tests, and can take many minutes.">
+            <input type="hidden" name="confirm" value="">
+            <button type="submit">Run the full check again</button>
+          </form>
+        </div>
+      </section>
+
+      <!--/* slice 2, 8.7: each task's skills, gaps, waivers and the findings that cite a rule */-->
+      <th:block th:if="${page.knowledge != null and page.knowledge.phase(p.id) != null}">
+        <section th:replace="~{progress/fragments :: knowledge(${page.knowledge.phase(p.id)}, ${base}, ${settled}, 'progress')}"></section>
+      </th:block>
+    </th:block>
+  </th:block>
+
+  <section id="other-work" class="card flush" th:if="${!page.otherWork.isEmpty()}">
+    <div class="card-title"><h2>Other work</h2></div>
+    <table th:replace="~{progress/fragments :: tasks(${page.otherWork}, ${base}, ${settled})}"></table>
+  </section>
+</div>
+</body>
+</html>

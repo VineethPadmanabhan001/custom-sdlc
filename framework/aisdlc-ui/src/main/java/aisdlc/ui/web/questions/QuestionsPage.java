@@ -67,6 +67,12 @@ public record QuestionsPage(String repoId, String feature, int stage, String sta
             return String.join(", ", notes);
         }
 
+        /** {@code High stakes}. */
+        public String stakesText() {
+            return stakes == null || stakes.isBlank() ? "Stakes not said"
+                    : Character.toUpperCase(stakes.charAt(0)) + stakes.substring(1) + " stakes";
+        }
+
         public boolean external() {
             return !Question.DEVELOPER.equals(answerer);
         }
@@ -175,7 +181,7 @@ public record QuestionsPage(String repoId, String feature, int stage, String sta
         return new QuestionsPage(t.repoId(), t.feature(), state.stage, TimelineModel.stageName(state.stage),
                 state.stage > Stages.LAST_UNDERSTAND, view == null ? null : view.status().name(), decision(view), forYou,
                 external, received, exported, answered, others,
-                FeatureAccess.sentence(QuestionsController.RESULTS, result), error, draft, report, filter,
+                result, error, draft, report, filter,
                 new TrackCounts(all, all - technical, technical));
     }
 

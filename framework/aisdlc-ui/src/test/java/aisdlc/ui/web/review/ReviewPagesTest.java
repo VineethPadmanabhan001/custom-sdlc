@@ -1,7 +1,7 @@
 package aisdlc.ui.web.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +20,9 @@ import aisdlc.ui.UiApplication;
 import aisdlc.ui.UiContext;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.UiRunners;
+import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.StageController;
+import aisdlc.ui.web.stages.StagePages;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -60,6 +63,7 @@ class ReviewPagesTest {
 
     /** The beans a screen slice needs: the UI's context on the world's repo, and the world's own runner. */
     @TestConfiguration(proxyBeanMethods = false)
+    @Import({FeatureTargets.class, StagePages.class, StageController.class})
     static class Beans {
 
         @Bean(destroyMethod = "close")
@@ -85,7 +89,7 @@ class ReviewPagesTest {
         @Bean
         UiRunners uiRunners(ReviewWorld world) {
             UiRunners runners = mock(UiRunners.class);
-            when(runners.forRepoId(anyString())).thenReturn(world.h.runner());
+            when(runners.forRepo(any())).thenReturn(world.h.runner());
             return runners;
         }
     }
@@ -96,7 +100,7 @@ class ReviewPagesTest {
     ReviewWorld w;
 
     private String page(String docOrUrl) throws Exception {
-        String url = docOrUrl.startsWith("/") ? docOrUrl : w.base() + "/review/" + docOrUrl;
+        String url = docOrUrl.startsWith("/") ? docOrUrl : w.base() + ("plan".equals(docOrUrl) ? "/stages/6" : "/stages/5");
         return PAGES.keep(url, mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
@@ -147,11 +151,12 @@ class ReviewPagesTest {
         // headings and list items are told apart, and the text is the document's own, not HTML made from Markdown
         assertThat(html).containsPattern("class=\"rblock heading level-2\"[^>]*data-kind=\"heading\"");
         assertThat(html).contains("- Findings: F-001", "- Owner: API designers");
-        assertThat(html).doesNotContain("<h2 class=\"rblock", "<ul", "<strong>", "<em>");
-        // the document is stage 5's, so Send back is for a step; there are no comments yet
-        assertThat(html).contains("Stage <span>5</span> (<span>clarify</span>)").contains("There are no comments yet");
+        String document = html.substring(html.indexOf("id=\"document\""), html.indexOf("id=\"next\""));
+        assertThat(document).doesNotContain("<h2 class=\"rblock", "<ul", "<strong>", "<em>");
+        // the document is stage 5's; there are no comments yet, so nothing can be sent back
+        assertThat(html).contains("Stage 5 of 12", "Read it line by line.").doesNotContain("id=\"send-back\"");
         // a result code the page does not know shows nothing
-        assertThat(page(w.base() + "/review/clarifications?result=<b>evil</b>")).doesNotContain("evil");
+        assertThat(page(w.base() + "/stages/5?result=<b>evil</b>")).doesNotContain("evil");
     }
 
     @Test
@@ -192,7 +197,7 @@ class ReviewPagesTest {
         // the deviations table: one block per row, anchored by its first cell
         assertThat(html).contains("data-kind=\"table-row\"");
         assertThat(html).contains("D-001 | design | Build orderId; contract tests validate against the effective contract | P1-T2");
-        assertThat(html).contains("<span class=\"badge\">[ ]</span>");
+        assertThat(html).contains("<span class=\"badge\">Not done</span>");
     }
 
     // ---- a comment appends the exact text ----
@@ -206,7 +211,7 @@ class ReviewPagesTest {
         MvcResult done = comment("clarifications", "D-001", "Is orderId right?\r\nSecond <b>line</b>\r\n\r\n");
         assertThat(done.getResponse().getStatus()).isEqualTo(303);
         // no comment or document text in the URL
-        assertThat(location(done)).isEqualTo(w.base() + "/review/clarifications?result=commented");
+        assertThat(location(done)).isEqualTo(w.base() + "/stages/5?result=commented");
 
         String file = TextFiles.read(w.reviews("clarifications"));
         Matcher at = STAMP.matcher(file);
@@ -221,7 +226,7 @@ class ReviewPagesTest {
         assertThat(two).endsWith("\n\ncustomerReference: mandatory for every order?\n");
 
         // beside the block, escaped
-        String html = page(w.base() + "/review/clarifications?result=commented");
+        String html = page(w.base() + "/stages/5?result=commented");
         assertThat(html).contains("Your comment was added.");
         int block = html.indexOf("data-anchor=\"D-001\"");
         int next = html.indexOf("data-anchor=\"", block + 10);
@@ -237,7 +242,7 @@ class ReviewPagesTest {
         TextFiles.write(w.reviews("clarifications"), "Written by hand: check the tone.\n\n"
                 + "### On D-099: a block that is gone\n- At: 2026-12-13T10:00:00Z\n\nThe old comment.\n");
         String html = page("clarifications");
-        assertThat(html).contains("Comments with no block", "Written by hand: check the tone.", "The old comment.",
+        assertThat(html).contains("Comments on lines that are gone", "Written by hand: check the tone.", "The old comment.",
                 "On <span class=\"mono\">D-099</span>");
     }
 
@@ -313,8 +318,8 @@ class ReviewPagesTest {
 
         comment("clarifications", "D-001", "Is orderId right?");
         String html = page("clarifications");
-        assertThat(html).contains("Send back runs the next step, and the griller answers your comments")
-                .contains("data-confirm=\"Send the comments back").contains(">Send back</button>");
+        assertThat(html).contains("You have comments that are not sent yet.", "The griller agent runs again on them.")
+                .contains("data-confirm=\"Send the comments back").contains(">Send the comments back</button>");
 
         // without the confirmation (no JavaScript) the page asks; nothing runs
         MvcResult asks = sendBack("clarifications", false);
@@ -324,7 +329,7 @@ class ReviewPagesTest {
 
         MvcResult sent = sendBack("clarifications", true);
         assertThat(sent.getResponse().getStatus()).isEqualTo(303);
-        assertThat(location(sent)).isEqualTo(w.base() + "/review/clarifications?result=sent-back");
+        assertThat(location(sent)).isEqualTo(w.base() + "/stages/5?result=sent-back");
         w.h.settle();
 
         // the griller ran again, on a brief that holds the comment; its hash is stored, and no attempt was counted
@@ -334,10 +339,10 @@ class ReviewPagesTest {
         assertThat(TextFiles.read(w.h.env.root.resolve(HandOff.briefOf(prompt)))).contains("Is orderId right?");
 
         // the page links the run, and the same comments cannot be sent twice
-        String after = page(w.base() + "/review/clarifications?result=sent-back");
-        assertThat(after).contains("The comments were sent back and the run started")
+        String after = page(w.base() + "/stages/5?result=sent-back");
+        assertThat(after).contains("The comments were sent back, and the run started.")
                 .contains("href=\"" + w.base() + "/live\"").contains("sent back already");
-        assertThat(after).doesNotContain(">Send back</button>");
+        assertThat(after).doesNotContain(">Send the comments back</button>");
         MvcResult again = sendBack("clarifications", true);
         assertThat(again.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(again)).contains("sent back already");
@@ -353,7 +358,7 @@ class ReviewPagesTest {
 
         MvcResult sent = sendBack("plan", true);
         assertThat(sent.getResponse().getStatus()).isEqualTo(303);
-        assertThat(location(sent)).isEqualTo(w.base() + "/review/plan?result=sent-back");
+        assertThat(location(sent)).isEqualTo(w.base() + "/stages/6?result=sent-back");
         w.h.settle();
 
         assertThat(w.sessionsOf(agent)).isEqualTo(before + 1);
@@ -370,11 +375,11 @@ class ReviewPagesTest {
         long before = w.sessionsOf(agent);
         assertThat(w.h.env.state().plan.revisions).isEmpty();
         comment("plan", "P2-T1", "Search should come before the amounts.");
-        assertThat(page("plan")).contains("The plan is locked. Send back opens a plan revision");
+        assertThat(page("plan")).contains("The plan is locked, so this opens a recorded plan revision");
 
         MvcResult sent = sendBack("plan", true);
         assertThat(sent.getResponse().getStatus()).isEqualTo(303);
-        assertThat(location(sent)).isEqualTo(w.base() + "/review/plan?result=plan-revised");
+        assertThat(location(sent)).isEqualTo(w.base() + "/stages/6?result=plan-revised");
         w.h.settle();
 
         // plan revise ran (its reason is the fixed one), and the next step ran the planner for it
@@ -406,8 +411,8 @@ class ReviewPagesTest {
         String agent = "aisdlc:griller";
         long before = w.sessionsOf(agent);
         String html = page("clarifications");
-        assertThat(html).contains("is locked since stage 6, so it cannot be sent back", "Raise as a question");
-        assertThat(html).doesNotContain(">Send back</button>").doesNotContain("/comments\"")
+        assertThat(html).contains("It is locked since stage 6, so it cannot be sent back.", "Raise as a question");
+        assertThat(html).doesNotContain(">Send the comments back</button>").doesNotContain("/comments\"")
                 .contains("/review/clarifications/raise\"");
 
         // Send back and plain comments are refused, with the reason
@@ -423,7 +428,7 @@ class ReviewPagesTest {
         int questions = w.h.env.questions().all().size();
         MvcResult raised = raise("clarifications", "D-001", "Why is NEW kept when the design drops it?");
         assertThat(raised.getResponse().getStatus()).isEqualTo(303);
-        assertThat(location(raised)).isEqualTo(w.base() + "/review/clarifications?result=raised");
+        assertThat(location(raised)).isEqualTo(w.base() + "/stages/5?result=raised");
         List<Question> all = w.h.env.questions().all();
         assertThat(all).hasSize(questions + 1);
         Question q = all.get(all.size() - 1);
@@ -432,8 +437,8 @@ class ReviewPagesTest {
         assertThat(q.status).isEqualTo(Question.OPEN);
         assertThat(q.why).startsWith("Raised from the review of clarifications.md, on D-001: ");
         assertThat(w.reviews("clarifications")).doesNotExist();
-        assertThat(page(w.base() + "/review/clarifications?result=raised")).contains("became a question for the developer")
-                .contains("href=\"" + w.base() + "/questions\"");
+        assertThat(page(w.base() + "/stages/5?result=raised")).contains("Your comment became a question for you.")
+                .contains("href=\"" + w.base() + "/stages/4\"");
 
         // refusals
         assertThat(raise("clarifications", "D-001", "   ").getResponse().getStatus()).isEqualTo(422);
@@ -470,7 +475,7 @@ class ReviewPagesTest {
             comment("clarifications", "D-002", "A new comment, while the run takes the first");
             MvcResult r = sendBack("clarifications", true);
             assertThat(r.getResponse().getStatus()).isEqualTo(422);
-            assertThat(body(r)).contains("A run is open for this feature (agent running)");
+            assertThat(body(r)).contains("A step is open for this feature.");
         } finally {
             gate.countDown();
             w.h.settle();
@@ -478,16 +483,11 @@ class ReviewPagesTest {
     }
 
     @Test
-    void theNavLinksPointAtTheTwoPages() throws Exception {
+    void theStageListLeadsToTheTwoDocuments() throws Exception {
         w.toStage(5);
         String html = page("clarifications");
-        mvcHeaderCheck();
-        assertThat(html).contains("href=\"" + w.base() + "/review/clarifications\"")
-                .contains("href=\"" + w.base() + "/review/plan\"");
-    }
-
-    private void mvcHeaderCheck() throws Exception {
-        mvc.perform(get(w.base() + "/review/plan")).andExpect(status().isOk())
+        mvc.perform(get(w.base() + "/stages/6")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", org.hamcrest.Matchers.startsWith("text/html")));
+        assertThat(html).contains("href=\"" + w.base() + "/stages/5\"", "href=\"" + w.base() + "/stages/6\"");
     }
 }

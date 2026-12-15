@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!--
+<!--/*
   One terminal session (slice 1c, D-060, section 10.3; WP34), followed as `aisdlc watch` follows it. Without JavaScript:
   the last 200 items and the agents, read now, with Refresh. With it, live.js follows .../stream. A terminal session has
   no partial output: the log keeps a command's output only at its end.
--->
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${'Session ' + sessionId}, content=~{::main})}">
 <body>
@@ -32,7 +32,7 @@
   <h2>Activity</h2>
   <ol class="items" id="items">
     <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
-      <span class="time" th:text="${i.time}">time</span>
+      <span class="time" th:text="${when.seconds(i.time)}">time</span>
       <span class="agent" th:text="${i.label}">main</span>
       <span class="tool" th:text="${i.tool}">powershell</span>
       <span class="summary" th:text="${i.summary}">summary</span>

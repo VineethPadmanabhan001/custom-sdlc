@@ -2,26 +2,22 @@ package aisdlc.ui.web.timeline;
 
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
-import aisdlc.engine.DepsSteps;
-import aisdlc.engine.GatherInputs;
 import aisdlc.engine.HumanActions;
 import aisdlc.engine.Lifecycle;
-import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.features.FeaturesController;
 import aisdlc.ui.web.inputs.InputPaths;
-import aisdlc.ui.web.sessions.TerminalSessions;
+import aisdlc.ui.web.stages.Confirmation;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import aisdlc.ui.web.stages.StageTexts;
 import jakarta.servlet.http.HttpServletResponse;
-import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,7 +25,8 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
 /**
- * The timeline (sections 9.4, 6.2, 6.3, 6.5, 6.7; WP34): {@code GET /r/{repo}/f/{feature}/} and its buttons.
+ * The buttons of the run (sections 9.4, 6.2, 6.3, 6.5, 6.7; WP34), on the current stage's page. The page itself is
+ * {@link aisdlc.ui.web.stages.StageController}'s since the UI redesign's step 3.
  *
  * <ul>
  *   <li><b>Run</b>, <b>Continue</b> ({@code POST .../run}) and <b>Check again</b> ({@code .../check-again}):
@@ -43,8 +40,8 @@ import org.springframework.web.servlet.view.RedirectView;
  * </ul>
  *
  * The human-only commands (DD-5) sit behind a confirmation: {@code data-confirm} sets {@code confirm=yes}; without
- * JavaScript a confirmation page posts the same fields again. A POST redirects to the timeline with
- * {@code ?result=<code>}; a refusal shows the timeline with status 422 and its one-line message. The decision panel
+ * JavaScript a confirmation page posts the same fields again. A POST redirects to the current stage with
+ * {@code ?result=<code>}; a refusal shows that page with status 422 and its one-line message. The decision panel
  * posts to WP35's {@code .../decisions/{stepId}}.
  */
 @Controller
@@ -52,17 +49,14 @@ public class TimelineController {
 
     private static final String BASE = "/r/{repo}/f/{feature}";
 
-    /** The result codes of <b>Next</b> that left the stage; with them the page shows what its exit checks warned about. */
-    static final List<String> ADVANCE_RESULTS = List.of("advanced", "overridden", "complete");
-
     private final FeatureTargets targets;
-    private final TerminalSessions sessions;
     private final PrecheckJobs prechecks;
+    private final StagePages pages;
 
-    public TimelineController(FeatureTargets targets, TerminalSessions sessions, PrecheckJobs prechecks) {
+    public TimelineController(FeatureTargets targets, PrecheckJobs prechecks, StagePages pages) {
         this.targets = targets;
-        this.sessions = sessions;
         this.prechecks = prechecks;
+        this.pages = pages;
     }
 
     /** A refused click: shown on the timeline with status 422. */
@@ -76,90 +70,11 @@ public class TimelineController {
         }
     }
 
-    // ---- the page ----
-
-    @GetMapping({BASE, BASE + "/"})
-    public String page(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
-                       @RequestParam(name = "result", required = false) String result, Model model) {
-        model.addAttribute("result", result);
-        return render(targets.require(repoId, feature), model, null, null, null);
-    }
-
-    private String render(FeatureTargets.Target t, Model model, String refusal, Lifecycle.Moved moved, String reason) {
-        return render(t, targets.runner(t).view(t.feature()), model, refusal, moved, reason);
-    }
-
-    /** The page for a given view of the run (tests show each kind of answer through it). */
-    String render(FeatureTargets.Target t, RunView view, Model model, String refusal, Lifecycle.Moved moved,
-                  String reason) {
-        FeatureState s = t.engine().store().read(t.feature());
-        TimelineModel.Box box = TimelineModel.box(s, view);
-        model.addAttribute("repoId", t.repoId());
-        model.addAttribute("feature", t.feature());
-        model.addAttribute("mode", s.mode);
-        model.addAttribute("stage", s.stage);
-        model.addAttribute("stageName", TimelineModel.stageName(s.stage));
-        model.addAttribute("quick", s.quick == null ? null : s.quick.description);
-        model.addAttribute("rows", TimelineModel.rows(s, noDesignTable(t, s, box)));
-        boolean gather = box.human() != null && box.human().kind() == TimelineModel.HumanKind.GATHER_INPUTS;
-        model.addAttribute("inputsSoFar", gather ? inputsSoFar(t) : List.of());
-        model.addAttribute("inputsDoneAt", s.inputs == null ? null : s.inputs.doneAt);
-        model.addAttribute("depsMapNotBuilt", depsMapNotBuilt(t, s));
-        model.addAttribute("view", view);
-        model.addAttribute("box", box);
-        model.addAttribute("refusal", refusal);
-        model.addAttribute("moved", moved);
-        model.addAttribute("overrideReason", reason == null ? "" : reason);
-        model.addAttribute("precheck", prechecks.status(t.repoId(), t.feature()).orElse(null));
-        model.addAttribute("watchSession", view.status() == RunView.Status.HELD_ELSEWHERE
-                ? sessions.newestLive(t.root()).orElse(null) : null);
-        if (!model.containsAttribute("result")) {
-            model.addAttribute("result", null);
-        }
-        // slice 2 (O-109): what the exit checks of the last Next only warned about, shown after its redirect
-        Object result = model.getAttribute("result");
-        model.addAttribute("advanceWarnings", result != null && ADVANCE_RESULTS.contains(result)
-                ? TimelineModel.advanceWarnings(s) : List.of());
-        return "timeline/timeline";
-    }
-
-    /**
-     * Stage 3's badge (slice 2, T-7): the feature has no design once stage 1 is over (stage 3 then has no mapping table to
-     * check), or the last answer says so.
-     */
-    private static boolean noDesignTable(FeatureTargets.Target t, FeatureState s, TimelineModel.Box box) {
-        if (box.message() != null && box.message().contains(TimelineModel.NO_DESIGN_TABLE)) {
-            return true;
-        }
-        return s.stage > 1 && !Files.isRegularFile(t.engine().paths().designManifest(t.feature()));
-    }
-
-    /** Stage 1's box: the inputs so far, one line each (as the engine's answer lists them). */
-    private static List<String> inputsSoFar(FeatureTargets.Target t) {
-        try {
-            return new GatherInputs(t.engine()).summary(t.feature());
-        } catch (AisdlcException e) {
-            return List.of("The inputs could not be read: " + FeaturesController.oneLine(e.getMessage()));
-        }
-    }
-
-    /**
-     * The badge "dependency map not built" (slice 2, DD-29, spec 9.5; WP62): {@code deps.internalGroups} is set, the repo
-     * has a {@code pom.xml}, the map's moment has passed, and there is no map or it failed. Null otherwise. The page
-     * reads only; a configuration it cannot read shows no badge.
-     */
-    private static String depsMapNotBuilt(FeatureTargets.Target t, FeatureState s) {
-        try {
-            return new DepsSteps(t.engine()).notBuilt(s) ? DepsSteps.NOT_BUILT : null;
-        } catch (AisdlcException e) {
-            return null;
-        }
-    }
-
+    /** The current stage's page with the refusal (422), its failed checks and the reason typed so far. */
     private String refused(FeatureTargets.Target t, Model model, HttpServletResponse response, String message,
                            Lifecycle.Moved moved, String reason) {
         response.setStatus(FeaturesController.REFUSED);
-        return render(t, model, message, moved, reason);
+        return pages.show(StageRequest.current(t).refusal(message).moved(moved, reason), model);
     }
 
     private static String done(FeatureTargets.Target t, String code) {
@@ -184,20 +99,18 @@ public class TimelineController {
     }
 
     /** The confirmation page, for a human-only button posted without JavaScript (B-7). */
-    private String confirm(FeatureTargets.Target t, Model model, String action, String question,
+    private String confirm(FeatureTargets.Target t, Model model, String action, String question, String what, String yes,
                            Map<String, String> fields) {
-        model.addAttribute("repoId", t.repoId());
-        model.addAttribute("feature", t.feature());
-        model.addAttribute("action", action);
-        model.addAttribute("question", question);
-        List<String[]> hidden = new ArrayList<>();
-        fields.forEach((k, v) -> {
-            if (v != null) {
-                hidden.add(new String[] {k, v});
-            }
-        });
-        model.addAttribute("fields", hidden);
-        return "timeline/confirm";
+        String base = "/r/" + t.repoId() + "/f/" + t.feature();
+        Confirmation c = Confirmation.of(question, base + "/" + action, fields, yes, base + "/", "the stage");
+        if (what != null) {
+            c = c.fact("What happens", what);
+        }
+        if (fields.get("reason") != null) {
+            c = c.fact("Your reason", fields.get("reason"));
+        }
+        model.addAttribute("c", c);
+        return Confirmation.VIEW;
     }
 
     private static boolean confirmed(String confirm) {
@@ -283,19 +196,20 @@ public class TimelineController {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("override", goOn ? "yes" : null);
             f.put("reason", goOn ? why : null);
-            return confirm(t, model, "next", goOn ? "Go on to the next stage although its exit checks fail? The "
-                    + "override is recorded with your reason." : "Move to the next stage? Its exit checks run first.", f);
+            return confirm(t, model, "next", goOn ? "Go on to the next stage although its checks fail?"
+                    : "Move to the next stage?", goOn ? "The override is recorded with your reason, and shows in the audit "
+                    + "report." : "The checks of this stage run first. A failed check is shown, and you can go on with a "
+                    + "reason.", goOn ? "Go on anyway" : "Continue", f);
         }
         return act(t, model, response, why, () -> {
             Lifecycle.Moved m = targets.runner(t).next(feature, goOn ? why : null);
             if ("blocked".equals(m.status())) {
-                throw new Refused("a blocking exit check failed, so the stage cannot be left, not even with a reason: "
-                        + "fix what it names first", m);
+                throw new Refused("A check that your team made a blocking one has failed, so the stage cannot be left, not "
+                        + "even with a reason. Fix what it names first.", m);
             }
             if (!m.ok()) {
-                throw new Refused("the exit checks of stage " + m.from() + " (" + TimelineModel.stageName(m.from())
-                        + ") fail. Fix "
-                        + "them, or go on anyway with a reason, which is recorded", m);
+                throw new Refused("The checks of stage " + m.from() + " (" + StageTexts.name(m.from()) + ") failed. Fix "
+                        + "what they name, or go on anyway with a reason, which is recorded.", m);
             }
             return m.complete() ? "complete" : goOn ? "overridden" : "advanced";
         });
@@ -323,9 +237,8 @@ public class TimelineController {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("stage", Integer.toString(n));
             f.put("reason", why);
-            return confirm(t, model, "skip", "Skip stage " + n + " (" + TimelineModel.stageName(n) + ")? The reason is "
-                    + "recorded.",
-                    f);
+            return confirm(t, model, "skip", "Skip stage " + n + ", " + StageTexts.name(n) + "?", "The skip is recorded with "
+                    + "your reason, and shows in the audit report.", "Skip the stage", f);
         }
         return act(t, model, response, null, () -> {
             StageRunner runner = targets.runner(t);
@@ -346,8 +259,9 @@ public class TimelineController {
         if (!confirmed(confirm)) {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("adopt", keep ? "yes" : null);
-            return confirm(t, model, "abandon", "Abandon the open run" + (keep ? ", keeping its work" : "")
-                    + "? If a terminal holds it, do this only once that terminal session has ended.", f);
+            return confirm(t, model, "abandon", "Give up the open step" + (keep ? ", and keep its work?" : "?"), "The step is "
+                    + "closed and its run ends. When a terminal session has it, do this only once that session has really "
+                    + "ended.", "Give up the step", f);
         }
         return act(t, model, response, null, () -> {
             targets.runner(t).abandon(feature, keep);
@@ -379,43 +293,69 @@ public class TimelineController {
         String p = trim(InputPaths.unquote(path));
         String why = trim(reason);
         String question;
+        String what = null;
+        String yes;
         switch (action) {
-            case "mode-full" -> question = "Continue this feature into mode full? Its plan stage comes next.";
+            case "mode-full" -> {
+                question = "Continue this feature into the full workflow?";
+                what = "Its plan comes next. The clarifications record is locked when the plan stage starts.";
+                yes = "Continue";
+            }
             case "ingest" -> {
                 if (p == null) {
                     return refused(t, model, response, "give the path of the design (.docx) on this machine", null, null);
                 }
-                question = "Ingest the design at " + p + "?";
+                question = "Read in the design at " + p + "?";
+                yes = "Read it in";
             }
-            case "input-done" -> question = "Say the inputs are complete? Stage 1 ends at the next step, and the griller "
-                    + "works from these inputs.";
+            case "input-done" -> {
+                question = "Say the inputs are complete?";
+                what = "This stage ends at the next step, and the griller agent works from these inputs.";
+                yes = "The inputs are complete";
+            }
             case "pin" -> {
                 if (p == null) {
                     return refused(t, model, response, "give the path of the contract (.yaml) on this machine", null,
                             null);
                 }
                 question = "Pin the contract at " + p + "?";
+                what = "It is copied into the repo, with the commit it was at.";
+                yes = "Pin the contract";
             }
-            case "restack" -> question = "Restack the phases" + (trim(onto) == null ? "" : " onto " + trim(onto))
-                    + "? The jar pushes with lease.";
-            case "precheck" -> question = "Run the precheck of the tree now? It can take many minutes.";
+            case "restack" -> {
+                question = "Move the phases" + (trim(onto) == null ? " onto their new base?" : " onto " + trim(onto) + "?");
+                what = "The tool rebases the open phase branches and pushes them. It refuses when someone else pushed to them "
+                        + "in the meantime.";
+                yes = "Move the phases";
+            }
+            case "precheck" -> {
+                question = "Run the full check now?";
+                what = "It runs the whole build and its tests, and can take many minutes.";
+                yes = "Run the full check";
+            }
             case "task-done" -> {
                 if (trim(task) == null) {
                     return refused(t, model, response, "name the task", null, null);
                 }
-                question = "Mark " + trim(task) + " as done by hand? It needs a green precheck of the tree.";
+                question = "Mark " + trim(task) + " as done by hand?";
+                what = "It needs a green full check of the code. The record says you did the task.";
+                yes = "Mark it done";
             }
             case "split" -> {
                 if (trim(task) == null || why == null) {
                     return refused(t, model, response, "splitting a task needs the task and a reason", null, null);
                 }
                 question = "Ask the planner to split " + trim(task) + "?";
+                what = "It is recorded as a plan revision, with your reason.";
+                yes = "Split the task";
             }
             case "accept-edit" -> {
                 if (trim(file) == null || why == null) {
                     return refused(t, model, response, "accepting a hand edit needs the file and a reason", null, null);
                 }
-                question = "Accept the hand edit of " + trim(file) + "? A plan revision is recorded.";
+                question = "Accept the hand edit of " + trim(file) + "?";
+                what = "The edit stays, and is recorded with your reason.";
+                yes = "Accept the edit";
             }
             default -> {
                 return refused(t, model, response, "there is no button '" + action + "'", null, null);
@@ -429,7 +369,7 @@ public class TimelineController {
             f.put("task", trim(task));
             f.put("file", trim(file));
             f.put("reason", why);
-            return confirm(t, model, "human/" + action, question, f);
+            return confirm(t, model, "human/" + action, question, what, yes, f);
         }
         return act(t, model, response, null, () -> {
             StageRunner runner = targets.runner(t);
@@ -487,9 +427,9 @@ public class TimelineController {
             Map<String, String> f = new LinkedHashMap<>();
             f.put("task", id);
             f.put("reason", why);
-            return new ModelAndView(confirm(t, model, "human/needs-done", "Confirm that the needs of " + id + " are met? "
-                    + "Do this when the linked feature's phase is built, or its library is released. The confirmation is "
-                    + "recorded.", f));
+            return new ModelAndView(confirm(t, model, "human/needs-done", "Confirm that the needs of " + id + " are met?",
+                    "Do this when the linked feature's phase is built, or its library is released. The confirmation is "
+                            + "recorded, and the build goes on.", "Confirm", f));
         }
         try {
             requireSettled(targets.runner(t), feature);

@@ -1,33 +1,25 @@
 package aisdlc.ui.web.review;
 
 import aisdlc.core.AisdlcException;
-import aisdlc.core.Feature;
-import aisdlc.core.FeatureState;
-import aisdlc.core.Ids;
-import aisdlc.core.TextFiles;
 import aisdlc.engine.DocBlocks;
 import aisdlc.engine.Engine;
 import aisdlc.engine.HumanActions;
-import aisdlc.engine.KnowledgeLayers;
 import aisdlc.engine.ReviewComments;
-import aisdlc.plan.PlanCheck;
-import aisdlc.plan.PlanDoc;
-import aisdlc.questions.ClarificationsDoc;
 import aisdlc.questions.NewQuestion;
 import aisdlc.questions.Question;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.NotFoundException;
-import aisdlc.ui.RepoRegistry;
-import aisdlc.ui.UiEngines;
-import aisdlc.ui.UiRunners;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.OldAddresses;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,41 +52,45 @@ import org.springframework.web.servlet.view.RedirectView;
 @RequestMapping("/r/{repo}/f/{feature}/review")
 public class ReviewController {
 
-    private static final Map<String, String> FILES = Map.of("clarifications", "clarifications.md", "plan", "plan.md");
-
     /** The reason {@code plan revise} records for a Send back (9.8). */
     static final String REVISE_REASON = "review comments";
 
-    private final RepoRegistry repos;
-    private final UiEngines engines;
-    private final UiRunners runners;
+    private final FeatureTargets targets;
+    private final StagePages pages;
 
-    public ReviewController(RepoRegistry repos, UiEngines engines, UiRunners runners) {
-        this.repos = repos;
-        this.engines = engines;
-        this.runners = runners;
+    public ReviewController(FeatureTargets targets, StagePages pages) {
+        this.targets = targets;
+        this.pages = pages;
     }
 
     /** What one request works on. */
-    private record Ctx(Engine engine, String repo, String feature, String doc, String file) {
+    private record Ctx(FeatureTargets.Target target, String feature, String doc, String file) {
+
         ReviewComments comments() {
-            return new ReviewComments(engine);
+            return new ReviewComments(engine());
+        }
+
+        Engine engine() {
+            return target.engine();
+        }
+
+        /** The stage whose page shows the document: 5 for the clarifications record, 6 for the plan. */
+        int stage() {
+            return "plan".equals(doc) ? 6 : 5;
         }
     }
 
     // ---- the page ----
 
+    /** The old address of a review page: stage 5 or 6 shows it since the UI redesign's step 3. */
     @GetMapping("/{doc}")
     public ModelAndView page(@PathVariable String repo, @PathVariable String feature, @PathVariable String doc,
-                             @RequestParam(name = "result", required = false) String result) {
+                             HttpServletRequest request) {
         Ctx c = ctx(repo, feature, doc);
         if (c == null) {
             throw new NotFoundException("no review page for '" + doc + "'");
         }
-        ModelAndView mav = new ModelAndView("review/page");
-        mav.addObject("page", load(c));
-        mav.addObject("result", result);
-        return mav;
+        return OldAddresses.to(c.target(), c.stage(), null, request);
     }
 
     // ---- comment ----
@@ -135,17 +131,14 @@ public class ReviewController {
             if (refusal != null) {
                 throw AisdlcException.refused(refusal);
             }
-            StageRunner runner = runners.forRepoId(repo);
+            StageRunner runner = targets.runner(c.target());
             RunView view = runner.view(feature);
             if (view.status() != RunView.Status.IDLE || view.otherFeature() != null) {
-                throw AisdlcException.refused("A run is open for this feature (" + view.status().name().toLowerCase()
-                        .replace('_', ' ') + "). Finish or abandon it on the timeline, then send the comments back");
+                throw AisdlcException.refused("A step is open for this feature. Finish it or give it up on the current "
+                        + "stage's page, then send the comments back");
             }
             if (!"yes".equals(confirm)) {
-                ModelAndView mav = new ModelAndView("review/page");
-                mav.addObject("page", page);
-                mav.addObject("confirming", true);
-                return mav;
+                return show(StageRequest.of(c.target(), c.stage()).part("review", page).part("confirming", true), 200);
             }
             if (page.revise()) {
                 new HumanActions(c.engine()).planRevise(feature, REVISE_REASON);
@@ -221,65 +214,25 @@ public class ReviewController {
 
     /** The request's repo, feature and document, or null for a document name that is not one of the two. */
     private Ctx ctx(String repo, String feature, String doc) {
-        RepoRegistry.Repo r = repos.require(repo);
-        if (!Feature.isValid(feature)) {
-            throw new NotFoundException("no feature '" + feature + "'");
-        }
-        Engine engine = engines.forRepo(r.root());
-        if (!engine.store().exists(feature)) {
-            throw new NotFoundException("no feature '" + feature + "' in repo " + repo);
-        }
-        String file = FILES.get(doc);
-        return file == null ? null : new Ctx(engine, repo, feature, doc, file);
+        FeatureTargets.Target t = targets.require(repo, feature);
+        String file = ReviewPages.FILES.get(doc);
+        return file == null ? null : new Ctx(t, feature, doc, file);
     }
 
-    private ReviewPage load(Ctx c) {
-        FeatureState state = c.engine().store().read(c.feature());
-        ReviewComments rc = c.comments();
-        Path docFile = rc.documentFile(c.feature(), c.file());
-        Path commentsFile = rc.commentsFile(c.feature(), c.file());
-        boolean hasComments = Files.isRegularFile(commentsFile) && !TextFiles.read(commentsFile).isBlank();
-        String sent = "plan".equals(c.doc()) ? state.plan.commentsSha256 : state.clarify.commentsSha256;
-        boolean alreadySent = hasComments && Ids.sha256(commentsFile).equals(sent);
-        ReviewComments.Review review = rc.review(c.feature(), c.file());
-        return ReviewPage.of(c.repo(), c.feature(), c.doc(), c.file(), Files.isRegularFile(docFile), state, review,
-                hasComments, alreadySent).withKnowledge(knowledge(c, state, review, docFile));
+    private static ReviewPage load(Ctx c) {
+        return ReviewPages.load(c.engine(), c.target().repoId(), c.feature(), c.doc());
     }
 
-    /**
-     * The knowledge the page shows (slice 2, 8.7): the feature's matches on {@code clarifications.md}; each task's skills
-     * and the {@code check plan} warnings on {@code plan.md}, when the catalogue holds a skill. Null for a feature with no
-     * knowledge (the state's {@code knowledge} is null), so the page is as before. It reads only; knowledge that cannot be
-     * read shows nothing.
-     */
-    private static ReviewKnowledge knowledge(Ctx c, FeatureState state, ReviewComments.Review review, Path docFile) {
-        if (state.knowledge == null) {
-            return null;
-        }
-        try {
-            if ("clarifications".equals(c.doc())) {
-                return ReviewKnowledge.clarifications(state, review.blocks());
-            }
-            if (!Files.isRegularFile(docFile)) {
-                return null;
-            }
-            KnowledgeLayers layers = new KnowledgeLayers(c.engine());
-            if (!layers.any()) {
-                return null;
-            }
-            Path clarFile = c.engine().paths().clarificationsMd(c.feature());
-            ClarificationsDoc clar = Files.isRegularFile(clarFile) ? ClarificationsDoc.parse(TextFiles.read(clarFile))
-                    : null;
-            PlanCheck.Result check = PlanCheck.check(c.engine().root(), c.feature(), layers.planKnowledge(c.feature()));
-            return ReviewKnowledge.plan(state, PlanDoc.read(docFile), clar, layers, check.warnings());
-        } catch (RuntimeException e) {
-            return null;
-        }
+    private ModelAndView show(StageRequest r, int status) {
+        ExtendedModelMap model = new ExtendedModelMap();
+        ModelAndView mav = new ModelAndView(pages.show(r, model), model);
+        mav.setStatus(HttpStatusCode.valueOf(status));
+        return mav;
     }
 
     private ModelAndView redirect(Ctx c, String code) {
-        RedirectView view = new RedirectView("/r/" + c.repo() + "/f/" + c.feature() + "/review/" + c.doc() + "?result="
-                + code, false, false, false);
+        RedirectView view = new RedirectView("/r/" + c.target().repoId() + "/f/" + c.feature() + "/stages/" + c.stage()
+                + "?result=" + code, false, false, false);
         view.setStatusCode(HttpStatus.SEE_OTHER);
         return new ModelAndView(view);
     }
@@ -292,12 +245,8 @@ public class ReviewController {
         if (e.exitCode() == AisdlcException.INTERNAL) {
             throw e;
         }
-        ModelAndView mav = new ModelAndView("review/page");
-        mav.addObject("page", load(c));
-        mav.addObject("error", firstLine(e.getMessage()));
-        mav.addObject("draft", typed == null || typed.isBlank() ? null : typed);
-        mav.setStatus(HttpStatusCode.valueOf(422));
-        return mav;
+        return show(StageRequest.of(c.target(), c.stage()).refusal(firstLine(e.getMessage()))
+                .part("draft", typed == null || typed.isBlank() ? null : typed), 422);
     }
 
     private static ModelAndView unknownDoc(String doc) {

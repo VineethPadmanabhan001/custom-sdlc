@@ -48,7 +48,13 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
     static final int NOTE_LINE_CHARS = 160;
 
     /** The design document (DD-12): absent until {@code ingest}. */
-    public record Design(boolean present, String fileName, String ingestedAt, int chunks, int imagesNeedingDescription) {
+    public record Design(boolean present, String fileName, String ingestedAt, int chunks, int tables,
+                         int imagesNeedingDescription, String fingerprint) {
+
+        /** {@code 23 sections, 4 tables, 2 pictures to describe}. */
+        public String found() {
+            return InputsPage.found(chunks, tables, imagesNeedingDescription);
+        }
     }
 
     /**
@@ -56,7 +62,37 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
      * added" or "no longer at its path".
      */
     public record SourceRow(String name, String kind, String format, String origin, String repoPath, boolean url,
-                            int chunks, int imagesNeedingDescription, String changed, String addedAt, String fetchedAt) {
+                            int chunks, int imagesNeedingDescription, String changed, String addedAt, String fetchedAt,
+                            String fingerprint) {
+
+        /** The format in words: {@code Document}, {@code Spreadsheet}, {@code Web page}. */
+        public String type() {
+            return url ? "Web page" : switch (format == null ? "" : format) {
+                case "xlsx" -> "Spreadsheet";
+                case "pptx" -> "Slides";
+                case "md", "txt" -> "Text";
+                case "html" -> "Saved web page";
+                default -> "Document";
+            };
+        }
+
+        /** What the agents read it for. */
+        public String readFor() {
+            return switch (kind == null ? "" : kind) {
+                case "functional" -> "Functional";
+                case "technical" -> "Technical";
+                default -> "Functional and technical";
+            };
+        }
+
+        public String found() {
+            return InputsPage.found(chunks, 0, imagesNeedingDescription);
+        }
+
+        /** When it was added to the feature, or fetched. */
+        public String since() {
+            return addedAt != null ? addedAt : fetchedAt;
+        }
     }
 
     /**
@@ -116,6 +152,17 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
     public record SkippedRow(String path, String reason) {
     }
 
+    static String found(int chunks, int tables, int images) {
+        return chunks + (chunks == 1 ? " section" : " sections")
+                + (tables == 0 ? "" : ", " + tables + (tables == 1 ? " table" : " tables"))
+                + (images == 0 ? "" : ", " + images + (images == 1 ? " picture" : " pictures") + " to describe");
+    }
+
+    /** The start of a fingerprint, as the mock-ups show one; empty for none. */
+    static String fingerprint(String sha256) {
+        return sha256 == null ? "" : sha256.length() > 7 ? sha256.substring(0, 7) : sha256;
+    }
+
     /** The screen's data. */
     public static InputsPage build(String repoId, String feature, Engine engine, boolean moving, String resultText,
                                    String error, Draft draft, AddReport report) {
@@ -149,7 +196,7 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
     private static Design design(Engine engine, String feature, FeatureState s, List<String> problems) {
         Path file = engine.paths().designManifest(feature);
         if (!Files.isRegularFile(file)) {
-            return new Design(false, null, null, 0, 0);
+            return new Design(false, null, null, 0, 0, 0, "");
         }
         String name = s.ingest == null ? null : s.ingest.source;
         String at = s.ingest == null ? null : s.ingest.at;
@@ -157,10 +204,11 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
             Manifest m = Json.read(file, Manifest.class);
             int images = (int) m.images.stream().filter(i -> i.needsDescription).count();
             return new Design(true, name != null ? name : m.source == null ? null : m.source.fileName,
-                    at != null ? at : m.ingestedAt, m.chunks.size(), images);
+                    at != null ? at : m.ingestedAt, m.chunks.size(), m.chunks.stream().mapToInt(c -> c.tables.size()).sum(),
+                    images, m.source == null ? "" : fingerprint(m.source.sha256));
         } catch (AisdlcException e) {
             problems.add("design/manifest.json could not be read: " + e.getMessage());
-            return new Design(true, name, at, 0, 0);
+            return new Design(true, name, at, 0, 0, 0, "");
         }
     }
 
@@ -170,7 +218,7 @@ public record InputsPage(String repoId, String feature, String mode, int stage, 
         String origin = o == null ? null : url ? o.url : o.path;
         return new SourceRow(x.name(), x.kind(), x.format(), origin, o == null ? null : o.repoPath, url,
                 x.chunks().size(), x.imagesNeedingDescription(), x.changed(), o == null ? null : o.addedAt,
-                o == null ? null : o.fetchedAt);
+                o == null ? null : o.fetchedAt, o == null ? "" : fingerprint(o.sha256));
     }
 
     private static NoteRow note(Notes.Note n) {

@@ -56,7 +56,7 @@ class DecisionsControllerTest {
     void setUp() throws Exception {
         h.fresh();
         runner = mock(StageRunner.class);
-        when(runners.forRepoId(h.repoId)).thenReturn(runner);
+        when(runners.forRepo(any())).thenReturn(runner);
         when(runner.view(FEATURE)).thenReturn(waitingForDecision());
     }
 
@@ -102,7 +102,7 @@ class DecisionsControllerTest {
             String html = mvc.perform(request).andExpect(status().is(422)).andExpect(header().doesNotExist("Location"))
                     .andReturn().getResponse().getContentAsString();
             assertThat(html).contains("id=\"refusal\"", "needs a text");
-            // the page it renders is the Q&A screen, with the open decision still in it
+            // the page it renders is the current stage's, with the open decision still in it
             assertThat(html).contains("action=\"" + url() + "\"", "Accept the patch for D-003?");
         }
         verify(runner, never()).choose(any(), any(), any(), any());

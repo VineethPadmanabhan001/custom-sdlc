@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--/*
+  "Agent activity" beside the current stage (UI redesign, step 3): who works, its last steps, Stop agent, and the way to
+  the whole run. While an agent works, live.js follows the run's stream from data-last-seq and keeps the last steps up to
+  date (data-max-items); otherwise the card is a snapshot and no stream is opened.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="card(act)" class="card activity-card" id="live"
+     th:attr="data-stream=${act.working() ? base + '/live/stream' : null},data-agent-base=${base + '/live/agents/'},data-last-seq=${act.lastSeq()},data-repo-id=${repoId},data-feature-name=${feature},data-all-builds='no',data-max-items=6,data-back='stage'">
+  <div class="turn-head">
+    <h3>Agent activity</h3>
+    <form method="post" action="#" th:if="${act.working()}" th:action="@{${base + '/stop-agent'}}" class="stop-agent">
+      <button type="submit" class="danger">Stop agent</button>
+    </form>
+  </div>
+
+  <!--/* no agent belongs to this stage */-->
+  <p th:if="${act.noAgent() != null and !act.working()}" th:text="${act.noAgent()}">No agent works in this stage.</p>
+
+  <th:block th:if="${act.noAgent() == null or act.working()}">
+    <p class="with-dot" id="activity-now"><span class="dot" th:classappend="${act.working() ? 'ok' : ''}"></span>
+      <span th:if="${act.working()}" th:text="${(act.agentName() == null ? 'An agent' : act.agentName()) + ' is working'}">Griller is working</span>
+      <span th:if="${!act.working() and box.status == 'HELD_ELSEWHERE'}">A terminal session is running this feature.</span>
+      <span th:if="${!act.working() and box.status != 'HELD_ELSEWHERE'}">No agent is running.</span>
+    </p>
+    <div class="muted small" th:if="${act.agent() != null}"
+         th:text="${(act.working() ? '' : 'Last run: ' + act.agentName() + ', ' + when.clock(act.agent().startedAt()) + '. ') + (act.agent().model() == null ? '' : act.agent().model() + '. ') + act.agent().toolCalls() + (act.agent().toolCalls() == 1 ? ' tool call.' : ' tool calls.') + (act.agent().tookMs() == null ? '' : ' ' + when.took(act.agent().tookMs()) + '.')}">Claude Sonnet. 3 tool calls.</div>
+    <div class="muted small" th:if="${act.agent() == null}">When an agent works, its steps and any approval it asks for appear here.</div>
+
+    <ol class="items" id="items">
+      <li class="item" th:each="i : ${act.items()}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
+        <span class="time" th:text="${when.seconds(i.time)}">time</span>
+        <span class="agent" th:text="${i.label}">griller</span>
+        <span class="tool" th:text="${i.tool}">powershell</span>
+        <span class="summary" th:text="${i.summary}">summary</span>
+      </li>
+    </ol>
+    <div class="activity-links">
+      <a class="agent-link strong" href="#" th:if="${act.agent() != null}"
+         th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${act.agent().key()})}">See every step and its output</a>
+      <a class="live-link" href="#" th:href="@{${base + '/live'}}">The whole run</a>
+    </div>
+  </th:block>
+</div>
+</body>
+</html>

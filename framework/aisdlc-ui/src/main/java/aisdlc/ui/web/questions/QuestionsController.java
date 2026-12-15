@@ -5,18 +5,19 @@ import aisdlc.engine.HumanActions;
 import aisdlc.questions.QuestionService;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
-import aisdlc.ui.RepoRegistry;
-import aisdlc.ui.UiEngines;
-import aisdlc.ui.UiRunners;
+import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.QuestionsPage.Draft;
 import aisdlc.ui.web.questions.QuestionsPage.ImportReport;
+import aisdlc.ui.web.stages.OldAddresses;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.ModelAndView;
 
 /**
  * The grilling Q&amp;A screen (DD-5, DD-6; section 9.6): the developer's open questions, the questions for a BA, an API
@@ -47,36 +49,23 @@ import org.springframework.web.multipart.MultipartFile;
 @Controller
 public class QuestionsController {
 
-    static final String PAGE = "questions/index";
-
-    /** The result codes of this screen, each with its fixed sentence. */
-    static final Map<String, String> RESULTS = Map.of(
-            "answered", "Your answer is recorded.",
-            "accepted", "The recommended answer is recorded as your assumption.",
-            "recorded", "The answer you entered for someone else is recorded.");
-
     /** An imported file may be at most 1 MB (9.6). */
     public static final long MAX_UPLOAD_BYTES = 1024 * 1024;
 
     static final int UNPROCESSABLE = 422;
 
-    private final RepoRegistry repos;
-    private final UiEngines engines;
-    private final UiRunners runners;
+    private final FeatureTargets targets;
+    private final StagePages pages;
 
-    public QuestionsController(RepoRegistry repos, UiEngines engines, UiRunners runners) {
-        this.repos = repos;
-        this.engines = engines;
-        this.runners = runners;
+    public QuestionsController(FeatureTargets targets, StagePages pages) {
+        this.targets = targets;
+        this.pages = pages;
     }
 
+    /** The old address of the Q&amp;A screen: stage 4 shows it since the UI redesign's step 3. */
     @GetMapping("/r/{repo}/f/{feature}/questions")
-    public String page(@PathVariable String repo, @PathVariable String feature,
-                       @RequestParam(name = "result", required = false) String result,
-                       @RequestParam(name = "track", required = false) String track, Model model) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
-        model.addAttribute("page", QuestionsPage.build(t, view(t), result, null, null, null, QuestionsPage.track(track)));
-        return PAGE;
+    public ModelAndView page(@PathVariable String repo, @PathVariable String feature, HttpServletRequest request) {
+        return OldAddresses.to(targets.require(repo, feature), 4, null, request);
     }
 
     /** The developer's own answer, as typed, with the UI as its source (O-76). */
@@ -85,7 +74,7 @@ public class QuestionsController {
                          @RequestParam(name = "text", required = false) String text,
                          @RequestParam(name = "vsAssumption", required = false) String vsAssumption,
                          Model model, HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
         Draft draft = new Draft(qid, text, null, vsAssumption);
         return record(t, qid, "answered", draft, model, response, service -> service.answer(qid, text,
                 FeatureAccess.blankToNull(vsAssumption), aisdlc.questions.Answer.UI));
@@ -95,7 +84,7 @@ public class QuestionsController {
     @PostMapping("/r/{repo}/f/{feature}/questions/{qid}/accept")
     public String accept(@PathVariable String repo, @PathVariable String feature, @PathVariable String qid,
                          Model model, HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
         return record(t, qid, "accepted", null, model, response, service -> service.acceptRecommended(qid, aisdlc.questions.Answer.UI));
     }
 
@@ -106,7 +95,7 @@ public class QuestionsController {
                             @RequestParam(name = "by", required = false) String by,
                             @RequestParam(name = "vsAssumption", required = false) String vsAssumption,
                             Model model, HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
         Draft draft = new Draft(qid, text, by, vsAssumption);
         return record(t, qid, "recorded", draft, model, response, service -> service.answerFor(qid, text, by,
                 FeatureAccess.blankToNull(vsAssumption)));
@@ -120,7 +109,7 @@ public class QuestionsController {
     @PostMapping("/r/{repo}/f/{feature}/questions/export")
     public Object export(@PathVariable String repo, @PathVariable String feature, Model model,
                          HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
         QuestionService.Exported exported;
         try {
             exported = t.engine().questions(feature).export();
@@ -148,12 +137,11 @@ public class QuestionsController {
     public String importFile(@PathVariable String repo, @PathVariable String feature,
                              @RequestParam(name = "file", required = false) MultipartFile file, Model model,
                              HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
+        FeatureTargets.Target t = targets.require(repo, feature);
         try {
             String markdown = read(file);
             QuestionService.Imported done = new HumanActions(t.engine()).questionsImport(feature, markdown);
-            model.addAttribute("page", QuestionsPage.build(t, view(t), null, null, null, ImportReport.of(done)));
-            return QuestionsController.PAGE;
+            return show(t, model, "The file was read. Below is what it brought.", null, null, ImportReport.of(done));
         } catch (AisdlcException e) {
             return refuse(t, model, response, e, null, null);
         }
@@ -161,7 +149,7 @@ public class QuestionsController {
 
     // ---- helpers ----
 
-    private String record(FeatureAccess.Target t, String qid, String code, Draft draft, Model model,
+    private String record(FeatureTargets.Target t, String qid, String code, Draft draft, Model model,
                           HttpServletResponse response, java.util.function.Consumer<QuestionService> change) {
         try {
             change.accept(t.engine().questions(t.feature()));
@@ -174,30 +162,35 @@ public class QuestionsController {
             return refuse(t, model, response, AisdlcException.refused("The answer is recorded, but the run could not carry "
                     + "on: " + e.getMessage()), null, null);
         }
-        return FeatureAccess.redirect(t, "/questions", code);
+        return "redirect:/r/" + t.repoId() + "/f/" + t.feature() + "/stages/4?result=" + code;
     }
 
     /** Tells the runner when the question answered is the open ask. Any other question leaves the runner alone. */
-    private void carryOn(FeatureAccess.Target t, String qid) {
-        StageRunner runner = runners.forRepoId(t.repoId());
+    private void carryOn(FeatureTargets.Target t, String qid) {
+        StageRunner runner = targets.runner(t);
         RunView view = runner == null ? null : runner.view(t.feature());
         if (qid.equals(QuestionsPage.openQuestionAsk(view))) {
             runner.answered(t.feature(), view.stepId());
         }
     }
 
-    private RunView view(FeatureAccess.Target t) {
-        StageRunner runner = runners.forRepoId(t.repoId());
+    private RunView view(FeatureTargets.Target t) {
+        StageRunner runner = targets.runner(t);
         return runner == null ? null : runner.view(t.feature());
     }
 
     /** The same page with status 422 and the refusal's one-line message. */
-    private String refuse(FeatureAccess.Target t, Model model, HttpServletResponse response, AisdlcException e,
+    private String refuse(FeatureTargets.Target t, Model model, HttpServletResponse response, AisdlcException e,
                           Draft draft, ImportReport report) {
         response.setStatus(UNPROCESSABLE);
-        model.addAttribute("page", QuestionsPage.build(t, view(t), null, FeatureAccess.oneLine(e.getMessage()), draft,
-                report));
-        return PAGE;
+        return show(t, model, null, FeatureAccess.oneLine(e.getMessage()), draft, report);
+    }
+
+    /** Stage 4's page with what was said or refused, the typed text, and what an import did. */
+    private String show(FeatureTargets.Target t, Model model, String said, String error, Draft draft, ImportReport report) {
+        QuestionsPage questions = QuestionsPage.build(new FeatureAccess.Target(t.repoId(), t.feature(), t.engine()), view(t),
+                null, null, draft, report);
+        return pages.show(StageRequest.of(t, 4).said(said).refusal(error).part("questions", questions), model);
     }
 
     /** The upload as text: at most 1 MB of UTF-8 (a leading byte order mark is dropped). */

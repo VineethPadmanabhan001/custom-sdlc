@@ -128,44 +128,148 @@ class TimelineTest {
             s.fix.n = 1;
         });
         String html = page(base + "/");
-        assertThat(stage(html, 0)).contains(">done<");
-        assertThat(stage(html, 1)).contains(">skipped<", "skipped: no design document");
-        assertThat(stage(html, 3)).contains(">done<", "override: contract: 2 operations differ; reason: the API team agreed "
+        assertThat(item(html, 1)).contains("Skipped");
+        assertThat(item(html, 3)).contains("aria-label=\"Done\"");
+        assertThat(item(html, 8)).contains("aria-label=\"Current stage\"", "8 Build", "Phase 1", "aria-current=\"page\"");
+        assertThat(item(html, 11)).contains("aria-label=\"Not started\"");
+        assertThat(item(html, 12)).contains("12 Retro");
+        assertThat(html).doesNotContain("href=\"" + base + "/stages/13\"").doesNotContain("href=\"" + base + "/stages/0\"");
+        // what a stage carries stands on its own page
+        assertThat(html).contains("red until P1-T2", "fix open: P1 (fix 1)");
+        assertThat(page(base + "/stages/1")).contains("This stage was skipped.", "skipped: no design document");
+        assertThat(page(base + "/stages/3")).contains("override: contract: 2 operations differ; reason: the API team agreed "
                 + "(2026-12-13T10:02:00Z)");
-        assertThat(stage(html, 8)).contains(">current<", ">P1<", "red until P1-T2", "fix open: P1 (fix 1)");
-        assertThat(stage(html, 11)).contains(">not reached<", "Skip stage");
-        // stage 12 is the retro since slice 2 (DD-32): its row links to the Retro screen; complete (13) has no row
-        assertThat(stage(html, 12)).contains("12 retro", ">not reached<", "Skip stage", "class=\"retro-link\"",
-                "href=\"" + base + "/retro\"");
-        assertThat(stage(html, 11)).doesNotContain("retro-link");
-        assertThat(html).doesNotContain("data-stage=\"13\"");
-        // the stage list links stage 12 to the Retro screen (UI redesign, step 2; it was the screen menu's "Retro")
-        assertThat(html).containsPattern("class=\"stage-item[^\"]*\" href=\"" + base + "/retro\"")
-                .contains(">12 Retro<");
-        // a timeline URL without the trailing slash works too
-        assertThat(page(base)).contains("data-stage=\"12\"");
+        // an address without the trailing slash works too
+        assertThat(page(base)).contains("id=\"current\"");
     }
 
     @Test
-    void aCompleteFeatureHasEveryRowDoneAndTheRetroRowStillLinksToItsScreen() throws Exception {
+    void aStageThatIsNotTheCurrentOneOffersNoButtonOfTheRun() throws Exception {
+        env.setStage(6);
+        String now = page(base + "/");
+        assertThat(now).contains("data-stage=\"6\"", "data-complete=\"no\"", "Stage 6 of 12", "id=\"next\"",
+                "class=\"main-run\"");
+        String before = page(base + "/stages/2");
+        assertThat(before).contains("You are looking at a finished stage.", "The workflow is now at stage 6, Plan.",
+                "Nothing here can be changed.", "href=\"" + base + "/\"", "Stage 2 of 12").doesNotContain("id=\"current\"")
+                .doesNotContain("class=\"main-run\"").doesNotContain("id=\"next\"").doesNotContain("class=\"skip\"");
+        assertThat(item(before, 2)).contains("aria-current=\"page\"");
+        assertThat(item(before, 6)).doesNotContain("aria-current").contains("aria-label=\"Current stage\"");
+        // a stage that still takes something says so instead
+        assertThat(page(base + "/stages/1")).contains("You can still add an input or a note.");
+        assertThat(page(base + "/stages/4")).contains("You can still record an answer.");
+        // one that has not started can be skipped ahead of time
+        String later = page(base + "/stages/9");
+        assertThat(later).contains("This stage has not started yet.", "class=\"skip-form\"", "name=\"stage\" value=\"9\"");
+        // and there is no page for a stage the workflow does not have
+        mvc.perform(signedInGet(base + "/stages/0", port.get(), cookie)).andExpect(status().isNotFound());
+        mvc.perform(signedInGet(base + "/stages/13", port.get(), cookie)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aFeatureThatWasJustStartedShowsStageOne() throws Exception {
+        String html = page(base + "/");
+        assertThat(env.state().stage).isZero();
+        assertThat(html).contains("Stage 1 of 12", "Gather inputs", "data-stage=\"1\"", "id=\"current\"");
+        // a workflow that skips stage 1 (a quick change) starts at the first stage it has
+        env.engine.store().update(F, s -> s.skipped.add(new FeatureState.Skip(1, "quick mode", "2026-12-13T10:01:00Z")));
+        html = page(base + "/");
+        assertThat(html).contains("Stage 2 of 12", "data-stage=\"2\"");
+        assertThat(item(html, 2)).contains("aria-label=\"Current stage\"");
+        assertThat(item(html, 1)).contains("Skipped");
+    }
+
+    @Test
+    void eachPhaseHasItsOwnPageOfThePhaseStages() throws Exception {
+        env.engine.store().update(F, s -> {
+            s.stage = 9;
+            s.phase = 2;
+            for (int n = 1; n <= 3; n++) {
+                FeatureState.Phase p = new FeatureState.Phase();
+                p.id = "P" + n;
+                p.title = n == 1 ? "Status endpoint" : "History " + n;
+                p.branch = "aisdlc/order-status/p" + n;
+                s.phases.add(p);
+            }
+        });
+        assertThat(page(base + "/")).contains("Code review, phase 2: History 2", "data-stage=\"9\"", ">Phase 1<", ">Phase 3<");
+        // phase 1 is over, on every stage of the phase
+        assertThat(page(base + "/stages/10?phase=P1")).contains("Phase pull request, phase 1: Status endpoint",
+                "You are looking at a finished stage.", "The workflow is now at stage 9, Code review, phase 2.");
+        // phase 3 is still to come, and cannot be skipped from here (the engine skips for the current phase only)
+        assertThat(page(base + "/stages/8?phase=P3")).contains("Build, phase 3: History 3", "This stage has not started yet.")
+                .doesNotContain("class=\"skip-form\"");
+        // anything else shows the current phase
+        assertThat(page(base + "/stages/8?phase=%3Cb%3E")).contains("Build, phase 2: History 2").doesNotContain("<b>");
+        // from stage 10 the workflow goes on to the next phase, and from the last phase to the report
+        env.engine.store().update(F, s -> s.stage = 10);
+        assertThat(page(base + "/")).contains("Next: 8 Build, phase 3", "Continue to phase 3");
+        env.engine.store().update(F, s -> s.phase = 3);
+        assertThat(page(base + "/")).contains("Next: 11 Finish and report", "Continue to stage 11");
+    }
+
+    /** Stage 3's work area (mock-up 15): both sides of each difference, as {@code findings.json} holds them. */
+    @Test
+    void stageThreeShowsEachDifferenceWithBothSides() throws Exception {
+        assertThat(page(base + "/stages/3")).contains("It has not run yet.");
+        env.ingest();
+        env.pin();
+        env.checkContract();
+        env.setStage(4);
+        aisdlc.contract.FindingsFile f = aisdlc.contract.FindingsFile.read(env.engine.paths().findingsJson(F));
+        String html = page(base + "/stages/3");
+        assertThat(html).contains(">" + f.findings.size() + " differences<", "The design says", "The contract says");
+        for (aisdlc.contract.Finding x : f.findings) {
+            assertThat(html).as(x.id).contains("id=\"" + x.id + "\"");
+        }
+    }
+
+    /** Stage 11's work area (mock-up 17), and its export: the same measures as {@code aisdlc report --measures}. */
+    @Test
+    void stageElevenShowsTheMeasuresAndExportsThem() throws Exception {
+        env.setStage(11);
+        assertThat(page(base + "/")).contains("Where the time went", "Waiting for people to review and merge",
+                "What happened along the way", "Questions asked", "href=\"" + base + "/measures.json\"");
+        org.springframework.mock.web.MockHttpServletResponse r = mvc.perform(signedInGet(base + "/measures.json", port.get(),
+                cookie)).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(r.getHeader("Content-Disposition")).contains("attachment", "measures-order-status.json");
+        assertThat(aisdlc.core.Json.parse(r.getContentAsString()).path("feature").asText()).isEqualTo(F);
+    }
+
+    @Test
+    void theOldAddressesLeadToTheStagesThatShowTheirWork() throws Exception {
+        Map<String, String> to = Map.of("/inputs", "/stages/1", "/questions?track=technical", "/stages/4?track=technical",
+                "/review/clarifications", "/stages/5", "/review/plan", "/stages/6", "/progress", "/stages/8",
+                "/retro?result=nothing-new", "/stages/12?result=nothing-new",
+                "/inputs?result=%3Cscript%3E", "/stages/1");
+        for (Map.Entry<String, String> e : to.entrySet()) {
+            mvc.perform(signedInGet(base + e.getKey(), port.get(), cookie))
+                    .andExpect(status().isFound()).andExpect(header().string("Location", base + e.getValue()));
+        }
+    }
+
+    @Test
+    void aCompleteFeatureHasEveryStageDoneAndShowsItsLastOne() throws Exception {
         env.setStage(aisdlc.engine.Stages.COMPLETE);
         String html = page(base + "/");
-        assertThat(html).contains(">Complete</h2>").doesNotContain("class=\"main-next\"");
-        for (int n = 0; n <= 12; n++) {
-            assertThat(stage(html, n)).as("stage " + n).contains(">done<").doesNotContain("Skip stage");
+        assertThat(html).contains("This feature is complete.", "data-complete=\"yes\"", "Stage 12 of 12")
+                .doesNotContain("class=\"main-next\"").doesNotContain("class=\"skip-form\"");
+        for (int n = 1; n <= 12; n++) {
+            assertThat(item(html, n)).as("stage " + n).contains("aria-label=\"Done\"");
         }
-        assertThat(stage(html, 12)).contains("12 retro", "href=\"" + base + "/retro\"");
     }
 
     @Test
-    void understandModeHasStagesZeroToFiveAndOffersContinueIntoFullAtItsEnd() throws Exception {
+    void understandModeHasStagesOneToFiveAndOffersTheFullWorkflowAtItsEnd() throws Exception {
         env.engine.store().update(F, s -> {
             s.mode = FeatureState.MODE_UNDERSTAND;
             s.stage = 6;
         });
         String html = page(base + "/");
-        assertThat(html).contains("data-stage=\"5\"").doesNotContain("data-stage=\"6\"");
-        assertThat(html).contains("Continue into full", "action=\"" + base + "/human/mode-full\"");
+        assertThat(html).contains("Stage 5 of 5", "data-complete=\"yes\"").doesNotContain(base + "/stages/6");
+        assertThat(html).contains("Continue into the full workflow", "action=\"" + base + "/human/mode-full\"");
+        // its retro runs on request once it is complete, and has no stage of its own
+        assertThat(html).contains("class=\"retro-run\"");
         assertThat(html).doesNotContain("class=\"main-next\"");
         mvc.perform(post(base + "/human/mode-full").param("confirm", "yes"))
                 .andExpect(status().is3xxRedirection())
@@ -180,9 +284,9 @@ class TimelineTest {
         env.setStage(1); // no input, and the inputs not said to be complete: the exit checks fail
         String html = PAGES.keep("POST " + base + "/next", mvc.perform(post(base + "/next").param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString());
-        assertThat(html).contains("id=\"next-failures\"", "The exit checks fail", "the feature has no input: ",
+        assertThat(html).contains("id=\"next-failures\"", "These checks failed", "the feature has no input: ",
                 "the developer has not said the inputs are complete (aisdlc input done)", "Go on anyway",
-                "name=\"override\" value=\"yes\"", "the exit checks of stage 1 (Gather inputs) fail");
+                "name=\"override\" value=\"yes\"", "The checks of stage 1 (Gather inputs) failed.");
         assertThat(env.state().stage).isEqualTo(1);
 
         // Go on anyway needs a reason
@@ -211,11 +315,49 @@ class TimelineTest {
         String html = mvc.perform(post(base + "/next").param("override", "yes").param("reason", "go on")
                         .param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("A blocking exit check fails", "a blocking exit check failed",
+        assertThat(html).contains("A check that blocks has failed", "your team made a blocking one",
                 "the feature has no input: ", "the developer has not said the inputs are complete (aisdlc input done)");
         assertThat(html).doesNotContain("class=\"override-form\"");
         assertThat(env.state().stage).isEqualTo(1);
         assertThat(env.state().overrides).isEmpty();
+    }
+
+    /** The user, 2026-12-15: nothing told a developer who left stage 4 that the questioning agent never ran. */
+    @Test
+    void leavingStageFourBeforeTheQuestioningAgentRanWarnsAndNeverBlocks() throws Exception {
+        env.ingest();
+        env.setStage(4);
+        // before: beside the button, which works
+        assertThat(page(base + "/")).contains("id=\"next-warning\"", "The questioning agent has not run yet",
+                "Continue to stage 5");
+        mvc.perform(post(base + "/next").param("confirm", "yes")).andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", base + "/?result=advanced"));
+        runners.forRepo(env.root).awaitSettled(F, WebFixture.WAIT);
+        assertThat(env.state().stage).isEqualTo(5);
+        assertThat(env.state().overrides).as("a warning asks for no reason").isEmpty();
+        // after: once on the next stage's page, and for good on stage 4's own
+        assertThat(page(base + "/?result=advanced")).contains("You moved on with 1 warning.",
+                "the questioning agent (griller) has not run");
+        assertThat(page(base + "/stages/4")).contains("left before the questioning agent ran");
+    }
+
+    @Test
+    void stageFourSaysNothingOnceTheQuestioningAgentRanEvenWithoutAQuestion() throws Exception {
+        env.ingest();
+        env.engine.store().update(F, s -> {
+            s.stage = 4;
+            s.record(env.clock, "grill.round.completed", new java.util.LinkedHashMap<>(Map.of("round", 1, "questionsAdded", 0)));
+        });
+        assertThat(page(base + "/")).contains("Continue to stage 5").doesNotContain("id=\"next-warning\"");
+        env.setStage(6);
+        assertThat(page(base + "/stages/4")).doesNotContain("left before the questioning agent ran");
+        // a workflow that skips the stage has nothing to warn about
+        env.engine.store().update(F, s -> {
+            s.history.clear();
+            s.skipped.add(new FeatureState.Skip(4, "quick mode", "2026-12-13T10:01:00Z"));
+        });
+        assertThat(page(base + "/stages/4")).contains("This stage was skipped.")
+                .doesNotContain("left before the questioning agent ran");
     }
 
     @Test
@@ -228,7 +370,7 @@ class TimelineTest {
         assertThat(env.state().stage).isEqualTo(1);
         // the page's own buttons carry data-confirm and an empty confirm field, which app.js sets
         assertThat(page(base + "/")).contains("class=\"main-next\"",
-                "data-confirm=\"Move to the next stage? Its exit checks run first.\"");
+                "data-confirm=\"Move to the next stage? The checks of this stage run first.\"");
     }
 
     @Test
@@ -247,33 +389,33 @@ class TimelineTest {
     void eachHumanActionShowsItsControl() throws Exception {
         Map<String, List<String>> expected = Map.ofEntries(
                 Map.entry("advance", List.of("class=\"primary next highlighted\"")),
-                Map.entry("gather-inputs|aisdlc input done", List.of("class=\"gather-inputs\"", "Inputs so far",
-                        "class=\"human-ingest\"", "action=\"" + base + "/human/ingest\"", "name=\"path\"",
-                        "class=\"human-input-done\"", "action=\"" + base + "/human/input-done\"", ">Inputs complete<",
-                        "href=\"" + base + "/inputs\"", "class=\"main-run\"")),
+                Map.entry("gather-inputs|aisdlc input done", List.of("class=\"human-input-done\"",
+                        "action=\"" + base + "/human/input-done\"", ">Inputs are complete<",
+                        "class=\"input-design\"", "action=\"" + base + "/inputs/design\"", "name=\"path\"")),
                 Map.entry("run-command|aisdlc ingest <path-to-design.docx>", List.of("class=\"human-ingest\"",
                         "action=\"" + base + "/human/ingest\"", "name=\"path\"")),
                 Map.entry("run-command|aisdlc contract pin <path-to-contract.yaml>", List.of("class=\"human-pin\"",
                         "action=\"" + base + "/human/pin\"", "name=\"name\"")),
                 Map.entry("run-command|aisdlc questions answer GQ-001", List.of("id=\"human-command\"",
                         "data-copy=\"#human-command\"", "aisdlc questions answer GQ-001", "class=\"main-run\"")),
-                Map.entry("export-questions", List.of("class=\"qa-link\"", "href=\"" + base + "/questions\"")),
+                Map.entry("export-questions", List.of("qa-link", "href=\"" + base + "/stages/4\"")),
                 Map.entry("commit-or-stash|git stash push --include-untracked", List.of("id=\"human-command\"",
                         "class=\"main-check-again\"", "action=\"" + base + "/check-again\"")),
                 Map.entry("switch-branch|git switch aisdlc/order-status/plan", List.of("class=\"main-check-again\"",
                         "git switch aisdlc/order-status/plan")),
                 Map.entry("resolve-conflict|git status", List.of("class=\"main-check-again\"")),
                 Map.entry("switch-back|git switch main", List.of("class=\"main-check-again\"")),
-                Map.entry("open-pr", List.of("class=\"pr-link\"", "href=\"" + base + "/pr\"")),
-                Map.entry("retarget", List.of("class=\"pr-link\"")),
+                Map.entry("open-pr", List.of("pr-link", "href=\"" + base + "/pr\"")),
+                Map.entry("retarget", List.of("pr-link")),
                 Map.entry("restack|aisdlc restack --onto main", List.of("class=\"human-restack\"",
-                        "name=\"onto\" value=\"main\"", "Restack onto main")),
-                Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the precheck",
+                        "name=\"onto\" value=\"main\"", "Move the phase onto main")),
+                Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the full check",
                         "action=\"" + base + "/human/precheck\"")),
                 // slice 2, DD-30: a task waits for a linked feature; Confirm is needs done
                 Map.entry("needs|aisdlc needs done P1-T1", List.of("class=\"human-needs\"",
                         "action=\"" + base + "/human/needs-done\"", "name=\"task\" value=\"P1-T1\"", "name=\"reason\"",
-                        ">Confirm<", "class=\"main-run\"")));
+                        ">Confirm it is ready<", "class=\"main-run\"")));
+        env.setStage(1);
         List<String> actions = new java.util.ArrayList<>(Answer.HUMAN_ACTIONS);
         assertThat(actions).as("slice 2's stage 1 is listed").contains(IngestStage.ACTION);
         assertThat(actions).as("slice 2's linked features are listed").contains(NeedsCheck.ACTION);
@@ -297,16 +439,17 @@ class TimelineTest {
         env.setStage(1);
         Answer gather = TimelineViews.human(IngestStage.ACTION, "aisdlc input done");
         String html = shown(TimelineViews.idle(F, gather));
-        assertThat(html).contains("Stage 1: Gather inputs", "1 Gather inputs", "Inputs so far", "None yet.");
-        assertThat(form(html, "class=\"human-ingest\"")).doesNotContain("required"); // the design is optional now
+        assertThat(html).contains("Stage 1 of 12", "1 Gather inputs", "No design document yet.", "No other document yet.",
+                "No note yet.", "Add what the agents should read, then say the inputs are complete.");
 
         env.ingest();
         new GatherInputs(env.engine).noteAdd(F, "Put the lookup in the shared <b>library</b>.\nSecond line.", Notes.UI);
         html = shown(TimelineViews.idle(F, gather));
-        String box = html.substring(html.indexOf("class=\"gather-inputs\""), html.indexOf("class=\"human-ingest\""));
-        assertThat(box).contains("the design (order-status-api-design.docx)",
-                "DN-001: Put the lookup in the shared &lt;b&gt;library&lt;/b&gt;.").doesNotContain("<b>library");
-        assertThat(box).doesNotContain("None yet.");
+        assertThat(html).contains("order-status-api-design.docx", "id=\"DN-001\"",
+                "Put the lookup in the shared &lt;b&gt;library&lt;/b&gt;.").doesNotContain("<b>library");
+        assertThat(html).doesNotContain("No note yet.").doesNotContain("No design document yet.");
+        // after a restart the last answer is gone, and the stage offers the same
+        assertThat(page(base + "/")).contains("class=\"human-input-done\"", "class=\"main-run\"");
     }
 
     @Test
@@ -334,7 +477,8 @@ class TimelineTest {
         assertThat(page(base + "/?result=inputs-done")).contains("The inputs are marked complete.");
         // the box no longer offers the button
         String box = shown(TimelineViews.idle(F, TimelineViews.human(IngestStage.ACTION, "aisdlc input done")));
-        assertThat(box).contains("The inputs were marked complete ").doesNotContain("class=\"human-input-done\"");
+        assertThat(box).contains("The inputs are complete. Continue to end this stage.", "class=\"main-run\"")
+                .doesNotContain("class=\"human-input-done\"");
         // a second press changes nothing, and says so
         mvc.perform(post(base + "/human/input-done").param("confirm", "yes"))
                 .andExpect(status().is3xxRedirection())
@@ -356,7 +500,7 @@ class TimelineTest {
         // without JavaScript, a confirmation page first; nothing is recorded
         String confirm = mvc.perform(post(path).param("task", "P1-T1").param("reason", "util-x 1.0.0 is released"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(confirm).contains("Please confirm", "Confirm that the needs of P1-T1 are met?",
+        assertThat(confirm).contains("Please confirm", "Confirm that the needs of P1-T1 are met?", "util-x 1.0.0 is released",
                 "action=\"" + path + "\"", "name=\"task\" value=\"P1-T1\"",
                 "name=\"reason\" value=\"util-x 1.0.0 is released\"", "name=\"confirm\" value=\"yes\"");
         assertThat(env.state().needs).isEmpty();
@@ -402,20 +546,40 @@ class TimelineTest {
         assertThat(env.state().needs).hasSize(1);
         // the box of a needs answer shows the message and Confirm
         String box = shown(TimelineViews.idle(F, TimelineViews.human(NeedsCheck.ACTION, "aisdlc needs done P1-T1")));
-        assertThat(box).contains("data-action=\"needs\"", "Do this: needs", "class=\"human-needs\"", ">Confirm<",
+        assertThat(box).contains("data-action=\"needs\"", "Do this: needs", "class=\"human-needs\"", ">Confirm it is ready<",
                 "data-confirm=\"Confirm that the needs of this task are met? The confirmation is recorded.\"");
+    }
+
+    /** A task that waits for another repo's feature shows where that feature is, and leads to it (mock-up 24). */
+    @Test
+    void aNeedsAnswerShowsWhereTheLinkedFeatureIs() throws Exception {
+        TestEnv other = new TestEnv(Files.createDirectories(tmp.resolve("other")), true);
+        other.start("full");
+        other.engine.store().update(F, s -> {
+            s.link = new FeatureState.Link();
+            s.link.homeRepo = env.root.toString();
+            s.link.homeRepoId = aisdlc.engine.Links.repoId(env.root);
+            s.link.homeFeature = F;
+            s.stage = 10;
+            s.phase = 1;
+        });
+        WebFixture.listRepos(fixture.home, env.root, other.root);
+        env.setStage(8);
+        String html = shown(TimelineViews.idle(F, TimelineViews.human(NeedsCheck.ACTION, "aisdlc needs done P1-T1")));
+        assertThat(html).contains("Task P1-T1 waits for a linked feature.", "Stage 10, Phase pull request, phase 1",
+                "href=\"/r/" + WebFixture.id(other.root) + "/f/" + F + "/\"", other.root.toString());
     }
 
     @Test
     void stageThreeShowsTheBadgeWhenTheFeatureHasNoDesign() throws Exception {
         env.setStage(4);
-        assertThat(stage(page(base + "/"), 3)).contains("no design mapping table");
+        assertThat(page(base + "/stages/3")).contains("badge-no-design");
         env.ingest();
-        assertThat(stage(page(base + "/"), 3)).doesNotContain("no design mapping table");
+        assertThat(page(base + "/stages/3")).doesNotContain("badge-no-design");
         // at stage 1 nothing is known yet
         env.setStage(1);
         Files.delete(env.engine.paths().designManifest(F));
-        assertThat(stage(page(base + "/"), 3)).doesNotContain("no design mapping table");
+        assertThat(page(base + "/stages/3")).doesNotContain("badge-no-design");
     }
 
     /** Slice 2, DD-29 (spec 9.5; WP62): the badge "dependency map not built", with the fake map builder of the engine. */
@@ -426,11 +590,10 @@ class TimelineTest {
         env.inputDone();
         assertThat(page(base + "/")).as("no deps.internalGroups: no badge").doesNotContain("deps-map-badge");
         env.internalGroups();
-        assertThat(page(base + "/")).contains("<p id=\"deps-map-badge\"><span class=\"badge warn\">dependency map not "
-                + "built</span></p>");
+        assertThat(page(base + "/")).contains("id=\"deps-map-badge\"", "Dependency map not built");
         env.deps.mode = FakeDeps.Mode.FAILED;
         new DepsSteps(env.engine).buildIfDue(F, DepsSteps.MOMENT_GATHER_INPUTS);
-        assertThat(page(base + "/")).as("a failed map").contains("dependency map not built");
+        assertThat(page(base + "/")).as("a failed map").contains("Dependency map not built");
         env.deps.mode = FakeDeps.Mode.BUILT;
         TextFiles.write(env.root.resolve("pom.xml"), FakeDeps.SERVICE_POM.replace("1.2.0", "1.3.0"));
         new DepsSteps(env.engine).buildIfDue(F, DepsSteps.MOMENT_GATHER_INPUTS);
@@ -448,7 +611,7 @@ class TimelineTest {
             s.record(env.clock, "grill.round.completed", d);
         });
         env.ingest();
-        assertThat(stage(page(base + "/"), 4)).contains("round 1: functional", "round 2: functional and technical");
+        assertThat(page(base + "/stages/4")).contains("round 1: functional", "round 2: functional and technical");
     }
 
     @Test
@@ -467,7 +630,7 @@ class TimelineTest {
                 "aisdlc task reset P1-T1", "fix the findings by hand"));
         String html = shown(TimelineViews.idle(F, stop));
         assertThat(html).contains("Work P1-T1 needs the developer", "It gets no more attempts.",
-                "Stop: attempts-exhausted, P1-T1");
+                "The agents could not finish P1-T1.", "Stopped, needs you");
         assertThat(html).contains("class=\"option-split\"", "action=\"" + base + "/human/split\"",
                 "name=\"task\" value=\"P1-T1\"", "Split P1-T1");
         assertThat(html).contains("class=\"option-task-done\"", "Mark P1-T1 done by hand");
@@ -518,7 +681,7 @@ class TimelineTest {
     }
 
     @Test
-    void aQuestionTheRunWaitsForLinksToTheQaScreen() throws Exception {
+    void aQuestionTheRunWaitsForLinksToTheQuestions() throws Exception {
         Answer ask = new Answer();
         ask.kind = Answer.ASK;
         ask.id = "S-2";
@@ -527,7 +690,7 @@ class TimelineTest {
         ask.ask.question = "Which <b>name</b> does the API use?";
         String html = shown(TimelineViews.of(F, RunView.Status.WAITING_FOR_DEVELOPER, ask, null, null));
         assertThat(html).contains("GQ-001", "Which &lt;b&gt;name&lt;/b&gt; does the API use?",
-                "href=\"" + base + "/questions\"");
+                "href=\"" + base + "/stages/4#GQ-001\"", "Answer <strong>GQ-001</strong>");
     }
 
     @Test
@@ -536,13 +699,14 @@ class TimelineTest {
         agent.kind = Answer.AGENT;
         agent.id = "S-1";
         String html = shown(TimelineViews.of(F, RunView.Status.AGENT_RUNNING, agent, "aisdlc:griller", null));
-        assertThat(html).contains("<strong>griller</strong> is working", "href=\"" + base + "/live\"",
-                "action=\"" + base + "/stop-agent\"");
+        assertThat(html).contains("The griller agent is working.", "href=\"" + base + "/live\"",
+                "action=\"" + base + "/stop-agent\"", "data-stream=\"" + base + "/live/stream\"");
         assertThat(html).doesNotContain("class=\"main-run\"");
         html = shown(TimelineViews.of(F, RunView.Status.ENGINE_PROBLEM, agent, "aisdlc:griller", "the turn ended with an error"));
         assertThat(html).contains("the turn ended with an error", "class=\"main-retry\"", "class=\"abandon\"");
         html = shown(TimelineViews.of(F, RunView.Status.NEEDS_RESUME, agent, "aisdlc:griller", "step S-1 is open"));
-        assertThat(html).contains("class=\"main-resume\"", "class=\"abandon\"");
+        assertThat(html).contains("class=\"main-resume\"", "class=\"abandon\"")
+                .as("no agent works, so the page opens no stream of the run").doesNotContain("data-stream=");
     }
 
     // ---- the CLI holds the run (6.3) ----
@@ -564,9 +728,9 @@ class TimelineTest {
         TextFiles.write(env.root.resolve(".aisdlc/config.yaml"), "watch:\n  copilotHome: '" + copilot + "'\n");
 
         String html = page(base + "/");
-        assertThat(html).contains("data-status=\"HELD_ELSEWHERE\"", "A terminal holds this run.", "a step is running elsewhere");
-        assertThat(html).contains("Watch it", "href=\"/r/" + repo + "/sessions/cli-session-1\"");
-        assertThat(html).contains("class=\"abandon-it\"", "Abandon it", "name=\"adopt\" value=\"yes\"",
+        assertThat(html).contains("data-status=\"HELD_ELSEWHERE\"", "A terminal session is running this feature.", "a step is running elsewhere");
+        assertThat(html).contains("Watch the terminal session", "href=\"/r/" + repo + "/sessions/cli-session-1\"");
+        assertThat(html).contains("class=\"abandon-it ", "End the terminal's run", "name=\"adopt\" value=\"yes\"",
                 "Do this only once that terminal session has ended");
         assertThat(html).doesNotContain("class=\"main-run\"");
 
@@ -576,7 +740,7 @@ class TimelineTest {
         FeatureState s = env.state();
         assertThat(s.openStep).isNull();
         assertThat(s.run).isNull();
-        assertThat(page(base + "/?result=abandoned")).contains("The open run was abandoned.", "class=\"main-run\"");
+        assertThat(page(base + "/?result=abandoned")).contains("The open step was given up.", "class=\"main-run\"");
     }
 
     @Test
@@ -588,10 +752,12 @@ class TimelineTest {
         assertThat(page(base + "/?result=skipped")).contains("The stage was skipped.");
     }
 
-    private static String stage(String html, int n) {
-        int at = html.indexOf("data-stage=\"" + n + "\"");
-        assertThat(at).as("the row of stage " + n).isPositive();
-        return html.substring(at, html.indexOf("</li>", at));
+    /** The stage's line in the stage list. */
+    private static String item(String html, int n) {
+        int at = html.indexOf("/stages/" + n + "\"");
+        assertThat(at).as("the line of stage " + n).isPositive();
+        int from = html.lastIndexOf("<a ", at);
+        return html.substring(from, html.indexOf("</a>", at));
     }
 
     private static String form(String html, String marker) {

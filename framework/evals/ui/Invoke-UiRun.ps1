@@ -231,7 +231,7 @@ if ($cliOnPath) { $pathHead = $binDir + ';' + (Split-Path -Parent $cli) }
 # ---- the plan (printed by -DryRun, and at the start of a real run) ----
 $policy = @(
     ('start the feature "' + $Feature + '" in full mode, on the features list (POST /r/<repo>/features: name, mode=full)'),
-    ('stage 1 and 2: the timeline''s human actions with the path fields: ingest ' + $docxPath + ' (POST .../human/ingest), ' +
+    ('stage 1 and 2: the timeline''s human actions with the path fields: ingest ' + $docxPath + ' (POST .../inputs/design), ' +
         'then Inputs complete (POST .../human/input-done), pin ' + $contractPath + ' as "' + $contractName +
         '" (POST .../human/pin), confirm=yes'),
     ('run when a stage is idle (POST .../run); poll the timeline every ' + $PollSeconds + ' seconds until the run settles'),
@@ -757,15 +757,17 @@ function Read-Timeline([string]$Html) {
     $attrs = @{}
     if ($cur.Success) { $attrs = Get-Attrs $cur.Value }
     $status = Get-AttrOr $attrs 'data-status'
-    $box = Get-Region $Html '(?is)<section\b[^>]*\bid="current"[^>]*>' '(?is)<h2>\s*Stages\s*</h2>'
-    $h2 = [regex]::Match($box, '(?is)<h2[^>]*>(.*?)</h2>')
+    # the stage page (UI redesign, step 3): the box names its stage and whether the feature is complete, and holds no nested
+    # section; the buttons stand around the page (Next has a card of its own), so the forms are read from the whole page
+    $box = Get-Region $Html '(?is)<section\b[^>]*\bid="current"[^>]*>' '(?is)</section>'
+    $h1 = [regex]::Match($Html, '(?is)<h1[^>]*>(.*?)</h1>')
     $title = ''
-    if ($h2.Success) { $title = ConvertFrom-HtmlText $h2.Groups[1].Value }
+    if ($h1.Success) { $title = ConvertFrom-HtmlText $h1.Groups[1].Value }
     $stage = -1
-    $sm = [regex]::Match($title, '^Stage (\d+)')
-    if ($sm.Success) { $stage = [int]$sm.Groups[1].Value }
-    $complete = ($title -eq 'Complete')
-    $forms = @(Get-Forms $box)
+    $stageText = Get-AttrOr $attrs 'data-stage'
+    if ($stageText -match '^\d+$') { $stage = [int]$stageText }
+    $complete = ((Get-AttrOr $attrs 'data-complete') -eq 'yes')
+    $forms = @(Get-Forms $Html)
     $human = [regex]::Match($box, '(?is)<div\b[^>]*class="human"[^>]*>')
     $humanAction = ''
     if ($human.Success) { $humanAction = Get-AttrOr (Get-Attrs $human.Value) 'data-action' }
@@ -910,7 +912,7 @@ function Get-QuestionText([string]$Html, [string]$Qid) {
 }
 
 function Invoke-AcceptQuestion([string]$Qid) {
-    $html = Get-Page ($script:Base + '/questions')
+    $html = Get-Page ($script:Base + '/stages/4')
     $forms = @(Get-Forms $html)
     $accept = @()
     if ($Qid -ne '') { $accept = @(Find-Forms $forms ('/questions/' + [regex]::Escape($Qid) + '/accept$')) }
@@ -986,7 +988,7 @@ function Invoke-HumanForm($Tl, [string]$Pattern, $Extra, [string]$What) {
 }
 
 function Invoke-Export {
-    $html = Get-Page ($script:Base + '/questions')
+    $html = Get-Page ($script:Base + '/stages/4')
     $f = @(Find-Forms @(Get-Forms $html) '/questions/export$')
     if ($f.Count -eq 0) {
         Add-Event 'export-questions: no open question for a BA or an API designer, nothing to export' ''
@@ -1011,7 +1013,7 @@ function Invoke-Export {
 # recommended answer and a stand-in name for the role, as the CLI eval's fixtures do. A stage 4 exit check needs the
 # blocking ones answered.
 function Invoke-AnswerExternal {
-    $html = Get-Page ($script:Base + '/questions')
+    $html = Get-Page ($script:Base + '/stages/4')
     $forms = @(Find-Forms @(Get-Forms $html) '/questions/GQ-\d+/answer-for$')
     foreach ($f in $forms) {
         $m = [regex]::Match($f.Action, '/questions/(GQ-\d+)/answer-for$')
@@ -1049,7 +1051,7 @@ function Invoke-PrRecord {
 
 # ---- review pages ----
 function Send-ReviewBack([string]$Doc, [string]$Comment, [string]$AnchorPattern) {
-    $path = $script:Base + '/review/' + $Doc
+    $path = $script:Base + $(if ($Doc -eq 'plan') { '/stages/6' } else { '/stages/5' })   # the document's stage page
     $html = Get-Page $path
     $forms = @(Get-Forms $html)
     $commentForms = @(Find-Forms $forms ('/review/' + $Doc + '/comments$'))
@@ -1189,7 +1191,7 @@ function Invoke-Idle($Tl) {
                 $doneKey = $key + '|input-done'
                 if (-not $script:HumanCount.ContainsKey($ingestKey)) {
                     if (Test-HumanTurn $ingestKey) {
-                        $null = Invoke-HumanForm $Tl '/human/ingest$' ([ordered]@{ path = $docxPath }) 'Ingest'
+                        $null = Invoke-HumanForm $Tl '/inputs/design$' ([ordered]@{ path = $docxPath }) 'Read the design in'
                         $script:PendingHuman = $ingestKey
                         Add-Event 'ingested the design' $docxPath
                         return

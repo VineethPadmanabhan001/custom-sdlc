@@ -123,21 +123,21 @@ class KnowledgeScreensTest {
     @Test
     void theClarificationsPageShowsEachMatchedSkillWithItsSourceAndWhereAndAWaiveButton() throws Exception {
         w.full(6);
-        String html = page("/review/clarifications");
+        String html = page("/stages/5");
         String gateway = block(html, "integration.carrier-gateway (team): alias");
         assertThat(gateway).contains("data-skill=\"integration.carrier-gateway\"",
-                "Matched for the feature by alias (source team): alias &quot;carrier gateway&quot; in design chunk tracking",
+                "Applies because: ", "alias &quot;carrier gateway&quot; in design chunk tracking", ". From: team, matched by alias.",
                 "<summary>Waive</summary>", "action=\"" + w.base() + "/knowledge/waive\"", "class=\"waive-skill\"",
-                "data-confirm=\"Waive this skill for the whole feature?", "name=\"confirm\" value=\"\"",
+                "data-confirm=\"Waive this team knowledge for the whole feature?", "name=\"confirm\" value=\"\"",
                 "name=\"id\" value=\"integration.carrier-gateway\"", "name=\"back\" value=\"clarifications\"",
                 "name=\"reason\" required");
-        assertThat(gateway).doesNotContain("name=\"task\"").doesNotContain("waived:");
+        assertThat(gateway).doesNotContain("name=\"task\"").doesNotContain("Waived by you");
         assertThat(block(html, "security.token-service (team): required by")).contains(
-                "Matched for the feature by requires (source team): required by integration.carrier-gateway",
+                "required by integration.carrier-gateway", ". From: team, matched by requires.",
                 "name=\"id\" value=\"security.token-service\"");
         // the record does not list resilience.timeouts: it is shown apart, with its own Waive
         String unlisted = from(html, "id=\"knowledge-unlisted\"");
-        assertThat(unlisted).contains("Matched skills the record does not list", ">resilience.timeouts<",
+        assertThat(unlisted).contains("Team knowledge that fits, and the record does not list", ">resilience.timeouts<",
                 "name=\"id\" value=\"resilience.timeouts\"");
         // text from the state comes out escaped
         assertThat(html).contains("&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;")
@@ -151,18 +151,18 @@ class KnowledgeScreensTest {
         w.full(6);
         waive("integration.carrier-gateway", null, null, "the design names another gateway");
         w.env.engine.store().update(F, s -> s.knowledge.newSinceClarifications.add("resilience.timeouts"));
-        String html = mvc.perform(get(w.base() + "/review/clarifications").param("result", "waived"))
+        String html = mvc.perform(get(w.base() + "/stages/5").param("result", "waived"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("The waiver is recorded with your reason.");
         String gateway = block(html, "integration.carrier-gateway (team): alias");
-        assertThat(gateway).contains("waived: the design names another gateway")
+        assertThat(gateway).contains("Waived by you: the design names another gateway")
                 .doesNotContain("name=\"id\" value=\"integration.carrier-gateway\"");
-        assertThat(from(html, "id=\"knowledge-unlisted\"")).contains("new knowledge since the clarifications");
+        assertThat(from(html, "id=\"knowledge-unlisted\"")).contains("New since the clarifications");
         // a waiver of one task or one rule is not a waiver of the feature's match
         w.full(6);
         waive("integration.carrier-gateway", "P1-T2", null, "only this task");
-        assertThat(block(page("/review/clarifications"), "integration.carrier-gateway (team): alias"))
-                .doesNotContain("waived:").contains("name=\"id\" value=\"integration.carrier-gateway\"");
+        assertThat(block(page("/stages/5"), "integration.carrier-gateway (team): alias"))
+                .doesNotContain("Waived by you").contains("name=\"id\" value=\"integration.carrier-gateway\"");
     }
 
     // ---- plan.md ----
@@ -170,23 +170,23 @@ class KnowledgeScreensTest {
     @Test
     void thePlanPageShowsEachTasksSkillsWithWhereEachCameFromAndWaiveForTheTask() throws Exception {
         w.full(6);
-        String html = page("/review/plan");
+        String html = page("/stages/6");
         String t2 = block(html, "P1-T2: Status of a known order");
-        assertThat(t2).contains("data-task=\"P1-T2\"", "The skills its brief carries:");
+        assertThat(t2).contains("data-task=\"P1-T2\"", "Team knowledge it must follow");
         assertThat(t2).contains("data-skill=\"security.endpoint-auth\" data-origin=\"rule\"",
-                "(team), from a rule: the task names operations (");
+                "from a rule: the task names operations (");
         assertThat(t2).contains("data-skill=\"concurrency.parallel-calls\" data-origin=\"planner\"",
-                "(team), from the planner: calls run side by side, at once");
+                "from the planner: calls run side by side, at once");
         assertThat(t2).contains("data-skill=\"resilience.timeouts\" data-origin=\"requires\"",
-                "(team), from requires: required by concurrency.parallel-calls");
+                "from requires: required by concurrency.parallel-calls");
         assertThat(t2).contains("<summary>Waive for this task</summary>", "class=\"waive-task\"",
-                "data-confirm=\"Waive this skill for this task?", "name=\"task\" value=\"P1-T2\"",
+                "data-confirm=\"Waive this team knowledge for this task?", "name=\"task\" value=\"P1-T2\"",
                 "name=\"back\" value=\"plan\"", "name=\"id\" value=\"security.endpoint-auth\"",
                 "name=\"id\" value=\"resilience.timeouts\"");
         assertThat(block(html, "P1-T1: Generate the contract-test setup")).doesNotContain("data-task=");
         // the check plan warnings, with their codes
         String warnings = from(html, "id=\"plan-warnings\"");
-        assertThat(warnings).contains("Check plan warns", "data-code=\"uses-unknown\"", "<code>uses-unknown</code>",
+        assertThat(warnings).contains("The tool checked this plan: ", "data-code=\"uses-unknown\"",
                 "task P1-T2 uses not.a-skill, which is not in the knowledge catalogue",
                 "data-code=\"uses-missing-match\"", "task P1-T2 matches security.endpoint-auth by a rule",
                 "data-code=\"applied-unused\"", "skill integration.carrier-gateway is in");
@@ -197,12 +197,12 @@ class KnowledgeScreensTest {
         w.full(6);
         waive("resilience.timeouts", "P1-T2", null, "no back-end call in this task");
         waive("security.endpoint-auth", null, null, "a false match");
-        String t2 = block(page("/review/plan"), "P1-T2: Status of a known order");
+        String t2 = block(page("/stages/6"), "P1-T2: Status of a known order");
         assertThat(t2).doesNotContain("data-skill=\"resilience.timeouts\"").doesNotContain(
                 "data-skill=\"security.endpoint-auth\"");
         assertThat(t2).contains("data-skill=\"concurrency.parallel-calls\"",
-                "waived: resilience.timeouts for this task: no back-end call in this task",
-                "waived: security.endpoint-auth for the whole feature: a false match");
+                "Waived: resilience.timeouts for this task: no back-end call in this task",
+                "Waived: security.endpoint-auth for the whole feature: a false match");
     }
 
     // ---- progress ----
@@ -211,40 +211,53 @@ class KnowledgeScreensTest {
     void progressShowsEachTasksSkillsGapsAndTheFindingsThatCiteARuleWithWaiveThisRule() throws Exception {
         w.full(8);
         waive("concurrency.parallel-calls", "P1-T2", "M1", "the calls are one call now");
-        String html = page("/progress");
+        String html = page("/stages/8");
         String p1 = from(html, "id=\"knowledge-P1\"");
         String t2 = p1.substring(p1.indexOf("id=\"knowledge-P1-T2\""));
-        assertThat(t2).contains("The skills its brief carried:",
-                "data-skill=\"security.endpoint-auth\" data-origin=\"rule\"", "(team, from a rule)",
-                "(team, from the planner)", "(team, from requires)");
+        assertThat(t2).contains("data-skill=\"security.endpoint-auth\" data-origin=\"rule\"", "from a rule (team)",
+                "from the planner (team)", "from requires (team)");
         String auth = t2.substring(t2.indexOf("data-skill=\"security.endpoint-auth\""));
         assertThat(auth.substring(0, auth.indexOf("</li>"))).contains("changed since the build");
         String calls = t2.substring(t2.indexOf("data-skill=\"concurrency.parallel-calls\""));
         assertThat(calls.substring(0, calls.indexOf("</li>"))).doesNotContain("changed since the build");
-        assertThat(t2).contains("Knowledge gaps:", "integration.carrier-gateway (team): code token &quot;RestClient&quot; "
+        assertThat(t2).contains("integration.carrier-gateway (team): code token &quot;RestClient&quot; "
                 + "in src/main/java/com/example/Client.java");
-        assertThat(t2).contains("waived: concurrency.parallel-calls M1: the calls are one call now");
+        assertThat(t2).contains("Waived: concurrency.parallel-calls M1: the calls are one call now");
         // F-1 cites security.endpoint-auth M2, which changed since the build
         String f1 = from(html, "id=\"finding-P1-F-1\"");
         f1 = f1.substring(0, f1.indexOf("</li>"));
-        assertThat(f1).contains(">F-1<", "blocking", "cites security.endpoint-auth M2", "changed since the build",
+        assertThat(f1).contains(">F-1<", ">Blocking<", "cites security.endpoint-auth M2", "changed since the build",
                 "action=\"" + w.base() + "/knowledge/waive\"", "class=\"waive-rule\"",
                 "data-confirm=\"Waive this rule? The finding is closed", "name=\"id\" value=\"security.endpoint-auth\"",
                 "name=\"task\" value=\"P1-T2\"", "name=\"rule\" value=\"M2\"", "name=\"back\" value=\"progress\"",
                 ">Waive this rule<");
         assertThat(f1).contains("The status endpoint allows every request &lt;/script&gt;").doesNotContain("<script>alert");
         // F-3 names no task: it is listed for the phase, and its waiver covers the whole feature
-        String other = from(html, "Findings that cite a rule");
-        String f3 = from(other, "id=\"finding-P1-F-3\"");
+        String f3 = from(html, "id=\"finding-P1-F-3\"");
         assertThat(f3.substring(0, f3.indexOf("</li>"))).contains("cites resilience.timeouts M1",
                 "name=\"rule\" value=\"M1\"").doesNotContain("name=\"task\"");
         // a finding without a rule, and a closed one, have no such button
         assertThat(html).doesNotContain("id=\"finding-P1-F-2\"").doesNotContain("id=\"finding-P1-F-4\"");
         // P2 has nothing to show
         assertThat(html).doesNotContain("id=\"knowledge-P2\"");
-        String done = mvc.perform(get(w.base() + "/progress").param("result", "waived")).andExpect(status().isOk())
+        String done = mvc.perform(get(w.base() + "/stages/8").param("result", "waived")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(done).contains("The waiver is recorded with your reason.");
+    }
+
+    /** Stage 9 (UI redesign, step 3): the same findings with their proof, and the rule waived from there. */
+    @Test
+    void theReviewStageShowsEachFindingWithItsProofAndWaiveThisRule() throws Exception {
+        w.full(9);
+        String html = page("/stages/9");
+        String f1 = from(html, "id=\"F-1\"");
+        f1 = f1.substring(0, f1.indexOf("</article>"));
+        assertThat(f1).contains(">Blocking<", ">Open<", "team rule security.endpoint-auth, M2", "class=\"waive-rule\"",
+                "name=\"back\" value=\"review\"").doesNotContain("<script>alert");
+        // an agent works: the waiver would be refused, so it is not offered, and the page says when it is
+        when(runner.view(F)).thenReturn(new RunView(F, RunView.Status.AGENT_RUNNING, null, "aisdlc:builder", null, null,
+                Instant.now(), null));
+        assertThat(page("/stages/9")).contains("once the agent has stopped").doesNotContain("class=\"waive-rule\"");
     }
 
     // ---- the PR panel: no new control, the description lists the knowledge ----
@@ -282,11 +295,8 @@ class KnowledgeScreensTest {
         w.full(8);
         w.env.engine.store().update(F, s -> s.knowledge.newSinceClarifications.add("concurrency.parallel-calls"));
         String html = page("/");
-        String current = from(html, "data-stage=\"8\"");
-        current = current.substring(0, current.indexOf("</li>"));
-        assertThat(current).contains("badge-new-knowledge",
-                "new knowledge since the clarifications: concurrency.parallel-calls");
-        assertThat(html.indexOf("badge-new-knowledge")).isEqualTo(html.lastIndexOf("badge-new-knowledge"));
+        assertThat(from(html, "id=\"new-knowledge\"")).contains("New team knowledge since the clarifications",
+                "concurrency.parallel-calls was first matched after stage 5.");
     }
 
     @Test
@@ -312,7 +322,7 @@ class KnowledgeScreensTest {
         String html = mvc.perform(get(w.base() + "/").param("result", "advanced")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String panel = from(html, "id=\"advance-warnings\"");
-        assertThat(panel).contains("The exit checks warn", "These only warn: the stage was left.",
+        assertThat(panel).contains("You moved on with 2 warnings.",
                 "task P1-T2 matches security.endpoint-auth by a rule &lt;b&gt;x&lt;/b&gt;",
                 "skill integration.carrier-gateway is in &#39;## Knowledge applied&#39;, but no task uses it");
         // without the result code (a later visit) they are not shown again
@@ -337,9 +347,9 @@ class KnowledgeScreensTest {
         w.plain(8);
         preparePlanPr();
         List<String> markers = List.of("/knowledge/waive", "data-skill=", "data-task=", "knowledge-unlisted",
-                "plan-warnings", "id=\"knowledge-", "waived:", "new knowledge since", "advance-warnings",
-                "changed since the build", "Skills used per task", "Waive");
-        for (String path : List.of("/review/clarifications", "/review/plan", "/progress", "/", "/?result=advanced",
+                "plan-warnings", "id=\"knowledge-", "Waived", "New team knowledge since", "advance-warnings",
+                "changed since the build", "Skills used per task", ">Waive");
+        for (String path : List.of("/stages/5", "/stages/6", "/stages/8", "/stages/9", "/", "/?result=advanced",
                 "/pr")) {
             String html = mvc.perform(get(w.base() + path)).andExpect(status().isOk()).andReturn().getResponse()
                     .getContentAsString(StandardCharsets.UTF_8);
@@ -349,7 +359,7 @@ class KnowledgeScreensTest {
         }
         // the same at the review stages, before the build
         w.plain(6);
-        for (String path : List.of("/review/clarifications", "/review/plan")) {
+        for (String path : List.of("/stages/5", "/stages/6")) {
             String html = page(path);
             assertThat(html).doesNotContain("/knowledge/waive").doesNotContain("plan-warnings")
                     .doesNotContain("knowledge-unlisted").doesNotContain("data-task=");

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!--/*
+  The work area of stages 5 and 6 (slice 1c, section 9.8, WP36; UI redesign, step 3b; mock-ups 7 and 23):
+  clarifications.md or plan.md as blocks of escaped text, with the comments beside them, and Send back. Text goes out with
+  th:text only. No Markdown is turned into HTML (O-77). Every form works without JavaScript; review.js only opens a block's
+  comment form when the block is clicked.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="work(page)" class="work review">
+  <!--/* a refused comment or question: the text that was typed (the refusal itself is at the top of the page) */-->
+  <div class="card bad" th:if="${draft != null}">
+    <strong>What you typed is not lost:</strong>
+    <pre id="draft" th:text="${draft}">the typed text</pre>
+  </div>
+
+  <!--/* sending the comments back (9.8's table); asked again here when the browser did not ask */-->
+  <section class="card" id="send-back" th:if="${page.exists() and (page.step() or page.revise()) and page.hasComments() and !(page.canSendBack() and confirming == null and stagePage.next != null and stagePage.next.inTurn())}"
+           th:classappend="${confirming != null ? 'warn' : ''}">
+    <div class="turn-head">
+      <div class="what">
+        <div class="ask" th:if="${confirming != null}">Send the comments back?</div>
+        <div class="ask" th:if="${confirming == null and !page.alreadySent()}">You have comments that are not sent yet.</div>
+        <div class="ask" th:if="${confirming == null and page.alreadySent()}">These comments were sent back already.</div>
+        <div class="muted" th:if="${page.step() and page.doc == 'plan' and !page.alreadySent()}">The planner agent runs again on them.</div>
+        <div class="muted" th:if="${page.step() and page.doc == 'clarifications' and !page.alreadySent()}">The griller agent runs again on them. The run does not count as a failed attempt.</div>
+        <div class="muted" th:if="${page.revise() and !page.alreadySent()}">The plan is locked, so this opens a recorded plan revision (<code>aisdlc plan revise</code>) for your comments, and then runs the planner agent.</div>
+        <div class="muted" th:if="${page.alreadySent()}">Add a new comment to send them again.</div>
+      </div>
+      <form th:if="${page.canSendBack() and settled and confirming == null}" method="post" action="#"
+            th:action="@{${page.path} + '/send-back'}" class="send-back"
+            data-confirm="Send the comments back to the agent? It runs on them at once.">
+        <input type="hidden" name="confirm" value="">
+        <button type="submit">Send the comments back</button>
+      </form>
+      <form th:if="${confirming != null}" method="post" action="#" th:action="@{${page.path} + '/send-back'}" class="actions send-back">
+        <input type="hidden" name="confirm" value="yes">
+        <button type="submit" class="primary">Yes, send them back</button>
+        <a href="#" th:href="@{${stagePage.href()}}">Cancel</a>
+      </form>
+    </div>
+  </section>
+
+  <!--/* slice 2, 8.7: the check plan warnings (O-109), which only warn */-->
+  <section class="card warn" id="plan-warnings"
+           th:if="${page.knowledge != null and not #lists.isEmpty(page.knowledge.warnings)}">
+    <h2 th:text="${'The tool checked this plan: ' + #lists.size(page.knowledge.warnings) + (#lists.size(page.knowledge.warnings) == 1 ? ' warning' : ' warnings')}">The tool checked this plan: 2 warnings</h2>
+    <p class="muted">They do not stop you.</p>
+    <ul>
+      <li class="warning" th:each="w : ${page.knowledge.warnings}" th:attr="data-code=${w.code}" th:text="${w.message}">the warning</li>
+    </ul>
+  </section>
+
+  <section class="card flush" id="document">
+    <div class="card-title">
+      <h2 class="mono-title" th:text="${page.file}">plan.md</h2>
+      <div class="muted" th:unless="${page.exists()}">It does not exist yet for this feature.</div>
+      <div class="muted" th:if="${page.exists() and page.notYet()}">This document is not at its review stage yet. You can read it and comment on it; the comments go back once its stage is reached.</div>
+      <div class="muted" th:if="${page.exists() and page.step()}">Read it line by line. Press Comment on a line to say what should change.</div>
+      <div class="muted" th:if="${page.exists() and page.revise()}">It is locked since its pull request was prepared. A comment sent back opens a recorded plan revision.</div>
+      <div class="muted" th:if="${page.exists() and page.locked()}">It is locked since stage 6, so it cannot be sent back. Raise a line as a question instead: your text becomes a question for you, and an answer that changes a locked fact starts a griller run for it.</div>
+    </div>
+
+    <ol class="blocks" th:if="${page.exists()}">
+      <li th:each="b : ${page.blocks}" th:id="${'b-' + b.index}"
+          th:classappend="${b.heading() ? 'heading level-' + b.level : ''}"
+          class="rblock" th:attr="data-kind=${b.kind},data-anchor=${b.anchor}">
+        <div class="block-head" th:if="${b.namedApart() or b.checked != null or not #lists.isEmpty(b.comments)}">
+          <code class="anchor" th:if="${b.namedApart()}" th:text="${b.anchor}">P1-T2</code>
+          <span class="badge" th:if="${b.checked != null}" th:text="${b.checked == '[x]' ? 'Done' : 'Not done'}">Not done</span>
+          <span class="badge info" th:if="${not #lists.isEmpty(b.comments)}"
+                th:text="${#lists.size(b.comments) + (#lists.size(b.comments) == 1 ? ' comment' : ' comments')}">1 comment</span>
+        </div>
+        <div class="block-text" th:text="${b.shown}">the block's text</div>
+
+        <div class="comment" th:each="c : ${b.comments}">
+          <div class="muted small">Your comment, <span th:text="${when.at(c.at)}">2026-12-13T10:00:00Z</span></div>
+          <div class="pre-text" th:text="${c.text}">the comment</div>
+        </div>
+
+        <details class="comment-box" th:if="${page.canComment()}">
+          <summary>Comment</summary>
+          <form method="post" action="#" th:action="@{${page.path} + '/comments'}">
+            <input type="hidden" name="anchor" th:value="${b.anchor}">
+            <label th:for="${'t-' + b.index}">Your comment on <span th:text="${b.anchor}">P1-T2</span></label>
+            <textarea name="text" th:id="${'t-' + b.index}" rows="3" required></textarea>
+            <button type="submit">Add comment</button>
+          </form>
+        </details>
+
+        <details class="comment-box" th:if="${page.canRaise()}">
+          <summary>Raise as a question</summary>
+          <form method="post" action="#" th:action="@{${page.path} + '/raise'}">
+            <input type="hidden" name="anchor" th:value="${b.anchor}">
+            <label th:for="${'t-' + b.index}">Your question on <span th:text="${b.anchor}">C-001</span></label>
+            <textarea name="text" th:id="${'t-' + b.index}" rows="3" required></textarea>
+            <button type="submit">Raise as a question</button>
+          </form>
+        </details>
+
+        <!--/* slice 2, 8.7: a skill of ## Knowledge applied, or a task's skills */-->
+        <th:block th:if="${page.knowledge != null}"
+                  th:with="ks=${page.knowledge.skill(b.anchor)},tk=${page.knowledge.task(b.anchor)}">
+          <th:block th:if="${ks != null}">
+            <div th:replace="~{review/knowledge :: skill(${ks}, ${page.featurePath()})}"></div>
+          </th:block>
+          <th:block th:if="${tk != null}">
+            <div th:replace="~{review/knowledge :: task(${tk}, ${page.featurePath()})}"></div>
+          </th:block>
+        </th:block>
+      </li>
+    </ol>
+  </section>
+
+  <!--/* slice 2, 8.7: skills the tool matched that the record's ## Knowledge applied does not name */-->
+  <section class="card" id="knowledge-unlisted"
+           th:if="${page.knowledge != null and not #lists.isEmpty(page.knowledge.unlisted)}">
+    <h2 th:text="${page.exists() ? 'Team knowledge that fits, and the record does not list' : 'Team knowledge that fits this feature'}">Team knowledge that fits</h2>
+    <p class="muted">Shared rules the tool matched to this feature. They reach the plan and the build unless you waive one, with a reason.</p>
+    <div class="unlisted-skill" th:each="ks : ${page.knowledge.unlisted}">
+      <h3 class="mono-title" th:text="${ks.id}">resilience.timeouts</h3>
+      <div th:replace="~{review/knowledge :: skill(${ks}, ${page.featurePath()})}"></div>
+    </div>
+  </section>
+
+  <section class="card unmatched" id="unmatched" th:if="${page.exists() and not #lists.isEmpty(page.unmatched)}">
+    <h2>Comments on lines that are gone</h2>
+    <p class="muted">Written by hand, or on a line the document no longer has.</p>
+    <div class="comment" th:each="c : ${page.unmatched}">
+      <div class="muted small">
+        <span th:if="${c.anchor != null}">On <span class="mono" th:text="${c.anchor}">P9</span></span>
+        <span th:if="${c.anchor == null}">Written by hand</span>
+        <span th:if="${c.at != null}" th:text="${', ' + when.at(c.at)}">, 13 Dec</span>
+      </div>
+      <div class="pre-text" th:text="${c.text}">the comment</div>
+    </div>
+  </section>
+
+  <script th:src="@{/review.js}" defer></script>
+</div>
+</body>
+</html>

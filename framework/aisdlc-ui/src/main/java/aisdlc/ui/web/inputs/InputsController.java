@@ -9,8 +9,13 @@ import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.inputs.InputsPage.AddReport;
 import aisdlc.ui.web.inputs.InputsPage.Draft;
 import aisdlc.ui.web.questions.FeatureAccess;
+import aisdlc.ui.web.stages.Confirmation;
+import aisdlc.ui.web.stages.OldAddresses;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import aisdlc.ui.web.stages.StageTexts;
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +23,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,8 +32,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
 /**
- * The Inputs screen (slice 2, 6.8; DD-26): {@code GET /r/{repo}/f/{feature}/inputs} lists the design, each extra source
- * and each note; its forms run the developer's stage 1 commands through {@link HumanActions}, the same services as
+ * The forms of the inputs (slice 2, 6.8; DD-26), on stage 1's page since the UI redesign's step 3: they run the developer's stage 1 commands through {@link HumanActions}, the same services as
  * {@code aisdlc ingest}, {@code input add}, {@code input remove}, {@code note add} and {@code note withdraw}. The
  * controller writes no file.
  *
@@ -52,31 +57,24 @@ import org.springframework.web.servlet.view.RedirectView;
 public class InputsController {
 
     private static final String BASE = "/r/{repo}/f/{feature}/inputs";
-    static final String PAGE = "inputs/index";
-    static final String CONFIRM = "inputs/confirm";
     static final int REFUSED = 422;
 
-    /** The result codes of this screen, each with its fixed sentence. */
-    static final Map<String, String> RESULTS = Map.of(
-            "design-ingested", "The design was ingested.",
-            "url-added", "The page was fetched and added as a source.",
-            "note-added", "The note was added.",
-            "removed", "The source was removed. Questions that cite it are marked stale.",
-            "withdrawn", "The note was withdrawn. Questions that cite it are marked stale.");
-
     private final FeatureTargets targets;
+    private final StagePages pages;
 
-    public InputsController(FeatureTargets targets) {
+    public InputsController(FeatureTargets targets, StagePages pages) {
         this.targets = targets;
+        this.pages = pages;
     }
 
     // ---- the page ----
 
+    /** The old address of the Inputs screen: stage 1 shows it since the UI redesign's step 3. */
     @GetMapping(BASE)
     public ModelAndView page(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
-                             @RequestParam(name = "result", required = false) String result) {
+                             HttpServletRequest request) {
         FeatureTargets.Target t = targets.require(repoId, feature);
-        return show(t, FeatureAccess.sentence(RESULTS, result), null, null, null);
+        return OldAddresses.to(t, 1, null, request);
     }
 
     // ---- the forms ----
@@ -96,8 +94,8 @@ public class InputsController {
                     : e.getMessage(), draft);
         }
         if (!confirmed(confirm)) {
-            return confirm(t, "design", "Ingest the design at " + docx + "? It replaces the design ingested before, if "
-                    + "any.", null, fields("path", docx.toString()));
+            return confirm(t, "design", "Read in the design at " + docx + "?", "It replaces the design read in before, if "
+                    + "any.", null, "Read it in", fields("path", docx.toString()));
         }
         return act(t, draft, () -> {
             actions(t).ingest(feature, docx);
@@ -125,16 +123,16 @@ public class InputsController {
         String n = blankToNull(name);
         if (!confirmed(confirm)) {
             return confirm(t, "add", "Add " + (paths.size() == 1 ? paths.get(0) : paths.size() + " paths") + " as "
-                    + k + " input" + (n == null ? "" : ", named " + n) + "? A folder gives its top-level files.",
-                    paths.size() == 1 ? null : String.join("\n", paths),
+                    + k + " input" + (n == null ? "" : ", named " + n) + "?", "Each file is copied into the feature. A folder "
+                    + "gives its top-level files.", paths.size() == 1 ? null : String.join("\n", paths), "Add",
                     fields("path", String.join("\n", paths), "kind", k, "name", n));
         }
         try {
             requireSettled(t);
             InputService.AddResult r = actions(t).inputAdd(feature, paths, k, n);
-            String said = r.added().isEmpty() ? "Nothing was added: see why each path was skipped."
-                    : "Added " + r.added().size() + " source(s)"
-                    + (r.skipped().isEmpty() ? "." : "; " + r.skipped().size() + " path(s) skipped.");
+            String said = r.added().isEmpty() ? "Nothing was added. Below is why each path was skipped."
+                    : "Added " + r.added().size() + (r.added().size() == 1 ? " document" : " documents")
+                    + (r.skipped().isEmpty() ? "." : ", and skipped " + r.skipped().size() + ". Below is why.");
             return show(t, said, null, null, AddReport.of(r));
         } catch (AisdlcException e) {
             return refusal(t, e, draft);
@@ -160,8 +158,9 @@ public class InputsController {
             return refused(t, "choose the kind: functional, technical or both", draft);
         }
         if (!confirmed(confirm)) {
-            return confirm(t, "url", "Fetch " + u + " and add it as " + k + " input? Only a page on the documentation "
-                    + "allow list is fetched.", null, fields("url", u, "kind", k));
+            return confirm(t, "url", "Fetch " + u + " and add it as " + k + " input?", "Only a page on the documentation "
+                    + "allow list is fetched. The copy taken now is what the feature keeps.", null, "Add the page",
+                    fields("url", u, "kind", k));
         }
         return act(t, draft, () -> {
             actions(t).inputAddUrl(feature, u, k, null);
@@ -180,8 +179,8 @@ public class InputsController {
             return refused(t, "the note is empty", draft);
         }
         if (!confirmed(confirm)) {
-            return confirm(t, "note", "Add this note? A note is never edited: a wrong one is withdrawn, and a new one "
-                    + "replaces it.", text, fields("text", text));
+            return confirm(t, "note", "Add this note?", "A note is never edited: a wrong one is withdrawn, and a new one "
+                    + "replaces it.", text, "Add the note", fields("text", text));
         }
         return act(t, draft, () -> {
             actions(t).noteAdd(feature, text);
@@ -201,8 +200,8 @@ public class InputsController {
             return refused(t, "name the source to remove", draft);
         }
         if (!confirmed(confirm)) {
-            return confirm(t, "remove", "Remove the source " + n + "? Its files go, and the questions that cite it are "
-                    + "marked stale.", null, fields("name", n));
+            return confirm(t, "remove", "Remove the document " + n + "?", "Its files go from the feature, and the questions "
+                    + "that cite it are marked stale.", null, "Remove it", fields("name", n));
         }
         return act(t, draft, () -> {
             actions(t).inputRemove(feature, n);
@@ -227,8 +226,8 @@ public class InputsController {
             return refused(t, "withdrawing a note needs a reason", draft);
         }
         if (!confirmed(confirm)) {
-            return confirm(t, "withdraw", "Withdraw note " + i + "? It stays in notes.md, marked withdrawn with your "
-                    + "reason, and the questions that cite it are marked stale.", null,
+            return confirm(t, "withdraw", "Withdraw note " + i + "?", "It stays in notes.md, marked withdrawn with your "
+                    + "reason, and the questions that cite it are marked stale.", null, "Withdraw the note",
                     fields("id", i, "reason", why));
         }
         return act(t, draft, () -> {
@@ -256,7 +255,7 @@ public class InputsController {
         } catch (IllegalArgumentException e) {
             return refused(t, e.getMessage(), draft);
         }
-        RedirectView view = new RedirectView("/r/" + t.repoId() + "/f/" + t.feature() + "/inputs?result=" + code,
+        RedirectView view = new RedirectView("/r/" + t.repoId() + "/f/" + t.feature() + "/stages/1?result=" + code,
                 false, false, false);
         view.setStatusCode(HttpStatus.SEE_OTHER);
         return new ModelAndView(view);
@@ -276,30 +275,25 @@ public class InputsController {
         return mav;
     }
 
+    /** Stage 1's page with what was said or refused, and the list with the form's text or the report of an add. */
     private ModelAndView show(FeatureTargets.Target t, String resultText, String error, Draft draft, AddReport report) {
-        ModelAndView mav = new ModelAndView(PAGE);
-        mav.addObject("page", InputsPage.build(t.repoId(), t.feature(), t.engine(), !view(t).settled(), resultText, error,
-                draft, report));
-        return mav;
+        InputsPage list = InputsPage.build(t.repoId(), t.feature(), t.engine(), !view(t).settled(), null, null, draft,
+                report);
+        ExtendedModelMap model = new ExtendedModelMap();
+        String page = pages.show(StageRequest.of(t, 1).said(resultText).refusal(error).part("inputs", list), model);
+        return new ModelAndView(page, model);
     }
 
     /** The confirmation page of a form posted without JavaScript: the same fields again, with {@code confirm=yes}. */
-    private static ModelAndView confirm(FeatureTargets.Target t, String action, String question, String preview,
-                                        Map<String, String> fields) {
-        ModelAndView mav = new ModelAndView(CONFIRM);
-        mav.addObject("repoId", t.repoId());
-        mav.addObject("feature", t.feature());
-        mav.addObject("action", action);
-        mav.addObject("question", question);
-        mav.addObject("preview", preview);
-        List<String[]> hidden = new ArrayList<>();
-        fields.forEach((k, v) -> {
-            if (v != null) {
-                hidden.add(new String[] {k, v});
-            }
-        });
-        mav.addObject("fields", hidden);
-        return mav;
+    private static ModelAndView confirm(FeatureTargets.Target t, String action, String question, String what,
+                                        String preview, String yes, Map<String, String> fields) {
+        String base = "/r/" + t.repoId() + "/f/" + t.feature();
+        Confirmation c = Confirmation.of(question, base + "/inputs/" + action, fields, yes, base + "/stages/1",
+                StageTexts.name(1)).fact("What happens", what).preview(preview);
+        if (fields.get("reason") != null) {
+            c = c.fact("Your reason", fields.get("reason"));
+        }
+        return new ModelAndView(Confirmation.VIEW, "c", c);
     }
 
     private static Map<String, String> fields(String... kv) {

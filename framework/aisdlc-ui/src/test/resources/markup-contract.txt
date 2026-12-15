@@ -11,9 +11,10 @@
 # One entry per line:   <page> <reader> <kind> <value>
 #
 #   page     the screen the reader takes it from: any (every page in the layout), feature (any page of one feature),
-#            timeline, live, live-agent, terminal, questions, review, pr, retro, home, stopped; or none: listed so the
-#            source check knows it, never looked for on a page (a generic parser, a piece of a pattern built at run
-#            time, or an attribute a script sets itself)
+#            timeline (the current stage's page), live, live-agent, terminal, questions (stage 4), review (stages 5 and
+#            6), pr (the Pull requests tab), retro (stage 12), home, stopped; or none: listed so the source check knows
+#            it, never looked for on a page (a generic parser, a piece of a pattern built at run time, or an attribute a
+#            script sets itself)
 #   reader   app.js, live.js, review.js, or ui-run
 #   kind     id NAME              an element with id="NAME"
 #            attr NAME            an element with the attribute NAME
@@ -34,16 +35,23 @@ any        ui-run   regex (?is)<span class="engine"[^>]*>(.*?)</span>
 feature    app.js   attr data-repo
 feature    app.js   attr data-feature
 
-# ---- the timeline: the UI run plays every stage from its current box ----
+# ---- the current stage's page: the UI run plays every stage from section#current, which holds no nested section ----
 timeline   app.js   selector [data-refresh-on-run]
 timeline   app.js   attr data-confirm
 timeline   app.js   selector input[name="confirm"]
 timeline   ui-run   regex (?is)<section\b[^>]*\bid="current"[^>]*>
 timeline   ui-run   attr data-status
-timeline   ui-run   regex (?is)<h2>\s*Stages\s*</h2>
-timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2>\s*Stages\s*</h2>
-timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2[^>]*>(?:\s|<[^>]+>)*Stage \d+
-timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2[^>]*>\s*Complete\s*</h2>
+timeline   ui-run   attr data-stage
+timeline   ui-run   attr data-complete
+timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"(?=[^>]*\bdata-status="[A-Z_]+")(?=[^>]*\bdata-stage="\d+")(?=[^>]*\bdata-complete="no")[^>]*>(?:(?!<section\b).)*?</section>
+timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"(?=[^>]*\bdata-complete="yes")[^>]*>
+timeline   ui-run   regex (?is)<h1[^>]*>(.*?)</h1>
+timeline   live.js  id live
+timeline   live.js  attr data-stream
+timeline   live.js  attr data-back
+timeline   live.js  attr data-max-items
+timeline   live.js  id items
+timeline   live.js  id approvals
 timeline   ui-run   regex (?is)<div\b[^>]*class="human"[^>]*>
 timeline   ui-run   attr data-action
 timeline   ui-run   regex (?is)<div\b[^>]*class="stop"[^>]*>(.*?)</div>
@@ -63,6 +71,7 @@ timeline   ui-run   form /retry$ main-retry
 timeline   ui-run   form /check-again$ main-check-again
 timeline   ui-run   form /decisions/
 timeline   ui-run   form /human/ingest$
+timeline   ui-run   form /inputs/design$
 timeline   ui-run   form /human/pin$
 timeline   ui-run   form /human/input-done$
 timeline   ui-run   form /stop-agent$
@@ -150,7 +159,6 @@ none       ui-run   piece (?is)<textarea\b([^>]*)>
 none       ui-run   piece (?is)<button\b([^>]*)>(.*?)</button>
 none       ui-run   piece (?is)<script\b.*?</script>
 none       ui-run   piece (?is)<main\b.*?</main>
-none       ui-run   piece (?is)<h2[^>]*>(.*?)</h2>
 none       ui-run   piece (?is)<td[^>]*>(.*?)</td>
 none       ui-run   piece (?is)</section>
 none       ui-run   piece (?is)</article>

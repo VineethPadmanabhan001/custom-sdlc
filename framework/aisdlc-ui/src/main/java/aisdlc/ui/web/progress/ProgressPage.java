@@ -74,14 +74,40 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
      * @param lastResult     the last attempt's result, or null
      * @param lastPrecheck   the last attempt's precheck ID, or null
      * @param canDoneByHand  true when the <b>Done by hand</b> button is offered
+     * @param why            the requirements the plan says it covers, and what it relies on; empty when the plan names none
+     * @param commit         the commit it ended in, short, or null
      */
     public record TaskRow(String id, String title, String kind, boolean ticked, String status, int counted, int max, int all,
                           String finishedBy, boolean escalated, String lastResult, String lastPrecheck,
-                          boolean canDoneByHand) {
+                          boolean canDoneByHand, List<String> why, String commit) {
 
         /** {@code 2 of 4}, with the total when it differs. */
         public String attemptsText() {
             return counted + " of " + max + (all != counted ? " (" + all + " in all)" : "");
+        }
+
+        /** The status in words. */
+        public String statusText() {
+            return switch (status == null ? "" : status) {
+                case "done" -> "Done";
+                case "by-hand" -> "Done by hand";
+                case "partial" -> "Done in part";
+                case "stopped" -> "Stopped, needs you";
+                case "superseded" -> "Replaced by another task";
+                case "not started" -> ticked ? "Done" : "Not started";
+                case "open" -> "In progress";
+                default -> status;
+            };
+        }
+
+        /** The colour of the status: ok, bad, info or none. */
+        public String tone() {
+            return switch (status == null ? "" : status) {
+                case "done", "by-hand", "partial" -> "ok";
+                case "stopped" -> "bad";
+                case "open" -> "info";
+                default -> "";
+            };
         }
     }
 
@@ -207,7 +233,17 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
                 || "partial".equals(w.status) || "superseded".equals(w.status));
         boolean byHand = !closed && (kind == null || "task".equals(kind) || "code".equals(kind));
         return new TaskRow(id, planned != null ? planned.title() : title, kind, ticked, status, counted, max, all, finished,
-                escalated, result, precheck, byHand);
+                escalated, result, precheck, byHand, why(planned), w == null || w.commit == null || w.commit.isBlank() ? null
+                        : w.commit.length() > 7 ? w.commit.substring(0, 7) : w.commit);
+    }
+
+    private static List<String> why(PlanDoc.Task planned) {
+        List<String> out = new ArrayList<>();
+        if (planned != null) {
+            out.addAll(planned.list("Requirements"));
+            out.addAll(planned.list("Relies on"));
+        }
+        return List.copyOf(out);
     }
 
     private static RunRow run(RunView v) {
@@ -230,7 +266,7 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
 
     private static String prState(FeatureState.Pr pr) {
         if (pr == null) {
-            return "no PR yet";
+            return "not prepared yet";
         }
         if (pr.merged != null) {
             return "merged";

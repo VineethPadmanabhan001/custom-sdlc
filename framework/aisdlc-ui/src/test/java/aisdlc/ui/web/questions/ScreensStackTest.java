@@ -79,7 +79,7 @@ class ScreensStackTest {
 
     @Test
     void everyPageRendersInTheLayoutForAStartedFeature() throws Exception {
-        for (String screen : List.of("/questions", "/progress", "/pr")) {
+        for (String screen : List.of("/stages/4", "/stages/8", "/pr")) {
             String html = mvc.perform(signedInGet(base + screen, port(), cookie)).andExpect(status().isOk()).andReturn()
                     .getResponse().getContentAsString();
             assertThat(html).contains("<span class=\"feature\">" + TestEnv.FEATURE + "</span>",
@@ -87,7 +87,7 @@ class ScreensStackTest {
             if (!screen.equals("/pr")) {
                 // a page of the workflow has the stage list, which links each stage's screen (the PR panel is a view of
                 // its own, without the list)
-                assertThat(html).contains("href=\"" + base + "/questions\"");
+                assertThat(html).contains("href=\"" + base + "/stages/4\"");
             }
         }
     }
@@ -99,15 +99,14 @@ class ScreensStackTest {
      */
     @Test
     void aStartedFeatureHasItsStageListAndCountsInNeedsYou() throws Exception {
-        String questions = mvc.perform(signedInGet(base + "/questions", port(), cookie)).andExpect(status().isOk())
+        String questions = mvc.perform(signedInGet(base + "/", port(), cookie)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(questions).contains("<nav class=\"stage-nav\" aria-label=\"Workflow stages\">",
                 ">Understand<", ">Plan<", ">Build, once per phase<", ">Close<",
                 ">1 Gather inputs<", ">4 Questions<", ">5 Clarifications record<", ">12 Retro<",
-                "href=\"" + base + "/inputs\"", "href=\"" + base + "/review/clarifications\"",
-                "href=\"" + base + "/live\">Agent activity</a>");
+                "href=\"" + base + "/stages/1\"", "href=\"" + base + "/stages/5\"", ">Agent activity<");
         // the feature is at stage 0, the start of stage 1: stage 1 is the current one in the list
-        assertThat(questions).containsPattern("class=\"stage-item current\" href=\"" + base + "/inputs\"\\s+aria-current=\"step\"");
+        assertThat(questions).containsPattern("class=\"stage-item current\" href=\"" + base + "/stages/1\"\\s+aria-current=\"page\"");
         assertThat(questions).contains("<span class=\"pill brand\">Full workflow</span>");
         assertThat(questions).containsPattern("class=\"needs-you\" href=\"" + base + "/\"><span class=\"dot warn\"></span>"
                 + "<span>Needs you: 1</span>");
@@ -130,7 +129,7 @@ class ScreensStackTest {
 
         mvc.perform(fromPage(post(base + "/questions/" + id + "/answer"), port(), cookie).param("text", "typed answer"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", base + "/questions?result=answered"));
+                .andExpect(header().string("Location", base + "/stages/4?result=answered"));
         Question q = questions.get(id).orElseThrow();
         assertThat(q.answer.text).isEqualTo("typed answer");
         assertThat(q.answer.source).isEqualTo("developer, in the UI");
@@ -140,6 +139,6 @@ class ScreensStackTest {
     void aDecisionWithNoOpenDecisionIsRefusedByTheRealRunner() throws Exception {
         mvc.perform(fromPage(post(base + "/decisions/S-NONE"), port(), cookie).param("choice", "accept"))
                 .andExpect(status().is(422));
-        mvc.perform(get(base + "/questions").header("Host", "127.0.0.1:" + port())).andExpect(status().isUnauthorized());
+        mvc.perform(get(base + "/stages/4").header("Host", "127.0.0.1:" + port())).andExpect(status().isUnauthorized());
     }
 }

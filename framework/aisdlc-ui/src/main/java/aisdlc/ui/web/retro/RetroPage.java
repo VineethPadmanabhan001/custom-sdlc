@@ -70,6 +70,18 @@ public record RetroPage(String repoId, String feature, String mode, int stage, S
     public record SuggestionRow(String id, String skill, String source, String owner, String kind, List<String> evidence,
                                 String proposed, String confidence, boolean fromMemory, String at, String step) {
 
+        /** {@code Out of date}: the kind in words. */
+        public String kindText() {
+            String k = kind == null || kind.isBlank() ? "" : kind.replace('-', ' ');
+            return k.isEmpty() ? "" : Character.toUpperCase(k.charAt(0)) + k.substring(1);
+        }
+
+        /** {@code High}. */
+        public String confidenceText() {
+            return confidence == null || confidence.isBlank() ? "Not said"
+                    : Character.toUpperCase(confidence.charAt(0)) + confidence.substring(1);
+        }
+
         /** True for a skill that is missing ({@code new:<id>}). */
         public boolean newSkill() {
             return skill != null && skill.startsWith(RetroService.NEW);

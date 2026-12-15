@@ -1,49 +1,53 @@
 <!DOCTYPE html>
-<!-- Parts of the Q&A screen (slice 1c, section 9.6; WP35). Every text goes out with th:text. -->
+<!--/* Parts of the questions (slice 1c, section 9.6; WP35; UI redesign, step 3b). Every text goes out with th:text. */-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- the question itself: heading with its badges, the question, why it matters, the recommendation, the refs -->
-<div th:fragment="question(q)">
-  <h3>
-    <span th:text="${q.id}">GQ-001</span>
-    <span class="badge bad" th:if="${q.blocking}">blocking</span>
-    <span class="badge" th:text="${'stakes: ' + q.stakes}">stakes: high</span>
-    <span class="badge info" th:text="${q.status}">open</span>
-    <span class="badge" th:text="${'for: ' + q.answerer}">for: developer</span>
-    <span class="badge track" th:classappend="${q.track == 'technical' ? 'info' : ''}"
-          th:text="${'track: ' + q.track}">track: functional</span>
-  </h3>
-  <p class="waiting" th:if="${q.openAsk}">The workflow is waiting for this answer.</p>
+<!--/* a question's line: its ID, the question, and what matters about it */-->
+<th:block th:fragment="line(q)"><span class="qline">
+  <span class="mono muted qid" th:text="${q.id}">GQ-001</span>
+  <span class="badge bad" th:if="${q.blocking}">Blocks the plan</span>
+  <span class="badge" th:text="${q.stakesText()}">High stakes</span>
+  <span class="badge track" th:text="${q.track == 'technical' ? 'Technical' : 'Functional'}">Functional</span>
+  <span class="badge info" th:if="${q.status != 'open' and q.answer == null}" th:text="${q.status}">stale</span>
+  <span class="waiting" th:if="${q.openAsk}">The workflow is waiting for this answer.</span>
+  <span class="qtitle" th:text="${q.text}">The question</span>
+</span></th:block>
+
+<!--/* the question itself: why it matters, the evidence, the recommendation */-->
+<div th:fragment="question(q, base)" class="qbody">
   <p class="qtext" th:text="${q.text}">The question</p>
-  <dl class="facts">
-    <dt>Why it matters</dt>
-    <dd th:text="${q.why}">why</dd>
+  <div class="two-cols">
+    <div>
+      <div class="label-line">Why it matters</div>
+      <div class="pre-text" th:text="${q.why}">why</div>
+    </div>
+    <div th:if="${!q.chunks.isEmpty() or !q.findings.isEmpty() or !q.notes.isEmpty()}">
+      <div class="label-line">Evidence the agent used</div>
+      <div class="refs">
+        <span class="ref" th:each="c : ${q.chunks}" th:text="${'Section ' + c}">Section status-mapping</span>
+        <a class="ref" href="#" th:each="f : ${q.findings}" th:href="${base + '/stages/3#' + f}" th:text="${'Difference ' + f}">Difference F-003</a>
+        <a class="ref" href="#" th:each="n : ${q.notes}" th:href="${base + '/stages/1#' + n}" th:text="${'Your note ' + n}">Your note DN-002</a>
+      </div>
+    </div>
+  </div>
+  <dl class="recommended">
     <dt>Recommended answer</dt>
     <dd th:text="${q.recommended}">recommended</dd>
-    <th:block th:if="${!q.chunks.isEmpty() or !q.findings.isEmpty() or !q.notes.isEmpty()}">
-      <dt>Refs</dt>
-      <dd>
-        <span th:if="${!q.chunks.isEmpty()}" th:text="${'chunks: ' + q.chunkList}">chunks: a</span>
-        <span th:if="${!q.findings.isEmpty()}" th:text="${'findings: ' + q.findingList}">findings: F-1</span>
-        <span th:if="${!q.notes.isEmpty()}" th:text="${'notes: ' + q.noteList}">notes: DN-001</span>
-      </dd>
-    </th:block>
-    <th:block th:if="${q.statusNote}">
-      <dt>Note</dt>
-      <dd th:text="${q.statusNote}">note</dd>
-    </th:block>
   </dl>
+  <p class="muted small" th:if="${q.external() or q.statusNote != null}">
+    <span class="badge" th:if="${q.external()}" th:text="${'for: ' + q.answerer}">for: ba</span>
+    <span th:if="${q.statusNote}" th:text="${q.statusNote}">note</span>
+  </p>
 </div>
 
-<!-- a recorded answer: the words as typed, who, where, when, and the comparison with the assumption -->
+<!--/* a recorded answer: the words as typed, who, where, when, and the comparison with the assumption */-->
 <div th:fragment="answer(a)" class="answer">
-  <pre class="mono block" th:text="${a.text}">the answer</pre>
-  <p class="muted">
-    <span th:text="${'by ' + a.by}">by developer</span>,
-    <span th:text="${'source: ' + a.source}">source</span>,
-    <span th:text="${a.at}">time</span>
-    <span class="badge info" th:if="${a.vsAssumption}" th:text="${a.vsAssumption}">as-assumed</span>
+  <div class="pre-text" th:text="${a.text}">the answer</div>
+  <p class="muted small">
+    <span th:text="${'Answered by ' + a.by + ', ' + when.at(a.at)}">Answered by developer, 14 Dec</span>
+    <span th:text="${'(source: ' + a.source + ')'}">(source: ui)</span>
+    <span class="badge info" th:if="${a.vsAssumption}" th:text="${a.vsAssumption == 'as-assumed' ? 'As assumed' : 'Different from the assumption'}">as-assumed</span>
   </p>
 </div>
 

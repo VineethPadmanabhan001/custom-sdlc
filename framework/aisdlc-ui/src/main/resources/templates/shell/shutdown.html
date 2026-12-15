@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- POST /shutdown (section 8.6). Without confirm=yes it asks, so the form works without JavaScript; with it, the UI stops. -->
+<!--/* POST /shutdown (section 8.6). Without confirm=yes it asks, so the form works without JavaScript; with it, the UI stops. */-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${stopped ? 'The UI has stopped' : 'Stop the UI'}, content=~{::main})}">
 <body>

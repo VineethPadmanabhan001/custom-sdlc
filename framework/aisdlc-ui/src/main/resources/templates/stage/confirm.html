@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!--/*
+  Asks before a human-only button does its work, when the browser did not ask first (no JavaScript): the same fields go on
+  with confirm=yes (B-7, B-12). One page for every screen (UI redesign, step 3; mock-up 25). Every text goes out with
+  th:text or th:value.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${c.question}, content=~{::main})}">
+<body>
+<main class="confirm-page">
+  <p><a href="#" th:href="@{${c.back}}" th:text="${'Back to ' + c.backName + ', without doing this'}">Back</a></p>
+  <div class="card">
+    <div class="caps">Please confirm</div>
+    <h1 class="question" th:text="${c.question}">Are you sure?</h1>
+    <dl class="confirm-facts" th:unless="${#lists.isEmpty(c.facts)}">
+      <th:block th:each="f : ${c.facts}">
+        <dt th:text="${f.label()}">What happens</dt>
+        <dd th:text="${f.text()}">text</dd>
+      </th:block>
+    </dl>
+    <pre class="mono block preview" th:if="${c.preview}" th:text="${c.preview}">the text as typed</pre>
+    <form method="post" action="#" th:action="@{${c.action}}" class="confirm-form">
+      <input type="hidden" th:each="f : ${c.fields}" th:name="${f.name()}" th:value="${f.value()}">
+      <input type="hidden" name="confirm" value="yes">
+      <div class="actions">
+        <button type="submit" class="primary" th:text="${c.yes}">Yes</button>
+        <a href="#" th:href="@{${c.back}}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</main>
+</body>
+</html>

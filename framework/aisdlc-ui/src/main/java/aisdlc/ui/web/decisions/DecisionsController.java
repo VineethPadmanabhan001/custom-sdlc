@@ -4,11 +4,10 @@ import aisdlc.core.AisdlcException;
 import aisdlc.engine.Answer;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
-import aisdlc.ui.RepoRegistry;
-import aisdlc.ui.UiEngines;
-import aisdlc.ui.UiRunners;
+import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.FeatureAccess;
-import aisdlc.ui.web.questions.QuestionsPage;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -24,20 +23,18 @@ import org.springframework.web.bind.annotation.RequestParam;
  * run on.
  *
  * <p>A refusal never reaches the runner: the step is not the decision the run waits for, the choice is not one of its
- * choices, or a choice that needs a text got none. It renders the Q&amp;A screen (which lists the open decision) with
- * status 422 and one line. On success the browser goes to the timeline with {@code ?result=decided}.
+ * choices, or a choice that needs a text got none. It renders the current stage's page with
+ * status 422 and one line. On success the browser goes to that page with {@code ?result=decided}.
  */
 @Controller
 public class DecisionsController {
 
-    private final RepoRegistry repos;
-    private final UiEngines engines;
-    private final UiRunners runners;
+    private final FeatureTargets targets;
+    private final StagePages pages;
 
-    public DecisionsController(RepoRegistry repos, UiEngines engines, UiRunners runners) {
-        this.repos = repos;
-        this.engines = engines;
-        this.runners = runners;
+    public DecisionsController(FeatureTargets targets, StagePages pages) {
+        this.targets = targets;
+        this.pages = pages;
     }
 
     @PostMapping("/r/{repo}/f/{feature}/decisions/{stepId}")
@@ -45,18 +42,17 @@ public class DecisionsController {
                          @RequestParam(name = "choice", required = false) String choice,
                          @RequestParam(name = "text", required = false) String text, Model model,
                          HttpServletResponse response) {
-        FeatureAccess.Target t = FeatureAccess.resolve(repos, engines, repo, feature);
-        StageRunner runner = runners.forRepoId(t.repoId());
+        FeatureTargets.Target t = targets.require(repo, feature);
+        StageRunner runner = targets.runner(t);
         RunView view = runner == null ? null : runner.view(feature);
         try {
             Answer.Choice picked = check(view, stepId, choice, text);
             runner.choose(feature, stepId, picked.value, text);
         } catch (AisdlcException e) {
             response.setStatus(422);
-            model.addAttribute("page", QuestionsPage.build(t, view, null, FeatureAccess.oneLine(e.getMessage()), null, null));
-            return "questions/index";
+            return pages.show(StageRequest.current(t).refusal(FeatureAccess.oneLine(e.getMessage())), model);
         }
-        return "redirect:" + t.base() + "/?result=decided";
+        return "redirect:/r/" + t.repoId() + "/f/" + t.feature() + "/?result=decided";
     }
 
     /** The choice picked, when the run waits for this decision and the choice can be taken as sent. */

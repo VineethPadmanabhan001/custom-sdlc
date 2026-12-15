@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!--/*
+  The work areas that are new with the stage pages (UI redesign, step 3b): stage 3's differences (mock-up 15), stage 9's
+  findings (mock-up 9) and stage 11's measures (mock-up 17). They read what the jar stores. Every text goes out with
+  th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* stage 3: the differences between the design's mapping table and the pinned contract */-->
+<section th:fragment="differences(d)" class="card flush work" id="differences">
+  <div class="card-title">
+    <h2 th:text="${d.ran() ? d.title() : 'The comparison'}">6 differences</h2>
+    <div class="muted" th:if="${d.ran() and !#lists.isEmpty(d.rows())}">Both sides are quoted as written, so you can check the comparison yourself.</div>
+    <div class="muted" th:if="${d.ran() and #lists.isEmpty(d.rows())}">The design's mapping table and the contract agree.</div>
+    <div class="muted" th:if="${!d.ran() and d.problem() == null}">It has not run yet.</div>
+    <div class="muted" th:if="${d.problem() != null}" th:text="${d.problem()}">problem</div>
+  </div>
+  <table class="plain" th:unless="${#lists.isEmpty(d.rows())}">
+    <thead><tr><th>No.</th><th>Where in the design</th><th>The design says</th><th>The contract says</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr th:each="r : ${d.rows()}" th:id="${r.id()}">
+        <td class="mono" th:text="${r.id()}">F-001</td>
+        <td th:text="${r.where()}">status-mapping</td>
+        <td class="mono break" th:text="${r.design()}">orderRef</td>
+        <td class="mono break" th:text="${r.contract()}">order_ref</td>
+        <td><span th:text="${r.kind()}">Name</span> <span class="badge" th:if="${r.status() != 'open'}" th:text="${r.status() == 'resolved' ? 'settled' : r.status()}">settled</span>
+          <div class="muted small" th:text="${r.message()}">what differs</div></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!--/* stage 9: the reviewer's findings with their proof, and what the reviewer was given */-->
+<div th:fragment="findings(f, base, settled)" class="work findings">
+  <section class="card flush" id="findings">
+    <div class="card-title">
+      <h2 th:text="${f.rounds() == 0 ? 'Findings' : (f.rounds() == 1 ? 'Findings of round 1' : 'Findings of ' + f.rounds() + ' rounds')}">Findings of round 1</h2>
+      <div class="muted" th:if="${f.problem() != null}" th:text="${f.problem()}">problem</div>
+      <div class="muted" th:if="${f.problem() == null and f.rounds() == 0}">No review round is recorded yet for this phase.</div>
+      <div class="muted" th:if="${f.rounds() > 0}" th:text="${#lists.isEmpty(f.findings()) ? 'The reviewer found nothing to report.' : f.summary()}">2 findings</div>
+    </div>
+    <article class="row-item finding" th:each="x : ${f.findings()}" th:id="${x.id()}">
+      <div class="finding-head">
+        <span class="mono muted" th:text="${x.id()}">RF-001</span>
+        <span class="badge" th:classappend="${x.blocking() ? 'bad' : ''}" th:text="${x.blocking() ? 'Blocking' : 'Not blocking'}">Blocking</span>
+        <span class="badge" th:classappend="${x.open() ? 'warn' : 'ok'}" th:text="${x.open() ? 'Open' : 'Fixed'}">Open</span>
+        <span class="muted small" th:text="${'Round ' + x.round() + (x.task() == null ? '' : ', task ' + x.task())}">Round 1</span>
+      </div>
+      <div class="finding-title" th:text="${x.title()}">The 404 response body does not follow the contract.</div>
+      <div class="pre-text" th:if="${x.detail()}" th:text="${x.detail()}">detail</div>
+      <dl class="finding-facts">
+        <th:block th:if="${x.proof()}"><dt>Proof</dt><dd th:text="${x.proof()}">Test run T-0012 failed</dd></th:block>
+        <th:block th:if="${x.against() != null or x.skill() != null}"><dt>Checked against</dt>
+          <dd><span th:if="${x.against()}" th:text="${x.against()}">FR-03</span><span th:if="${x.skill()}" th:text="${(x.against() == null ? '' : ', ') + 'team rule ' + x.skill() + ', ' + x.rule()}">team rule</span></dd></th:block>
+        <th:block th:if="${x.where()}"><dt>Where</dt><dd class="mono" th:text="${x.where()}">Handler.java:41</dd></th:block>
+        <th:block th:if="${x.last()}"><dt>Last note</dt><dd th:text="${x.last()}">note</dd></th:block>
+      </dl>
+      <div class="muted small" th:if="${x.open() and !x.blocking()}">It does not block. The audit report lists it for the reviewers.</div>
+      <th:block th:if="${x.open() and x.skill() != null}">
+        <div class="muted small" th:if="${settled}">If the team rule does not fit here, you can waive it with a reason. The finding then no longer blocks.</div>
+        <div class="muted small" th:unless="${settled}">If the team rule does not fit here, you can waive it with a reason once the agent has stopped.</div>
+        <th:block th:if="${settled}"><details th:replace="~{progress/fragments :: waive-rule(${x.id()}, ${f.phase()}, ${x.skill()}, ${x.task()}, ${x.rule()}, ${base}, 'review')}"></details></th:block>
+      </th:block>
+    </article>
+  </section>
+  <section class="card flush" id="reviewer-given" th:unless="${#lists.isEmpty(f.given())}">
+    <div class="card-title">
+      <h2>What the reviewer looked at</h2>
+      <div class="muted">So you can judge how far to trust a clean result.</div>
+    </div>
+    <table class="plain">
+      <thead><tr><th>It was given</th><th>What</th></tr></thead>
+      <tbody>
+        <tr th:each="g : ${f.given()}"><td th:text="${g.what()}">The phase's changes</td><td th:classappend="${g.code() ? 'mono' : ''}" th:text="${g.detail()}">a to b</td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<!--/* stage 11: the measures, worked out each time the page is drawn */-->
+<div th:fragment="measures(m, base)" class="work measures">
+  <section class="card" th:if="${m.problem() != null}"><p class="muted" th:text="${m.problem()}">problem</p></section>
+  <th:block th:if="${m.problem() == null}">
+    <div class="tiles">
+      <div class="card tile" th:each="t : ${m.tiles()}"><div class="figure" th:text="${t.figure()}">6 days 4 h</div><div class="muted small" th:text="${t.what()}">since the start</div></div>
+    </div>
+    <section class="card flush" id="time">
+      <div class="card-title"><h2>Where the time went</h2></div>
+      <table class="plain">
+        <thead><tr><th>Part</th><th>Time</th><th>Measured from</th></tr></thead>
+        <tbody><tr th:each="r : ${m.times()}"><td th:text="${r.what()}">Agent work</td><td class="num" th:text="${r.figure()}">2 h</td><td class="muted" th:text="${r.detail()}">Start and end</td></tr></tbody>
+      </table>
+    </section>
+    <section class="card flush" id="counts">
+      <div class="card-title"><h2>What happened along the way</h2></div>
+      <table class="plain">
+        <thead><tr><th>Measure</th><th>Count</th><th>Detail</th></tr></thead>
+        <tbody><tr th:each="r : ${m.counts()}"><td th:text="${r.what()}">Questions asked</td><td class="num" th:text="${r.figure()}">14</td><td class="muted" th:text="${r.detail()}">10 for you</td></tr></tbody>
+      </table>
+    </section>
+    <section class="card" id="export">
+      <div class="turn-head">
+        <div class="what"><div class="ask">Keep the measures</div>
+          <div class="muted">Saves the measures as a file you can keep or send. The workflow, skipped stages and hand-made tasks are included, so features are compared like with like.</div></div>
+        <a class="button" href="#" th:href="@{${base + '/measures.json'}}">Export the measures</a>
+      </div>
+    </section>
+  </th:block>
+</div>
+</body>
+</html>

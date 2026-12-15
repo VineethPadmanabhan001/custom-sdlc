@@ -4,6 +4,7 @@ import aisdlc.core.AisdlcException;
 import aisdlc.engine.HumanActions;
 import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.FeatureAccess;
+import aisdlc.ui.web.stages.StageTexts;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
@@ -46,21 +47,22 @@ public class KnowledgeController {
 
     /** The pages a waiver is made from, each with its path under the feature and its name. */
     enum Back {
-        CLARIFICATIONS("clarifications", "/review/clarifications", "the review of clarifications.md"),
-        PLAN("plan", "/review/plan", "the review of plan.md"),
-        PROGRESS("progress", "/progress", "Progress");
+        CLARIFICATIONS("clarifications", 5),
+        PLAN("plan", 6),
+        PROGRESS("progress", 8),
+        REVIEW("review", 9);
 
         final String name;
         final String path;
         final String label;
 
-        Back(String name, String path, String label) {
+        Back(String name, int stage) {
             this.name = name;
-            this.path = path;
-            this.label = label;
+            this.path = "/stages/" + stage;
+            this.label = StageTexts.name(stage);
         }
 
-        /** The page a {@code back} value names; Progress for any other value, so no address comes from the form. */
+        /** The page a {@code back} value names; the build's for any other value, so no address comes from the form. */
         static Back of(String value) {
             for (Back b : values()) {
                 if (b.name.equals(value)) {
@@ -122,7 +124,7 @@ public class KnowledgeController {
                                      String error) {
         ModelAndView mav = new ModelAndView(PAGE);
         mav.addObject("w", new WaivePage(t.repoId(), t.feature(), id, task, rule, reason, to.name, to.path, to.label,
-                WaivePage.question(id.isEmpty() ? "(no skill)" : id, task, rule),
+                WaivePage.question(id.isEmpty() ? "(no skill)" : id, task, rule), WaivePage.facts(t.engine(), id, task, rule),
                 error == null ? null : FeatureAccess.oneLine(error)));
         if (error != null) {
             mav.setStatus(HttpStatusCode.valueOf(REFUSED));

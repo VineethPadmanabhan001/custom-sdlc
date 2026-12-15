@@ -73,7 +73,7 @@ class QuestionsControllerTest {
         h.fresh();
         questions = h.env.questions();
         runner = mock(StageRunner.class);
-        when(runners.forRepoId(h.repoId)).thenReturn(runner);
+        when(runners.forRepo(any())).thenReturn(runner);
         when(runner.view(FEATURE)).thenReturn(idle());
     }
 
@@ -97,7 +97,7 @@ class QuestionsControllerTest {
     }
 
     private String page() throws Exception {
-        return PAGES.keep(h.base() + "/questions", mvc.perform(get(h.base() + "/questions")).andExpect(status().isOk())
+        return PAGES.keep(h.base() + "/stages/4", mvc.perform(get(h.base() + "/stages/4")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
     }
 
@@ -143,7 +143,7 @@ class QuestionsControllerTest {
         assertThat(forYou).contains(dev).doesNotContain(ba).doesNotContain(done);
         assertThat(forOthers).contains(ba, api, "Not exported yet", "2 open, 0 exported, 0 answers received",
                 "Export the open questions", "Record their answer");
-        assertThat(answered).contains(done, "Yes, as typed", "by developer", "source: developer, in the UI");
+        assertThat(answered).contains(done, "Yes, as typed", "Answered by developer", "source: developer, in the UI");
     }
 
     @Test
@@ -152,7 +152,7 @@ class QuestionsControllerTest {
         h.env.setStage(7);
         String html = page();
         assertThat(html).contains("Compared with the assumption", "As assumed", "Different")
-                .contains("an answer now is a late answer");
+                .contains("You can still record an answer. It is a late answer");
     }
 
     @Test
@@ -164,9 +164,9 @@ class QuestionsControllerTest {
 
     @Test
     void anUnknownResultCodeIsIgnoredAndAKnownOneShowsItsSentence() throws Exception {
-        String known = mvc.perform(get(h.base() + "/questions?result=answered")).andReturn().getResponse().getContentAsString();
+        String known = mvc.perform(get(h.base() + "/stages/4?result=answered")).andReturn().getResponse().getContentAsString();
         assertThat(known).contains("Your answer is recorded.");
-        String unknown = mvc.perform(get(h.base() + "/questions?result=%3Cb%3Ehi%3C/b%3E")).andReturn().getResponse()
+        String unknown = mvc.perform(get(h.base() + "/stages/4?result=%3Cb%3Ehi%3C/b%3E")).andReturn().getResponse()
                 .getContentAsString();
         assertThat(unknown).doesNotContain("id=\"result\"").doesNotContain("<b>hi");
     }
@@ -180,7 +180,7 @@ class QuestionsControllerTest {
 
         mvc.perform(post(h.base() + "/questions/" + id + "/answer").param("text", typed))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/questions?result=answered"));
+                .andExpect(redirectedUrl(h.base() + "/stages/4?result=answered"));
 
         Question q = questions.get(id).orElseThrow();
         assertThat(q.answer.text).isEqualTo(typed);
@@ -237,7 +237,7 @@ class QuestionsControllerTest {
 
         mvc.perform(post(h.base() + "/questions/" + id + "/accept"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/questions?result=accepted"));
+                .andExpect(redirectedUrl(h.base() + "/stages/4?result=accepted"));
 
         Question q = questions.get(id).orElseThrow();
         assertThat(q.status).isEqualTo(Question.ASSUMPTION);
@@ -259,7 +259,7 @@ class QuestionsControllerTest {
         mvc.perform(post(h.base() + "/questions/" + id + "/answer-for").param("text", "Thirty days")
                         .param("by", "Priya Nair"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/questions?result=recorded"));
+                .andExpect(redirectedUrl(h.base() + "/stages/4?result=recorded"));
         Question q = questions.get(id).orElseThrow();
         assertThat(q.answer.text).isEqualTo("Thirty days");
         assertThat(q.answer.by).isEqualTo("Priya Nair");
@@ -312,6 +312,7 @@ class QuestionsControllerTest {
 
     @Test
     void theOpenDecisionIsListedWithAFormToTheDecisionsEndpoint() throws Exception {
+        h.env.setStage(4);
         Answer decision = new Answer();
         decision.kind = Answer.ASK;
         decision.id = "S-DEC";
@@ -326,7 +327,7 @@ class QuestionsControllerTest {
         String html = page();
 
         assertThat(html).contains("action=\"" + h.base() + "/decisions/S-DEC\"", "name=\"choice\"", "value=\"accept\"",
-                "value=\"reject\"", "name=\"text\"", "Accept this patch?", "+ &lt;b&gt;new&lt;/b&gt;");
+                "value=\"reject\"", "name=\"text\"", "Accept this patch?", "id=\"decision\"", "+ &lt;b&gt;new&lt;/b&gt;");
         assertThat(html).doesNotContain("<b>new</b>");
     }
 
@@ -378,9 +379,9 @@ class QuestionsControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         String report = between(html, "id=\"import-report\"", "</article>");
-        assertThat(report).contains("Imported", "Unchanged", "Pending", "Skipped");
-        assertThat(between(html, "<dt>Unchanged</dt>", "<dt>Pending</dt>")).contains(a).contains(d);
-        assertThat(between(html, "<dt>Pending</dt>", "<dt>Skipped</dt>")).contains(b);
+        assertThat(report).contains("Imported", "Unchanged", "No answer yet", "Skipped");
+        assertThat(between(html, "<dt>Unchanged</dt>", "<dt>No answer yet</dt>")).contains(a).contains(d);
+        assertThat(between(html, "<dt>No answer yet</dt>", "<dt>Skipped</dt>")).contains(b);
         assertThat(between(html, "<dt>Skipped</dt>", "</dl>")).contains(c).contains("no &#39;Answered by&#39; name");
         Question qa = questions.get(a).orElseThrow();
         assertThat(qa.answer.text).isEqualTo("Thirty days");
@@ -437,7 +438,7 @@ class QuestionsControllerTest {
     }
 
     private String page(String track) throws Exception {
-        return PAGES.keep(h.base() + "/questions?track=" + track, mvc.perform(get(h.base() + "/questions").param("track", track))
+        return PAGES.keep(h.base() + "/stages/4?track=" + track, mvc.perform(get(h.base() + "/stages/4").param("track", track))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
@@ -447,16 +448,16 @@ class QuestionsControllerTest {
         String tech = addOn("A technical one?", "developer", Question.TECHNICAL, null);
 
         String all = page();
-        assertThat(between(all, "id=\"" + fn + "\"", "</article>")).contains("track: functional");
-        assertThat(between(all, "id=\"" + tech + "\"", "</article>")).contains("track: technical");
-        String filter = between(all, "id=\"track-filter\"", "</p>");
-        assertThat(filter).contains("all (2)", "functional (1)", "technical (1)",
-                "href=\"" + h.base() + "/questions\"", "href=\"" + h.base() + "/questions?track=functional\"",
-                "href=\"" + h.base() + "/questions?track=technical\"", "aria-current=\"page\"");
+        assertThat(between(all, "id=\"" + fn + "\"", "</article>")).contains(">Functional<");
+        assertThat(between(all, "id=\"" + tech + "\"", "</article>")).contains(">Technical<");
+        String filter = between(all, "id=\"track-filter\"", "</div>");
+        assertThat(filter).contains("Both 2", "Functional 1", "Technical 1",
+                "href=\"" + h.base() + "/stages/4\"", "href=\"" + h.base() + "/stages/4?track=functional\"",
+                "href=\"" + h.base() + "/stages/4?track=technical\"", "aria-current=\"page\"");
 
         String technical = page("technical");
         assertThat(technical).contains("id=\"" + tech + "\"").doesNotContain("id=\"" + fn + "\"");
-        assertThat(between(technical, "id=\"track-filter\"", "</p>")).contains("class=\"current\"");
+        assertThat(between(technical, "id=\"track-filter\"", "</div>")).containsPattern("aria-current=\"page\"[^>]*>Technical 1<");
         String functional = page("functional");
         assertThat(functional).contains("id=\"" + fn + "\"").doesNotContain("id=\"" + tech + "\"");
         // anything else shows every question, and is not echoed
@@ -481,7 +482,7 @@ class QuestionsControllerTest {
         String html = page();
         String forOthers = between(html, "id=\"for-others\"", "id=\"answered\"");
         assertThat(forOthers).contains("For a BA, an API designer or a tech lead", tl, "for: tech-lead",
-                "track: technical", "notes: " + note, "Who gave the answer (the name of the tech lead)",
+                ">Technical<", "href=\"" + h.base() + "/stages/1#" + note + "\"", "Who gave the answer (the name of the tech lead)",
                 "action=\"" + h.base() + "/questions/" + tl + "/answer-for\"", "Export the open questions");
 
         String body = mvc.perform(post(h.base() + "/questions/export")).andExpect(status().isOk()).andReturn()
@@ -492,11 +493,11 @@ class QuestionsControllerTest {
         mvc.perform(post(h.base() + "/questions/" + tl + "/answer-for").param("text", "Ten connections.")
                         .param("by", "Priya, tech lead"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/questions?result=recorded"));
+                .andExpect(redirectedUrl(h.base() + "/stages/4?result=recorded"));
         Question q = questions.get(tl).orElseThrow();
         assertThat(q.answer.text).isEqualTo("Ten connections.");
         assertThat(q.answer.by).isEqualTo("Priya, tech lead");
-        assertThat(page()).contains("0 open, 0 exported, 1 answers received");
+        assertThat(page()).contains("0 open, 0 exported, 1 answer received");
     }
 
     private static String between(String s, String from, String to) {

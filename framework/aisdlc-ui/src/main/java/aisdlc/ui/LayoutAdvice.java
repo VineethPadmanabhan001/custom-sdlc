@@ -4,6 +4,7 @@ import aisdlc.core.Feature;
 import aisdlc.engine.Engine;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.Times;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +45,12 @@ public class LayoutAdvice {
         this.engine = engine;
         this.engines = engines;
         this.targets = targets;
+    }
+
+    /** Stored times as a person reads them: {@code ${when.at(x)}} on every page (UI redesign plan, step 3). */
+    @ModelAttribute("when")
+    public Times when() {
+        return Times.local();
     }
 
     @ModelAttribute("shell")

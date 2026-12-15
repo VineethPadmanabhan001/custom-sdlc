@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<!--
+<!--/*
   One agent of the live run panel (slice 1c, D-060, section 9.5; WP34): its items, and a shell command's output as it
   arrives, grouped under its tool call. live.js follows .../live/agents/{key}/stream. Text goes out with th:text only.
--->
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${agent.label} + ' - ' + ${feature} + ' live', content=~{::main})}">
 <body>
@@ -33,7 +33,7 @@
         th:classappend="${c.item == null ? 'output-only' : 'kind-' + c.item.kind}"
         th:data-seq="${c.item == null ? null : c.item.seq}" th:data-tool="${c.item == null ? null : c.item.tool}">
       <th:block th:if="${c.item}">
-        <span class="time" th:text="${c.item.time}">time</span>
+        <span class="time" th:text="${when.seconds(c.item.time)}">time</span>
         <span class="tool" th:text="${c.item.tool}">powershell</span>
         <span class="summary" th:text="${c.item.summary}">summary</span>
       </th:block>

@@ -40,7 +40,7 @@ class ProgressPageTest {
 
         ProgressPage.PhaseRow p2 = page.phases().get(1);
         assertThat(p2.prNumber()).isNull();
-        assertThat(p2.prState()).isEqualTo("no PR yet");
+        assertThat(p2.prState()).isEqualTo("not prepared yet");
         assertThat(p2.openBlocking() + p2.openNonBlocking()).isZero();
         assertThat(p2.current()).isFalse();
         assertThat(p2.canPrecheck()).isFalse();

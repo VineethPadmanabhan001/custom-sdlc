@@ -1,100 +1,109 @@
 <!DOCTYPE html>
-<!-- Parts of the progress screen (slice 1c, section 9.9; WP35). Every text goes out with th:text. -->
+<!--/* Parts of the build's work area (slice 1c, section 9.9; WP35; UI redesign, step 3b). Every text goes out with th:text. */-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
-<!-- a table of tasks (or other work items) with the button that records a task as done by hand -->
-<table th:fragment="tasks(rows, base)" class="tasks">
+<!--/* a table of tasks (or other work items) with the button that records a task as done by hand */-->
+<table th:fragment="tasks(rows, base, settled)" class="plain tasks">
   <thead>
-    <tr>
-      <th>Task</th><th>Title</th><th>Ticked</th><th>Status</th><th>Attempts</th><th>Finished by</th>
-      <th>Escalated</th><th>Last result</th><th></th>
-    </tr>
+    <tr><th>Task</th><th>Why it exists</th><th>Attempts</th><th>Check by the tool</th><th>Result</th><th><span class="sr">Action</span></th></tr>
   </thead>
   <tbody>
     <tr th:each="t : ${rows}" th:id="${'task-' + t.id}">
-      <td class="mono" th:text="${t.id}">P1-T1</td>
-      <td th:text="${t.title}">title</td>
-      <td th:text="${t.ticked ? 'yes' : 'no'}">no</td>
-      <td><span class="badge" th:classappend="${t.status == 'done' or t.status == 'by-hand' ? 'ok' : (t.status == 'stopped' ? 'bad' : '')}"
-                th:text="${t.status}">open</span></td>
-      <td th:text="${t.attemptsText}">0 of 4</td>
-      <td th:text="${t.finishedBy}">builder</td>
-      <td th:text="${t.escalated ? 'yes' : 'no'}">no</td>
+      <td><span class="mono" th:text="${t.id}">P1-T1</span> <span th:text="${t.title}">title</span></td>
+      <td class="small"><span class="muted" th:if="${t.why.isEmpty()}">Not named in the plan</span><span th:unless="${t.why.isEmpty()}" th:text="${#strings.listJoin(t.why, ', ')}">FR-01, D-001</span></td>
+      <td><span th:text="${t.attemptsText}">0 of 4</span>
+        <div class="muted small" th:if="${t.escalated}">with the second builder agent</div></td>
       <td>
-        <span th:if="${t.lastResult}" th:text="${t.lastResult}">green</span>
-        <span class="muted mono" th:if="${t.lastPrecheck}" th:text="${'(' + t.lastPrecheck + ')'}">(PC-1)</span>
+        <span class="mono" th:if="${t.lastPrecheck}" th:text="${t.lastPrecheck}">PC-1</span>
+        <span class="badge" th:if="${t.lastResult}" th:classappend="${t.lastResult == 'green' ? 'ok' : 'bad'}" th:text="${t.lastResult}">green</span>
+        <span class="muted" th:if="${t.lastResult == null}">Not run yet</span>
       </td>
+      <td><span class="badge" th:classappend="${t.tone()}" th:text="${t.statusText()}">Not started</span>
+        <div class="muted small" th:if="${t.commit}">Commit <span class="mono" th:text="${t.commit}">a81f3c2</span></div>
+        <div class="muted small" th:if="${t.finishedBy}" th:text="${'by ' + t.finishedBy}">by builder</div></td>
       <td>
-        <form method="post" th:if="${t.canDoneByHand}" th:action="@{${base} + '/progress/tasks/' + ${t.id} + '/done-by-hand'}"
-              data-confirm="Record this task as done by you? It needs a green check on the tree.">
+        <form method="post" th:if="${t.canDoneByHand and settled}" th:action="@{${base} + '/progress/tasks/' + ${t.id} + '/done-by-hand'}" class="done-by-hand"
+              data-confirm="Record this task as done by you? It needs a green full check of the code.">
           <input type="hidden" name="confirm" value="">
-          <button type="submit">Done by hand</button>
+          <button type="submit" class="link">Mark done by hand</button>
         </form>
       </td>
     </tr>
   </tbody>
 </table>
 
-<!--
-  A phase's knowledge (slice 2, 8.7; DD-28): each task's skills (what its brief carried, with the origin), its knowledge
-  gaps, the waivers for it, and each open finding that cites a Must rule, with Waive this rule (human-only, confirmed).
--->
-<section th:fragment="knowledge(pk, base)" class="knowledge" th:id="${'knowledge-' + pk.phase}">
-  <h3>Knowledge</h3>
-  <div class="knowledge-task" th:each="k : ${pk.tasks}" th:id="${'knowledge-' + k.task}">
-    <h4 class="mono" th:text="${k.task}">P1-T2</h4>
-    <th:block th:unless="${#lists.isEmpty(k.skills)}">
-      <p class="muted">The skills its brief carried:</p>
-      <ul class="task-skills">
-        <li th:each="s : ${k.skills}" th:attr="data-skill=${s.id},data-origin=${s.origin}">
-          <span class="mono" th:text="${s.id}">security.endpoint-auth</span>
-          <span class="muted" th:text="${'(' + s.source + ', from ' + s.from() + ')'}">(team, from a rule)</span>
-          <span class="badge warn" th:if="${s.changed}">changed since the build</span>
-        </li>
-      </ul>
-    </th:block>
-    <th:block th:unless="${#lists.isEmpty(k.gaps)}">
-      <p class="muted">Knowledge gaps: the diff matched these, and the brief did not carry them. They only warn.</p>
-      <ul class="task-gaps">
-        <li th:each="g : ${k.gaps}" th:attr="data-skill=${g.id}"
-            th:text="${g.id + ' (' + g.source + '): ' + g.where}">resilience.timeouts (team): where</li>
-      </ul>
-    </th:block>
-    <ul class="task-waived" th:unless="${#lists.isEmpty(k.waived)}">
-      <li th:each="w : ${k.waived}" th:text="${'waived: ' + w.text()}">waived: security.endpoint-auth M2: why</li>
-    </ul>
-    <th:block th:unless="${#lists.isEmpty(k.findings)}">
-      <ul th:replace="~{progress/fragments :: rule-findings(${k.findings}, ${base})}"></ul>
-    </th:block>
+<!--/*
+  A phase's team knowledge (slice 2, 8.7; DD-28): each task's skills (what its brief carried, with the origin), its gaps,
+  the waivers for it, and each open finding that cites a Must rule, with Waive this rule (human-only, confirmed).
+*/-->
+<section th:fragment="knowledge(pk, base, settled, back)" class="card flush knowledge" th:id="${'knowledge-' + pk.phase}">
+  <div class="card-title">
+    <h2>Team knowledge in this phase</h2>
+    <div class="muted">The shared rules each task had to follow, and why each was chosen. A gap is knowledge that fits the changed code but was not in the agent's brief. Gaps only warn.</div>
   </div>
+  <table class="plain" th:unless="${#lists.isEmpty(pk.tasks)}">
+    <thead><tr><th>Task</th><th>Knowledge, and why it was chosen</th><th>Gap</th></tr></thead>
+    <tbody>
+      <tr class="knowledge-task" th:each="k : ${pk.tasks}" th:id="${'knowledge-' + k.task}">
+        <td class="mono" th:text="${k.task}">P1-T2</td>
+        <td>
+          <ul class="task-skills" th:unless="${#lists.isEmpty(k.skills)}">
+            <li th:each="s : ${k.skills}" th:attr="data-skill=${s.id},data-origin=${s.origin}">
+              <span class="mono" th:text="${s.id}">security.endpoint-auth</span>
+              <span class="muted small" th:text="${'from ' + s.from() + ' (' + s.source + ')'}">from a rule (team)</span>
+              <span class="badge warn" th:if="${s.changed}">changed since the build</span>
+            </li>
+          </ul>
+          <ul class="task-waived" th:unless="${#lists.isEmpty(k.waived)}">
+            <li class="small" th:each="w : ${k.waived}" th:text="${'Waived: ' + w.text()}">Waived: security.endpoint-auth M2: why</li>
+          </ul>
+        </td>
+        <td>
+          <span class="muted" th:if="${#lists.isEmpty(k.gaps)}">None</span>
+          <ul class="task-gaps" th:unless="${#lists.isEmpty(k.gaps)}">
+            <li th:each="g : ${k.gaps}" th:attr="data-skill=${g.id}"
+                th:text="${g.id + ' (' + g.source + '): ' + g.where}">resilience.timeouts (team): where</li>
+          </ul>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <th:block th:each="k : ${pk.tasks}">
+    <ul th:unless="${#lists.isEmpty(k.findings)}" th:insert="~{progress/fragments :: rule-findings(${k.findings}, ${base}, ${settled}, ${back})}" class="rule-findings pad"></ul>
+  </th:block>
   <th:block th:unless="${#lists.isEmpty(pk.otherFindings)}">
-    <h4>Findings that cite a rule</h4>
-    <ul th:replace="~{progress/fragments :: rule-findings(${pk.otherFindings}, ${base})}"></ul>
+    <ul th:insert="~{progress/fragments :: rule-findings(${pk.otherFindings}, ${base}, ${settled}, ${back})}" class="rule-findings pad"></ul>
   </th:block>
 </section>
 
-<!-- open review findings that cite a Must rule, each with Waive this rule (the engine closes the finding) -->
-<ul th:fragment="rule-findings(findings, base)" class="rule-findings">
+<!--/* open review findings that cite a Must rule, each with Waive this rule (the engine closes the finding) */-->
+<th:block th:fragment="rule-findings(findings, base, settled, back)">
   <li th:each="f : ${findings}" th:id="${'finding-' + f.phase + '-' + f.id}">
     <span class="mono" th:text="${f.id}">F-1</span>
-    <span class="badge" th:classappend="${f.blocking() ? 'bad' : ''}" th:text="${f.severity}">blocking</span>
+    <span class="badge" th:classappend="${f.blocking() ? 'bad' : ''}" th:text="${f.blocking() ? 'Blocking' : 'Not blocking'}">Blocking</span>
     <span th:text="${f.title}">title</span>
-    <span class="muted" th:text="${'cites ' + f.skill + ' ' + f.rule}">cites security.endpoint-auth M2</span>
+    <span class="muted small" th:text="${'cites ' + f.skill + ' ' + f.rule}">cites security.endpoint-auth M2</span>
     <span class="badge warn" th:if="${f.changed}">changed since the build</span>
-    <form method="post" action="#" th:action="@{${base} + '/knowledge/waive'}" class="waive-rule"
-          data-confirm="Waive this rule? The finding is closed, and your reason is recorded.">
-      <input type="hidden" name="confirm" value="">
-      <input type="hidden" name="id" th:value="${f.skill}">
-      <input type="hidden" name="task" th:if="${f.task}" th:value="${f.task}">
-      <input type="hidden" name="rule" th:value="${f.rule}">
-      <input type="hidden" name="back" value="progress">
-      <label th:for="${'waive-reason-' + f.phase + '-' + f.id}">Why is the rule wrong here?</label>
-      <input type="text" name="reason" required size="60" th:id="${'waive-reason-' + f.phase + '-' + f.id}">
-      <button type="submit" class="danger">Waive this rule</button>
-    </form>
+    <th:block th:if="${settled}"><details th:replace="~{progress/fragments :: waive-rule(${f.id}, ${f.phase}, ${f.skill}, ${f.task}, ${f.rule}, ${base}, ${back})}"></details></th:block>
   </li>
-</ul>
+</th:block>
+
+<!--/* waive one Must rule, with a reason */-->
+<details th:fragment="waive-rule(id, phase, skill, task, rule, base, back)" class="waive">
+  <summary>Waive this rule</summary>
+  <form method="post" action="#" th:action="@{${base} + '/knowledge/waive'}" class="waive-rule"
+        data-confirm="Waive this rule? The finding is closed, and your reason is recorded.">
+    <input type="hidden" name="confirm" value="">
+    <input type="hidden" name="id" th:value="${skill}">
+    <input type="hidden" name="task" th:if="${task}" th:value="${task}">
+    <input type="hidden" name="rule" th:value="${rule}">
+    <input type="hidden" name="back" th:value="${back}">
+    <label th:for="${'waive-reason-' + phase + '-' + id}">Why is the rule wrong here?</label>
+    <span class="actions"><input type="text" class="grow" name="reason" required th:id="${'waive-reason-' + phase + '-' + id}">
+    <button type="submit">Waive this rule</button></span>
+  </form>
+</details>
 
 </body>
 </html>

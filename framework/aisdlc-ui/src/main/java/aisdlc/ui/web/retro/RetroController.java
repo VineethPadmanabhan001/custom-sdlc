@@ -5,14 +5,22 @@ import aisdlc.core.FeatureState;
 import aisdlc.engine.Answer;
 import aisdlc.engine.Engine;
 import aisdlc.engine.RetroService;
+import aisdlc.engine.Stages;
 import aisdlc.engine.StepEngine;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.web.features.FeatureTargets;
 import aisdlc.ui.web.questions.FeatureAccess;
+import aisdlc.ui.web.stages.Confirmation;
+import aisdlc.ui.web.stages.OldAddresses;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageRequest;
+import aisdlc.ui.web.stages.StageTexts;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,30 +52,28 @@ import org.springframework.web.servlet.view.RedirectView;
 public class RetroController {
 
     private static final String BASE = "/r/{repo}/f/{feature}/retro";
-    static final String PAGE = "retro/index";
-    static final String CONFIRM = "retro/confirm";
     static final int REFUSED = 422;
 
-    /** The result codes of this screen, each with its fixed sentence. */
-    static final Map<String, String> RESULTS = Map.of(
-            "nothing-new", "Nothing new to review: no model was called. The retro runs so far saw every signal of the "
-                    + "evidence, or it holds none.",
-            "agent-running", "A signal is new, so the retro agent runs. Follow it on the timeline or the Live screen; its "
-                    + "suggestions show here once it reports.",
-            "stage-started", "The retro step of stage 12 started, as Run on the timeline does. With no new signal it is "
-                    + "done at once, and no model is called. The timeline shows its answer; Next completes the feature.");
-
     private final FeatureTargets targets;
+    private final StagePages pages;
 
-    public RetroController(FeatureTargets targets) {
+    public RetroController(FeatureTargets targets, StagePages pages) {
         this.targets = targets;
+        this.pages = pages;
     }
 
+    /** The old address of the Retro screen: stage 12 shows it since the UI redesign's step 3. */
     @GetMapping(BASE)
     public ModelAndView page(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
-                             @RequestParam(name = "result", required = false) String result) {
+                             HttpServletRequest request) {
         FeatureTargets.Target t = targets.require(repoId, feature);
-        return show(t, FeatureAccess.sentence(RESULTS, result), null);
+        return OldAddresses.to(t, stage(t), null, request);
+    }
+
+    /** The stage whose page shows the retro: 12, or stage 5 in mode understand, which ends there. */
+    private static int stage(FeatureTargets.Target t) {
+        return FeatureState.MODE_UNDERSTAND.equals(t.engine().store().read(t.feature()).mode) ? Stages.LAST_UNDERSTAND
+                : Stages.RETRO;
     }
 
     /** <b>Run again</b>: the retro, which calls a model only on a new signal. */
@@ -76,8 +82,11 @@ public class RetroController {
                             @RequestParam(name = "confirm", required = false) String confirm) {
         FeatureTargets.Target t = targets.require(repoId, feature);
         if (!"yes".equals(confirm)) {
-            return confirm(t, "run", "Run the retro again? It gathers the evidence again, and calls the model only when "
-                    + "a signal is new: one that no retro run has seen.");
+            String base = "/r/" + t.repoId() + "/f/" + t.feature();
+            return new ModelAndView(Confirmation.VIEW, "c", Confirmation.of("Run the retro again?", base + "/retro/run",
+                    Map.of(), "Run the retro again", base + "/stages/" + stage(t), StageTexts.name(Stages.RETRO))
+                    .fact("What happens", "It gathers the records again, and calls a model only when they hold a reason that "
+                            + "no retro run has seen."));
         }
         String code;
         try {
@@ -91,8 +100,8 @@ public class RetroController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             return refused(t, e.getMessage());
         }
-        RedirectView view = new RedirectView("/r/" + t.repoId() + "/f/" + t.feature() + "/retro?result=" + code, false,
-                false, false);
+        RedirectView view = new RedirectView("/r/" + t.repoId() + "/f/" + t.feature() + "/stages/" + stage(t)
+                + "?result=" + code, false, false, false);
         view.setStatusCode(HttpStatus.SEE_OTHER);
         return new ModelAndView(view);
     }
@@ -103,7 +112,7 @@ public class RetroController {
         FeatureState s = t.engine().store().read(feature);
         if (s.openStep != null) {
             throw AisdlcException.refused("step " + s.openStep.id + " (" + s.openStep.kind + ") is open on the "
-                    + s.openStep.frontEnd + " front end; retry, resume or abandon it on the timeline first");
+                    + s.openStep.frontEnd + " front end; finish it or give it up on the current stage's page first");
         }
         StageRunner runner = targets.runner(t);
         if (!Engine.isComplete(s) && RetroService.reachable(s)) {
@@ -131,24 +140,10 @@ public class RetroController {
     // ---- helpers ----
 
     private ModelAndView refused(FeatureTargets.Target t, String message) {
-        ModelAndView mav = show(t, null, FeatureAccess.oneLine(message));
+        ExtendedModelMap model = new ExtendedModelMap();
+        ModelAndView mav = new ModelAndView(pages.show(StageRequest.of(t, stage(t))
+                .refusal(FeatureAccess.oneLine(message)), model), model);
         mav.setStatus(HttpStatusCode.valueOf(REFUSED));
-        return mav;
-    }
-
-    private ModelAndView show(FeatureTargets.Target t, String resultText, String error) {
-        ModelAndView mav = new ModelAndView(PAGE);
-        mav.addObject("page", RetroPage.build(t.repoId(), t.feature(), t.engine(), !settled(t), resultText, error));
-        return mav;
-    }
-
-    /** The confirmation page of a form posted without JavaScript: the same form again, with {@code confirm=yes}. */
-    private static ModelAndView confirm(FeatureTargets.Target t, String action, String question) {
-        ModelAndView mav = new ModelAndView(CONFIRM);
-        mav.addObject("repoId", t.repoId());
-        mav.addObject("feature", t.feature());
-        mav.addObject("action", action);
-        mav.addObject("question", question);
         return mav;
     }
 

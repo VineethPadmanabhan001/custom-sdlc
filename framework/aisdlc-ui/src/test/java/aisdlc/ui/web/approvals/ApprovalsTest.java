@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 /**
  * Approvals (7.2, 7.3; WP34's proof), through the screens and a runner with the fake engine and the story's griller:
- * <b>Allow once</b> completes the request with {@code ALLOW_ONCE}; <b>Allow for the rest of this run</b> keeps the
+ * <b>Allow once</b> completes the request with {@code ALLOW_ONCE}; <b>Allow for this run</b> keeps the
  * scope and the next matching request is allowed without the screen; <b>Deny</b> sends the reason; a human-only command
  * never reaches the screen; refused clicks show the panel with status 422.
  */
@@ -154,12 +154,17 @@ class ApprovalsTest {
         String html = page(base + "/live");
         assertThat(html).contains("data-request=\"" + p.requestId() + "\"", "aisdlc status",
                 "Show the &lt;b&gt;status&lt;/b&gt;", "Allow once",
-                "Allow for the rest of this run: all `aisdlc status` calls", "Deny",
+                "Allow for this run: all `aisdlc status` calls", "Deny",
                 "action=\"/approvals/" + p.requestId() + "\"", "name=\"scope\" value=\"aisdlc:status\"");
         assertThat(html).doesNotContain("<b>status</b>");
         String timeline = page(base + "/");
         assertThat(timeline).contains("<title>(!) ").doesNotContainPattern("id=\"approval-banner\"[^>]*hidden");
         assertThat(approvals.count()).isEqualTo(1);
+        // the current stage's "Your turn" holds the same request, and its answer comes back there (UI redesign, step 3)
+        assertThat(timeline).contains("Your turn: the agent is waiting", "data-request=\"" + p.requestId() + "\"",
+                "name=\"back\" value=\"stage\"", "data-stream=\"" + base + "/live/stream\"", "/live.js");
+        assertThat(mvc.perform(answer(p.requestId(), "perhaps").param("back", "stage")).andExpect(status().is(422))
+                .andReturn().getResponse().getContentAsString()).contains("id=\"current\"", "id=\"refusal\"");
 
         mvc.perform(answer(p.requestId(), "once"))
                 .andExpect(status().is3xxRedirection())
@@ -206,7 +211,7 @@ class ApprovalsTest {
 
         // a decision that is none of the three, and a scope the request does not offer: 422, and it still waits
         assertThat(mvc.perform(answer(p.requestId(), "always")).andExpect(status().is(422)).andReturn().getResponse()
-                .getContentAsString()).contains("choose Allow once, Allow for the rest of this run, or Deny");
+                .getContentAsString()).contains("choose Allow once, Allow for this run, or Deny");
         assertThat(mvc.perform(answer(p.requestId(), "run").param("scope", "write:repo")).andExpect(status().is(422))
                 .andReturn().getResponse().getContentAsString()).contains("choose one of the scopes offered");
         assertThat(p.reply()).isNotDone();

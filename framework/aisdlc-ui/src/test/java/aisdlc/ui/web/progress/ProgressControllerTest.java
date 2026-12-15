@@ -69,7 +69,7 @@ class ProgressControllerTest {
         ProgressFixture.findings().write(h.env.engine.paths(), FEATURE);
         runner = mock(StageRunner.class);
         human = mock(HumanActions.class);
-        when(runners.forRepoId(h.repoId)).thenReturn(runner);
+        when(runners.forRepo(any())).thenReturn(runner);
         when(runner.view(FEATURE)).thenReturn(view(RunView.Status.IDLE));
         when(actions.forRepo(runner)).thenReturn(human);
     }
@@ -79,7 +79,7 @@ class ProgressControllerTest {
     }
 
     private String page() throws Exception {
-        return PAGES.keep(h.base() + "/progress", mvc.perform(get(h.base() + "/progress")).andExpect(status().isOk())
+        return PAGES.keep(h.base() + "/stages/8", mvc.perform(get(h.base() + "/stages/8")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
     }
 
@@ -87,12 +87,12 @@ class ProgressControllerTest {
     void thePageShowsTheFixtureData() throws Exception {
         String html = page();
         assertThat(html).contains("P1", "Contract tests and the order lookup", "aisdlc/order-status/p1", "#7", "open",
-                "1 blocking, 2 non-blocking", "1 of 3 finished");
+                "1 blocking and 2 other findings open", "1 of 3 done");
         assertThat(html).contains("Status of a known order", "3 of 4 (4 in all)", "PC-0005", "infrastructure",
                 "aisdlc:builder");
-        assertThat(html).contains("Red until P1-T2", "the effective contract changed after a late answer");
-        assertThat(html).contains("A fix is open on P1", "it returns to aisdlc/order-status/p2");
-        assertThat(html).contains("The last check", "PC-0005");
+        assertThat(html).contains("The tests stay red until P1-T2", "the effective contract changed after a late answer");
+        assertThat(html).contains("A fix for review comments is open on phase 1", "It returns to aisdlc/order-status/p2");
+        assertThat(html).contains("The last full check", "PC-0005");
         assertThat(html).contains("Other work", "X-stray");
         assertThat(html).doesNotContain("id=\"plan-problem\"").doesNotContain(">Resume<");
     }
@@ -109,7 +109,7 @@ class ProgressControllerTest {
     }
 
     @Test
-    void resumeIsAFormToTheTimelinesEndpointWhenTheRunNeedsIt() throws Exception {
+    void resumeIsInYourTurnWhenTheRunNeedsIt() throws Exception {
         when(runner.view(FEATURE)).thenReturn(view(RunView.Status.NEEDS_RESUME));
         String html = page();
         assertThat(html).contains("action=\"" + h.base() + "/resume\"").contains(">Resume<");
@@ -136,7 +136,7 @@ class ProgressControllerTest {
     void theCheckAgainAsksFirstWithoutConfirm() throws Exception {
         String html = mvc.perform(post(h.base() + "/progress/precheck")).andExpect(status().isOk()).andReturn().getResponse()
                 .getContentAsString();
-        assertThat(html).contains("Run the check again", "name=\"confirm\" value=\"yes\"")
+        assertThat(html).contains("Run the full check again?", "name=\"confirm\" value=\"yes\"")
                 .contains("action=\"" + h.base() + "/progress/precheck\"");
         verify(human, never()).precheckForce(anyString(), any());
     }
@@ -144,10 +144,10 @@ class ProgressControllerTest {
     @Test
     void theCheckAgainRunsPrecheckForceAndGoesBackWithAResultCode() throws Exception {
         mvc.perform(post(h.base() + "/progress/precheck").param("confirm", "yes")).andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/progress?result=prechecked"));
+                .andExpect(redirectedUrl(h.base() + "/stages/8?result=prechecked"));
         verify(human).precheckForce(FEATURE, null);
-        assertThat(mvc.perform(get(h.base() + "/progress?result=prechecked")).andReturn().getResponse().getContentAsString())
-                .contains("The check ran again on the tree.");
+        assertThat(mvc.perform(get(h.base() + "/stages/8?result=prechecked")).andReturn().getResponse().getContentAsString())
+                .contains("The full check ran again.");
     }
 
     @Test
@@ -155,7 +155,7 @@ class ProgressControllerTest {
         when(runner.view(FEATURE)).thenReturn(view(RunView.Status.AGENT_RUNNING));
         String html = mvc.perform(post(h.base() + "/progress/precheck").param("confirm", "yes")).andExpect(status().is(422))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("id=\"refusal\"", "A run is going");
+        assertThat(html).contains("id=\"refusal\"", "A step is running.");
 
         when(runner.view(FEATURE)).thenReturn(view(RunView.Status.IDLE));
         doThrow(AisdlcException.refused("another feature's step is open\nline two")).when(human).precheckForce(FEATURE, null);
@@ -174,7 +174,7 @@ class ProgressControllerTest {
         verify(human, never()).taskDoneByHand(anyString(), anyString());
 
         mvc.perform(post(url).param("confirm", "yes")).andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl(h.base() + "/progress?result=task-done"));
+                .andExpect(redirectedUrl(h.base() + "/stages/8?result=task-done"));
         verify(human).taskDoneByHand(FEATURE, "P1-T2");
     }
 

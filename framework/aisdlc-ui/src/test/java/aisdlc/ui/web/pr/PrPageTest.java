@@ -59,9 +59,6 @@ class PrPageTest {
         assertThat(prepared.title()).isEqualTo("Phase 1: the lookup");
         assertThat(prepared.description()).isEqualTo("Description <b>of</b> it");
         assertThat(prepared.fileMissing()).isFalse();
-        assertThat(prepared.steps()).hasSize(4);
-        assertThat(prepared.steps().get(0)).contains("button above");
-        assertThat(prepared.steps().get(3)).contains("Record its number");
     }
 
     @Test
@@ -69,8 +66,7 @@ class PrPageTest {
         PrPage.Prepared prepared = page(state(), FILES).rows().get(2).prepared();
         assertThat(prepared.link()).isNull();
         assertThat(prepared.byHand()).contains(PanelFixture.P2).contains(PanelFixture.P1).contains("by hand");
-        assertThat(prepared.steps().get(0)).contains("source branch " + PanelFixture.P2)
-                .contains("target branch " + PanelFixture.P1);
+        assertThat(prepared.byHand()).contains("source branch " + PanelFixture.P2).contains("target branch " + PanelFixture.P1);
     }
 
     @Test
@@ -102,9 +98,9 @@ class PrPageTest {
         PrPage.PrRow p1 = p.rows().get(1);
         assertThat(p1.due().onto()).isEqualTo("main");
         assertThat(p1.due().below()).isEqualTo(PanelFixture.PLAN);
-        assertThat(p1.due().text()).contains("Restack this phase onto main");
+        assertThat(p1.due().text()).contains("Move this phase onto main");
         assertThat(p1.retarget().to()).isEqualTo("main");
-        assertThat(p1.retarget().text()).contains("PR 12", PanelFixture.PLAN, "main", "web page of the pull request");
+        assertThat(p1.retarget().text()).contains("pull request 12", PanelFixture.PLAN, "main", "on the pull request's own page");
         assertThat(p.rows().get(2).due()).as("P2's target branch is not merged").isNull();
         assertThat(p.rows().get(0).due()).isNull();
         assertThat(PrPage.dueTargets(state())).containsExactly("main");

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--/*
+  One permission request that waits for the developer (slice 1c, section 9.11), on the live panel and in the current
+  stage's "Your turn" (UI redesign, step 3). live.js builds the same markup for a request that arrives while the page is
+  open: change both together. "back" names the page the answer returns to: live or stage.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="approval(a, repoId, feature, back)" class="approval panel" th:data-request="${a.requestId}">
+  <p class="what"><span class="badge warn" th:text="${a.kind}">shell</span>
+    <code class="target" th:text="${a.command != null ? a.command : (a.path != null ? a.path : (a.url != null ? a.url : a.toolName))}">aisdlc test</code></p>
+  <th:block th:if="${a.intention}">
+    <div class="label-line">Why the agent wants it</div>
+    <p class="muted intention" th:text="${a.intention}">why</p>
+  </th:block>
+  <div class="label-line">Why you are asked</div>
+  <p class="muted">Nothing you allowed in this run covers this request.</p>
+  <div class="actions">
+    <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="approve-once">
+      <input type="hidden" name="decision" value="once">
+      <input type="hidden" name="repo" th:value="${repoId}">
+      <input type="hidden" name="feature" th:value="${feature}">
+      <input type="hidden" name="back" th:value="${back}">
+      <button type="submit" class="primary">Allow once</button>
+    </form>
+    <form method="post" action="#" th:each="s : ${a.scopes}" th:action="@{/approvals/{id}(id=${a.requestId})}"
+          class="approve-run">
+      <input type="hidden" name="decision" value="run">
+      <input type="hidden" name="scope" th:value="${s.key}">
+      <input type="hidden" name="repo" th:value="${repoId}">
+      <input type="hidden" name="feature" th:value="${feature}">
+      <input type="hidden" name="back" th:value="${back}">
+      <button type="submit" th:text="${'Allow for this run: ' + s.label}">Allow for this run</button>
+    </form>
+    <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="deny">
+      <input type="hidden" name="decision" value="deny">
+      <input type="hidden" name="repo" th:value="${repoId}">
+      <input type="hidden" name="feature" th:value="${feature}">
+      <input type="hidden" name="back" th:value="${back}">
+      <input type="text" name="reason" maxlength="500" placeholder="Reason the agent will see (optional)"
+             aria-label="Reason the agent will see">
+      <button type="submit" class="danger">Deny</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

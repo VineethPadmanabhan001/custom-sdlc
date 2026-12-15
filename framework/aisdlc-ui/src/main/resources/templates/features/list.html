@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<!--
+<!--/*
   The features list (slice 1c, section 9.3; WP34). GET /; the start form posts to /r/{repo}/features.
   Repos are shown by path; URLs carry only their IDs. Text goes out with th:text only.
--->
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title='Features', content=~{::main})}">
 <body>
 <main class="screen features" id="features">
   <h1>Features</h1>
 
   <th:block th:switch="${result}">
-    <p class="result ok" th:case="'started'">The feature was started. Open its timeline to run its first stage.</p>
+    <p class="result ok" th:case="'started'">The feature was started. Open it to run its first stage.</p>
   </th:block>
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
   <p class="notice-inline" th:unless="${installed}">aisdlc is not set up on this machine (no install.json): Start is
