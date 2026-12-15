@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.HumanActions;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.AdditionalAnswers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -61,6 +63,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @ContextConfiguration(classes = UiApplication.class)
 @Import({ScreenEnv.class, FeatureTargets.class})
 class InputsControllerTest {
+
+    /** The preview of the Inputs screen (UI redesign, step 0); no markup contract of its own. */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
 
     private static final String FEATURE = TestEnv.FEATURE;
     private static final String HOSTILE = "</script><script>alert(1)</script><img src=x onerror=alert(1)>";
@@ -112,8 +118,8 @@ class InputsControllerTest {
     }
 
     private String page() throws Exception {
-        return mvc.perform(get(base())).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
+        return PAGES.keep(base(), mvc.perform(get(base())).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
     }
 
     private MvcResult send(MockHttpServletRequestBuilder req) throws Exception {

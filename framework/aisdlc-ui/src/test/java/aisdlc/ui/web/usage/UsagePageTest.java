@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.Clock;
 import aisdlc.core.InstallInfo;
 import aisdlc.core.Json;
@@ -32,6 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -48,6 +50,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ContextConfiguration(classes = UiApplication.class)
 @Import(UsagePageTest.Beans.class)
 class UsagePageTest {
+
+    /** The preview of the Usage screen (UI redesign, step 0); no markup contract of its own. */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
 
     private static final String FEATURE = TestEnv.FEATURE;
 
@@ -132,7 +138,8 @@ class UsagePageTest {
     }
 
     private String page() throws Exception {
-        return mvc.perform(get(w.url())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return PAGES.keep(w.url(), mvc.perform(get(w.url())).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString());
     }
 
     private static UsageLine line(int stage, String step, String work, String agent, String session, String model,

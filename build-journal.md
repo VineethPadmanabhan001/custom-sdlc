@@ -605,3 +605,12 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The preview:** every page the UI tests render goes to `framework/aisdlc-ui/target/ui-preview/`, with the real style sheet and without scripts; `index.html` lists `UiEndToEndTest`'s story in order and each screen's states. It opens from disk, needs no model call, and headless Edge (159 on the laptop) screenshots it.
 - **Full build** of the branch (`mvn -B -o clean verify`, all modules): **4,022 tests, 0 failures, 0 errors, 1 skipped** (`RealDistTest`, as on `main`), in 58 minutes. The 9 new tests are `MarkupContractTest`; the contract checks run inside the ten screen tests. `UiEndToEndTest` alone leaves 94 pages in the preview.
 - **Next:** step 1, the style sheet (no gate). Step 2 waits for the user to see mock-ups 22 (error page) and 26 (Settings menu); step 3 for the stage-page mock-ups, several of which the design session changed for slice 2 since the user saw them.
+
+### UI redesign, step 1: the style sheet (2026-12-15)
+- **`app.css` rewritten** from the approved mock-ups (0 to 9): the Fluent palette and type as custom properties, Segoe UI at 14/20, white cards on a grey page, 4 px controls and 8 px cards. No style attribute, web font or framework, and no CSS that an older Edge lacks (no nesting, `:has()`, container queries, `@layer` or `color-mix()`).
+- **Today's screens take the new look with no template change.** Each old class shares a rule with its new one: `panel` is a card, `badge` a pill, `result` and `refusal` message bars, `nav.screens` tabs. The new layout's parts (tabs, stage list, "Your turn", stage record, chips, dots) are defined for steps 2 and 3.
+- **Checked by screenshots** in headless Edge (timeline, Q&A, live panel, review page): consistent with the mock-ups. Text contrast is at least 4.5:1 (secondary text on the page 5.7:1, links 4.9:1); focus shows a 2 px brand outline.
+- **The preview now covers every screen:** Progress, Usage, Inputs, the knowledge screens and the shell pages feed it too (preview only, no contract of their own). 232 pages after the build.
+- `EscapingScanTest` scans `static/*.svg` (no script, handler, style or foreign content), before the first icon file.
+- **Full build:** 4,023 tests, 0 failures, 0 errors, 0 skipped (`RealDistTest` ran and passed this time), in 41 minutes.
+- **For the user:** open `D:\aisdlc-wt\ui-redesign\framework\aisdlc-ui\target\ui-preview\index.html` in Edge to see every screen in the new look. Step 2 waits for you to see mock-ups 22 (error page) and 26 (Settings menu).

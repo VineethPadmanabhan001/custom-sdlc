@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -35,6 +36,10 @@ import org.springframework.test.web.servlet.MvcResult;
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ShellPagesTest {
+
+    /** The preview of the shell pages (UI redesign, step 0); no markup contract of its own. */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
 
     private static final String FEATURE = "order-status";
 
@@ -72,8 +77,8 @@ class ShellPagesTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(signedInGet(path, port(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(path, mvc.perform(signedInGet(path, port(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
     }
 
     // ---- the layout ----

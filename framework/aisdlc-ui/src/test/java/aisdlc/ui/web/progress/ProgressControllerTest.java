@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.HumanActions;
@@ -25,6 +26,7 @@ import aisdlc.ui.web.questions.ScreenEnv;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -40,6 +42,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ContextConfiguration(classes = UiApplication.class)
 @Import(ScreenEnv.class)
 class ProgressControllerTest {
+
+    /** The preview of the Progress screen (UI redesign, step 0); no markup contract of its own. */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
 
     private static final String FEATURE = TestEnv.FEATURE;
 
@@ -73,8 +79,8 @@ class ProgressControllerTest {
     }
 
     private String page() throws Exception {
-        return mvc.perform(get(h.base() + "/progress")).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(h.base() + "/progress", mvc.perform(get(h.base() + "/progress")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
     }
 
     @Test

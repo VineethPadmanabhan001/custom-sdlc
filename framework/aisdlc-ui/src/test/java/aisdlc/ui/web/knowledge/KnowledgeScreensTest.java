@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.Lifecycle;
 import aisdlc.engine.PrSteps;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -65,6 +67,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({KnowledgeEnv.class, TerminalSessions.class, PrecheckJobs.class, PrActions.class})
 class KnowledgeScreensTest {
 
+    /** The preview of the knowledge parts of the review pages and Progress (UI redesign, step 0); no markup contract of its own. */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
+
     private static final String F = KnowledgeEnv.F;
     private static final String PLAN_BRANCH = "aisdlc/" + F + "/plan";
 
@@ -88,8 +94,8 @@ class KnowledgeScreensTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(get(w.base() + path)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
+        return PAGES.keep(w.base() + path, mvc.perform(get(w.base() + path)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
     /** The part of a review page from the block whose text starts with {@code text} to the next block. */

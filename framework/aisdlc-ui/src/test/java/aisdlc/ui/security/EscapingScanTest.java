@@ -100,6 +100,26 @@ class EscapingScanTest {
         assertThat(findings(scripts, SCRIPT_FORBIDDEN, false)).isEmpty();
     }
 
+    /**
+     * An icon file under {@code static/} (UI redesign, step 1) is drawing only: no script, no event handler, no style
+     * element or attribute (the CSP allows neither), no foreign content and no {@code javascript:} address. None exists
+     * yet; the scan is in place before the first one.
+     */
+    @Test
+    void iconFilesAreDrawingOnly() throws IOException {
+        List<Pattern> forbidden = List.of(
+                Pattern.compile("<script", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("\\son[a-z]+\\s*=", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("<style", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("\\sstyle\\s*=", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("<foreignObject", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("javascript:", Pattern.CASE_INSENSITIVE));
+        assertThat(findings(files(STATIC, ".svg"), forbidden, false)).isEmpty();
+        assertThat(forbidden.get(1).matcher("<svg onload=\"x()\">").find()).isTrue();
+        assertThat(forbidden.get(3).matcher("<path style=\"fill:red\"/>").find()).isTrue();
+        assertThat(forbidden.get(3).matcher("<path stroke-linecap=\"round\"/>").find()).isFalse();
+    }
+
     @Test
     void templatesHoldNothingInlineThatTheCspBlocks() throws IOException {
         assertThat(findings(files(TEMPLATES, ".html"), TEMPLATE_INLINE, true)).isEmpty();
