@@ -312,6 +312,32 @@ public final class GrillStage implements StageHandler {
         return out;
     }
 
+    /**
+     * Warns when the stage is left although the questioning agent never ran for the feature (the user, 2026-12-15: nothing
+     * told a developer). It only warns. No warning once a run was reported, also one that found nothing to ask. A workflow
+     * that skips stage 4 (a quick change) never runs this check.
+     */
+    @Override
+    public List<String> exitWarnings(String feature, FeatureState s) {
+        if (ran(s)) {
+            return List.of();
+        }
+        return List.of(Tracks.withKnowledge(engine, feature).firstRound().isEmpty()
+                ? "the questioning agent (griller) has not run: this feature has no design, no document and no note it could "
+                        + "ask about. Add them in stage 1, or go on without questions"
+                : "the questioning agent (griller) has not run, so nobody has looked for open questions in this feature's "
+                        + "inputs. Run it first (aisdlc step, or Run in the UI), or go on without questions");
+    }
+
+    /**
+     * True when a griller run of stage 4 was reported. A state rebuilt from the files has lost its history (and says so
+     * with {@code rebuiltAt}), so it counts as run: a warning must not be wrong.
+     */
+    public static boolean ran(FeatureState s) {
+        return s.rebuiltAt != null || completedRounds(s) > 0
+                || s.grill.tracks.values().stream().anyMatch(t -> t.reportedAt != null);
+    }
+
     static int completedRounds(FeatureState s) {
         int n = 0;
         for (FeatureState.HistoryEntry h : s.history) {

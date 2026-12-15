@@ -130,6 +130,51 @@ class GrillTracksTest {
         assertThat(a.message).contains("nothing to grill");
     }
 
+    // ---- leaving stage 4 although the questioning agent never ran: a warning, never a failure ----
+
+    @Test
+    void leavingTheStageBeforeTheGrillerRanWarnsAndMovesOn() throws IOException {
+        env.readyForGrill();
+        env.setStage(4);
+        Lifecycle.Moved m = env.lifecycle.advance(TestEnv.FEATURE, null);
+        assertThat(m.ok()).as("it warns, it never blocks").isTrue();
+        assertThat(m.overridden()).as("no override is asked for").isFalse();
+        assertThat(m.warnings()).singleElement().asString().contains("the questioning agent (griller) has not run")
+                .contains("nobody has looked for open questions").contains("aisdlc step");
+        assertThat(env.state().stage).isEqualTo(5);
+        // the move keeps what it warned about, for the UI and the audit trail
+        assertThat(env.state().history.stream().filter(h -> h.event.equals("state.advance")).reduce((a, b) -> b).orElseThrow()
+                .detail.get("warnings").toString()).contains("has not run");
+    }
+
+    @Test
+    void leavingAnEmptyStageWarnsThatThereWasNothingToAskAbout() throws IOException {
+        env.start();
+        env.setStage(4);
+        assertThat(env.lifecycle.advance(TestEnv.FEATURE, null).warnings()).singleElement().asString()
+                .contains("has not run").contains("no design, no document and no note");
+    }
+
+    @Test
+    void aRunThatAskedNothingLeavesNoWarning() throws IOException {
+        env.readyForGrill();
+        assertThat(after(step()).kind).as("no question asked").isEqualTo("done");
+        assertThat(env.questions().all()).isEmpty();
+        assertThat(env.lifecycle.advance(TestEnv.FEATURE, null).warnings()).isEmpty();
+    }
+
+    @Test
+    void aRunThatWasGivenUpStillWarnsAndARebuiltStateNever() throws IOException {
+        env.readyForGrill();
+        step();
+        env.steps.abandon(TestEnv.FEATURE, false);
+        FeatureState s = env.state();
+        assertThat(new GrillStage(env.engine).exitWarnings(TestEnv.FEATURE, s)).as("it never reported").hasSize(1);
+        s.rebuiltAt = "2026-12-15T10:00:00Z";
+        assertThat(new GrillStage(env.engine).exitWarnings(TestEnv.FEATURE, s)).as("its history is lost: nobody can say")
+                .isEmpty();
+    }
+
     @Test
     void anAbandonedFirstRunOpensANewRoundAsBefore() throws IOException {
         env.readyForGrill();

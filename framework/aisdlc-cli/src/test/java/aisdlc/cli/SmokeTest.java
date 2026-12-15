@@ -158,6 +158,23 @@ class SmokeTest {
         assertThat(agent.path("agent").path("model").asText()).isEqualTo("claude-sonnet-5.5");
         assertThat(agent.path("token").asText()).hasSize(32);
         assertThat(Files.exists(repo.resolve(agent.path("agent").path("brief").asText()))).isTrue();
+        // stage 4 left before the agent reported: a warning, and the feature moves on (tried on a step that is given up)
+        assertThat(run("step", "--abandon")).as(out + err).isZero();
+        assertThat(run("state", "advance")).as(out + err).isZero();
+        assertThat(out).contains("The exit check of stage 4 warns (1); warnings never stop a move:", "the questioning agent (griller) has not run");
+        assertThat(run("state", "show")).isZero();
+        assertThat(Json.parse(out).path("stage").asInt()).isEqualTo(5);
+    }
+
+    @Test
+    void theQuestioningAgentsStepIsAnsweredOnlyWithItsToken() throws IOException {
+        assertThat(run("start", "order-status")).as(err).isZero();
+        assertThat(run("ingest", resource("order-status-api-design.docx").toString())).as(err).isZero();
+        for (int stage = 0; stage < 4; stage++) {
+            assertThat(run("state", "advance", "--override", "this test is about stage 4")).as(out + err).isZero();
+        }
+        JsonNode agent = step();
+        assertThat(agent.path("agent").path("name").asText()).isEqualTo("aisdlc:griller");
         // a wrong token is refused with exit 3
         assertThat(run("step", "--after", agent.path("id").asText(), "--token", "nope")).isEqualTo(3);
 
