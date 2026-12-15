@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.FeatureState;
 import aisdlc.core.Json;
 import aisdlc.engine.OpenStepView;
@@ -36,6 +37,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -57,6 +59,10 @@ import org.springframework.test.web.servlet.MvcResult;
 @ContextConfiguration(classes = UiApplication.class)
 @Import({ScreenEnv.class, FeatureTargets.class})
 class RetroScreenTest {
+
+    /** The preview, and the markup contract of the Retro screen (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("retro");
 
     private static final String F = TestEnv.FEATURE;
     private static final String HOSTILE = "</script><script>alert(1)</script><img src=x onerror=alert(1)>";
@@ -118,7 +124,7 @@ class RetroScreenTest {
     private String page(String path) throws Exception {
         MvcResult r = mvc.perform(get(path)).andReturn();
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
-        return r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return PAGES.keep(path, r.getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
     private MvcResult runAgain(boolean confirmed) throws Exception {

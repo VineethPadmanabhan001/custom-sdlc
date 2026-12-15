@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -31,6 +32,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ShutdownTest {
+
+    /** The preview, and the markup contract of the page after Stop the UI (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("stopped");
 
     enum Reply { ALLOW_ONCE, USER_NOT_AVAILABLE }
 
@@ -113,8 +118,8 @@ class ShutdownTest {
         assertThat(one).isNotDone();
         assertThat(steps.list).isEmpty();
 
-        String stopped = mvc.perform(signedInPost("/shutdown", port, cookie).param("confirm", "yes"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String stopped = PAGES.keep("POST /shutdown", mvc.perform(signedInPost("/shutdown", port, cookie).param("confirm", "yes"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(stopped).contains("The aisdlc UI has stopped", "data-ui-stopped=\"true\"");
 
         assertThat(one).isCompletedWithValue(Reply.USER_NOT_AVAILABLE);

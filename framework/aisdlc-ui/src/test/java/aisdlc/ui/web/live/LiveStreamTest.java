@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.copilot.FakeCopilotEngine;
 import aisdlc.core.Json;
 import aisdlc.runner.RunView;
@@ -30,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
 class LiveStreamTest {
+
+    /** The preview, and the markup contract of one agent's page (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("live-agent");
 
     static final String F = RunnerHarness.FEATURE;
     static final String AGENT_TEXT = "<img src=x onerror=alert(1)>";
@@ -123,8 +129,8 @@ class LiveStreamTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(path, mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
     }
 
     /** Runs the griller: the permission request waits until it is allowed once; then GQ-001 waits for the developer. */

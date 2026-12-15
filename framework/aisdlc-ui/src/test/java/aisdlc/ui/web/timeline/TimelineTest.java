@@ -19,6 +19,7 @@ import aisdlc.engine.NeedsCheck;
 import aisdlc.engine.StepEngine;
 import aisdlc.engine.TestEnv;
 import aisdlc.runner.RunView;
+import aisdlc.ui.PageCollector;
 import aisdlc.ui.TestUi;
 import aisdlc.ui.UiApplication;
 import aisdlc.ui.UiRunners;
@@ -32,6 +33,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -53,6 +55,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class TimelineTest {
 
     static final String F = TestEnv.FEATURE;
+
+    /** The preview, and the markup contract of the timeline and of every page in the layout (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("timeline", "feature", "any");
 
     @Autowired
     MockMvc mvc;
@@ -91,8 +97,8 @@ class TimelineTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(path, mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
     }
 
     private MockHttpServletRequestBuilder post(String path) {
@@ -171,8 +177,8 @@ class TimelineTest {
     @Test
     void nextWithFailingChecksShowsThemAndGoingOnRecordsTheReason() throws Exception {
         env.setStage(1); // no input, and the inputs not said to be complete: the exit checks fail
-        String html = mvc.perform(post(base + "/next").param("confirm", "yes"))
-                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
+        String html = PAGES.keep("POST " + base + "/next", mvc.perform(post(base + "/next").param("confirm", "yes"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString());
         assertThat(html).contains("id=\"next-failures\"", "The exit checks fail", "the feature has no input: ",
                 "the developer has not said the inputs are complete (aisdlc input done)", "Go on anyway",
                 "name=\"override\" value=\"yes\"", "the exit checks of stage 1 (Gather inputs) fail");

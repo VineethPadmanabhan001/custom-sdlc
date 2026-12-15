@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.StartService;
@@ -21,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +40,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class FeaturesListTest {
+
+    /** The preview, and the markup contract of the features list (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("home");
 
     @Autowired
     MockMvc mvc;
@@ -75,8 +81,8 @@ class FeaturesListTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(path, mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
     }
 
     @Test

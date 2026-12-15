@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,11 +35,18 @@ final class Browser {
     private final int port;
     private final String cookie;
     private final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+    private final BiConsumer<String, String> pages;
 
     Browser(MockMvc mvc, int port, String cookie) {
+        this(mvc, port, cookie, (path, html) -> { });
+    }
+
+    /** As the other, and each page it gets or a form posts back also goes to {@code pages} (the UI preview). */
+    Browser(MockMvc mvc, int port, String cookie, BiConsumer<String, String> pages) {
         this.mvc = mvc;
         this.port = port;
         this.cookie = cookie;
+        this.pages = pages;
     }
 
     /** A page the server answers with 200. */
@@ -46,6 +54,7 @@ final class Browser {
         MockHttpServletResponse res = mvc.perform(signedInGet(path, port, cookie)).andReturn().getResponse();
         String html = res.getContentAsString();
         seen.add(html);
+        pages.accept(path, html);
         assertThat(res.getStatus()).as("GET %s: %s", path, html).isEqualTo(200);
         return new Page(path, html);
     }
@@ -58,6 +67,9 @@ final class Browser {
         fields.forEach(b::param);
         MockHttpServletResponse res = mvc.perform(b).andReturn().getResponse();
         seen.add(res.getContentAsString());
+        if (res.getRedirectedUrl() == null && !res.getContentAsString().isEmpty()) {
+            pages.accept("POST " + form.action(), res.getContentAsString());
+        }
         if (res.getRedirectedUrl() != null) {
             seen.add(res.getRedirectedUrl());
         }

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.copilot.FakeCopilotEngine;
 import aisdlc.copilot.PermissionReply;
 import aisdlc.runner.GuardToolGate;
@@ -31,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
 class ApprovalsTest {
+
+    /** The preview, and the markup contract of the live panel with a waiting approval (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("live");
 
     static final String F = RunnerHarness.FEATURE;
 
@@ -114,8 +120,8 @@ class ApprovalsTest {
     }
 
     private String page(String path) throws Exception {
-        return mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(path, mvc.perform(signedInGet(path, port.get(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
     }
 
     /** The griller asks to run these shell commands, each through the guards and the permission handler, then works. */

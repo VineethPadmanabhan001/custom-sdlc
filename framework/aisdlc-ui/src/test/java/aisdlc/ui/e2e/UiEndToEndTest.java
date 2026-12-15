@@ -22,6 +22,7 @@ import aisdlc.runner.StoryAgents;
 import aisdlc.runner.UsageLine;
 import aisdlc.runner.UsageRecorder;
 import aisdlc.ui.LaunchTokens;
+import aisdlc.ui.PageCollector;
 import aisdlc.ui.TestUi;
 import aisdlc.ui.UiApplication;
 import aisdlc.ui.UiEngines;
@@ -50,6 +51,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,6 +92,10 @@ import picocli.CommandLine.Command;
 @ExtendWith(OutputCaptureExtension.class)
 @Timeout(value = 10, unit = TimeUnit.MINUTES)
 class UiEndToEndTest {
+
+    /** The preview: every page of the story, in the order a developer meets them (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector();
 
     static final String F = TestEnv.FEATURE;
     static final String PLAN_BRANCH = SampleStory.PLAN_BRANCH;
@@ -581,7 +587,7 @@ class UiEndToEndTest {
         String setCookie = res.getHeader("Set-Cookie");
         assertThat(setCookie).startsWith(SessionCookies.NAME + "=");
         cookie = setCookie.substring(SessionCookies.NAME.length() + 1, setCookie.indexOf(';'));
-        web = new Browser(mvc, port.get(), cookie);
+        web = new Browser(mvc, port.get(), cookie, PAGES::keep);
     }
 
     /** <b>Start</b> on the features list with the form's fields; then the run's streams are opened, as the pages do. */

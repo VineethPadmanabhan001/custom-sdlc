@@ -1,0 +1,169 @@
+# The markup contract (UI redesign plan, step 0).
+#
+# What the UI's scripts (static/*.js) and the laptop UI run (framework/evals/ui/Invoke-UiRun.ps1) read from the pages.
+# Nothing else checks it: the browser scripts have no tests of their own, and Maven runs the UI run as a dry run only.
+# The tests that pin visible text are not listed here; they fail by themselves.
+#
+# MarkupContractTest keeps this file in step with the scripts, both ways. PageCollector checks each entry against the
+# pages that the tests of its screen render. A redesign step that moves or renames a hook changes this file, the script
+# and the template in the same commit.
+#
+# One entry per line:   <page> <reader> <kind> <value>
+#
+#   page     the screen the reader takes it from: any (every page in the layout), feature (any page of one feature),
+#            timeline, live, live-agent, terminal, questions, review, pr, retro, home, stopped; or none: listed so the
+#            source check knows it, never looked for on a page (a generic parser, a piece of a pattern built at run
+#            time, or an attribute a script sets itself)
+#   reader   app.js, live.js, review.js, or ui-run
+#   kind     id NAME              an element with id="NAME"
+#            attr NAME            an element with the attribute NAME
+#            selector SELECTOR    a script's own selector: tag, .class, tag.class, [attr], tag[attr="value"]
+#            regex PATTERN        the UI run's pattern, as it is written in the script (.NET; the same syntax in Java)
+#            composed PATTERN     a pattern the UI run builds at run time or reads in two parts, written out here
+#            form ACTION [CLASS]  a form whose action matches ACTION and whose class matches CLASS (both regexes,
+#                                 found anywhere, as the UI run's Find-Forms matches)
+#            field NAME           an input the UI run reads by its name
+#            piece PATTERN        page none only: a literal the UI run uses as a generic parser or a part
+
+# ---- every page: the layout (app.js follows the notification stream; the UI run reads the engine line) ----
+any        app.js   id approval-banner
+any        app.js   id approval-link
+any        app.js   id run-changed
+any        ui-run   regex (?is)<div id="approval-banner"[^>]*>
+any        ui-run   regex (?is)<span class="engine"[^>]*>(.*?)</span>
+feature    app.js   attr data-repo
+feature    app.js   attr data-feature
+
+# ---- the timeline: the UI run plays every stage from its current box ----
+timeline   app.js   selector [data-refresh-on-run]
+timeline   app.js   attr data-confirm
+timeline   app.js   selector input[name="confirm"]
+timeline   ui-run   regex (?is)<section\b[^>]*\bid="current"[^>]*>
+timeline   ui-run   attr data-status
+timeline   ui-run   regex (?is)<h2>\s*Stages\s*</h2>
+timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2>\s*Stages\s*</h2>
+timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2[^>]*>(?:\s|<[^>]+>)*Stage \d+
+timeline   ui-run   composed (?is)<section\b[^>]*\bid="current"[^>]*>.*?<h2[^>]*>\s*Complete\s*</h2>
+timeline   ui-run   regex (?is)<div\b[^>]*class="human"[^>]*>
+timeline   ui-run   attr data-action
+timeline   ui-run   regex (?is)<div\b[^>]*class="stop"[^>]*>(.*?)</div>
+timeline   ui-run   regex (?is)<div\b[^>]*class="question"[^>]*>.*?<strong>(.*?)</strong>
+timeline   ui-run   regex (?is)<div\b[^>]*\bid="decision"[^>]*>
+timeline   ui-run   regex (?is)<p class="prompt">(.*?)</p>
+timeline   ui-run   field choice
+timeline   ui-run   regex (?is)<p class="reason">(.*?)</p>
+timeline   ui-run   regex (?is)<p class="message">(.*?)</p>
+timeline   ui-run   regex (?is)<pre[^>]*class="[^"]*stop-reason[^"]*"[^>]*>(.*?)</pre>
+timeline   ui-run   regex (?is)<li class="failure"[^>]*>(.*?)</li>
+timeline   ui-run   form /next$ main-next
+timeline   ui-run   composed (?is)<form\b[^>]*class="[^"]*main-next[^"]*"[^>]*>.*?<button\b[^>]*class="[^"]*highlighted
+timeline   ui-run   form /run$ main-run
+timeline   ui-run   form /resume$ main-resume
+timeline   ui-run   form /retry$ main-retry
+timeline   ui-run   form /check-again$ main-check-again
+timeline   ui-run   form /decisions/
+timeline   ui-run   form /human/ingest$
+timeline   ui-run   form /human/pin$
+timeline   ui-run   form /human/input-done$
+timeline   ui-run   form /stop-agent$
+timeline   ui-run   field confirm
+
+# ---- the live panel: the waiting approvals and the agents (live.js keeps them up to date; the UI run allows once) ----
+live       live.js  id live
+live       live.js  attr data-stream
+live       live.js  attr data-last-seq
+live       live.js  attr data-repo-id
+live       live.js  attr data-feature-name
+live       live.js  attr data-agent-base
+live       live.js  attr data-all-builds
+live       live.js  id items
+live       live.js  id builds
+live       live.js  id approvals
+live       live.js  id no-approvals
+live       live.js  id agents
+live       live.js  id agents-table
+live       live.js  id no-agents
+live       live.js  id run-status
+live       live.js  id run-agent
+live       live.js  id run-reason
+live       live.js  selector .approval
+live       live.js  attr data-request
+live       live.js  attr data-seq
+live       ui-run   regex (?is)<div\b[^>]*class="approval panel"[^>]*>
+live       ui-run   regex (?is)<span class="badge warn"[^>]*>(.*?)</span>
+live       ui-run   regex (?is)<code class="target"[^>]*>(.*?)</code>
+live       ui-run   regex (?is)<p class="muted intention"[^>]*>(.*?)</p>
+live       ui-run   form /approvals/ approve-once
+live       ui-run   form /approvals/ approve-run
+live       ui-run   regex (?is)<tr\b([^>]*\bdata-key="[^"]+"[^>]*)>(.*?)</tr>
+live       ui-run   attr data-key
+
+# ---- one agent's page, and a terminal session's page (live.js) ----
+live-agent live.js  id live-agent
+live-agent live.js  id agent-items
+live-agent live.js  id agent-summary
+live-agent live.js  selector td.model
+live-agent live.js  selector td.state
+live-agent live.js  selector td.tool-calls
+live-agent live.js  selector td.took
+live-agent live.js  selector td.tokens
+terminal   live.js  id terminal
+terminal   live.js  id items
+terminal   live.js  id agents
+
+# ---- the Q&A screen: the UI run accepts the recommended answer, exports, and answers for the BA and API designer ----
+questions  ui-run   composed (?is)<article\b[^>]*\bid="GQ-\d+"[^>]*>.*?</article>
+questions  ui-run   regex (?is)<p class="qtext">(.*?)</p>
+questions  ui-run   regex (?is)Recommended answer</dt>\s*<dd[^>]*>(.*?)</dd>
+questions  ui-run   regex (?is)<article\b[^>]*class="[^"]*\bwaits\b[^"]*"[^>]*\bid="([^"]+)"
+questions  ui-run   regex (?is)<span class="badge"[^>]*>\s*for:\s*([a-z-]+)\s*</span>
+questions  ui-run   form /questions/GQ-\d+/accept$
+questions  ui-run   form /questions/export$
+questions  ui-run   form /questions/GQ-\d+/answer-for$
+
+# ---- the review pages: a comment on a block, then Send back ----
+review     review.js selector li.rblock
+review     review.js selector .block-text
+review     review.js selector details.comment-box
+review     review.js selector textarea
+review     ui-run   form /review/(clarifications|plan)/comments$
+review     ui-run   field anchor
+review     ui-run   form /review/(clarifications|plan)/send-back$
+
+# ---- the PR panel, the Retro screen, the features list, the page after Stop the UI ----
+pr         ui-run   form /pr/record$
+pr         ui-run   field branch
+retro      app.js   selector [data-copy]
+home       ui-run   regex (?is)<section\b[^>]*\bdata-repo-id="([^"]+)"[^>]*>(.*?)</section>
+home       ui-run   regex (?is)<span class="mono"[^>]*>(.*?)</span>
+home       ui-run   form /r/[^/]+/features$
+stopped    app.js   selector [data-ui-stopped]
+
+# ---- read by no page check ----
+none       app.js   attr data-label
+none       live.js  selector div.output
+none       live.js  attr data-call
+none       live.js  attr data-tool
+none       ui-run   piece (?is)<form\b([^>]*)>(.*?)</form>
+none       ui-run   piece (?is)<input\b([^>]*)>
+none       ui-run   piece (?is)<textarea\b([^>]*)>
+none       ui-run   piece (?is)<button\b([^>]*)>(.*?)</button>
+none       ui-run   piece (?is)<script\b.*?</script>
+none       ui-run   piece (?is)<main\b.*?</main>
+none       ui-run   piece (?is)<h2[^>]*>(.*?)</h2>
+none       ui-run   piece (?is)<td[^>]*>(.*?)</td>
+none       ui-run   piece (?is)</section>
+none       ui-run   piece (?is)</article>
+none       ui-run   piece (?is)<article\b[^>]*\bid="
+none       ui-run   piece (?is)<article\b[^>]*\bid="([^"]+)"[^>]*class="[^"]*\bwaits\b
+none       ui-run   piece (?is)<p id="refusal"[^>]*>(.*?)</p>
+none       ui-run   piece (?is)<p[^>]*class="[^"]*refusal[^"]*"[^>]*>(.*?)</p>
+none       ui-run   piece (?is)<span id="refusal"[^>]*>(.*?)</span>
+none       ui-run   piece /questions/
+none       ui-run   piece /accept$
+none       ui-run   piece /review/
+none       ui-run   piece /comments$
+none       ui-run   piece /send-back$
+none       ui-run   piece /r/
+none       ui-run   piece /features$
+none       ui-run   piece highlighted

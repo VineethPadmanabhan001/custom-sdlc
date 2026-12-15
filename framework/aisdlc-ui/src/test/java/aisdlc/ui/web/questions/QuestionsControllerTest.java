@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.Json;
 import aisdlc.engine.Answer;
 import aisdlc.engine.TestEnv;
@@ -30,6 +31,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -48,6 +50,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ContextConfiguration(classes = UiApplication.class)
 @Import(ScreenEnv.class)
 class QuestionsControllerTest {
+
+    /** The preview, and the markup contract of the Q&amp;A screen (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("questions");
 
     private static final String FEATURE = TestEnv.FEATURE;
     private static final String HOSTILE = "Is </script><script>alert(1)</script> allowed? <img src=x onerror=alert(1)>";
@@ -91,8 +97,8 @@ class QuestionsControllerTest {
     }
 
     private String page() throws Exception {
-        return mvc.perform(get(h.base() + "/questions")).andExpect(status().isOk()).andReturn().getResponse()
-                .getContentAsString();
+        return PAGES.keep(h.base() + "/questions", mvc.perform(get(h.base() + "/questions")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
     }
 
     // ---- the page ----
@@ -431,8 +437,8 @@ class QuestionsControllerTest {
     }
 
     private String page(String track) throws Exception {
-        return mvc.perform(get(h.base() + "/questions").param("track", track)).andExpect(status().isOk()).andReturn()
-                .getResponse().getContentAsString();
+        return PAGES.keep(h.base() + "/questions?track=" + track, mvc.perform(get(h.base() + "/questions").param("track", track))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     @Test

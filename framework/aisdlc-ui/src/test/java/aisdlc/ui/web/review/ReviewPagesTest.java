@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.Ids;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.DocBlocks;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -47,6 +49,10 @@ import org.springframework.test.web.servlet.MvcResult;
 @Import(ReviewPagesTest.Beans.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ReviewPagesTest {
+
+    /** The preview, and the markup contract of the review pages (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("review");
 
     private static final String HOSTILE_IMG = "<img src=x onerror=alert(1)>";
     private static final String HOSTILE_SCRIPT = "</script><script>alert(1)</script>";
@@ -91,7 +97,7 @@ class ReviewPagesTest {
 
     private String page(String docOrUrl) throws Exception {
         String url = docOrUrl.startsWith("/") ? docOrUrl : w.base() + "/review/" + docOrUrl;
-        return mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return PAGES.keep(url, mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     private MvcResult comment(String doc, String anchor, String text) throws Exception {

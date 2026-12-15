@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aisdlc.ui.PageCollector;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
@@ -25,6 +26,7 @@ import aisdlc.vcs.Restack;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -41,6 +43,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @ContextConfiguration(classes = UiApplication.class)
 @Import({ScreenEnv.class, PrActions.class})
 class PrControllerTest {
+
+    /** The preview, and the markup contract of the PR panel (UI redesign, step 0). */
+    @RegisterExtension
+    static final PageCollector PAGES = new PageCollector("pr");
 
     private static final String FEATURE = TestEnv.FEATURE;
 
@@ -69,7 +75,8 @@ class PrControllerTest {
     }
 
     private String page() throws Exception {
-        return mvc.perform(get(h.base() + "/pr")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return PAGES.keep(h.base() + "/pr", mvc.perform(get(h.base() + "/pr")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString());
     }
 
     // ---- the page ----

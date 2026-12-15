@@ -594,3 +594,14 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Slice 2's tests:** 3,440 before slice 2, 4,013 after it.
 - **Not run, by the rules of this build:** every eval, the parity gate, the UI run and `doctor --probe --allow-model-calls`, since they call models (spec 13.3 lists the 12 deferred checks; the credits return on 2027-01-01). Nothing was pushed or merged.
 - **For the UI redesign session:** `handover-slice2-build.md` in the repo root (not committed) lists every screen and route slice 2 added or changed, the markup the tests and the UI run script use, and the engine calls behind them.
+
+### UI redesign, step 0: the base, the markup contract and the preview (2026-12-15)
+- **The plan, reviewed** against the code before slice 2 ended (`ui-redesign-plan.md` in the repo root, not committed). Its section 8 lists the calls, for review; → D-080.
+- **The base:** slice 2's last commit, `52a8adf`, tagged `ui-redesign-base`. The redesign builds in the worktree `D:\aisdlc-wt\ui-redesign`, branch `ui-redesign`. Nothing is merged into `main` or pushed.
+- **The markup contract** (`framework/aisdlc-ui/src/test/resources/markup-contract.txt`, 127 entries): each hook the browser scripts and the laptop UI run (`Invoke-UiRun.ps1`) read, with the page they read it from.
+  - `MarkupContractTest` keeps the file in step with the scripts both ways, and checks that a test watches every page in it.
+  - `PageCollector`, a JUnit extension in ten screen tests, checks each screen's entries against the pages its tests already render. A deliberately missing hook failed `TimelineTest` with the entry and its reader, as it should.
+  - **Found on the way:** the UI run script matches exact attribute strings (`class="human"`, `class="approval panel"`, `<h2>Stages</h2>`). A restyle that adds a class to one of those elements would have broken it, and the build runs it as a dry run only.
+- **The preview:** every page the UI tests render goes to `framework/aisdlc-ui/target/ui-preview/`, with the real style sheet and without scripts; `index.html` lists `UiEndToEndTest`'s story in order and each screen's states. It opens from disk, needs no model call, and headless Edge (159 on the laptop) screenshots it.
+- **Full build** of the branch (`mvn -B -o clean verify`, all modules): **4,022 tests, 0 failures, 0 errors, 1 skipped** (`RealDistTest`, as on `main`), in 58 minutes. The 9 new tests are `MarkupContractTest`; the contract checks run inside the ten screen tests. `UiEndToEndTest` alone leaves 94 pages in the preview.
+- **Next:** step 1, the style sheet (no gate). Step 2 waits for the user to see mock-ups 22 (error page) and 26 (Settings menu); step 3 for the stage-page mock-ups, several of which the design session changed for slice 2 since the user saw them.
