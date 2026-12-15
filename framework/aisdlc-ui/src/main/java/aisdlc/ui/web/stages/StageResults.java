@@ -15,6 +15,7 @@ public final class StageResults {
 
     static {
         ANY.put("started", "The run started.");
+        ANY.put("created", "The feature was started. Its first stage is below.");
         ANY.put("checking", "Checking again.");
         ANY.put("retried", "The step runs again, in a new agent session.");
         ANY.put("resumed", "The open step was resumed.");

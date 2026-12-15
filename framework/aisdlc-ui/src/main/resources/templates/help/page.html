@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--/* How a feature moves, stage by stage (UI redesign, step 10; mock-up 0): fixed texts from HelpController. */-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title='How a feature moves', content=~{::main})}">
+<body>
+<main class="screen tab-page" id="how-it-works">
+  <div class="tab-head"><div>
+    <div class="crumbs"><a href="/" th:href="@{/}">Features</a> / How it works</div>
+    <h1>How a feature moves, stage by stage</h1>
+    <p class="muted">Agents do the writing. The tool decides what is next, runs every check itself and keeps the record. You decide, answer and approve. Of the 12 stages you act in 6, review in 4, and 2 run by themselves.</p>
+  </div></div>
+  <section class="card flush">
+    <div class="table-scroll"><table class="plain journey">
+      <thead><tr><th scope="col">Stage</th><th scope="col">Who does the work</th><th scope="col">What you do</th><th scope="col">What you get</th><th scope="col">Proof that is kept</th></tr></thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <th scope="row" th:text="${r.name()}">4 Questions</th>
+          <td th:text="${r.who()}">Griller agent. Then you.</td>
+          <td><span class="pill" th:classappend="${r.part().name() == 'ACT' ? 'warn' : (r.part().name() == 'REVIEW' ? 'brand' : '')}" th:text="${r.partText()}">You act</span><div th:text="${r.you()}">Answer your questions.</div></td>
+          <td th:text="${r.get()}">Every unclear point answered.</td>
+          <td class="muted" th:text="${r.proof()}">Each answer in the answerer's own words.</td>
+        </tr>
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card three-facts">
+    <div><h3>You are never stuck behind a check</h3><p class="muted">A failed check warns and tells you why. You can go on, unless your team made that check a blocking one; the tool records that you did, with your reason.</p></div>
+    <div><h3>You do not have to watch</h3><p class="muted">When an agent needs you, the Needs you counter and this tab's title change. Until then, do other work.</p></div>
+    <div><h3>Terminal or browser, same feature</h3><p class="muted">Each stage has a command. Start in one, continue in the other: both read the same records.</p></div>
+  </section>
+</main>
+</body>
+</html>

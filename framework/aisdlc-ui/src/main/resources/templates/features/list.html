@@ -1,87 +1,105 @@
 <!DOCTYPE html>
 <!--/*
-  The features list (slice 1c, section 9.3; WP34). GET /; the start form posts to /r/{repo}/features.
-  Repos are shown by path; URLs carry only their IDs. Text goes out with th:text only.
+  The features list (slice 1c, section 9.3; WP34; UI redesign, step 10; mock-ups 1, 13, 27 and 28). GET /; the start form
+  posts to /r/{repo}/features. Repos are shown by path; URLs carry only their IDs. The three workflows are radio buttons, and
+  the quick change's own fields show by CSS only, so it all works without JavaScript. Text goes out with th:text only.
 */-->
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title='Features', content=~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title='Features', content=~{::main})}">
 <body>
-<main class="screen features" id="features">
-  <h1>Features</h1>
+<main class="screen features tab-page" id="features">
+  <div class="tab-head">
+    <div>
+      <h1>Features</h1>
+      <p class="muted">Every feature being built with aisdlc in the repos below: where it is, and what it needs from you.</p>
+    </div>
+    <a class="button primary" href="#" th:if="${installed and !none and !#lists.isEmpty(repos)}" th:href="${'#start-' + repos[0].id}">Start a feature</a>
+  </div>
 
-  <th:block th:switch="${result}">
-    <p class="result ok" th:case="'started'">The feature was started. Open it to run its first stage.</p>
-  </th:block>
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
-  <p class="notice-inline" th:unless="${installed}">aisdlc is not set up on this machine (no install.json): Start is
-    refused until you run <code>aisdlc setup</code>.</p>
 
-  <p th:if="${#lists.isEmpty(repos)}" class="muted">No repo is open in this UI. Start the UI from a repo, or start a
-    feature with <code>aisdlc start</code> in a repo; it is listed here then.</p>
+  <section class="card your-turn" id="not-set-up" th:unless="${installed}">
+    <div class="caps">One step before you start</div>
+    <div class="ask">aisdlc is not set up on this machine</div>
+    <p>Setup installs the agents and your team's rules for Copilot. It is done once. Until then you can look at features here, but not start one.</p>
+    <div class="label-line">In a terminal, run</div>
+    <div class="actions"><code class="mono command" id="setup-command">aisdlc setup</code> <button type="button" data-copy="#setup-command">Copy</button></div>
+    <p>Then <a href="/" th:href="@{/}">reload this page</a>.</p>
+  </section>
 
-  <section class="repo panel" th:each="r : ${repos}" th:attr="data-repo-id=${r.id}">
-    <h2><span class="mono" th:text="${r.path}">D:\repo</span>
-      <span class="badge info" th:if="${r.launch}">launch repo</span></h2>
+  <section class="card empty-state" id="no-features" th:if="${installed and none and !#lists.isEmpty(repos)}">
+    <svg class="icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="3" fill="none" stroke="#0f6cbd" stroke-width="2"/><path d="M9 11h14M9 16h14M9 21h8" stroke="#0f6cbd" stroke-width="2" stroke-linecap="round"/></svg>
+    <h2>No feature has been started yet</h2>
+    <p class="muted">A feature is one piece of work: a new API from a design document, or a small change from one line. Start one below. You will be asked for its inputs next.</p>
+  </section>
 
-    <table class="features-table" th:unless="${#lists.isEmpty(r.features)}">
-      <thead>
-      <tr><th>Feature</th><th>Mode</th><th>Stage</th><th>Open run</th><th>Approvals</th><th>Last change</th></tr>
-      </thead>
-      <tbody>
-      <tr th:each="f : ${r.features}" class="feature-row" th:attr="data-feature=${f.name}">
-        <td><a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r.id},feature=${f.name})}" th:text="${f.name}">feature</a>
-          <span class="muted" th:if="${f.problem}" th:text="${f.problem}">problem</span>
-          <span class="muted" th:if="${f.link}" th:text="${f.link}">linked to order-status in D:\repo</span></td>
-        <td th:text="${f.mode}">full</td>
-        <td><span th:if="${f.stage >= 0 and !f.complete}" th:text="${f.stage + ' ' + f.stageName}">4 grill</span>
-          <span th:if="${f.phase}" class="badge" th:text="${f.phase}">P1</span>
-          <span th:if="${f.complete}" class="badge ok">complete</span></td>
-        <td><th:block th:if="${f.hasRun()}">
-            <span class="run-front" th:text="${f.runFrontEnd}">cli</span>
-            <span class="muted" th:text="${'since ' + f.runSince}">since</span>
-            <span th:class="${f.runExpired ? 'badge warn' : 'muted'}"
-                  th:text="${(f.runExpired ? 'lease ran out at ' : 'lease until ') + f.runLeaseUntil}">lease</span>
-          </th:block>
-          <span th:unless="${f.hasRun()}" class="muted">none</span></td>
-        <td><a th:if="${f.waitingApprovals > 0}" class="badge warn" href="#"
-               th:href="@{/r/{repo}/f/{feature}/live(repo=${r.id},feature=${f.name})}"
-               th:text="${f.waitingApprovals + ' waiting'}">1 waiting</a>
-          <span th:unless="${f.waitingApprovals > 0}" class="muted">none</span></td>
-        <td class="muted" th:text="${f.lastChange}">2026-12-13T10:00:00Z</td>
-      </tr>
-      </tbody>
-    </table>
-    <p th:if="${#lists.isEmpty(r.features)}" class="muted">No feature is started in this repo.</p>
-    <p><a href="#" th:href="@{/r/{repo}/sessions(repo=${r.id})}">Terminal sessions of this repo</a></p>
+  <section class="card" id="four-steps" th:if="${installed}">
+    <ol class="steps-four">
+      <li><strong>Understand</strong><span class="muted">You give the design and your notes. An agent asks what is unclear. The answers become the working spec.</span></li>
+      <li><strong>Plan</strong><span class="muted">An agent turns the spec into phases and tasks. You review it; it goes out as a pull request.</span></li>
+      <li><strong>Build</strong><span class="muted">An agent builds each task test-first. The tool runs the checks itself. A second agent reviews.</span></li>
+      <li><strong>Close</strong><span class="muted">Each phase is a pull request that people approve. The record of every step stays with the feature.</span></li>
+    </ol>
+    <p><a href="/how-it-works" th:href="@{/how-it-works}"><strong>See what you do at each of the 12 stages</strong></a></p>
+  </section>
 
-    <details class="start" th:open="${form.repo == r.id}">
-      <summary>Start a feature</summary>
+  <p th:if="${#lists.isEmpty(repos)}" class="card" id="no-repos">No repo is open in this UI. Start the UI from a repo, or start a feature with <code>aisdlc start</code> in a repo; it is listed here then.</p>
+
+  <section class="repo" th:each="r : ${repos}" th:attr="data-repo-id=${r.id}">
+    <h2 class="repo-name"><span class="mono" th:text="${r.path}">D:\repo</span>
+      <span class="muted small" th:if="${r.launch and #lists.size(repos) > 1}">the repo this UI was started from</span></h2>
+
+    <div class="card flush" th:unless="${#lists.isEmpty(r.features)}">
+      <div class="table-scroll"><table class="plain features-table">
+        <thead><tr><th scope="col">Feature</th><th scope="col">Workflow</th><th scope="col">Where it is</th><th scope="col">Needs you</th><th scope="col">Last activity</th></tr></thead>
+        <tbody>
+          <tr th:each="f : ${r.features}" class="feature-row" th:attr="data-feature=${f.name}">
+            <td><a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r.id},feature=${f.name})}" th:text="${f.name}">order-status</a>
+              <div class="muted" th:if="${f.line}" th:text="${f.line}">Started 12 Dec</div>
+              <div class="muted link-line" th:if="${f.link}" th:text="${f.link}">linked to order-status in D:\repo</div>
+              <div class="problem" th:if="${f.problem}" th:text="${f.problem}">problem</div></td>
+            <td><span class="pill" th:if="${f.workflow}" th:classappend="${f.workflow == 'Full workflow' ? 'brand' : ''}" th:text="${f.workflow}">Full workflow</span></td>
+            <td><div th:if="${f.where}" th:text="${f.where}">Stage 4 of 12: Questions</div>
+              <div class="bar" aria-hidden="true" th:unless="${#lists.isEmpty(f.bar)}"><span th:each="x : ${f.bar}" th:class="${x}"></span></div></td>
+            <td><a class="yours" href="#" th:if="${f.yours}" th:href="@{${f.href}}" th:text="${f.needs}">Answer 3 questions</a>
+              <span class="muted" th:unless="${f.yours}" th:text="${f.needs}">Nothing. An agent is working</span></td>
+            <td class="muted"><span th:if="${f.last}" th:text="${f.last}">Griller run 1: asked 11 questions</span>
+              <div class="small" th:if="${f.lastAt}" th:text="${when.at(f.lastAt)}">14 Dec 2026, 10:09</div></td>
+          </tr>
+        </tbody>
+      </table></div>
+    </div>
+    <p th:if="${#lists.isEmpty(r.features) and !none}" class="muted">No feature is started in this repo.</p>
+
+    <div class="card start" th:if="${installed}" th:id="${'start-' + r.id}" th:with="mine=${form.repo == r.id},mode=${form.repo == r.id and form.mode != '' ? form.mode : 'full'}">
+      <h3 th:text="${#lists.isEmpty(r.features) ? 'Start your first feature' : 'Start a feature'}">Start a feature</h3>
+      <p class="muted">Choose how much of the workflow this piece of work needs. You can skip a stage later, with a recorded reason.</p>
       <form method="post" action="#" th:action="@{/r/{repo}/features(repo=${r.id})}" class="start-form">
-        <label th:for="${'name-' + r.id}">Name</label>
-        <input type="text" name="name" th:id="${'name-' + r.id}" required pattern="[a-z][a-z0-9-]{1,39}"
-               th:value="${form.repo == r.id ? form.name : ''}" placeholder="order-status">
-        <fieldset class="modes">
-          <legend>Mode</legend>
-          <label class="inline"><input type="radio" name="mode" value="full"
-                 th:checked="${form.repo != r.id or form.mode == 'full' or form.mode == ''}"> full</label>
-          <label class="inline"><input type="radio" name="mode" value="understand"
-                 th:checked="${form.repo == r.id and form.mode == 'understand'}"> understand</label>
-          <label class="inline"><input type="radio" name="mode" value="quick"
-                 th:checked="${form.repo == r.id and form.mode == 'quick'}"> quick</label>
-        </fieldset>
-        <fieldset class="quick">
-          <legend>Quick mode only</legend>
-          <label th:for="${'description-' + r.id}">The change, in one line</label>
-          <input type="text" name="description" th:id="${'description-' + r.id}" maxlength="500"
-                 th:value="${form.repo == r.id ? form.description : ''}">
-          <span class="label">Does this change the API?</span>
-          <label class="inline"><input type="radio" name="apiChange" value="yes"
-                 th:checked="${form.repo == r.id and form.apiChange == 'yes'}"> yes</label>
-          <label class="inline"><input type="radio" name="apiChange" value="no"
-                 th:checked="${form.repo == r.id and form.apiChange == 'no'}"> no</label>
-        </fieldset>
-        <div class="actions"><button type="submit" class="primary">Start</button></div>
+        <div class="mode-cards" role="radiogroup" aria-label="Workflow">
+          <input type="radio" name="mode" value="full" th:id="${'full-' + r.id}" th:checked="${mode != 'understand' and mode != 'quick'}">
+          <label class="mode-card" th:for="${'full-' + r.id}"><strong>Full workflow</strong><span class="muted small">All 12 stages</span><span>A new API, or a large change made from a design document. Ends in reviewed pull requests.</span></label>
+          <input type="radio" name="mode" value="understand" th:id="${'understand-' + r.id}" th:checked="${mode == 'understand'}">
+          <label class="mode-card" th:for="${'understand-' + r.id}"><strong>Understand only</strong><span class="muted small">Stages 1 to 5, no code</span><span>Question a design and produce the clarifications record. You can continue into the full workflow later.</span></label>
+          <input type="radio" name="mode" value="quick" class="quick" th:id="${'quick-' + r.id}" th:checked="${mode == 'quick'}">
+          <label class="mode-card" th:for="${'quick-' + r.id}"><strong>Quick change</strong><span class="muted small">Short plan, build, review, one pull request</span><span>A bug fix, a new field, a mapping change. Starts from a one-line description.</span></label>
+          <div class="quick-fields">
+            <strong>For a quick change, two more things</strong>
+            <label th:for="${'description-' + r.id}">The change, in one line</label>
+            <input type="text" class="wide" name="description" maxlength="500" placeholder="Add reasonCode to the refund response" th:id="${'description-' + r.id}" th:value="${mine ? form.description : ''}">
+            <div class="label-line" th:id="${'api-' + r.id}">Does this change the API?</div>
+            <div class="choices-line" role="radiogroup" th:attr="aria-labelledby=${'api-' + r.id}">
+              <label class="inline"><input type="radio" name="apiChange" value="yes" th:checked="${mine and form.apiChange == 'yes'}"> Yes: the contract is pinned and checked first</label>
+              <label class="inline"><input type="radio" name="apiChange" value="no" th:checked="${mine and form.apiChange == 'no'}"> No: go straight to the short plan</label>
+            </div>
+            <p class="muted small">Notes or documents for the agent? Add them right after you start, before the plan is made.</p>
+          </div>
+        </div>
+        <label th:for="${'name-' + r.id}">Feature name</label>
+        <span class="actions"><input type="text" name="name" required pattern="[a-z][a-z0-9-]{1,39}" placeholder="order-status" th:id="${'name-' + r.id}" th:value="${mine ? form.name : ''}">
+          <button type="submit" class="primary">Start</button></span>
+        <p class="muted small">Lower-case letters, digits and hyphens. It names the branch and the feature's folder of records.</p>
       </form>
-    </details>
+    </div>
+    <p class="small"><a href="#" th:href="@{/r/{repo}/sessions(repo=${r.id})}">Terminal sessions of this repo</a></p>
   </section>
 </main>
 </body>

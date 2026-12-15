@@ -129,9 +129,9 @@ class TimelineModelTest {
         assertThat(rows.get(12).name()).isEqualTo("retro");
         assertThat(rows.get(12).status()).isEqualTo("not-reached");
         assertThat(rows.get(12).skippable()).isTrue();
-        assertThat(rows).filteredOn(TimelineModel.StageRow::retro).extracting(TimelineModel.StageRow::stage)
+        assertThat(rows).filteredOn(r -> r.stage() == 12).extracting(TimelineModel.StageRow::stage)
                 .containsExactly(12);
-        assertThat(TimelineModel.rows(state("understand", 3))).hasSize(6).noneMatch(TimelineModel.StageRow::retro);
+        assertThat(TimelineModel.rows(state("understand", 3))).hasSize(6).noneMatch(r -> r.stage() == 12);
     }
 
     @Test

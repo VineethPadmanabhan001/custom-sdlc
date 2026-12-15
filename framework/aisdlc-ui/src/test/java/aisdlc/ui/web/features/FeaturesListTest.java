@@ -108,14 +108,13 @@ class FeaturesListTest {
             assertThat(html).contains("data-repo-id=\"" + repoA + "\"", "data-repo-id=\"" + repoB + "\"");
             // feature of repo A: full mode, stage 4 grill, the CLI's open run with its lease, one approval waiting
             String rowA = row(html, TestEnv.FEATURE);
-            assertThat(rowA).contains(">full<", "4 grill", "cli", "since 2026-12-13T10:00:00Z",
-                    "lease until 2999-01-01T00:00:00Z", "1 waiting",
-                    "href=\"/r/" + repoA + "/f/" + TestEnv.FEATURE + "/\"",
-                    "href=\"/r/" + repoA + "/f/" + TestEnv.FEATURE + "/live\"");
+            assertThat(rowA).contains(">Full workflow<", "Stage 4 of 12: Questions", "Approve a request", "Started ",
+                    "Started the feature: full workflow", "href=\"/r/" + repoA + "/f/" + TestEnv.FEATURE + "/\"");
+            assertThat(rowA.split("class=\"done\"", -1)).as("three stages done in its bar").hasSize(4);
             // feature of repo B: understand mode, stage 0, no run
             String rowB = row(html, "other-thing");
-            assertThat(rowB).contains(">understand<", "0 start", "none", "href=\"/r/" + repoB + "/f/other-thing/\"");
-            assertThat(rowB).contains(b.engine.store().read("other-thing").updatedAt);
+            assertThat(rowB).contains(">Understand only<", "Stage 1 of 5: Gather inputs", "Start the feature",
+                    "href=\"/r/" + repoB + "/f/other-thing/\"");
             // repo paths are shown, never put in a URL
             assertThat(html).doesNotContainPattern("(href|action)=\"[^\"]*" + java.util.regex.Pattern.quote(
                     tmp.getFileName().toString()) + "[^\"]*\"");
@@ -132,8 +131,8 @@ class FeaturesListTest {
         a.start("full");
         new StartService(b.engine).start("util-x", "full", null, null, a.root + "#" + TestEnv.FEATURE);
         String html = page("/");
-        assertThat(row(html, "util-x")).contains("<span class=\"muted\">linked to order-status in "
-                + escape(a.root.toString()) + "</span>");
+        assertThat(row(html, "util-x")).contains("<div class=\"muted link-line\">linked to order-status in "
+                + escape(a.root.toString()) + "</div>");
         assertThat(row(html, TestEnv.FEATURE)).doesNotContain("linked to");
     }
 
@@ -142,14 +141,15 @@ class FeaturesListTest {
         String repoA = WebFixture.id(a.root);
         mvc.perform(signedInPost("/r/" + repoA + "/features", port.get(), cookie).param("name", "order-status")
                         .param("mode", "full"))
-                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/?result=started"));
+                .andExpect(status().is3xxRedirection()).andExpect(header().string("Location", "/r/" + repoA + "/f/order-status/?result=created"));
         FeatureState s = a.engine.store().read("order-status");
         assertThat(s.mode).isEqualTo("full");
         assertThat(s.stage).isZero();
         // the guards installed by start run the stable jar of install.json (O-75), not the UI jar
         String hooks = TextFiles.read(a.root.resolve(".github/copilot/settings.local.json"));
         assertThat(hooks).contains(jar.toAbsolutePath().toString().replace("\\", "\\\\"));
-        assertThat(page("/?result=started")).contains("The feature was started.");
+        assertThat(page("/r/" + repoA + "/f/order-status/?result=created"))
+                .contains("The feature was started. Its first stage is below.");
     }
 
     @Test
@@ -190,9 +190,32 @@ class FeaturesListTest {
                         .param("name", "order-status").param("mode", "full"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("run `aisdlc setup`");
-        assertThat(html).contains("value=\"order-status\""); // the form keeps what was typed
         assertThat(a.engine.store().exists("order-status")).isFalse();
-        assertThat(page("/")).contains("Start is");
+        assertThat(page("/")).contains("aisdlc is not set up on this machine", "data-copy=\"#setup-command\"")
+                .as("no form that cannot work").doesNotContain("class=\"start-form\"");
+    }
+
+    /** Mock-ups 13 and 27: the first run, and the quick change's two fields, which a refused form keeps. */
+    @Test
+    void theFirstRunSaysWhatAFeatureIsAndARefusedQuickChangeKeepsItsFields() throws Exception {
+        assertThat(page("/")).contains("No feature has been started yet", "Start your first feature",
+                "href=\"/how-it-works\"", "All 12 stages").doesNotContain("class=\"plain features-table\"");
+        String repoA = WebFixture.id(a.root);
+        String html = PAGES.keep("/", mvc.perform(signedInPost("/r/" + repoA + "/features", port.get(), cookie)
+                        .param("name", "quick-fix").param("mode", "quick").param("description", "Return 404 <b>"))
+                .andExpect(status().is(422)).andReturn().getResponse().getContentAsString());
+        assertThat(html).contains("value=\"quick-fix\"", "value=\"Return 404 &lt;b&gt;\"")
+                .containsPattern("value=\"quick\" class=\"quick\"[^>]*checked");
+    }
+
+    @Test
+    void theHelpPageSaysWhatTheDeveloperDoesAtEachStage() throws Exception {
+        String html = page("/how-it-works");
+        assertThat(html).contains("How a feature moves, stage by stage", "1 Gather inputs", "12 Retro", "8 Build, for each phase");
+        assertThat(html.split(">You act<", -1)).as("the sentence above the table counts them").hasSize(7);
+        assertThat(html.split(">You review<", -1)).hasSize(5);
+        assertThat(html.split(">Automatic<", -1)).hasSize(3);
+        assertThat(html).contains("you act in 6, review in 4, and 2 run by themselves");
     }
 
     @Test

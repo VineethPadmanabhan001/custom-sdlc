@@ -166,6 +166,8 @@ class SecurityTest {
         // the documents (step 7)
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/documents", "GET /r/{repo}/f/{feature}/documents/{id}",
                 "GET /r/{repo}/f/{feature}/documents/{id}/compare");
+        // the help page (step 10)
+        assertThat(checked).contains("GET /how-it-works");
     }
 
     @Test

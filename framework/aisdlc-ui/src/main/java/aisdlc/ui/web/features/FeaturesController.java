@@ -9,15 +9,21 @@ import aisdlc.engine.Links;
 import aisdlc.engine.StartService;
 import aisdlc.engine.Stages;
 import aisdlc.ui.RepoRegistry;
-import aisdlc.ui.UiContext;
+import aisdlc.ui.ShellDetails;
 import aisdlc.ui.UiEngines;
 import aisdlc.ui.WaitingApprovals;
-import aisdlc.ui.web.timeline.TimelineModel;
+import aisdlc.ui.web.stages.StagePages;
+import aisdlc.ui.web.stages.StageTexts;
+import aisdlc.ui.web.stages.StageTurn;
+import aisdlc.ui.web.stages.Times;
+import aisdlc.ui.web.trail.Trail;
+import aisdlc.ui.web.trail.Trails;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
@@ -34,14 +40,14 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * <ul>
  *   <li><b>Repos</b> (O-74): the launch repo and those of {@code repos.json}, by path; IDs only in URLs.</li>
- *   <li><b>Per feature</b>: name, mode, stage, the open run (front end, since, lease end), waiting approvals, last change.
- *       Read from the state only: nothing is written to show the list.</li>
+ *   <li><b>Per feature</b>: its workflow, where it is, what it needs from the developer (the words of its stage page), and
+ *       what happened last. Nothing is written to show the list.</li>
  *   <li><b>Start</b>: {@code StartService} in-process, on the repo's engine, which names the stable {@code aisdlc.jar}
  *       of {@code install.json} (O-75). Without it, Start is refused with "run {@code aisdlc setup}". Quick mode needs
  *       the one-line description and "Does this change the API?" (1b 8.10).</li>
  * </ul>
  *
- * A start redirects to {@code /?result=started}; a refusal shows the list again with status 422 and the message.
+ * A start goes to the new feature's first stage; a refusal shows the list again with status 422 and the message.
  */
 @Controller
 public class FeaturesController {
@@ -55,26 +61,32 @@ public class FeaturesController {
     private final RepoRegistry repos;
     private final UiEngines engines;
     private final WaitingApprovals approvals;
-    private final UiContext context;
+    private final StagePages pages;
 
-    public FeaturesController(RepoRegistry repos, UiEngines engines, WaitingApprovals approvals, UiContext context) {
+    public FeaturesController(RepoRegistry repos, UiEngines engines, WaitingApprovals approvals, StagePages pages) {
         this.repos = repos;
         this.engines = engines;
         this.approvals = approvals;
-        this.context = context;
+        this.pages = pages;
     }
 
     /**
-     * One feature of a repo, as the list shows it. {@code link} (slice 2, DD-30): a linked feature's line, "linked to
-     * &lt;home feature&gt; in &lt;home repo&gt;", from its own state; null for a feature that is not linked.
+     * One feature of a repo, as the list shows it (UI redesign plan, step 10).
+     *
+     * @param line     what it is: a quick change's description, or when it was started
+     * @param link     for a linked feature (slice 2, DD-30), its home feature and repo; else null
+     * @param workflow the workflow's name
+     * @param where    {@code Stage 4 of 12: Questions}, or {@code Complete}
+     * @param bar      the state of each stage of its workflow, in order: done, current, not-reached
+     * @param needs    what it needs from the developer, in a few words
+     * @param yours    true when the next move is the developer's
+     * @param href     where that is done
+     * @param last     what happened last, or null
+     * @param lastAt   when
+     * @param problem  why its state cannot be read, or null
      */
-    public record FeatureRow(String name, String mode, int stage, String stageName, String phase, boolean complete,
-                             String runFrontEnd, String runSince, String runLeaseUntil, boolean runExpired,
-                             int waitingApprovals, String lastChange, String problem, String link) {
-
-        public boolean hasRun() {
-            return runFrontEnd != null;
-        }
+    public record FeatureRow(String name, String line, String link, String workflow, String where, List<String> bar, String needs,
+                             boolean yours, String href, String last, String lastAt, String problem) {
     }
 
     /** One repo with its features. */
@@ -115,7 +127,7 @@ public class FeaturesController {
             response.setStatus(REFUSED);
             return page(model, form, oneLine(e.getMessage()));
         }
-        return "redirect:/?result=started";
+        return "redirect:/r/" + repoId + "/f/" + form.name() + "/?result=created";
     }
 
     private void start(Path root, StartForm form) {
@@ -168,6 +180,7 @@ public class FeaturesController {
         model.addAttribute("form", form);
         model.addAttribute("refusal", refusal);
         model.addAttribute("installed", engines.stableJar() != null);
+        model.addAttribute("none", rows.stream().allMatch(r -> r.features().isEmpty()));
         if (!model.containsAttribute("result")) {
             model.addAttribute("result", null);
         }
@@ -184,23 +197,53 @@ public class FeaturesController {
             return out;
         }
         for (String f : names) {
-            int waiting = approvals.list(repo.id(), f).size();
             try {
-                FeatureState s = engine.store().read(f);
-                boolean complete = Engine.isComplete(s);
-                String phase = Stages.isPhaseStage(s.stage) && s.phase > 0 ? "P" + s.phase : null;
-                FeatureState.Run run = s.run;
-                out.add(new FeatureRow(f, s.mode, s.stage, complete ? "complete" : TimelineModel.stageName(s.stage),
-                        phase, complete, run == null ? null : run.frontEnd, run == null ? null : run.startedAt,
-                        run == null ? null : run.leaseUntil,
-                        run != null && context.clock().isExpired(run.leaseUntil), waiting, s.updatedAt, null,
-                        Links.linkLine(s)));
+                out.add(row(repo, engine, f));
             } catch (RuntimeException e) {
-                out.add(new FeatureRow(f, null, -1, null, null, false, null, null, null, false, waiting, null,
-                        "its state cannot be read: " + oneLine(e.getMessage()), null));
+                out.add(new FeatureRow(f, null, null, null, null, List.of(), null, false, null, null, null,
+                        "Its state cannot be read: " + oneLine(e.getMessage())));
             }
         }
+        // what waits for the developer first, what is complete last; else by name
+        out.sort(Comparator.comparingInt((FeatureRow r) -> r.yours() ? 0 : "Complete".equals(r.where()) ? 2 : 1));
         return out;
+    }
+
+    private FeatureRow row(RepoRegistry.Repo repo, Engine engine, String f) {
+        FeatureState s = engine.store().read(f);
+        boolean complete = Engine.isComplete(s);
+        String base = "/r/" + repo.id() + "/f/" + f;
+        List<ShellDetails.StageItem> stages = ShellDetails.header(engine, base, f).stages().stream()
+                .filter(x -> !"skipped".equals(x.state())).toList();
+        ShellDetails.StageItem now = stages.stream().filter(ShellDetails.StageItem::current).findFirst().orElse(null);
+        int last = FeatureState.MODE_UNDERSTAND.equals(s.mode) ? Stages.LAST_UNDERSTAND : Stages.LAST;
+        String where = complete ? "Complete" : now == null ? "Not started" : "Stage " + now.stage()
+                + (FeatureState.MODE_QUICK.equals(s.mode) ? "" : " of " + last) + ": " + now.name()
+                + (now.phase() == null || s.phases.size() < 2 ? "" : ", phase " + now.phase().substring(1));
+
+        int waiting = approvals.list(repo.id(), f).size();
+        String needs;
+        boolean yours = true;
+        if (waiting > 0) {
+            needs = waiting == 1 ? "Approve a request" : "Approve " + waiting + " requests";
+        } else if (complete) {
+            needs = "Nothing";
+            yours = false;
+        } else {
+            StageTurn turn = pages.turn(new FeatureTargets.Target(repo, f, engine), s);
+            yours = turn.yours();
+            needs = (yours ? "" : "Nothing. ") + turn.ask().replaceFirst("\\.$", "");
+        }
+        Trail.Entry e = null;
+        for (Trail.Entry x : Trails.of(engine, repo.id(), f)) {
+            e = x.minor() ? e : x;
+        }
+        String line = s.quick != null && s.quick.description != null && !s.quick.description.isBlank()
+                ? s.quick.description.strip() : "Started " + Times.local().day(s.createdAt);
+        return new FeatureRow(f, line, Links.linkLine(s), StageTexts.modeName(s.mode), where,
+                stages.stream().map(ShellDetails.StageItem::state).toList(), needs, yours, base + "/",
+                e == null ? null : (e.who() == Trail.Who.YOU ? e.actor() + ": " : "") + e.text().replaceFirst("\\.$", ""),
+                e == null ? s.updatedAt : e.at(), null);
     }
 
     private static void removeQuietly(Path file) {

@@ -85,6 +85,13 @@ public class StagePages {
         return VIEW;
     }
 
+    /** What a feature waits for, in the words of its stage page, for the features list (UI redesign plan, step 10). */
+    public StageTurn turn(FeatureTargets.Target t, FeatureState s) {
+        RunView view = view(t);
+        TimelineModel.Box box = TimelineModel.box(s, view);
+        return StageTurn.of(s.stage, box, box.question() != null ? questions(t, view, null) : null, done(s));
+    }
+
     /** The run's view; idle with nothing to say when the runner has none. */
     private RunView view(FeatureTargets.Target t) {
         StageRunner runner = targets.runner(t);

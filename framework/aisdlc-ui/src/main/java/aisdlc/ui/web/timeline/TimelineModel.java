@@ -82,11 +82,6 @@ public final class TimelineModel {
         public boolean current() {
             return "current".equals(status);
         }
-
-        /** Stage 12, the retro (slice 2, DD-32): its row links to the Retro screen. */
-        public boolean retro() {
-            return stage == Stages.RETRO;
-        }
     }
 
     /** A typed ask's decision panel (6.2). */

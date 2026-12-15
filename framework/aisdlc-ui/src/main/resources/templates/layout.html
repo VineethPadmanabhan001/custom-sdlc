@@ -46,6 +46,10 @@
         <span class="menu-title">Terminal sessions</span>
         <span class="muted">Copilot sessions started from a terminal in this repo</span>
       </a>
+      <a class="menu-item" href="/how-it-works" th:href="@{/how-it-works}">
+        <span class="menu-title">How a feature moves</span>
+        <span class="muted">The 12 stages, and what you do at each</span>
+      </a>
       <div class="menu-stop">
         <form class="stop" method="post" action="/shutdown" th:action="@{/shutdown}"
               data-confirm="Stop the aisdlc UI? Waiting approvals are answered 'not available'. An open agent step stays open, and can be resumed after the next start.">

@@ -185,7 +185,7 @@ class UiEndToEndTest {
     void fullModeFromStartToStageTwelveThroughTheScreens(CapturedOutput output) throws Exception {
         start(Map.of("name", F, "mode", "full"));
         assertThat(env.git.currentBranch()).isEqualTo(PLAN_BRANCH);
-        assertThat(featureRow(web.get("/"))).contains(">full<", "0 start");
+        assertThat(featureRow(web.get("/"))).contains(">Full workflow<", "Stage 1 of 12: Gather inputs", "Start the feature");
 
         // ---- stage 0; stage 1 (Gather inputs) through the design's path field and Inputs complete; stage 2 through
         // the pin's path field; stage 3, the contract check ----
@@ -287,7 +287,7 @@ class UiEndToEndTest {
         FeatureState s = env.state();
         assertThat(s.stage).isEqualTo(13);
         assertThat(s.completedAt).isNotNull();
-        assertThat(featureRow(web.get("/"))).contains("complete");
+        assertThat(featureRow(web.get("/"))).contains(">Complete<");
         assertThat(env.root.resolve(".github/copilot/settings.local.json")).as("no open feature: guards removed").doesNotExist();
 
         assertTheFilesOf1bFullStory(s);
@@ -598,7 +598,7 @@ class UiEndToEndTest {
         Page list = web.get("/");
         assertThat(list.html()).contains(Browser.escape(env.root.toString()));
         Form form = list.formTo("/r/" + repo + "/features", Map.of());
-        assertThat(web.submitAndFollow(form, fields)).isEqualTo("/?result=started");
+        assertThat(web.submitAndFollow(form, fields)).startsWith("/r/" + repo + "/f/").endsWith("/?result=created");
         assertThat(env.state().mode).isEqualTo(fields.get("mode"));
         liveStream = web.stream(base + "/live/stream");
         notifications = web.stream("/notifications/stream");

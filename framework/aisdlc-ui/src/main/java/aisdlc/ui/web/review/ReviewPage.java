@@ -3,7 +3,6 @@ package aisdlc.ui.web.review;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.DocBlocks;
 import aisdlc.engine.ReviewComments;
-import aisdlc.ui.web.timeline.TimelineModel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -98,10 +97,6 @@ public record ReviewPage(String repo, String feature, String doc, String file, b
     /** The feature's own path, {@code /r/<repo>/f/<feature>}; both parts are checked names. */
     public String featurePath() {
         return "/r/" + repo + "/f/" + feature;
-    }
-
-    public String stageName() {
-        return TimelineModel.stageName(stage);
     }
 
     public boolean step() {
