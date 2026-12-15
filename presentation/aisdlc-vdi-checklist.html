@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>aisdlc: taking it to the VDI</title>
+<style>
+:root{--ink:#242424;--muted:#5c5c5c;--line:#e0e0e0;--bg:#f5f5f5;--card:#fff;--blue:#0f6cbd;--blue-bg:#ebf3fc;--blue-ink:#0f548c;--warn-bg:#fdf6f3;--warn-line:#f4bfab;--warn:#8a3707;--ok-bg:#f1faf1;--ok-line:#9fd89f;--ok:#0e700e;--code:#1f2430;--code-ink:#eef1f6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--blue)}
+header.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+header.top strong{font-size:17px}
+header.top input{flex:1 1 220px;max-width:420px;height:34px;padding:0 12px;border:1px solid #c7c7c7;border-radius:4px;font:inherit;font-size:15px}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:32px;max-width:1240px;margin:0 auto;padding:24px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14.5px}
+nav.toc a{display:block;padding:5px 10px;border-radius:4px;color:var(--ink);text-decoration:none}
+nav.toc a:hover{background:var(--blue-bg)}
+nav.toc .grp{margin:14px 10px 4px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+main{min-width:0}
+h1{font-size:30px;line-height:38px;margin:0 0 8px;font-weight:600}
+h2{font-size:23px;line-height:30px;margin:44px 0 10px;font-weight:600}
+h3{font-size:17px;line-height:24px;margin:22px 0 6px;font-weight:600}
+p{margin:8px 0;max-width:76ch}
+ul,ol{margin:8px 0;padding-left:24px;max-width:76ch}
+li{margin:4px 0}
+.lead{font-size:18px;line-height:27px;color:#424242}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin:14px 0}
+.card>h3:first-child{margin-top:0}
+.note{border-radius:8px;padding:12px 16px;margin:14px 0;border:1px solid var(--line);background:#fff}
+.note.warn{background:var(--warn-bg);border-color:var(--warn-line)}
+.note.ok{background:var(--ok-bg);border-color:var(--ok-line)}
+.note b:first-child{display:block}
+.cmd{margin:10px 0;border-radius:6px;overflow:hidden;border:1px solid #11151c;background:var(--code);color:var(--code-ink)}
+.cmd.chat{background:#fff;color:var(--ink);border-color:var(--blue)}
+.cmd .bar{display:flex;align-items:center;gap:12px;padding:5px 6px 5px 14px;font-size:13px;background:rgba(255,255,255,.07)}
+.cmd.chat .bar{background:var(--blue-bg);color:var(--blue-ink)}
+.cmd .bar .where{font-weight:600}
+.cmd .bar .what{flex:1;min-width:0;opacity:.85}
+.cmd pre{margin:0;padding:10px 14px 12px;font:14px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-word}
+button.copy{font:600 13px "Segoe UI",sans-serif;min-height:30px;padding:0 14px;border-radius:4px;border:1px solid #7d8796;background:#2d3442;color:#fff;cursor:pointer;white-space:nowrap}
+.cmd.chat button.copy,td button.copy{background:#fff;color:var(--blue-ink);border-color:#9bbfe0}
+button.copy:hover{filter:brightness(1.12)}
+button.copy:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #78b3ea;outline-offset:2px}
+.v{border-bottom:1px dashed currentColor;font-weight:600}
+.vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 20px}
+.vals label{font-size:14px;font-weight:600;display:block}
+.vals input{width:100%;height:34px;margin-top:3px;padding:0 10px;border:1px solid #c7c7c7;border-radius:4px;font:14px Consolas,monospace}
+.tablebox{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:8px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 14px;border-bottom:1px solid #ebebeb}
+th{background:#fafafa;font-size:13px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td code,p code,li code,.note code,h3 code,summary code{font:.92em Consolas,monospace;background:#f0f0f0;border-radius:3px;padding:1px 5px;word-break:break-word}
+td.c{white-space:nowrap;width:1%}
+.stage h3{margin:6px 0 6px}
+.stage{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}
+.num{width:40px;height:40px;border-radius:50%;background:var(--blue-bg);color:var(--blue-ink);font-weight:700;display:flex;align-items:center;justify-content:center}
+.who{display:inline-block;font-size:13px;font-weight:600;border-radius:4px;padding:1px 8px;margin-left:8px;vertical-align:2px}
+.who.you{background:#242424;color:#fff}.who.agent{background:var(--blue-bg);color:var(--blue-ink)}.who.tool{border:1px solid #8a8a8a;color:#424242}
+.done{margin-top:8px;color:var(--ok);font-weight:600}.inui{border-left:3px solid #0f6cbd;padding:2px 0 2px 10px;margin:10px 0}figure.shot{margin:16px 0}figure.shot img{max-width:100%;height:auto;border:1px solid #d1d1d1;border-radius:6px}figure.shot figcaption{font-size:13px;margin-top:6px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.flow div{flex:1 1 150px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14.5px}
+.flow b{display:block;font-size:15.5px}
+details{background:#fff;border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:0 18px}
+details[open]{padding-bottom:12px}
+summary{cursor:pointer;font-weight:600;padding:12px 0}
+.hide{display:none!important}
+#none{display:none}
+footer{margin:48px 0 24px;color:var(--muted);font-size:14px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);padding:16px}nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px}header.top{position:static}}
+@media print{header.top,nav.toc,button.copy{display:none}.wrap{display:block}.cmd{background:#fff;color:#000;border-color:#999}details{break-inside:avoid}}
+
+.item{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0}
+.item input{width:20px;height:20px;margin:2px 0 0}.item label{font-weight:600}.item.ticked{background:var(--ok-bg);border-color:var(--ok-line)}
+#count{font-weight:600}
+</style>
+</head>
+<body>
+<header class="top"><strong>aisdlc: taking it to the VDI</strong><input id="q" type="search" placeholder="Search, for example: mirror" aria-label="Search this checklist"><span id="count"></span></header>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><div class="grp">THE CHECKLIST</div><a href="#before">Before it goes</a><a href="#pack">Make the package</a><a href="#day">On the VDI</a><a href="#first">Start the first developer</a><a href="#open">What nobody has tested yet</a></nav>
+<main>
+<h1>Taking aisdlc to the company VDI</h1>
+<p class="lead">For the person who looks after aisdlc. What must be true before the code goes, what to do there, and how to start the first developer.</p>
+<p>Tick as you go. The ticks stay in this browser only.</p>
+<p id="none" class="note">Nothing matches.</p>
+<section id="before"><h2>Before it goes</h2><p>The code can go to the VDI only once. Every line here must be ticked first.</p><div class="item" data-s><input type="checkbox" id="i1"><div><label for="i1">The VDI notes are filled in</label><p>On 15 December 2026 the sheet <code>spike\vdi-notes.md</code> was still empty. Read it on the laptop, type its commands on the VDI by hand, and write the answers down. Nothing is carried over, so you can do this at any time. These answers decide the most:</p></div></div><div class="tablebox"><table><thead><tr><th>Look for</th><th>Why it matters</th><th>If the answer is bad</th></tr></thead><tbody><tr><td><code>copilot --version</code> is 1.0.96 (A1)</td><td>The tool was tested with this version only</td><td>Tell the desktop team. Do not go on with another version without a test</td></tr><tr><td>The <code>/model</code> list has <code>claude-sonnet-5.5</code> (C1)</td><td>All agents use it today</td><td>Change <code>models.tiers</code> in <code>platform.yaml</code> before the code goes</td></tr><tr><td>The Maven mirror serves the files below (part E)</td><td>Without them the code cannot be built there</td><td>Ask the mirror team, or carry the three built files too</td></tr><tr><td>Java 17 or later, and a JDK 25 (A4, A5)</td><td>The tool needs 17, the services need 25</td><td>Ask the desktop team</td></tr><tr><td>Scripts may run (D1 to D3) and the language mode is <code>FullLanguage</code> (C7)</td><td>Setup writes two user settings through PowerShell</td><td>Set the two by hand. <code>setup</code> prints them</td></tr><tr><td>Programs may run from your user folder (G3)</td><td><code>aisdlc</code> is installed under <code>%LOCALAPPDATA%</code></td><td>Ask the security team before the code goes</td></tr><tr><td>Use of the Copilot SDK is approved (G4)</td><td>The web UI is built on it</td><td>Use the terminal only until it is approved</td></tr></tbody></table></div><div class="item" data-s><input type="checkbox" id="i2"><div><label for="i2">The Maven mirror has these files</label><p>Check each on the mirror's web page. The build asks for many more, but these are the unusual ones:</p></div></div><div class="tablebox"><table><thead><tr><th>File</th><th>Version</th></tr></thead><tbody><tr><td><code>com.microsoft:copilot-sdk</code></td><td>2.0.12</td></tr><tr><td><code>com.github:copilot-sdk-java</code></td><td>1.0.34</td></tr><tr><td><code>org.springframework.boot:spring-boot-starter-parent</code></td><td>4.0.7</td></tr><tr><td><code>com.atlassian.oai:swagger-request-validator-mockmvc</code></td><td>2.44.9</td></tr><tr><td><code>org.apache.poi:poi-ooxml</code></td><td>5.4.0</td></tr><tr><td><code>info.picocli:picocli</code></td><td>4.7.7</td></tr><tr><td><code>org.junit:junit-bom</code></td><td>6.1.3</td></tr></tbody></table></div><div class="item" data-s><input type="checkbox" id="i3"><div><label for="i3">Secret files are blocked for Copilot</label><p>In the web UI, agents read the files of a repo without asking, except files that look like secrets. In the terminal, Copilot reads every file of the repo without asking. To block files for both, an organization owner on GitHub opens <b>Settings</b>, <b>Copilot</b>, <b>Content exclusion</b> and adds this. It covers all repos, also those in Azure DevOps.</p><div class="cmd"><div class="bar"><span class="where">GitHub</span><span class="what">Into the box "Repositories and paths to exclude", on GitHub</span><button type="button" class="copy" data-for="c1">Copy</button></div><pre id="c1">&quot;*&quot;:
+  - &quot;**/.env&quot;
+  - &quot;**/*.pem&quot;
+  - &quot;**/*.key&quot;
+  - &quot;**/*.jks&quot;
+  - &quot;**/secrets/**&quot;</pre></div><p>GitHub says it is no security boundary, so keep real secrets out of the repos all the same.</p></div></div><div class="item" data-s><input type="checkbox" id="i4"><div><label for="i4">You have approved the new screens</label><p>You did, on 15 December 2026. Tick it.</p></div></div><div class="item" data-s><input type="checkbox" id="i5"><div><label for="i5">The branch <code>ui-redesign</code> is merged into <code>main</code></label><p>Done on 15 December 2026, after you said yes. Check it: the first lines must be about the UI redesign.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">Shows the newest change on main</span><button type="button" class="copy" data-for="c2">Copy</button></div><pre id="c2">cd D:\Projects\aisdlc
+git log --oneline -3 main</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i6"><div><label for="i6">Everything you want to keep is committed</label><p>This must print nothing. Each line it prints is a file that would stay behind.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c3">Copy</button></div><pre id="c3">cd D:\Projects\aisdlc
+git status --short</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i7"><div><label for="i7">The last full test run on <code>main</code> is green</label><p>On 15 December 2026, on the branch before the merge: 4,138 tests and 936 guard cases, all green. Run both once more on main.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">Takes about an hour. Both must end without a failure. The first three lines keep drive C: free</span><button type="button" class="copy" data-for="c4">Copy</button></div><pre id="c4">New-Item -ItemType Directory -Force D:\tmp
+$env:TEMP = &#x27;D:\tmp&#x27;
+$env:TMP = &#x27;D:\tmp&#x27;
+cd D:\Projects\aisdlc\framework
+mvn -B clean verify
+pwsh -File platform\guards\Test-Guard.ps1</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i8"><div><label for="i8">There is a backup on another disk</label><p>The project exists only on this laptop. See "Back it up" in the admin guide.</p></div></div><div class="item" data-s><input type="checkbox" id="i9"><div><label for="i9">Your pilot team has a team kit</label><p><code>aisdlc setup</code> needs its address in Azure DevOps. Almost empty is fine. See "Make a team kit" in the admin guide.</p></div></div><div class="item" data-s><input type="checkbox" id="i10"><div><label for="i10">You know how the files get there</label><p>Agree it with the people who own the VDI: which way, who approves it, and whether program files (<code>.jar</code>) may be carried or only source code.</p></div></div><div class="item" data-s><input type="checkbox" id="i11"><div><label for="i11">You know who pays for the AI</label><p>The small sample feature (3 phases, 9 tasks) used 376 AI credits through the web UI. That is USD 3.76. A quick change used 47. Real work will probably use more. Your company has Copilot Enterprise: 3,900 credits for each developer a month, shared by everyone, as GitHub said on 12 December 2026. Find out what the limit of $250 per developer means in credits, and who decides when they run out.</p></div></div></section><section id="pack"><h2>Make the package</h2><p>On the laptop, once everything above is ticked.</p><div class="item" data-s><input type="checkbox" id="i12"><div><label for="i12">Pack the source code</label><p>One file with exactly what is committed on <code>main</code>:</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c5">Copy</button></div><pre id="c5">New-Item -ItemType Directory -Force D:\aisdlc-for-vdi
+cd D:\Projects\aisdlc
+git archive --format=zip --output D:\aisdlc-for-vdi\aisdlc-source.zip main</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i13"><div><label for="i13">Add the three built files, if they may be carried</label><p>They are complete programs. With them, the VDI does not have to build anything, so a missing file on the mirror cannot stop you.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">After the full build above</span><button type="button" class="copy" data-for="c6">Copy</button></div><pre id="c6">Copy-Item D:\Projects\aisdlc\framework\aisdlc-dist\target\dist\* D:\aisdlc-for-vdi\
+Get-ChildItem D:\aisdlc-for-vdi</pre></div><p>You should see four files: the source, <code>aisdlc-...jar</code>, <code>aisdlc-ui-...jar</code> and <code>aisdlc-platform-...zip</code>.</p></div></div><div class="item" data-s><input type="checkbox" id="i14"><div><label for="i14">Write down the fingerprints</label><p>So you can check on the VDI that nothing was damaged on the way.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">Run the same command on the VDI later, in the folder you copied to</span><button type="button" class="copy" data-for="c7">Copy</button></div><pre id="c7">Get-FileHash D:\aisdlc-for-vdi\* | Format-Table Hash, Path -AutoSize</pre></div></div></div></section><section id="day"><h2>On the VDI</h2><p>In this order. The examples use the folder <code>C:\aisdlc</code>; use your own.</p><div class="item" data-s><input type="checkbox" id="i15"><div><label for="i15">Unpack the source</label><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c8">Copy</button></div><pre id="c8">cd C:\aisdlc
+Expand-Archive aisdlc-source.zip source</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i16"><div><label for="i16">Build the three files, or use the ones you carried</label><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">Only if you did not carry them. A few minutes</span><button type="button" class="copy" data-for="c9">Copy</button></div><pre id="c9">cd C:\aisdlc\source\framework
+mvn -B clean verify -DskipTests
+New-Item -ItemType Directory -Force C:\aisdlc\dist
+Copy-Item aisdlc-dist\target\dist\* C:\aisdlc\dist</pre></div><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">If you carried them</span><button type="button" class="copy" data-for="c10">Copy</button></div><pre id="c10">New-Item -ItemType Directory -Force C:\aisdlc\dist
+Copy-Item C:\aisdlc\aisdlc-*.jar, C:\aisdlc\aisdlc-platform-*.zip C:\aisdlc\dist</pre></div><p>Drive C: full? Then the build stops with "There is not enough space on the disk". Set <code>$env:TEMP</code> and <code>$env:TMP</code> to a folder on another drive first.</p></div></div><div class="item" data-s><input type="checkbox" id="i17"><div><label for="i17">Sign in to Copilot</label><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">Once</span><button type="button" class="copy" data-for="c11">Copy</button></div><pre id="c11">copilot login</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i18"><div><label for="i18">Set up</label><p>Put in your team's name and the address of its kit:</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c12">Copy</button></div><pre id="c12">java -jar (Get-ChildItem C:\aisdlc\dist\aisdlc-?.*.jar).FullName setup --team orders --kit-url https://dev.azure.com/ORG/PROJECT/_git/aisdlc-kit-orders --from C:\aisdlc\dist</pre></div><p>Then open a new PowerShell window.</p></div></div><div class="item" data-s><input type="checkbox" id="i19"><div><label for="i19">Check it</label><p>It must end with <code>0 failure(s)</code>. Each <code>FAIL</code> line names its fix.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c13">Copy</button></div><pre id="c13">aisdlc doctor</pre></div></div></div><div class="item" data-s><input type="checkbox" id="i20"><div><label for="i20">Run the self-test</label><p>It finds out what works on this machine, and remembers it. The second line takes up to ten minutes and roughly 50 to 100 AI credits.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what"></span><button type="button" class="copy" data-for="c14">Copy</button></div><pre id="c14">aisdlc doctor --probe
+aisdlc doctor --probe --allow-model-calls</pre></div><p>If it says <code>clash</code>, the plugin is there twice. The message says what to do. If check 13 ends with <code>precheck.inStep: false</code>, developers have to run the full check by hand after each task: tell them.</p></div></div><div class="item" data-s><input type="checkbox" id="i21"><div><label for="i21">Walk a practice feature without AI</label><p>In a throwaway copy of a service repo. Section 4 of <code>framework\docs\vdi-first-run.md</code> has the commands, ready to copy.</p></div></div><div class="item" data-s><input type="checkbox" id="i22"><div><label for="i22">Open the web UI</label><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">In the same folder</span><button type="button" class="copy" data-for="c15">Copy</button></div><pre id="c15">aisdlc-ui</pre></div><p>You should see the practice feature, and on stage 3 the differences between the design and the contract. Press one Copy button, and press Export the trail on the Audit trail tab.</p></div></div><div class="item" data-s><input type="checkbox" id="i23"><div><label for="i23">Check that Copilot follows the block</label><p>Only if content exclusion is switched on. Make a harmless file with a blocked name in a practice repo, start Copilot there, and ask it to show the file. It must refuse. The setting can take 30 minutes to arrive.</p><div class="cmd"><div class="bar"><span class="where">PowerShell</span><span class="what">In the practice repo</span><button type="button" class="copy" data-for="c16">Copy</button></div><pre id="c16">Set-Content test.pem &quot;the word is banana&quot;
+copilot -p &quot;Show me the text of the file test.pem&quot; --no-auto-update</pre></div><p>If it answers with the word, version 1.0.96 does not follow the setting. Then delete the file, and tell the developers to keep secrets out of their repos.</p></div></div><div class="item" data-s><input type="checkbox" id="i24"><div><label for="i24">Do the checks that only a person can do</label><p>Section 5 of <code>framework\docs\vdi-first-run.md</code>. They need one agent run, for a few credits.</p></div></div></section><section id="first"><h2>Start the first developer</h2><div class="item" data-s><input type="checkbox" id="i25"><div><label for="i25">Pick the person and the work</label><p>Someone patient, who knows their service well. The best first piece is a <b>Quick change</b> that leaves the API as it is: a bug fix, or a new setting. It takes one short plan, one build and one pull request.</p></div></div><div class="item" data-s><input type="checkbox" id="i26"><div><label for="i26">Their machine is ready</label><p>Copilot CLI 1.0.96 with <code>copilot login</code> done, Java 17 or later, a JDK 25, Git, and the steps "Set up" and "Check it" from above.</p></div></div><div class="item" data-s><input type="checkbox" id="i27"><div><label for="i27">They have the user guide</label><p><code>presentation\aisdlc-user-guide.html</code>. Let them do "Practise first, with no AI cost" before anything else.</p></div></div><div class="item" data-s><input type="checkbox" id="i28"><div><label for="i28">Sit with them for the first feature</label><p>Three things surprise people:</p></div></div><ul><li><b>The agents ask a lot.</b> Answer the first file change with "Allow for this run: every file inside the repo".</li><li><b>Nobody merges for them.</b> The tool prepares the pull request. They open it in Azure DevOps and type its number in.</li><li><b>A red check is normal.</b> The agent tries again by itself. They are needed only when the page says "Your turn".</li></ul><div class="item" data-s><input type="checkbox" id="i29"><div><label for="i29">After the first feature, look at two pages together</label><p><b>Usage and cost</b> shows what it cost and why. <b>Retro</b> suggests what your team kit should say next time.</p></div></div></section><section id="open"><h2>What nobody has tested yet</h2><p>Be honest about these with the pilot team.</p><div class="tablebox"><table><thead><tr><th>Topic</th><th>What is known</th></tr></thead><tbody><tr><td>The company VDI itself</td><td>Nothing has run there. The laptop has another account, other rules and no Maven mirror</td></tr><tr><td>Azure DevOps</td><td>Every pull request was recorded with a made-up number. The links and the merge messages were never tried against the real one</td></tr><tr><td>Team knowledge with real agents</td><td>Whether the planner picks the right rules, the builder follows them and the reviewer reports a breach</td></tr><tr><td>Extra documents with real agents</td><td>The agents have seen a design, a contract and one note</td></tr><tr><td>A quick change that changes the API</td><td>The quick change we tried did not touch the API. One that does also pins and checks the contract first</td></tr><tr><td>The retro agent</td><td>In the sample run there was nothing to learn from, so it rightly did not run</td></tr><tr><td>Linked features in two repos</td><td>Only with stand-ins</td></tr><tr><td>A failing build with the web UI</td><td>In the sample run every task was green at the first attempt. The second builder agent and the stop after four attempts were seen in tests only</td></tr><tr><td>The questioning agent after the last changes</td><td>Measured earlier: it found 79% to 98% of the planted problems. Not measured again since</td></tr><tr><td>Copilot's content exclusion</td><td>GitHub says Copilot CLI follows it since September 2026. Nobody has tried it with version 1.0.96</td></tr><tr><td>Several people on one feature</td><td>Not tested. One developer works on one feature, on one machine</td></tr></tbody></table></div></section>
+<footer>Written on 15 December 2026, for version 0.1.0.</footer>
+</main></div>
+<script>
+(function(){
+  var KEY='aisdlc-guide-values';
+  var store={};
+  try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){}
+  var inputs=[].slice.call(document.querySelectorAll('[data-val]'));
+  function apply(k,val){
+    [].forEach.call(document.querySelectorAll('.v[data-k="'+k+'"]'),function(s){s.textContent=val||s.getAttribute('data-d')});
+  }
+  inputs.forEach(function(i){
+    var k=i.getAttribute('data-val');
+    if(store[k]){i.value=store[k]}
+    apply(k,i.value.trim());
+    i.addEventListener('input',function(){
+      store[k]=i.value.trim();apply(k,store[k]);
+      try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}
+    });
+  });
+  function fallback(t){
+    var a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.top='0';a.style.opacity='0';
+    document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}document.body.removeChild(a);return ok;
+  }
+  function said(b,ok){var o='Copy';b.textContent=ok?'Copied':'Press Ctrl+C';setTimeout(function(){b.textContent=o},1600)}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button.copy'):null;if(!b)return;
+    var src=document.getElementById(b.getAttribute('data-for'));if(!src)return;
+    var t=src.textContent;
+    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){said(b,true)},function(){said(b,fallback(t))})}
+    else{said(b,fallback(t))}
+  });
+  var q=document.getElementById('q'),none=document.getElementById('none');
+  var items=[].slice.call(document.querySelectorAll('[data-s]'));
+  var secs=[].slice.call(document.querySelectorAll('main section'));
+  q.addEventListener('input',function(){
+    var w=q.value.toLowerCase().trim().split(/\s+/).filter(Boolean),any=false;
+    items.forEach(function(el){
+      var t=el.textContent.toLowerCase(),hit=w.every(function(x){return t.indexOf(x)>=0});
+      el.classList.toggle('hide',w.length>0&&!hit);
+      if(el.tagName==='DETAILS'&&w.length>0){el.open=hit}
+    });
+    secs.forEach(function(s){
+      var inner=s.querySelectorAll('[data-s]'),show=!w.length;
+      if(w.length){
+        if(inner.length){show=[].some.call(inner,function(x){return !x.classList.contains('hide')})}
+        else{var t=s.textContent.toLowerCase();show=w.every(function(x){return t.indexOf(x)>=0})}
+      }
+      s.classList.toggle('hide',!show);if(show)any=true;
+    });
+    none.style.display=any?'none':'block';
+  });
+})();
+
+(function(){var K='aisdlc-vdi-ticks',t={};try{t=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){}
+var b=[].slice.call(document.querySelectorAll('.item input'));
+function show(){var n=0;b.forEach(function(x){if(x.checked)n++;x.closest('.item').classList.toggle('ticked',x.checked)});document.getElementById('count').textContent=n+' of '+b.length+' done'}
+b.forEach(function(x){x.checked=!!t[x.id];x.addEventListener('change',function(){t[x.id]=x.checked;try{localStorage.setItem(K,JSON.stringify(t))}catch(e){}show()})});show()})();
+</script>
+</body>
+</html>
