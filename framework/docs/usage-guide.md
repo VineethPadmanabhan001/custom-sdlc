@@ -98,6 +98,8 @@ design (.docx) and contract (OpenAPI)
 | `aisdlc task done --by-hand` | Ticks a task you finished yourself |
 | `aisdlc plan revise` | Asks the planner to revise the plan |
 | `aisdlc pr record` and `aisdlc pr merged` | Record a PR's number, its merge and the reviewers' verdict |
+| `aisdlc knowledge waive` | Sets aside a piece of team knowledge, or one rule of it, for the feature or one task |
+| `aisdlc needs done` | Confirms that what a task waits for in a linked feature is there |
 
 ## 3. Before you start
 
@@ -128,6 +130,7 @@ java -jar C:\aisdlc\dist\aisdlc-VERSION.jar setup --team YOUR-TEAM --kit-url YOU
 - It sets `COPILOT_AUTO_UPDATE=false` for your user, so the Copilot CLI stays at its tested version.
 - It installs the platform plugin `aisdlc` into the Copilot CLI.
 - It clones your team kit into `%USERPROFILE%\.aisdlc\teams\YOUR-TEAM` at its newest release tag. It installs the kit only after the kit passes `lint-kit`.
+- It clones the shared knowledge repos that your kit lists, and builds the catalogue of your team's knowledge. A problem there gives a warning and never stops `setup`.
 - It runs `aisdlc doctor` at the end.
 
 It changes nothing else for your user. Open a new PowerShell window afterwards, so the new Path takes effect.
@@ -158,6 +161,7 @@ aisdlc doctor
 | Maven mirror with `mirrorOf *` | Your Maven settings |
 | Configuration loads without warnings | The merged settings |
 | Guards | Which guard form runs |
+| Knowledge | The catalogue of team knowledge, and each source with its version and the skills it left out. It only warns |
 | The UI jar, its SDK, its engine source | The files and settings the web UI needs |
 
 A `FAIL` line names its fix. For example, a missing stable jar says `run: aisdlc setup --team <name>`.
@@ -191,6 +195,7 @@ The probe repeats the checks that only your machine can settle. It writes the pa
 | 16 | Network reach: the Maven mirror and the documentation sites. Sets `network.route`. | always |
 | 17 | The contract validator works with Spring Boot 4 and JDK 25 through the mirror | always |
 | 18 | The CLI keeps a session log with subagent lines. Sets `watch.source`. | always |
+| 19 | Your company's own libraries on the Maven mirror: a POM, a sources jar, `javap`. Sets `deps.api`. | always |
 
 Then run the checks that need the model, once. The command prints their cost in premium requests before it starts.
 
@@ -1051,8 +1056,22 @@ Set these in the team kit's `team.yaml`. A repo can override them in `.aisdlc/co
 | `approvals.repoReads` | `allow` | `ask` lets every file read ask in the UI. A team or a repo can only set `ask` |
 | `approvals.askFirst` | `.env`, keys, keystores and the like | Adds files whose reads always ask in the UI |
 | `network.docsGroups` | `[core]` | Turns on more groups of documentation sites |
+| `deps.internalGroups` | `[]` | The Maven groups of your own libraries, such as `["com.acme."]`. See below |
+| `deps.maxDepth`, `deps.maxArtifacts` | 4, 40 | How far from the service the map of your libraries goes, and how many it holds |
 
 The platform team sets the rest, such as `contract.tests` (`on`, `report` or `off`), the models and the documentation allow list.
+
+### The map of your own libraries
+
+Agents do not know your company's own libraries. Name their Maven groups in `deps.internalGroups`. The tool then lists the ones your service uses, with their sources or their public methods. The technical questions and the plan can build on them. The workflow builds this map by itself. Without the setting there is no map.
+
+```powershell
+aisdlc deps map
+aisdlc deps show
+aisdlc deps find OrderClient
+```
+
+`map` builds it again, for example after you changed the settings. `show` prints it, with what could not be found. `find` searches the libraries for a text or a class name and prints single lines.
 
 ### How to give feedback
 
