@@ -8,10 +8,14 @@
   <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
 </head>
 <body class="error-page">
+<header th:replace="~{fragments/bar :: bar}"></header>
 <main class="screen">
-  <h1>Not signed in to this aisdlc UI</h1>
-  <p>Start the UI with <code>aisdlc-ui</code>. It opens this page with a fresh one-time link.</p>
-  <p>A link from an earlier start, or one already used, does not work again.</p>
+  <section class="card error-card">
+    <div class="caps">Error 401</div>
+    <h1>Not signed in to this aisdlc UI</h1>
+    <p>Start the UI with <code>aisdlc-ui</code>. It opens this page with a fresh one-time link.</p>
+    <p>A link from an earlier start, or one already used, does not work again.</p>
+  </section>
 </main>
 </body>
 </html>

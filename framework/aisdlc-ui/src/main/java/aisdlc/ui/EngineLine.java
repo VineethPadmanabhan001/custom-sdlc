@@ -14,6 +14,20 @@ public record EngineLine(String sdk, String cliVersion, Integer protocol, Boolea
         return new EngineLine(sdk, null, null, null, null);
     }
 
+    /**
+     * The colour of the dot beside the line (UI redesign, step 2): {@code bad} for a problem, {@code warn} when not signed
+     * in, {@code ok} when signed in, and empty (grey) before the engine has started.
+     */
+    public String tone() {
+        if (problem != null && !problem.isBlank()) {
+            return "bad";
+        }
+        if (Boolean.FALSE.equals(signedIn)) {
+            return "warn";
+        }
+        return Boolean.TRUE.equals(signedIn) ? "ok" : "";
+    }
+
     /** One line of plain text, such as {@code SDK legacy \u00b7 CLI 1.0.96 \u00b7 protocol 3 \u00b7 signed in}. */
     public String text() {
         List<String> parts = new ArrayList<>();

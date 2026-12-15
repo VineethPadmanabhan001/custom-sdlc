@@ -7,9 +7,14 @@
   <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
 </head>
 <body class="error-page">
+<header th:replace="~{fragments/bar :: bar}"></header>
 <main class="screen">
-  <h1>Not found</h1>
-  <p>This page is not in the aisdlc UI. <a href="/" th:href="@{/}">Go to the features list.</a></p>
+  <section class="card error-card">
+    <div class="caps">Error 404</div>
+    <h1>Not found</h1>
+    <p>This page is not in the aisdlc UI. The address may be mistyped, or the feature was started in another repo. Nothing was changed.</p>
+    <div class="actions"><a class="button primary" href="/" th:href="@{/}">Go to the features list</a></div>
+  </section>
 </main>
 </body>
 </html>

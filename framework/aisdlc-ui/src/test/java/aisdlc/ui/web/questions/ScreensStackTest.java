@@ -82,9 +82,39 @@ class ScreensStackTest {
         for (String screen : List.of("/questions", "/progress", "/pr")) {
             String html = mvc.perform(signedInGet(base + screen, port(), cookie)).andExpect(status().isOk()).andReturn()
                     .getResponse().getContentAsString();
-            assertThat(html).contains("<span class=\"feature\">" + TestEnv.FEATURE + "</span>", "<nav class=\"screens\">")
-                    .contains("href=\"" + base + "/questions\"");
+            assertThat(html).contains("<span class=\"feature\">" + TestEnv.FEATURE + "</span>",
+                    "<nav class=\"tabs\" aria-label=\"Feature views\">", "href=\"" + base + "/pr\"");
+            if (!screen.equals("/pr")) {
+                // a page of the workflow has the stage list, which links each stage's screen (the PR panel is a view of
+                // its own, without the list)
+                assertThat(html).contains("href=\"" + base + "/questions\"");
+            }
         }
+    }
+
+    /**
+     * The shell of a started feature (UI redesign, step 2): the stage list with the display names in their groups, the
+     * current stage marked, each stage linked to the screen that shows its work; the PR panel is its own view, without
+     * the list; and the idle feature counts in "Needs you", linked to it.
+     */
+    @Test
+    void aStartedFeatureHasItsStageListAndCountsInNeedsYou() throws Exception {
+        String questions = mvc.perform(signedInGet(base + "/questions", port(), cookie)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(questions).contains("<nav class=\"stage-nav\" aria-label=\"Workflow stages\">",
+                ">Understand<", ">Plan<", ">Build, once per phase<", ">Close<",
+                ">1 Gather inputs<", ">4 Questions<", ">5 Clarifications record<", ">12 Retro<",
+                "href=\"" + base + "/inputs\"", "href=\"" + base + "/review/clarifications\"",
+                "href=\"" + base + "/live\">Agent activity</a>");
+        // the feature is at stage 0, the start of stage 1: stage 1 is the current one in the list
+        assertThat(questions).containsPattern("class=\"stage-item current\" href=\"" + base + "/inputs\"\\s+aria-current=\"step\"");
+        assertThat(questions).contains("<span class=\"pill brand\">Full workflow</span>");
+        assertThat(questions).containsPattern("class=\"needs-you\" href=\"" + base + "/\"><span class=\"dot warn\"></span>"
+                + "<span>Needs you: 1</span>");
+        String pr = mvc.perform(signedInGet(base + "/pr", port(), cookie)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(pr).doesNotContain("class=\"stage-nav\"")
+                .containsPattern("href=\"" + base + "/pr\"\\s+aria-current=\"page\">Pull requests</a>");
     }
 
     @Test

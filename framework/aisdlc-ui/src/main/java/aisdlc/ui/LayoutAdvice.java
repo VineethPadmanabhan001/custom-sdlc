@@ -1,6 +1,9 @@
 package aisdlc.ui;
 
 import aisdlc.core.Feature;
+import aisdlc.engine.Engine;
+import aisdlc.runner.StageRunner;
+import aisdlc.ui.web.features.FeatureTargets;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +20,10 @@ import org.springframework.web.servlet.HandlerMapping;
  * <p>Everything it reads is optional, so a screen's {@code @WebMvcTest} slice, which loads this advice but not the shell's
  * beans, still renders the layout. Spring's own error controller is outside {@code aisdlc.ui}, so error pages get
  * nothing from here.
+ *
+ * <p>It runs before every handler of {@code aisdlc.ui}, POSTs and event streams included (UI redesign plan, step 2). So
+ * what reads state files, the feature header and "Needs you", is handed over as {@link ShellView.Once}: only a drawn
+ * page that shows them reads them, once.
  */
 @ControllerAdvice(basePackages = "aisdlc.ui")
 public class LayoutAdvice {
@@ -25,13 +32,18 @@ public class LayoutAdvice {
     private final ObjectProvider<RepoRegistry> repos;
     private final ObjectProvider<WaitingApprovals> approvals;
     private final ObjectProvider<EngineClient> engine;
+    private final ObjectProvider<UiEngines> engines;
+    private final ObjectProvider<FeatureTargets> targets;
 
     public LayoutAdvice(ObjectProvider<UiContext> context, ObjectProvider<RepoRegistry> repos,
-                        ObjectProvider<WaitingApprovals> approvals, ObjectProvider<EngineClient> engine) {
+                        ObjectProvider<WaitingApprovals> approvals, ObjectProvider<EngineClient> engine,
+                        ObjectProvider<UiEngines> engines, ObjectProvider<FeatureTargets> targets) {
         this.context = context;
         this.repos = repos;
         this.approvals = approvals;
         this.engine = engine;
+        this.engines = engines;
+        this.targets = targets;
     }
 
     @ModelAttribute("shell")
@@ -40,9 +52,11 @@ public class LayoutAdvice {
         String repoId = vars == null ? null : asString(vars.get("repo"));
         String feature = vars == null ? null : asString(vars.get("feature"));
         String repoPath = null;
+        RepoRegistry.Repo repo = null;
         RepoRegistry registry = repos.getIfAvailable();
         if (repoId != null && registry != null) {
-            repoPath = registry.find(repoId).map(RepoRegistry.Repo::path).orElse(null);
+            repo = registry.find(repoId).orElse(null);
+            repoPath = repo == null ? null : repo.path();
         }
         if (repoPath == null) {
             repoId = null;
@@ -67,8 +81,60 @@ public class LayoutAdvice {
             approvalRepo = waiting.get(0).repoId();
             approvalFeature = waiting.get(0).feature();
         }
+        String approvalHref = approvalRepo == null ? "/" : "/r/" + approvalRepo + "/f/" + approvalFeature + "/live";
+        String view = viewOf(request.getRequestURI(), repoId, feature);
+        RepoRegistry.Repo shown = repoPath == null ? null : repo;
+        String repoIdShown = repoId;
+        String featureShown = feature;
+        int approvalsWaiting = waiting.size();
+        ShellView.Once<ShellDetails.FeatureHeader> header = new ShellView.Once<>(() -> featureShown == null
+                ? ShellDetails.FeatureHeader.NONE
+                : ShellDetails.header(engineOf(shown), "/r/" + repoIdShown + "/f/" + featureShown, featureShown));
+        ShellView.Once<ShellDetails.NeedsYou> needs = new ShellView.Once<>(() -> ShellDetails.needsYou(approvalsWaiting,
+                approvalHref, repoIdShown, engineOf(shown), runnerOf(shown)));
         return new ShellView(repoId, repoPath, feature, line, waiting.size(), approvalRepo, approvalFeature,
-                ctx == null ? null : ctx.version());
+                ctx == null ? null : ctx.version(), view, header, needs);
+    }
+
+    /** The feature view a page belongs to, from its address: the PR panel, the usage page, or the workflow. */
+    static String viewOf(String uri, String repoId, String feature) {
+        if (uri == null || repoId == null || feature == null) {
+            return ShellView.WORKFLOW;
+        }
+        String base = "/r/" + repoId + "/f/" + feature;
+        int at = uri.indexOf(base);
+        String rest = at < 0 ? "" : uri.substring(at + base.length());
+        if (rest.equals("/pr") || rest.startsWith("/pr/")) {
+            return ShellView.PULL_REQUESTS;
+        }
+        if (rest.equals("/usage") || rest.startsWith("/usage/")) {
+            return ShellView.USAGE;
+        }
+        return ShellView.WORKFLOW;
+    }
+
+    private Engine engineOf(RepoRegistry.Repo repo) {
+        UiEngines e = engines.getIfAvailable();
+        if (repo == null || e == null) {
+            return null;
+        }
+        try {
+            return e.forRepo(repo.root());
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private StageRunner runnerOf(RepoRegistry.Repo repo) {
+        FeatureTargets t = targets.getIfAvailable();
+        if (repo == null || t == null) {
+            return null;
+        }
+        try {
+            return t.runner(repo);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private static String asString(Object o) {

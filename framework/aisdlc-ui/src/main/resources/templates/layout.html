@@ -1,15 +1,20 @@
 <!DOCTYPE html>
 <!--
-  The layout of every screen (slice 1c, section 9.1; WP33). A screen's template replaces its own <html> with this
-  fragment and hands over its <main>:
+  The layout of every screen (slice 1c, section 9.1; UI redesign, step 2). A screen's template replaces its own <html>
+  with this fragment and hands over its <main>:
 
     <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=${feature} + ' timeline', content=~{::main})}">
     <body><main class="screen" data-refresh-on-run> ... </main></body>
     </html>
 
-  The model attribute 'shell' (LayoutAdvice) gives the repo and feature of the URL, the engine status and the waiting
-  approvals. Text goes out with th:text only (section 1). No inline script or style: the CSP allows neither. A screen's
-  own script goes inside its <main>, as <script th:src="@{/live.js}" defer></script>.
+  The model attribute 'shell' (LayoutAdvice) gives the repo and feature of the URL, the engine status, the waiting
+  approvals, the feature view of the page, and, read only here, the feature header with its stage list and "Needs you".
+  Text goes out with th:text only (section 1). No inline script or style: the CSP allows neither. A screen's own script
+  goes inside its <main>, as <script th:src="@{/live.js}" defer></script>.
+
+  Kept for app.js and the UI run (markup-contract.txt): #approval-banner (approvals only: app.js hides it when none
+  waits, and the UI run reads its hidden attribute), #approval-link, #run-changed, span.engine, body data-repo and
+  data-feature. "Needs you" is an element of its own.
 -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
 <head>
@@ -22,37 +27,85 @@
 </head>
 <body th:data-repo="${shell?.repoId}" th:data-feature="${shell?.feature}">
 <header class="topbar">
-  <a class="brand" href="/" th:href="@{/}">aisdlc</a>
-  <span class="where">
-    <span class="repo" th:if="${shell?.repoPath}" th:text="${shell.repoPath}">repo</span>
-    <span class="feature" th:if="${shell?.feature}" th:text="${shell.feature}">feature</span>
-  </span>
-  <span class="engine" th:text="${shell != null ? shell.engine.text() : ''}">engine</span>
-  <form class="stop" method="post" action="/shutdown" th:action="@{/shutdown}"
-        data-confirm="Stop the aisdlc UI? Waiting approvals are answered 'not available'. An open agent step stays open, and can be resumed after the next start.">
-    <input type="hidden" name="confirm" value="">
-    <button type="submit">Stop the UI</button>
-  </form>
+  <a class="brand" href="/" th:href="@{/}"><svg class="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="4" fill="#0f6cbd"/><path d="M5 10h4l2-4 2 8 2-4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>aisdlc</a>
+  <span class="repo" th:if="${shell?.repoPath}" th:text="${shell.repoPath}">repo</span>
+  <span class="spacer"></span>
+  <th:block th:if="${shell != null}" th:with="needs=${shell.needsYou()}">
+    <a class="needs-you" th:if="${needs.count() > 0}" href="/" th:href="@{${needs.href()}}"><span class="dot warn"></span><span th:text="${needs.text()}">Needs you: 1</span></a>
+    <span class="needs-none" th:unless="${needs.count() > 0}" th:text="${needs.text()}">Nothing needs you</span>
+  </th:block>
+  <span class="with-dot"><span class="dot" th:classappend="${shell != null ? shell.engine.tone() : ''}"></span><span class="engine" th:text="${shell != null ? shell.engine.text() : ''}">engine</span></span>
+  <details class="settings">
+    <summary>Settings</summary>
+    <div class="menu">
+      <div class="menu-facts">
+        <div th:if="${shell?.version}"><span class="muted">aisdlc UI </span><span th:text="${shell.version}">version</span></div>
+        <div><span class="muted">Copilot engine </span><span th:text="${shell != null ? shell.engine.text() : ''}">engine</span></div>
+      </div>
+      <a class="menu-item" th:if="${shell?.repoId}" href="#" th:href="@{/r/{repo}/sessions(repo=${shell.repoId})}">
+        <span class="menu-title">Terminal sessions</span>
+        <span class="muted">Copilot sessions started from a terminal in this repo</span>
+      </a>
+      <div class="menu-stop">
+        <form class="stop" method="post" action="/shutdown" th:action="@{/shutdown}"
+              data-confirm="Stop the aisdlc UI? Waiting approvals are answered 'not available'. An open agent step stays open, and can be resumed after the next start.">
+          <input type="hidden" name="confirm" value="">
+          <button type="submit" class="danger">Stop the UI</button>
+        </form>
+        <p class="muted">An agent step that is open stays open, and can be resumed after the next start. Requests waiting for your approval are answered "not available".</p>
+      </div>
+    </div>
+  </details>
 </header>
 <div id="approval-banner" class="banner" role="alert" th:hidden="${shell == null or shell.waitingApprovals == 0}">
   <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1 15 14H1Z M8 6v4 M8 11.5v1"/></svg>
   <a id="approval-link" href="/"
      th:href="${shell != null and shell.hasApprovalLink()} ? @{/r/{repo}/f/{feature}/live(repo=${shell.approvalRepoId},feature=${shell.approvalFeature})} : @{/}">An agent is waiting for your approval</a>
 </div>
-<nav class="screens" th:if="${shell != null and shell.hasFeature()}" th:with="r=${shell.repoId},f=${shell.feature}">
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r},feature=${f})}">Timeline</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/inputs(repo=${r},feature=${f})}">Inputs</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${r},feature=${f})}">Live</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/questions(repo=${r},feature=${f})}">Q&amp;A</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/progress(repo=${r},feature=${f})}">Progress</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/pr(repo=${r},feature=${f})}">PR</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/retro(repo=${r},feature=${f})}">Retro</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/review/clarifications(repo=${r},feature=${f})}">Review clarifications</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/review/plan(repo=${r},feature=${f})}">Review plan</a>
-  <a href="#" th:href="@{/r/{repo}/f/{feature}/usage(repo=${r},feature=${f})}">Usage</a>
-</nav>
+<div class="feature-head" th:if="${shell != null and shell.hasFeature()}"
+     th:with="head=${shell.featureHeader()},r=${shell.repoId},f=${shell.feature}">
+  <div class="crumbs"><a href="/" th:href="@{/}">Features</a> / <span th:text="${f}">feature</span></div>
+  <div class="title">
+    <span class="feature-name"><span class="feature" th:text="${f}">feature</span></span>
+    <span class="pill brand" th:if="${head.mode() != null}" th:text="${head.mode()}">Full workflow</span>
+    <span class="pill ok" th:if="${head.complete()}">Complete</span>
+    <span class="muted" th:if="${head.description() != null}" th:text="${head.description()}">description</span>
+  </div>
+  <nav class="tabs" aria-label="Feature views">
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r},feature=${f})}"
+       th:attr="aria-current=${shell.view == 'workflow' ? 'page' : null}">Workflow</a>
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/pr(repo=${r},feature=${f})}"
+       th:attr="aria-current=${shell.view == 'pull-requests' ? 'page' : null}">Pull requests</a>
+    <a href="#" th:href="@{/r/{repo}/f/{feature}/usage(repo=${r},feature=${f})}"
+       th:attr="aria-current=${shell.view == 'usage' ? 'page' : null}">Usage and cost</a>
+  </nav>
+</div>
 <p id="run-changed" class="notice" hidden>The run changed. <a href="">Refresh</a> to see it.</p>
-<div th:replace="${content}">the screen</div>
+<div class="workflow" th:if="${shell != null and shell.showsStages()}"
+     th:with="head=${shell.featureHeader()},r=${shell.repoId},f=${shell.feature}">
+  <nav class="stage-nav" aria-label="Workflow stages">
+    <th:block th:each="s, it : ${head.stages()}">
+      <div class="group caps" th:if="${head.startsGroup(it.index)}" th:text="${s.group()}">Understand</div>
+      <a class="stage-item" th:classappend="${s.state()}" href="#" th:href="@{${s.href()}}"
+         th:attr="aria-current=${s.current() ? 'step' : null}">
+        <th:block th:switch="${s.state()}">
+          <svg th:case="'done'" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="9" fill="#107c10"/><path d="M6 10.5l2.5 2.5L14 7.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg th:case="'current'" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="8" fill="#ffffff" stroke="#0f6cbd" stroke-width="2"/><circle cx="10" cy="10" r="4" fill="#0f6cbd"/></svg>
+          <svg th:case="'skipped'" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="8" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/><path d="M6 10h8" stroke="#8a8a8a" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <svg th:case="*" class="icon" viewBox="0 0 20 20" role="img" th:attr="aria-label=${s.stateText()}"><circle cx="10" cy="10" r="8" fill="#ffffff" stroke="#8a8a8a" stroke-width="1.5"/></svg>
+        </th:block>
+        <span class="text">
+          <span class="name" th:text="${s.stage() + ' ' + s.name()}">4 Questions</span>
+          <span class="line" th:if="${s.phase() != null}" th:text="${'Phase ' + s.phase().substring(1)}">Phase 1</span>
+          <span class="line" th:if="${s.state() == 'skipped'}">Skipped</span>
+        </span>
+      </a>
+    </th:block>
+    <a class="stage-foot" href="#" th:href="@{/r/{repo}/f/{feature}/live(repo=${r},feature=${f})}">Agent activity</a>
+  </nav>
+  <div class="stage-main"><div th:replace="${content}">the screen</div></div>
+</div>
+<th:block th:unless="${shell != null and shell.showsStages()}"><div th:replace="${content}">the screen</div></th:block>
 <footer class="foot" th:if="${shell?.version}" th:text="${'aisdlc UI ' + shell.version}">aisdlc UI</footer>
 </body>
 </html>

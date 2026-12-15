@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!--
+  The top bar of a page that has no model (UI redesign, step 2): the error pages, which Spring's error controller draws
+  outside the layout. The product name only: nothing here may depend on the request that failed.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="topbar" th:fragment="bar">
+  <a class="brand" href="/" th:href="@{/}"><svg class="logo" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect width="20" height="20" rx="4" fill="#0f6cbd"/><path d="M5 10h4l2-4 2 8 2-4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>aisdlc</a>
+</header>
+</body>
+</html>

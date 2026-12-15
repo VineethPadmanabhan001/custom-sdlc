@@ -34,6 +34,8 @@ import org.junit.jupiter.api.extension.TestWatcher;
  *   <li><b>The preview.</b> Each page goes to {@code target/ui-preview/<class>/}, with the real style sheet and without its
  *       scripts, so it opens from disk in a browser; {@code target/ui-preview/index.html} lists them all. No server and no
  *       model call: this is what a person compares with the mock-ups.</li>
+ *   <li><b>No dummy element.</b> Once every test of the class has run and passed, every link and form on its pages goes
+ *       somewhere real ({@link WiredLinks}).</li>
  *   <li><b>The markup contract.</b> Once every test of the class has run and passed, each entry of {@link MarkupContract}
  *       for the screens the class answers for must be on at least one of its pages. When only some tests ran (one test
  *       run by hand), nothing is checked.</li>
@@ -128,13 +130,20 @@ public final class PageCollector implements BeforeAllCallback, BeforeEachCallbac
         writeIndex();
         Set<String> declared = Arrays.stream(context.getRequiredTestClass().getDeclaredMethods())
                 .filter(PageCollector::isTest).map(Method::getName).collect(Collectors.toSet());
-        if (screens.isEmpty() || !notPassed.isEmpty() || !passed.containsAll(declared)) {
+        if (!notPassed.isEmpty() || !passed.containsAll(declared)) {
             return;
         }
         List<String> seen;
         synchronized (pages) {
             seen = List.copyOf(pages);
         }
+        // the user's rule (2026-12-15): no dummy element; every link and form goes somewhere real
+        Set<String> unwired = new java.util.LinkedHashSet<>();
+        for (String html : seen) {
+            unwired.addAll(WiredLinks.unwired(html));
+        }
+        assertThat(unwired).as("links and forms on the pages of %s that go nowhere real (WiredLinks). The pages are in %s",
+                className, PREVIEW.resolve(className)).isEmpty();
         for (String screen : screens) {
             assertThat(MarkupContract.missing(screen, seen))
                     .as("markup-contract.txt: the hooks of page '%s' that none of the %d pages of %s has (a script or the"

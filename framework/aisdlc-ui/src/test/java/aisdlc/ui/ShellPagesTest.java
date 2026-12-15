@@ -91,13 +91,19 @@ class ShellPagesTest {
         assertThat(html).contains("<span class=\"engine\">SDK legacy \u00b7 engine not started</span>");
         assertThat(html).contains("data-repo=\"" + repoId + "\"", "data-feature=\"" + FEATURE + "\"");
         String base = "/r/" + repoId + "/f/" + FEATURE;
-        for (String screen : List.of("/", "/live", "/questions", "/progress", "/pr", "/review/clarifications",
-                "/review/plan", "/usage")) {
-            assertThat(html).contains("href=\"" + base + screen + "\"");
-        }
+        // the feature's views as tabs (UI redesign, step 2); this page is a page of the workflow
+        assertThat(html).contains("<nav class=\"tabs\" aria-label=\"Feature views\">");
+        assertThat(html).containsPattern("href=\"" + base + "/\"\\s+aria-current=\"page\">Workflow</a>");
+        assertThat(html).contains("href=\"" + base + "/pr\"", "href=\"" + base + "/usage\"");
+        // a feature with no state has no stage list
+        assertThat(html).doesNotContain("class=\"stage-nav\"");
         assertThat(html).contains("<link rel=\"stylesheet\" href=\"/app.css\">", "<script src=\"/app.js\" defer></script>");
-        assertThat(html).contains("action=\"/shutdown\"", "data-confirm=\"Stop the aisdlc UI?");
+        // Stop the UI is in the Settings menu, a details element that opens without JavaScript
+        assertThat(html).contains("<details class=\"settings\">", "action=\"/shutdown\"", "data-confirm=\"Stop the aisdlc UI?",
+                "href=\"/r/" + repoId + "/sessions\"", "Terminal sessions");
         assertThat(html).containsPattern("id=\"approval-banner\"[^>]*hidden");
+        // "Needs you" is its own element: nothing waits here
+        assertThat(html).contains("<span class=\"needs-none\">Nothing needs you</span>").doesNotContain("class=\"needs-you\"");
         assertThat(html).contains("aisdlc UI test");
     }
 
@@ -113,10 +119,11 @@ class ShellPagesTest {
     @Test
     void anUnknownRepoOrABadFeatureIsLeftOutOfTheLayout() throws Exception {
         String html = page("/r/000000000000/f/" + FEATURE + "/test-page");
-        assertThat(html).doesNotContain("class=\"repo\"").doesNotContain("class=\"screens\"")
+        assertThat(html).doesNotContain("class=\"repo\"").doesNotContain("class=\"feature-head\"")
                 .doesNotContain("data-repo=");
         String bad = page("/r/" + repoId + "/f/Not_A_Feature/test-page");
-        assertThat(bad).contains("class=\"repo\"").doesNotContain("class=\"feature\"").doesNotContain("class=\"screens\"");
+        assertThat(bad).contains("class=\"repo\"").doesNotContain("class=\"feature\"")
+                .doesNotContain("class=\"feature-head\"");
     }
 
     @Test

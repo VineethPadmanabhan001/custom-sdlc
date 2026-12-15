@@ -139,8 +139,9 @@ class TimelineTest {
                 "href=\"" + base + "/retro\"");
         assertThat(stage(html, 11)).doesNotContain("retro-link");
         assertThat(html).doesNotContain("data-stage=\"13\"");
-        // the screen menu has the Retro screen
-        assertThat(html).contains("<a href=\"" + base + "/retro\">Retro</a>");
+        // the stage list links stage 12 to the Retro screen (UI redesign, step 2; it was the screen menu's "Retro")
+        assertThat(html).containsPattern("class=\"stage-item[^\"]*\" href=\"" + base + "/retro\"")
+                .contains(">12 Retro<");
         // a timeline URL without the trailing slash works too
         assertThat(page(base)).contains("data-stage=\"12\"");
     }

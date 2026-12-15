@@ -122,13 +122,51 @@ pre, .mono.block {
   background: var(--surface);
   border-bottom: 1px solid var(--stroke);
 }
-.topbar .brand { color: var(--text); font-size: 16px; font-weight: 600; }
-.topbar .brand:hover { text-decoration: none; }
-.topbar .where { display: flex; flex: 1 1 auto; gap: var(--space-m); min-width: 0; align-items: baseline; }
-.topbar .repo { color: var(--text-3); font-family: var(--font-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.topbar .feature { font-weight: 600; }
+.topbar .brand { display: inline-flex; align-items: center; gap: var(--space-s); color: var(--text); font-size: 16px; font-weight: 600; }
+.topbar .brand:hover { text-decoration: none; color: var(--text); }
+.topbar .logo { flex-shrink: 0; }
+.topbar .repo { min-width: 0; color: var(--text-3); font-family: var(--font-mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .spacer { flex: 1 1 auto; }
 .topbar .engine { color: var(--text-3); }
 .topbar form.stop { margin: 0; }
+.needs-none { padding: var(--space-xs) var(--space-m); border: 1px solid var(--stroke-control); border-radius: var(--radius-control); color: var(--text-3); }
+
+/* the Settings menu: a details element, so it opens without JavaScript */
+details.settings { position: relative; }
+details.settings > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px var(--space-m);
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  list-style: none;
+}
+details.settings > summary::-webkit-details-marker { display: none; }
+details.settings > summary:hover { background: var(--page); border-color: var(--text-3); }
+details.settings[open] > summary { background: var(--page); }
+details.settings .menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 10;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: var(--surface);
+  border: 1px solid var(--stroke-control);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.14);
+}
+details.settings .menu-facts { padding: var(--space-m) var(--space-l); font-size: 13px; line-height: 18px; color: var(--text-2); }
+details.settings .menu-item { display: block; padding: 10px var(--space-l); border-top: 1px solid var(--stroke-subtle); color: var(--text); }
+details.settings .menu-item:hover { background: var(--page); text-decoration: none; color: var(--text); }
+details.settings .menu-title { display: block; font-weight: 600; }
+details.settings .menu-item .muted { font-size: 13px; line-height: 18px; }
+details.settings .menu-stop { padding: var(--space-m) var(--space-l); border-top: 1px solid var(--stroke-subtle); }
+details.settings .menu-stop form { margin: 0; }
+details.settings .menu-stop p { margin: 6px 0 0; font-size: 13px; line-height: 18px; }
 
 /* a status dot before a short text: the engine line, "Needs you", "No agent is running" */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dot-neutral); flex-shrink: 0; }
@@ -156,6 +194,7 @@ pre, .mono.block {
 .feature-head .crumbs { color: var(--text-3); font-size: 12px; line-height: 16px; }
 .feature-head .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); margin-top: var(--space-xs); }
 .feature-head h1 { margin: 0; }
+.feature-head .feature-name { font-size: 24px; line-height: 32px; font-weight: 600; }
 .tabs, nav.screens { display: flex; flex-wrap: wrap; gap: var(--space-xl); }
 .tabs { margin-top: var(--space-m); }
 .tabs a, nav.screens a { padding: var(--space-s) 0; color: var(--text-2); border-bottom: 2px solid transparent; }
@@ -182,6 +221,12 @@ nav.screens { padding: 0 var(--space-xl); background: var(--surface); border-bot
 .stage-item .text { display: flex; flex-direction: column; }
 .stage-item .line { font-size: 12px; line-height: 16px; color: var(--text-3); }
 .stage-item .line.warn { color: var(--warn-text); font-weight: 600; }
+.stage-item.skipped .name { text-decoration: line-through; }
+.stage-nav .stage-foot { display: block; margin: var(--space-s) var(--space-s) 0; padding-top: var(--space-m); border-top: 1px solid var(--stroke-subtle); font-weight: 600; }
+
+/* an old screen inside the workflow layout: the layout gives the space */
+.stage-main > .screen { max-width: none; margin: 0; padding: 0; }
+.stage-main > .screen > h1:first-child { font-size: 20px; line-height: 28px; }
 
 /* card: a white panel. .panel is the old name */
 .card, .panel {
@@ -340,8 +385,11 @@ dl.facts dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
 
 /* ---- 3. the screens' own rules ---- */
 
-/* error pages */
-.error-page .screen { max-width: 40rem; margin: var(--space-xl) auto; }
+/* error pages: one card under the top bar */
+.error-page .screen { max-width: 640px; margin: 0 auto; padding: 64px var(--space-xl); }
+.error-card { padding: 32px; margin: 0; }
+.error-card h1 { margin: var(--space-xs) 0 var(--space-s); }
+.error-card .actions { margin-top: 20px; }
 
 /* review pages (WP36) */
 .review .blocks { list-style: none; margin: var(--space-m) 0; padding: 0; }

@@ -8,9 +8,13 @@
   <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
 </head>
 <body class="error-page">
+<header th:replace="~{fragments/bar :: bar}"></header>
 <main class="screen">
-  <h1>Refused</h1>
-  <p>The aisdlc UI takes changes only from its own pages. Go back to the UI's tab and try again there.</p>
+  <section class="card error-card">
+    <div class="caps">Error 403</div>
+    <h1>Refused</h1>
+    <p>The aisdlc UI takes changes only from its own pages. Go back to the UI's tab and try again there.</p>
+  </section>
 </main>
 </body>
 </html>

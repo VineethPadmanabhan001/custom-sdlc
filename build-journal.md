@@ -614,3 +614,16 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - `EscapingScanTest` scans `static/*.svg` (no script, handler, style or foreign content), before the first icon file.
 - **Full build:** 4,023 tests, 0 failures, 0 errors, 0 skipped (`RealDistTest` ran and passed this time), in 41 minutes.
 - **For the user:** open `D:\aisdlc-wt\ui-redesign\framework\aisdlc-ui\target\ui-preview\index.html` in Edge to see every screen in the new look. Step 2 waits for you to see mock-ups 22 (error page) and 26 (Settings menu).
+
+### UI redesign, step 2: the shell (2026-12-15)
+- **The gates, from the user through the design session** (ui-redesign.md sections 10 and 11): 22 and 26 approved ("Yes they look alright"), then the stage pages ("Dont want a dummy feature in any screen without reason"), then 10 to 13, 27 and 28. All 29 mock-ups are approved; the rule is that every element is wired to something real.
+- **The shell** (`layout.html`): the top bar (logo, repo, "Needs you", the engine with its dot, Settings); the feature header (breadcrumb, name, the workflow's name, quick mode's line, three tabs); the grouped stage list beside workflow pages; the 20 screen templates unchanged.
+  - **"Needs you"** is its own element; the approval banner stays approvals-only, as app.js and the UI run need. It counts the waiting approvals and the features of the page's repo whose next move is the developer's, linked to the first.
+  - **Computed only for a drawn page:** `ShellView` holds the header and "Needs you" as values computed on first use; `LayoutAdviceTest` shows that a POST reads no state.
+  - **Settings** is a `<details>` menu: version, engine, Terminal sessions, Stop the UI. "How a feature moves" waits for its page (step 10).
+  - **The stage list** links each stage to the old screen that shows its work, until step 3; a feature at stage 0 shows stage 1 as current.
+  - **Error pages** have the product bar and one card; 421 stays bare on purpose.
+- **The user's rule as a test:** `WiredLinks` (in every screen test's `PageCollector`) fails on any link or form that goes nowhere real; it reads the routes from the controllers' own mappings. It found nothing unwired in today's pages.
+- **Tests changed on purpose:** the old screen menu's assertions (`ShellPagesTest`, `ScreensStackTest`, `TimelineTest`'s Retro link) now check the tabs and the stage list; the 404 card is checked over real HTTP in `SecurityTest`.
+- **Full build:** 4,031 tests, 0 failures, 0 errors, 0 skipped, in 58 minutes. The first try stopped in `aisdlc-install` with "There is not enough space on the disk": the laptop's C: drive had 0.4 GB free. Nothing of this work fills it (the test folders left in the temp folder are 188 MB). The rerun put TMP and TEMP on D:.
+- **Placed in the plan from the design session:** a check's output and an attempt's diff (step 4), the measures export and the waive page's rule text (step 3), a read-only page for the other documents (step 7); and, from the user, AI credits only on the Usage screen (step 7).

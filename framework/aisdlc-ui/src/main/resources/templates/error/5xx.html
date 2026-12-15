@@ -8,11 +8,15 @@
   <link rel="stylesheet" href="/app.css" th:href="@{/app.css}">
 </head>
 <body class="error-page">
+<header th:replace="~{fragments/bar :: bar}"></header>
 <main class="screen">
-  <h1>Something went wrong</h1>
-  <p>The aisdlc UI could not finish this request. The details are in its log, <code>ui\ui.log</code> in the aisdlc
-    user folder.</p>
-  <p><a href="/" th:href="@{/}">Go to the features list.</a></p>
+  <section class="card error-card">
+    <div class="caps" th:text="${'Error ' + status}">Error 500</div>
+    <h1>Something went wrong</h1>
+    <p>The aisdlc UI could not finish this request. The details are in its log, <code>ui\ui.log</code> in the aisdlc
+      user folder.</p>
+    <div class="actions"><a class="button primary" href="/" th:href="@{/}">Go to the features list</a></div>
+  </section>
 </main>
 </body>
 </html>

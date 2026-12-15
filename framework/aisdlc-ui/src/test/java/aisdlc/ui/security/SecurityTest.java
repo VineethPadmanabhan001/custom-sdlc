@@ -429,6 +429,9 @@ class SecurityTest {
         RawHttp.Response notFound = RawHttp.get(port(), "/no/such/page", host(), cookie);
         assertThat(notFound.status()).isEqualTo(404);
         assertThat(notFound.body()).contains("Not found");
+        // the redesign's error page (step 2): the top bar and one card, and nothing of the request
+        assertThat(notFound.body()).contains("<header class=\"topbar\">", "class=\"card error-card\"", "Error 404")
+                .doesNotContain("/no/such/page").doesNotContain("Settings");
         assertHeaders(notFound.headers());
 
         // a repo ID the UI does not show: 404, the same page
