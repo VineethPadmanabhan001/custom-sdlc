@@ -241,7 +241,7 @@ class UiInstallTest {
 
         assertThat(r.failed()).as(r.text()).isFalse();
         assertThat(check(r, "ui-jar").status()).isEqualTo(Status.OK);
-        assertThat(check(r, "ui-jar").detail()).contains("0.1.0");
+        assertThat(check(r, "ui-jar").detail()).contains(Sandbox.RELEASE);
         assertThat(check(r, "ui-sdk").status()).isEqualTo(Status.OK);
         assertThat(check(r, "ui-sdk").detail()).contains("legacy").contains("[2,3]").contains("speaks 3");
         assertThat(check(r, "ui-engine").status()).isEqualTo(Status.OK);
@@ -258,7 +258,7 @@ class UiInstallTest {
 
         DoctorCheck wrong = check(run(sb), "ui-jar");
         assertThat(wrong.status()).isEqualTo(Status.FAIL);
-        assertThat(wrong.detail()).contains("0.0.9").contains("0.1.0").contains("aisdlc update");
+        assertThat(wrong.detail()).contains("0.0.9").contains(Sandbox.RELEASE).contains("aisdlc update");
 
         Files.delete(sb.userHome().uiJar());
         DoctorCheck missing = check(run(sb), "ui-jar");

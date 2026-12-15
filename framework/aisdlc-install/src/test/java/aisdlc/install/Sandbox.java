@@ -27,6 +27,8 @@ import java.util.zip.ZipOutputStream;
 final class Sandbox {
 
     static final Path PLATFORM = Path.of("..", "platform").toAbsolutePath().normalize();
+    /** The release the real platform folder names: a healthy install has the same. */
+    static final String RELEASE = String.valueOf(aisdlc.core.Json.readYamlMap(PLATFORM.resolve("compatibility.yaml")).get("release"));
     static final Instant NOW = Instant.parse("2026-12-13T10:00:00Z");
 
     final Path root;
@@ -118,13 +120,13 @@ final class Sandbox {
 
     /** Hand-rolled result of a good setup (no setup run, so a doctor test is fast): everything a check looks at is in place. */
     Path healthy() {
-        Path home = userHomeDir.resolve("0.1.0");
+        Path home = userHomeDir.resolve(RELEASE);
         copy(PLATFORM, home);
         Path teamDir = profile.resolve(".aisdlc").resolve("teams").resolve("x");
         FakeRunner.touch(teamDir.resolve("team.yaml"), "branches:\n  prefix: team\n");
         FakeRunner.touch(userHomeDir.resolve("bin").resolve("aisdlc.jar"), "jar");
         FakeRunner.touch(userHomeDir.resolve("bin").resolve("aisdlc.cmd"), "cmd");
-        uiJar(userHomeDir.resolve("bin").resolve("aisdlc-ui.jar"), "0.1.0");
+        uiJar(userHomeDir.resolve("bin").resolve("aisdlc-ui.jar"), RELEASE);
         userEnv.set("Path", "C:\\Windows;" + userHomeDir.resolve("bin"));
         userEnv.set("COPILOT_AUTO_UPDATE", "false");
         runner.installed.add("aisdlc");
@@ -135,7 +137,7 @@ final class Sandbox {
         envMap.put("AISDLC_TEAM_DIR", teamDir.toString());
         javaFeature = 17;
         InstallInfo r = new InstallInfo();
-        r.version = "0.1.0";
+        r.version = RELEASE;
         r.platformHome = home.toString();
         r.jar = userHome().stableJar().toString();
         r.installedAt = "2026-12-13T10:00:00Z";

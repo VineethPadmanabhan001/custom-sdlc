@@ -41,4 +41,12 @@ class CompatibilityYamlTest {
         }
         assertThat(read().get("release").asText()).isEqualTo(version.replace("-SNAPSHOT", ""));
     }
+
+    /** The Copilot CLI shows the plugin's version, so it has to move with the release. */
+    @Test
+    void thePluginHasTheSameVersion() throws IOException {
+        Path plugin = Path.of(System.getProperty("aisdlc.platformDir", "../platform")).resolve("plugin/plugin.json");
+        assertThat(new ObjectMapper().readTree(plugin.toFile()).get("version").asText()).as("java NewVersion.java <version> sets both")
+                .isEqualTo(read().get("release").asText());
+    }
 }

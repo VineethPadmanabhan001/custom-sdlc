@@ -144,7 +144,7 @@ class DoctorTest {
         DoctorCheck c = run(sb).check("versions");
 
         assertThat(c.status()).isEqualTo(Status.WARN);
-        assertThat(c.detail()).contains("0.0.9").contains("0.1.0");
+        assertThat(c.detail()).contains("0.0.9").contains(Sandbox.RELEASE);
     }
 
     @Test
@@ -152,7 +152,7 @@ class DoctorTest {
         Sandbox sb = new Sandbox(tmp);
         sb.healthy();
         InstallInfo r = InstallInfo.read(sb.userHome().installJson());
-        r.version = "0.1.0-SNAPSHOT";
+        r.version = Sandbox.RELEASE + "-SNAPSHOT";
         r.write(sb.userHome().installJson());
 
         assertThat(status(run(sb), "versions")).isEqualTo(Status.OK);

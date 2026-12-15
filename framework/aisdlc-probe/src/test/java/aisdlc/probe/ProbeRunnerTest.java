@@ -214,7 +214,8 @@ class ProbeRunnerTest {
         JsonNode r = results(fx);
         assertThat(r.get("schema").asInt()).isEqualTo(1);
         assertThat(r.get("at").asText()).isEqualTo("2026-12-13T10:00:00Z");
-        assertThat(r.get("version").asText()).isEqualTo("0.1.0");
+        assertThat(r.get("version").asText()).as("not installed: the platform's own release").isEqualTo(String.valueOf(
+                aisdlc.core.Json.readYamlMap(Path.of("..", "platform", "compatibility.yaml")).get("release")));
         JsonNode first = r.get("checks").get(0);
         assertThat(first.fieldNames()).toIterable().containsExactly("id", "title", "mode", "status", "evidence", "settings");
         assertThat(first.get("mode").asText()).isEqualTo("auto");

@@ -33,7 +33,8 @@ class MainTest {
         assertThat(r.code()).isZero();
         assertThat(r.out()).startsWith("aisdlc ").doesNotContain("${");
         assertThat(r.out().trim()).isEqualTo("aisdlc " + Main.version());
-        assertThat(Main.version()).isEqualTo("0.1.0-SNAPSHOT");
+        String pom = aisdlc.core.TextFiles.read(Path.of("..", "pom.xml"));
+        assertThat(Main.version()).isEqualTo(pom.replaceFirst("(?s).*?<artifactId>aisdlc-parent</artifactId>\\s*<version>([^<]+)<.*", "$1"));
     }
 
     @Test
