@@ -587,3 +587,10 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Deferred model checks:** step 1's items 1 to 10, plus two the build showed (also in spec 13.3):
   11. the planner on a home feature with a linked feature: `Needs` on the right tasks, and the released-version task (DD-30);
   12. the griller's check 5 (TRs against the dependency map) in a workspace with a POM and `deps.internalGroups`; the grill eval has neither, so item 1 does not cover it.
+
+### Slice 2: final checks (2026-12-15)
+- **A fresh clone of `main`** (`fd478ed`, checked out with CRLF line ends, as on the VDI): the full build (`mvn -B -o clean verify`, all 26 reactor modules) ran **4,013 tests, 0 failures, 0 errors, 1 skipped**. The skipped one, `RealDistTest`, needs the dist folder, which a fresh tree builds after the install module; run again in the same clone once the dist existed, it passed (1 run, 0 failures).
+- **The PowerShell guard suite** (`Test-Guard.ps1`, pwsh 7) on the same clone: **936 of 936** cases passed. The guards did not change after step 1.
+- **Slice 2's tests:** 3,440 before slice 2, 4,013 after it.
+- **Not run, by the rules of this build:** every eval, the parity gate, the UI run and `doctor --probe --allow-model-calls`, since they call models (spec 13.3 lists the 12 deferred checks; the credits return on 2027-01-01). Nothing was pushed or merged.
+- **For the UI redesign session:** `handover-slice2-build.md` in the repo root (not committed) lists every screen and route slice 2 added or changed, the markup the tests and the UI run script use, and the engine calls behind them.
