@@ -627,3 +627,25 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Tests changed on purpose:** the old screen menu's assertions (`ShellPagesTest`, `ScreensStackTest`, `TimelineTest`'s Retro link) now check the tabs and the stage list; the 404 card is checked over real HTTP in `SecurityTest`.
 - **Full build:** 4,031 tests, 0 failures, 0 errors, 0 skipped, in 58 minutes. The first try stopped in `aisdlc-install` with "There is not enough space on the disk": the laptop's C: drive had 0.4 GB free. Nothing of this work fills it (the test folders left in the temp folder are 188 MB). The rerun put TMP and TEMP on D:.
 - **Placed in the plan from the design session:** a check's output and an attempt's diff (step 4), the measures export and the waive page's rule text (step 3), a read-only page for the other documents (step 7); and, from the user, AI credits only on the Usage screen (step 7).
+
+### UI redesign, step 3: the stage pages (2026-12-15)
+- **Two commits:** `98826b5` (the stage 4 warning) and `afbf52d` (the stage pages).
+- **The addition to the plan, from the user:** leaving stage 4 (Questions) before the questioning agent ever ran now warns, in the CLI and in the UI, and never blocks. `GrillStage.exitWarnings` says it through the mechanism `state advance` and the UI's Next share (O-109); the stage page also shows it before the button is pressed. It stays silent when the agent ran and had no question, when the workflow has no stage 4 (quick change), and for a state rebuilt from its files, which cannot know.
+- **One page for each stage**, `/r/{repo}/f/{feature}/stages/{n}`, with the phase and the question track as parameters. The feature's own address shows the current stage. A page has the stage's header (what it is for, who does it, when it opened and closed, the terminal command), "Your turn" with the one next action, the work area, and the agent activity.
+  - The old screens (Inputs, Q&A, the two reviews, Progress, Retro) are now work areas of their stages. Their addresses still work: each redirects to its stage, with its query kept.
+  - New work areas from stored records: the differences of stage 3, the findings of stage 9 with their proof, the measures of stage 11 with an export, and the three steps of a pull request.
+  - An action comes back to the stage it was taken on. Every confirmation without JavaScript is one page in one template.
+- **Decisions for review:**
+  - Structure and words were done per screen in one pass (the plan's 3b and 3c together), so no screen was touched twice.
+  - The Pull requests tab keeps the address `F/pr`; stages 7 and 10 have their own pages.
+  - On stages 5 and 6 "Continue" and "Send back" stand at the top, beside what to do. "Continue" is hidden while the engine would refuse it, with the reason in its place.
+  - A finished stage says what is still possible there (a late answer, a late input, raising a line as a question, recording a merge) in place of the mock-up's fixed sentence.
+  - The top bar shows the engine in two words; the full text is in Settings.
+  - The button for one kind of command reads "Allow for this run: ...", since that is what it does.
+  - A quick change opens on its first stage that is not skipped.
+  - Anchors such as `{#FR-01}` are hidden in the reviewed documents; the stored files keep them.
+  - The history has no event for a stage that opens or closes, so `StageVisits` replays `state.advance`, `state.skip` and `stage.skipped` (the plan's gap G3). A rebuilt state shows no times, rather than wrong ones.
+- **Differences from the mock-ups, on purpose:** the right-hand stage record comes with step 4, and the document version card with step 8. The mock-ups say the tool records the contract's commit; it records the path and the fingerprint, so the pages say that.
+- **Checked:** stages 1, 3, 4, 5, 6, 8, 9, 10, 11 and 12, the terminal-held run, the stopped build, an approval, the stage 4 warning and the linked feature, in headless Edge next to their mock-ups. The laptop UI run script's own functions read the new pages correctly (status, stage, questions, decisions, Next, Run, approvals); the script and the markup contract were updated in the same commit.
+- **Full build:** 4,057 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as on a fresh tree), all 26 modules, in 44 minutes. From this step on the full build runs on a throwaway clone of the commit (`D:\aisdlc-wt\tmp\verify`), so work goes on in the worktree meanwhile and the build sees only what is committed.
+- **Not tested, since it needs a model call:** a whole UI run on the new pages (`Invoke-UiRun.ps1` with a real agent).
