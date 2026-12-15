@@ -231,8 +231,8 @@ class EndToEndKnowledgeTest {
         Answer clarified = choose(patch5, "accept");
         assertThat(clarified.kind).isEqualTo("done");
         assertThat(clarified.message).contains("Warning: skill resilience.timeouts matched the feature but is not listed");
-        assertThat(cmd("check", "clarifications")).isEqualTo(1);
-        assertThat(out).contains("resilience.timeouts");
+        assertThat(cmd("check", "clarifications")).as("it only warns, in the command too (D-084)").isZero();
+        assertThat(out).contains("check clarifications: passed").contains("warning: skill resilience.timeouts matched the feature");
         Lifecycle.Moved moved = advance();
         assertThat(moved.overridden()).as("a warning needs no override").isFalse();
         assertThat(moved.warnings()).singleElement().asString().contains("resilience.timeouts");
