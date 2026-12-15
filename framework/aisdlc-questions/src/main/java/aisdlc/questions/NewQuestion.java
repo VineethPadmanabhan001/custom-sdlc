@@ -23,11 +23,6 @@ public record NewQuestion(String question, String why, String recommended, Strin
         this(question, why, recommended, answerer, blocking, stakes, chunks, findings, null, null);
     }
 
-    /** The same question on another track. */
-    public NewQuestion onTrack(String newTrack) {
-        return new NewQuestion(question, why, recommended, answerer, blocking, stakes, chunks, findings, notes, newTrack);
-    }
-
     /** Throws exit 2 for the first problem found; {@code label} names the item in the message. */
     void validate(String label) {
         String p = label.isEmpty() ? "" : label + ": ";

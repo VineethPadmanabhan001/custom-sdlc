@@ -65,6 +65,7 @@ public final class PlanCheck {
     }
 
     private static final Pattern RELIES = Pattern.compile("^[CDAX]-\\d+$");
+    private static final Pattern REQUIREMENT = Pattern.compile("^(FR|TR|QR)-\\d+$");
     /** A test class (simple or qualified, nested with {@code $}) with an optional {@code #method} or {@code #method()}. */
     private static final Pattern TEST_NAME = Pattern.compile(
             "^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*(#[A-Za-z_$][A-Za-z0-9_$]*(\\(\\))?)?$");
@@ -75,20 +76,7 @@ public final class PlanCheck {
 
     /** Reads the feature's files and checks its {@code plan.md}. */
     public static Result check(Path repoRoot, String feature) {
-        Paths paths = new Paths(repoRoot);
-        Path file = paths.planMd(feature);
-        if (!Files.isRegularFile(file)) {
-            return new Result(List.of(new Failure("structure", "plan.md", "plan.md does not exist in the feature folder")));
-        }
-        PlanDoc plan = PlanDoc.read(file);
-        Result r = check(plan, PlanInputs.gather(repoRoot, feature));
-        List<Failure> ticks = unrecordedTicks(plan, repoRoot, feature);
-        if (ticks.isEmpty()) {
-            return r;
-        }
-        List<Failure> all = new ArrayList<>(r.failures());
-        all.addAll(ticks);
-        return new Result(all);
+        return check(repoRoot, feature, null, null);
     }
 
     /**
@@ -166,7 +154,7 @@ public final class PlanCheck {
         Paths paths = new Paths(repoRoot);
         Path file = paths.planMd(feature);
         if (!Files.isRegularFile(file)) {
-            return check(repoRoot, feature);
+            return new Result(List.of(new Failure("structure", "plan.md", "plan.md does not exist in the feature folder")));
         }
         PlanDoc plan = PlanDoc.read(file);
         Result r = check(plan, PlanInputs.gather(repoRoot, feature).withKnowledge(knowledge), linked);
@@ -455,7 +443,9 @@ public final class PlanCheck {
             for (String r : t.reliesOn()) {
                 if (!(RELIES.matcher(r).matches() && items.contains(r)) && reported.add(t.id() + "/" + r)) {
                     out.add(new Failure("relies-unknown", t.id(), "task " + t.id() + " relies on " + r
-                            + ", which clarifications.md does not have"));
+                            + (RELIES.matcher(r).matches() ? ", which clarifications.md does not have"
+                            : REQUIREMENT.matcher(r).matches() ? ", which is a requirement: name it in Requirements"
+                            : ", which is not a C-, D-, A- or X- ID of clarifications.md")));
                 }
             }
         }

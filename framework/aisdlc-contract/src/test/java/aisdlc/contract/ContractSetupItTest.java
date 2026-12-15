@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Run with {@code -Pit}. Generates the contract-test setup into a small Spring Boot 4.0.7 service, compiles it on JDK 25
  * with a real Maven, offline against the local repository, and runs three scenarios: a conforming call passes, a breaking
- * call fails in {@code on} mode, and the same call is recorded and passes in {@code report} mode. JDK 25 comes from the
+ * call fails in {@code on} mode, the same call is recorded and passes in {@code report} mode, and is not judged with {@code off}. JDK 25 comes from the
  * environment variable {@code AISDLC_JDK25} (or the JVM running the test, when it is 25).
  */
 @Tag("it")
@@ -222,5 +222,13 @@ class ContractSetupItTest {
         assertThat(recorded.get(0).get("valid").asBoolean()).isFalse();
         assertThat(recorded.get(0).get("test").asText()).isEqualTo("com.example.orders.contract.BreakingTest#breakingCall");
         assertThat(recorded.get(0).get("violations").toString()).contains("createdAt");
+
+        // 4. "off": the call is made, nothing is compared and nothing recorded, also without a contract file
+        new ContractSetup(repo, TestSupport.CLOCK, TestSupport.config("off"), Locations.of(ContractSetupTest.PLATFORM, null)).generate(null);
+        assertThat(TextFiles.read(repo.resolve("src/test/resources/aisdlc-contract.properties"))).contains("contract.mode=off");
+        Files.delete(repo.resolve("docs/aisdlc/contract/orders-api.effective.yaml"));
+        Mvn off = mvn(jdk, "clean", "test", "-Dtest=BreakingTest");
+        assertThat(off.exit()).as(off.output()).isZero();
+        assertThat(repo.resolve("target/aisdlc/contract-calls.jsonl")).doesNotExist();
     }
 }

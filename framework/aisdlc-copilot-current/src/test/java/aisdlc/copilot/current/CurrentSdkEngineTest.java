@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
 /**
  * What is specific to 2.0.12 and to this adapter, beyond the shared contract: the events 2.0.12 sends differently
  * (shell output, progress, {@code agentId}), the turn bookkeeping, the MCP hook, the failure messages and the provider.
- * Nothing here starts an engine.
+ * Nothing here starts a real engine.
  */
 class CurrentSdkEngineTest {
 
@@ -257,6 +257,49 @@ class CurrentSdkEngineTest {
         sink.markAbortRequested();
         sink.accept(sdkEvent(wire("session.idle", 1, null, "{}")));
         assertThat(t.done.get(5, TimeUnit.SECONDS).outcome()).isEqualTo(TurnResult.Outcome.ABORTED);
+    }
+
+    @Test
+    void anAbortTheEngineDoesNotAnswerEndsTheTurnAfterAWhile() {
+        CurrentSdkEngine.Sink sink = new CurrentSdkEngine.Sink(null);
+        sink.bind("s-1");
+        CurrentSdkEngine.Turn t = sink.begin();
+        assertThat(sink.abortOverdue(java.time.Duration.ZERO)).as("nobody asked").isFalse();
+        sink.markAbortRequested();
+        assertThat(sink.abortOverdue(java.time.Duration.ofMinutes(1))).isFalse();
+        long before = System.nanoTime();
+        TurnResult r = sink.await(t, before + TimeUnit.SECONDS.toNanos(60), java.time.Duration.ofSeconds(60), () -> true, () -> { },
+                java.time.Duration.ofMillis(200), TimeUnit.MILLISECONDS.toNanos(20));
+        assertThat(r.outcome()).isEqualTo(TurnResult.Outcome.ABORTED);
+        assertThat(System.nanoTime() - before).as("not the turn's own 60 seconds").isLessThan(TimeUnit.SECONDS.toNanos(30));
+        // the next turn starts with no abort asked
+        sink.end(t);
+        sink.begin();
+        assertThat(sink.abortOverdue(java.time.Duration.ZERO)).isFalse();
+    }
+
+    /** A CLI that starts and never answers: closing does not wait for the start's own 90 seconds. */
+    @Test
+    @org.junit.jupiter.api.condition.EnabledOnOs(org.junit.jupiter.api.condition.OS.WINDOWS)
+    void closingWhileTheEngineStartsDoesNotWaitForTheStart(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path silent = dir.resolve("copilot.cmd");
+        java.nio.file.Files.writeString(silent, "@ping -n 60 127.0.0.1 >nul\r\n");
+        CurrentSdkEngine engine = new CurrentSdkEngine(EngineConnection.cli(silent, Map.of("SystemRoot",
+                String.valueOf(System.getenv("SystemRoot")), "PATH", String.valueOf(System.getenv("PATH")))));
+        CompletableFuture<EngineException> start = CompletableFuture.supplyAsync(() -> {
+            try {
+                engine.start();
+                return null;
+            } catch (EngineException e) {
+                return e;
+            }
+        });
+        Thread.sleep(1500);
+        assertThat(start).as("the start still waits for an answer").isNotDone();
+        CompletableFuture.runAsync(engine::close).get(40, TimeUnit.SECONDS);
+        EngineException e = start.get(40, TimeUnit.SECONDS);
+        assertThat(e.kind()).isEqualTo(EngineException.Kind.STOPPED);
+        assertThat(e).hasMessageContaining("was closed");
     }
 
     /** Review fix M9: after a resume with pending work, the continued turn's idle does not end the prompt's turn. */

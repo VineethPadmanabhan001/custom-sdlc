@@ -724,12 +724,6 @@ public class FeatureState {
         public boolean coversSkill(String skill, String forTask) {
             return id != null && id.equals(skill) && rule == null && (task == null || task.equals(forTask));
         }
-
-        /** True when this waiver covers rule {@code Mn} of the skill in the task. */
-        public boolean coversRule(String skill, String forTask, String mustRule) {
-            return id != null && id.equals(skill) && (rule == null || rule.equals(mustRule))
-                    && (task == null || task.equals(forTask));
-        }
     }
 
     /** A skill a task's diff matched that its brief did not carry (layer 4). It only warns. */

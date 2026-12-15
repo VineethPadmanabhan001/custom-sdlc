@@ -4,7 +4,10 @@ import aisdlc.core.AisdlcException;
 import aisdlc.core.Clock;
 import aisdlc.core.Ids;
 import aisdlc.core.Paths;
+import aisdlc.core.TextFiles;
+import aisdlc.questions.ClarificationsDoc;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,6 +128,44 @@ public final class DeviationReapply {
             }
         }
         return changes;
+    }
+
+    /**
+     * Closes the {@code patch-conflict} findings of the feature whose deviation is settled: a new patch was accepted (its
+     * entry in {@code deviations.yaml} is no longer {@code conflict}, or is gone), or {@code clarifications.md} no longer
+     * asks for one (the item is gone, or its side is now {@code contract}). Writes {@code findings.json} only on a change.
+     */
+    public static void closeSettled(Paths paths, String feature) {
+        FindingsFile file = FindingsFile.read(paths.findingsJson(feature));
+        if (file != null && settle(paths, feature, file.findings)) {
+            file.write(paths.findingsJson(feature), paths.findingsMd(feature), null);
+        }
+    }
+
+    /** Sets those findings to {@code resolved} in the list; true when one changed. */
+    static boolean settle(Paths paths, String feature, List<Finding> findings) {
+        List<Finding> open = findings.stream().filter(f -> Finding.PATCH_CONFLICT.equals(f.kind)
+                && !Finding.RESOLVED.equals(f.status)).toList();
+        if (open.isEmpty()) {
+            return false;
+        }
+        DeviationsFile devs = DeviationsFile.read(paths.deviationsFile());
+        ClarificationsDoc doc = Files.isRegularFile(paths.clarificationsMd(feature))
+                ? ClarificationsDoc.parse(TextFiles.read(paths.clarificationsMd(feature))) : null;
+        boolean changed = false;
+        for (Finding f : open) {
+            DeviationsFile.Entry e = devs.deviations.get(String.valueOf(f.extra().get("deviation")));
+            boolean conflict = e != null && DeviationsFile.CONFLICT.equals(e.status);
+            if (!conflict || doc != null && !asksForAPatch(doc, e.clarification)) {
+                f.status = Finding.RESOLVED;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean asksForAPatch(ClarificationsDoc doc, String id) {
+        return doc.items().stream().anyMatch(i -> i.kind() == 'D' && i.id().equals(id) && !"contract".equalsIgnoreCase(i.key("side")));
     }
 
     /** Adds (or opens again) a {@code patch-conflict} finding for the entry in its feature's {@code findings.json}. */

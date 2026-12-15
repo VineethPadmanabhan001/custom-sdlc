@@ -264,9 +264,11 @@ public final class PrecheckService {
         fillTests(r, report);
         ContractCalls.Analysis calls = contractOn ? contractSection(req, r, mode) : null;
         String serviceMode = ContractCalls.serviceMode(root);
-        if (serviceMode != null && !serviceMode.equals(mode)) {
+        // 'report' fails nothing either, so it is as good as 'off' (a service with an older base class keeps it)
+        if (serviceMode != null && !serviceMode.equals(mode) && !(mode.equals("off") && serviceMode.equals("report"))) {
             r.warnings.add("the service's aisdlc-contract.properties says contract.mode=" + serviceMode
-                    + " but contract.tests is " + mode + "; the build and the pipeline will behave differently");
+                    + " but contract.tests is " + mode + "; the build and the pipeline will behave differently. "
+                    + "`aisdlc contract setup` writes the setting into that file");
         }
         // Review finding A4: a green build that wrote no report (tests switched off) still has missing tests, so a run with
         // fewer tests is red until accepted and never becomes the baseline without that acceptance.

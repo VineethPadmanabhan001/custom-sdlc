@@ -32,8 +32,6 @@ agents:
   retro: "aisdlc:retro"         # slice 2, DD-32
 grill:
   maxRounds: 3
-clarifications:
-  scenarios: false
 contract:
   tests: "on"
   validatorVersion: "2.44.9"

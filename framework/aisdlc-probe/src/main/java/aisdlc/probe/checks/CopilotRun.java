@@ -26,10 +26,6 @@ final class CopilotRun {
     record Result(boolean started, boolean ok, int exitCode, boolean timedOut, String output, EventLog events,
                   long durationMs, String reason) {
 
-        boolean modelUnavailable() {
-            return output.toLowerCase(java.util.Locale.ROOT).contains("not available");
-        }
-
         /** The Claude model IDs the output names, for the evidence when a model is refused. */
         List<String> claudeIds() {
             List<String> ids = new ArrayList<>();

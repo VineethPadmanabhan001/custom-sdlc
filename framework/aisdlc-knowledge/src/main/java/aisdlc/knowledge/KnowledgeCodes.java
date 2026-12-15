@@ -53,10 +53,6 @@ public final class KnowledgeCodes {
         return STRUCTURE.contains(code);
     }
 
-    public static boolean isQuality(String code) {
-        return QUALITY.contains(code);
-    }
-
     private KnowledgeCodes() {
     }
 }

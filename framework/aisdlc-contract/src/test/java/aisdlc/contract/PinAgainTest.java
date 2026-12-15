@@ -124,6 +124,45 @@ class PinAgainTest {
     }
 
     @Test
+    void theFindingIsClosedOnceANewPatchIsAccepted() throws IOException {
+        String broken = v1.replace("required: [orderNumber, status, createdAt]", "required: [status, createdAt]");
+        pinAgain(broken);
+        DeviationReapply.closeSettled(paths, TestSupport.FEATURE);
+        assertThat(conflictFinding().status).as("nothing is settled yet").isEqualTo("open");
+
+        // the owner's answer stands, so the griller writes a patch that fits the new contract
+        pinAgain(v1);
+        assertThat(entries().deviations.get("order-status/D-001").status).as("a conflict waits for a decision").isEqualTo("conflict");
+        new DeviationPatchService(repo, TestSupport.CLOCK, TestSupport.config()).accept(TestSupport.FEATURE, "S-2", null);
+        assertThat(entries().deviations.get("order-status/D-001").status).isEqualTo("active");
+        assertThat(conflictFinding().status).isEqualTo("resolved");
+        assertThat(Files.readString(paths.findingsMd(TestSupport.FEATURE))).contains("patch-conflict (resolved)");
+
+        // the same conflict again opens the same finding again
+        pinAgain(broken);
+        assertThat(conflictFinding().id).isEqualTo("F-001");
+        assertThat(conflictFinding().status).isEqualTo("open");
+    }
+
+    @Test
+    void theFindingIsClosedOnceTheContractsSideIsChosen() throws IOException {
+        pinAgain(v1.replace("required: [orderNumber, status, createdAt]", "required: [status, createdAt]"));
+        Path record = paths.clarificationsMd(TestSupport.FEATURE);
+        String text = Files.readString(record);
+        int item = text.indexOf("D-001");
+        int side = text.indexOf("Side: design", item);
+        assertThat(side).as("D-001's side in the fixture").isGreaterThan(item);
+        Files.writeString(record, text.substring(0, side) + "Side: contract" + text.substring(side + "Side: design".length()));
+        DeviationReapply.closeSettled(paths, TestSupport.FEATURE);
+        assertThat(conflictFinding().status).isEqualTo("resolved");
+    }
+
+    private Finding conflictFinding() {
+        return FindingsFile.read(paths.findingsJson(TestSupport.FEATURE)).findings.stream()
+                .filter(f -> f.kind.equals("patch-conflict")).findFirst().orElseThrow();
+    }
+
+    @Test
     void aPatchThatLeavesAnInvalidContractIsAConflict() throws IOException {
         // the new contract is the same, but D-002 is replaced by an entry whose result is invalid only on the new file
         DeviationsFile f = entries();

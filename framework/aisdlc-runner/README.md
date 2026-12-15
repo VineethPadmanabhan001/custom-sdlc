@@ -14,7 +14,7 @@ It runs the AI agents for the web UI: it asks what the next step of a feature is
 
 ## Where it sits
 
-- **Uses:** `aisdlc-core`, `aisdlc-engine`, `aisdlc-watch`, `aisdlc-copilot`, `aisdlc-guard`, `aisdlc-build`, `aisdlc-questions`
+- **Uses:** `aisdlc-core`, `aisdlc-engine`, `aisdlc-watch`, `aisdlc-copilot`, `aisdlc-guard`, `aisdlc-questions`
 - **Used by:** `aisdlc-evals`, `aisdlc-ui`
 - **Commands:** none
 - **Main outside library:** Jackson

@@ -95,6 +95,7 @@ public final class ContractCheck {
         out.contract.name = pin.name();
         out.contract.sha256 = pin.sha256;
         out.findings = FindingsFile.merge(earlier, now);
+        DeviationReapply.settle(paths, feature, out.findings);
         out.write(paths.findingsJson(feature), paths.findingsMd(feature), op.label() + ", response " + response.status());
 
         boolean recorded = record(feature, pin, out);

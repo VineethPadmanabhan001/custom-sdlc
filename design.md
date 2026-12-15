@@ -624,7 +624,7 @@ AI-Framework: aisdlc 0.1.0
 
 | What | Platform (image) | Team (team kit, ADO repo) | Domain / repo (service repo) | Precedence |
 |---|---|---|---|---|
-| Configuration (`*.yaml`). Keys:<br>• `agents.<stage>`, `agents.build-escalation`<br>• `checks.<stage>.blocking`<br>• `branches.prefix`, `branches.base` (default `main`)<br>• `steps.leaseMinutes`<br>• `clarifications.scenarios`<br>• `contract.tests` (`on`, `report` or `off`; platform only, D-049)<br>• the precheck command and phase sizing<br>• gates (after the pilot) | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **DD-14:** domain over team over platform, merged by the jar key by key |
+| Configuration (`*.yaml`). Keys:<br>• `agents.<stage>`, `agents.build-escalation`<br>• `checks.<stage>.blocking`<br>• `branches.prefix`, `branches.base` (default `main`)<br>• `steps.leaseMinutes`<br>• `contract.tests` (`on`, `report` or `off`; platform only, D-049)<br>• the precheck command and phase sizing<br>• gates (after the pilot) | `platform.yaml` defaults | `team.yaml` | `.aisdlc/config.yaml` | **DD-14:** domain over team over platform, merged by the jar key by key |
 | Instructions | `platform.instructions.md` | `instructions/*.md` | `.github/...instructions` | Platform and team are inlined into aisdlc briefs; the CLI loads the repo level. The more specific level wins on conflict (a stated rule) |
 | Templates (`clarifications.md`, `plan.md` and so on) | Defaults | Override by file name | Override by file name | Domain over team over platform, resolved by the jar |
 | Skills and agents | Plugin `aisdlc:*` | Team plugin with **its own names**, never model-invoked (N-16) | `.github/skills`, `.github/agents` with **their own names** | No shadowing (DD-13); configuration points each stage to an agent |
@@ -942,7 +942,7 @@ Every check whose answer is still open at delivery has both paths built, and the
 
 1. **The design: approved** by the user on 2026-12-12 (D-050). Phase 5 builds the whole solution on the laptop and delivers it to the VDI once (D-054).
 2. **D-025 amendment: approved with the design** (D-051). Agents reach ADO only through the jar's adapter, never through the in-house tool directly (DD-15).
-3. **Acceptance scenarios: approved with the design** (D-052). They are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017).
+3. **Acceptance scenarios: approved with the design** (D-052). They are optional and off by default. Requirements are traced to the design document's own IDs (FR-01...), so the workflow writes no new spec content (D-017). **Not built:** nothing read the setting `clarifications.scenarios`, so it was removed (D-084).
 4. **Contract deviations: decided by the user's rule (2026-12-12).** The build follows the clarifications received and never waits for the design or contract to be updated. Unanswered items go ahead on the recommended answer, as a listed assumption (DD-11). No separate default is needed.
 5. **AI trailers: approved with the design** (section 4.5, R-14). One value per line, with the model marked as configured.
 6. **Copilot engine: changed by the user on 2026-12-13 (D-053).** The UI drives the installed CLI through the maintained SDK. The fallback is `com.github:copilot-sdk-java` 1.0.34. The engine from the mirror (the former option B) is the last fallback, and with it the engine approval (Q-037).

@@ -1377,7 +1377,7 @@ aisdlc knowledge find endpoint security
 
 **Does my service depend on aisdlc afterwards?** No. The contract-test files are generated into the service. Each says "The service does not depend on aisdlc." The tests keep working in the pipeline.
 
-**What if my team has no contract tests?** The first task of phase 1 adds the setup. Your platform team can also set contract tests to `report` mode, where violations are listed but never fail the build.
+**What if my team has no contract tests?** The first task of phase 1 adds the setup. Your platform team can also set contract tests to `report` mode, where violations are listed but never fail the build, or to `off`. If your service already has the setup, run `aisdlc contract setup` after such a change and commit the file.
 
 **Can agents read library documentation?** Yes, through the tool. `aisdlc docs api` reads sources or Javadoc from the Maven mirror. `aisdlc docs web` fetches pages from the allow list only. Every fetch is logged.
 

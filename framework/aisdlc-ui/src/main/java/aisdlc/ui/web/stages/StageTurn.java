@@ -125,7 +125,6 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
             case CHECK_AGAIN -> yours(switch (h.action()) {
                 case "commit-or-stash" -> "Commit or stash your own changes, then check again.";
                 case "switch-branch", "switch-back" -> "Switch to the right branch, then check again.";
-                case "resolve-conflict" -> "Resolve the merge conflict, then check again.";
                 default -> "Run this in a terminal, then check again.";
             }, null);
             case PR -> yours("retarget".equals(h.action())

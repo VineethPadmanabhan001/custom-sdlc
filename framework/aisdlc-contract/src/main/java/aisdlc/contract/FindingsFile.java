@@ -42,7 +42,8 @@ public class FindingsFile {
     /**
      * Merges this run's findings into the earlier ones. A finding with the same kind, row key and pointer keeps its ID
      * (and any status other than {@code resolved}); one that came back after being resolved is open again; one that no
-     * longer appears becomes {@code resolved}; a new one gets the next ID.
+     * longer appears becomes {@code resolved}; a new one gets the next ID. A {@code patch-conflict} finding is not one the
+     * comparison makes, so it stays as it is ({@link DeviationReapply#settle} closes it).
      *
      * @return the merged list: earlier findings in their order, then the new ones
      */

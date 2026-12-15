@@ -179,6 +179,10 @@ class Slice2QuestionsTest {
         TechnicalSources withKnowledge = TechnicalSources.none().withKnowledge(Set.of("integration.s3"));
         assertThat(ClarificationsCheck.technical(ClarificationsDoc.parse("## Technical requirements\n\nNone.\n"), withKnowledge))
                 .extracting(ClarificationsCheck.Failure::code).containsExactly("knowledge-unlisted");
+        ClarificationsCheck.Result onlyThat = new ClarificationsCheck.Result(ClarificationsCheck.technical(
+                ClarificationsDoc.parse("## Technical requirements\n\nNone.\n"), withKnowledge));
+        assertThat(onlyThat.blocking()).as("it only warns (DD-28)").isEmpty();
+        assertThat(onlyThat.warnings()).hasSize(1);
         assertThat(TechnicalSources.none().any()).isFalse();
         assertThat(new TechnicalSources(Set.of(), Set.of(), Map.of("x", "functional"), Set.of()).any()).isFalse();
         assertThat(new TechnicalSources(Set.of(), Set.of(), Map.of("x", "both"), Set.of()).any()).isTrue();

@@ -403,7 +403,6 @@ class TimelineTest {
                         "class=\"main-check-again\"", "action=\"" + base + "/check-again\"")),
                 Map.entry("switch-branch|git switch aisdlc/order-status/plan", List.of("class=\"main-check-again\"",
                         "git switch aisdlc/order-status/plan")),
-                Map.entry("resolve-conflict|git status", List.of("class=\"main-check-again\"")),
                 Map.entry("switch-back|git switch main", List.of("class=\"main-check-again\"")),
                 Map.entry("open-pr", List.of("pr-link", "href=\"" + base + "/pr\"")),
                 Map.entry("retarget", List.of("pr-link")),

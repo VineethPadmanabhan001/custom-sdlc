@@ -65,7 +65,7 @@ Run only its tests, from the folder `framework`:
 2. Add a `Failure` with a new short code, the item's ID, and a message that says what to do. The griller gets the message in its next run.
 3. To read a new `- Key: value` line of an item, call `item.key("Name")`. Change `ClarificationsDoc` only for a new section or a new kind of item.
 4. Ask for the new thing where the griller learns the format: `platform/templates/clarifications.md` (or `clarifications-technical.md`), `platform/templates/briefs/clarify.md` and `platform/plugin/agents/griller.agent.md`.
-5. There is no list of warnings here. If the check must only warn, add its code to `passes` and `warnings` in `ClarifyStage` (`aisdlc-engine`), as `knowledge-unlisted` does.
+5. If the check must only warn, add its code to `ClarificationsCheck.WARNING_CODES`, as `knowledge-unlisted` is. The command then passes with a warning, and stage 5 goes on without an override.
 6. Add a broken example to `anInvalidFileReportsEveryListedFailure` in `ClarificationsCheckTest`, and keep `aValidFilePasses` green. Then run the engine's tests: their sample records must pass the new check.
 
 ### Add a kind of person who can answer

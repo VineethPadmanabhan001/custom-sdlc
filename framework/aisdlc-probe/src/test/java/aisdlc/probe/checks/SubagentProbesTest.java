@@ -121,7 +121,8 @@ class SubagentProbesTest {
         Outcome o = new ModelHonouredProbe().run(ctx(fx, SONNET, HAIKU));
 
         assertThat(o.status()).isEqualTo(Status.SKIPPED);
-        assertThat(o.evidence()).contains("did not accept --plugin-dir").contains("by hand");
+        assertThat(o.evidence()).contains("did not accept --plugin-dir").contains("by hand")
+                .as("an installation has no folder spike").doesNotContain("spike");
     }
 
     // ---- check 4 ----

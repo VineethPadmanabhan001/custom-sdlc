@@ -273,6 +273,35 @@ class ContractSetupTest {
     }
 
     @Test
+    void offReachesAServiceThatHasTheSetup() throws IOException {
+        setup().generate(null);
+        Path props = repo.resolve("src/test/resources/aisdlc-contract.properties");
+        String before = TextFiles.read(props);
+        ContractSetup.Result r = setup(TestSupport.config("off")).generate(null);
+        assertThat(r.mode()).isEqualTo("off");
+        assertThat(r.contractFile()).isEqualTo("docs/aisdlc/contract/orders-api.effective.yaml");
+        assertThat(r.files()).hasSize(1);
+        assertThat(r.files().get(0).action()).isEqualTo("updated");
+        assertThat(r.notes()).isEmpty();
+        assertThat(TextFiles.read(props)).as("only the mode changes").isEqualTo(before.replace("contract.mode=on\n", "contract.mode=off\n"));
+        assertThat(setup(TestSupport.config("off")).generate(null).files().get(0).action()).isEqualTo("unchanged");
+        // and on again
+        assertThat(setup(TestSupport.config("on")).generate(null).files().get(2).action()).isEqualTo("updated");
+        assertThat(TextFiles.read(props)).isEqualTo(before);
+    }
+
+    @Test
+    void offIsReportWhereTheBaseClassDoesNotKnowIt() throws IOException {
+        setup().generate(null);
+        Path base = repo.resolve("src/test/java/com/example/orders/contract/ContractTestBase.java");
+        Files.writeString(base, TextFiles.read(base).replace("\"off\".equalsIgnoreCase", "\"never\".equalsIgnoreCase"));
+        ContractSetup.Result r = setup(TestSupport.config("off")).generate(null);
+        assertThat(r.mode()).isEqualTo("report");
+        assertThat(r.notes()).hasSize(1);
+        assertThat(TextFiles.read(repo.resolve("src/test/resources/aisdlc-contract.properties"))).contains("contract.mode=report\n");
+    }
+
+    @Test
     void aTeamKitCanOverrideATemplateByFileName() throws IOException {
         Path team = repo.resolve("team-kit");
         TestSupport.write(team.resolve("templates/contract-test/aisdlc-contract.properties.tpl"), "contract.mode={{mode}}\ncontract.file={{file}}\n# team version\n");

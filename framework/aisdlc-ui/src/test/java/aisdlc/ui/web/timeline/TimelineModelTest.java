@@ -66,7 +66,7 @@ class TimelineModelTest {
         assertThat(kind("run-command", "aisdlc contract pin <path-to-contract.yaml>")).isEqualTo(TimelineModel.HumanKind.PIN);
         assertThat(kind("run-command", "aisdlc pr status")).isEqualTo(TimelineModel.HumanKind.COMMAND);
         assertThat(kind("export-questions", "aisdlc questions export")).isEqualTo(TimelineModel.HumanKind.EXPORT);
-        for (String a : List.of("commit-or-stash", "switch-branch", "resolve-conflict", "switch-back")) {
+        for (String a : List.of("commit-or-stash", "switch-branch", "switch-back")) {
             assertThat(kind(a, "git status")).as(a).isEqualTo(TimelineModel.HumanKind.CHECK_AGAIN);
         }
         assertThat(kind("open-pr", null)).isEqualTo(TimelineModel.HumanKind.PR);

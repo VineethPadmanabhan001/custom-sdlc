@@ -90,11 +90,6 @@ public final class GuardInstaller {
         this.jarPath = jarPath;
     }
 
-    /** An installer for the running jar and the environment's platform home. */
-    public static GuardInstaller forRunningJar() {
-        return new GuardInstaller(Locations.fromEnvironment(), runningJar());
-    }
-
     /** The jar this code runs from, or null when it runs from a folder of classes. */
     public static Path runningJar() {
         try {

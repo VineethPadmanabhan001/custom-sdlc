@@ -27,7 +27,8 @@ import java.util.regex.Pattern;
  * {@code templates/contract-test/} (through {@link Templates}, so a team or a repo can override a file by name, O-38):
  * the validator dependency in the module's {@code pom.xml}, {@code ContractTestBase}, {@code ContractCallRecorder} and
  * {@code src/test/resources/aisdlc-contract.properties}. Existing Java files are kept (they may have been edited); the
- * properties file always follows the mode and the effective contract's path.
+ * properties file always follows the mode and the effective contract's path. With {@code contract.tests: off} nothing is
+ * generated; a service that has the setup already gets the mode.
  */
 public final class ContractSetup {
 
@@ -35,6 +36,7 @@ public final class ContractSetup {
     private static final String TEMPLATE_DIR = "contract-test/";
     private static final Set<String> SKIP_DIRS = Set.of("target", ".git", "node_modules", ".aisdlc", "build", ".idea", ".mvn");
     private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+    private static final Pattern MODE_LINE = Pattern.compile("(?m)^contract\\.mode=.*$");
     private static final Pattern BOOT_APP = Pattern.compile("(?m)^\\s*@SpringBootApplication\\b");
 
     private final Paths paths;
@@ -76,7 +78,12 @@ public final class ContractSetup {
 
     /** True when any module has {@code src/test/resources/aisdlc-contract.properties}. */
     public static boolean isPresent(Path repoRoot) {
-        boolean[] found = {false};
+        return propertiesFile(repoRoot) != null;
+    }
+
+    /** The first module's {@code src/test/resources/aisdlc-contract.properties}, or null. */
+    private static Path propertiesFile(Path repoRoot) {
+        Path[] found = {null};
         try {
             Files.walkFileTree(repoRoot, new SimpleFileVisitor<>() {
                 @Override
@@ -89,16 +96,53 @@ public final class ContractSetup {
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                     if (file.getFileName().toString().equals(PROPERTIES_NAME) && file.getParent() != null
                             && file.getParent().endsWith(java.nio.file.Path.of("src", "test", "resources"))) {
-                        found[0] = true;
+                        found[0] = file;
                         return FileVisitResult.TERMINATE;
                     }
                     return FileVisitResult.CONTINUE;
                 }
             });
         } catch (IOException e) {
-            return false;
+            return null;
         }
         return found[0];
+    }
+
+    /**
+     * {@code contract.tests: off} in a service that has the setup: only the mode in its properties file changes. A base class
+     * from before {@code off} was known would take it for {@code on}, so such a service gets {@code report}: the violations
+     * are recorded and fail nothing.
+     */
+    private Result switchOff(Path module) {
+        Path props = module == null ? propertiesFile(paths.root())
+                : resolveModule(module).resolve("src/test/resources").resolve(PROPERTIES_NAME);
+        if (props == null || !Files.isRegularFile(props)) {
+            throw AisdlcException.refused("contract.tests is off: no contract-test setup is generated (DD-22)");
+        }
+        Path moduleDir = props.getParent().getParent().getParent().getParent();
+        boolean known = baseClassKnowsOff(moduleDir.resolve("src/test/java"));
+        String mode = known ? "off" : "report";
+        String text = TextFiles.normalizeNewlines(TextFiles.read(props));
+        String next = MODE_LINE.matcher(text).find() ? MODE_LINE.matcher(text).replaceFirst("contract.mode=" + mode)
+                : text + (text.endsWith("\n") || text.isEmpty() ? "" : "\n") + "contract.mode=" + mode + "\n";
+        Matcher file = Pattern.compile("(?m)^contract\\.file=(.*)$").matcher(text);
+        List<String> notes = known ? List.of() : List.of("this service's ContractTestBase is older and does not know 'off', so its "
+                + "mode is now 'report': violations are recorded and fail no test. To get the new class, delete ContractTestBase.java "
+                + "while contract.tests is on, and run aisdlc contract setup");
+        return new Result(paths.rel(moduleDir), null, mode, file.find() ? file.group(1).strip() : null, false, false,
+                List.of(new FileAction(paths.rel(props), writeIfChanged(props, next))), notes);
+    }
+
+    private static boolean baseClassKnowsOff(Path testJava) {
+        if (!Files.isDirectory(testJava)) {
+            return false;
+        }
+        try (java.util.stream.Stream<Path> s = Files.walk(testJava)) {
+            return s.filter(p -> p.getFileName().toString().equals("ContractTestBase.java"))
+                    .anyMatch(p -> TextFiles.read(p).contains("\"off\".equalsIgnoreCase"));
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** Generates the setup. {@code module} may be null: the one module with a {@code @SpringBootApplication} class. */
@@ -106,7 +150,7 @@ public final class ContractSetup {
         EffectiveContract effective = new EffectiveContract(paths.root(), clock, config);
         String mode = effective.mode();
         if (mode.equals("off")) {
-            throw AisdlcException.refused("contract.tests is off: no contract-test setup is generated (DD-22)");
+            return switchOff(module);
         }
         PinFile pin = PinFile.read(paths.pinFile());
         if (pin == null) {

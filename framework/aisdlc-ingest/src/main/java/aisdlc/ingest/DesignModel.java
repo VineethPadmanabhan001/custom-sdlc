@@ -94,10 +94,6 @@ public final class DesignModel {
         return manifest;
     }
 
-    public String sourceSha256() {
-        return manifest.source.sha256;
-    }
-
     public List<Chunk> chunks() {
         return chunks;
     }

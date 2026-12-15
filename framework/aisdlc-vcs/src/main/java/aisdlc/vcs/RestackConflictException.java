@@ -4,8 +4,8 @@ import aisdlc.core.AisdlcException;
 import java.util.List;
 
 /**
- * A restack hit a merge conflict. The rebase was aborted and nothing was pushed for the branch; the developer resolves
- * it by hand (the step answers {@code human resolve-conflict}). Exit 3.
+ * A restack hit a merge conflict. The rebase was aborted and nothing was pushed for the branch. The message names the
+ * branch, the files and the commands, and the developer resolves it by hand. Exit 3.
  */
 public class RestackConflictException extends AisdlcException {
 

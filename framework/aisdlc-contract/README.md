@@ -59,7 +59,7 @@ The finding kind `required` is a short example to follow.
 ### Change how strict the contract tests are
 
 1. Try the setting first. `contract.tests` in `platform/platform.yaml` is `"on"` (a violation fails the test), `"report"` (it is recorded and the test goes on) or `"off"`. Keep the quotes. It is for the platform only: a team or a repo cannot set it.
-2. Run `aisdlc contract setup` again in each service that has the setup. It writes the new mode into `aisdlc-contract.properties`. Until then the precheck (the tool's full build) warns that the two differ. With `off` the command is refused, and tests that a service already has keep the mode in their file.
+2. Run `aisdlc contract setup` again in each service that has the setup. It writes the new mode into `aisdlc-contract.properties`. Until then the precheck (the tool's full build) warns that the two differ. With `off` the command generates nothing; in a service that has the setup it only changes the mode. A service with an older base class, which does not know `off`, gets `report`.
 3. To change what counts as a violation, edit `platform/templates/contract-test/ContractTestBase.java.tpl`. It builds the validator, and takes each message of level ERROR as a violation. A team or a repo can have its own copy of the template in its `templates/contract-test/` folder.
 4. `contract setup` never overwrites a Java file that is there already. Services that have the old class keep it, until someone deletes the file and runs the command again.
 5. `generatesThePomTheClassesAndTheProperties` in `ContractSetupTest` checks parts of the generated text. Update it, then run `ContractSetupItTest`: it proves that a right call passes and a wrong one fails.
@@ -75,7 +75,7 @@ The finding kind `required` is a short example to follow.
 ## Do not break
 
 - A finding keeps its ID across runs. The same finding means the same kind, design row and contract place (`Finding.key`). Questions and clarifications name these IDs.
-- A `patch-conflict` finding is never resolved by `check contract`, because the comparison does not look for it.
+- The comparison does not look for a `patch-conflict` finding, so it must not resolve one. `DeviationReapply.settle` closes it when a new patch is accepted, or when the clarifications record no longer asks for a patch.
 - The pinned and the effective file are never edited by hand. Their hashes are checked, and the precheck stops when the effective contract is not what the tool would write.
 - `deviations.yaml` is shared by all features of the service. Its entries are sorted by `<feature>/<deviation>` with a blank line between them, so that two branches seldom touch the same lines.
 - A patch may touch only the locations it names, and no location above one operation or one property. Otherwise a patch for one field could drop a whole list (`DeviationPatches.tooBroadLocations`).

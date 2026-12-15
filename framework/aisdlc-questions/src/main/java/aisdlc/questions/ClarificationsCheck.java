@@ -22,8 +22,21 @@ public final class ClarificationsCheck {
     public record Failure(String code, String item, String message) {
     }
 
+    /** The codes that only warn (DD-28): the command shows them and still passes, and stage 5 goes on without an override. */
+    public static final java.util.Set<String> WARNING_CODES = java.util.Set.of("knowledge-unlisted");
+
     /** The result: the failures; the check passes when there are none. */
     public record Result(List<Failure> failures) {
+        /** The failures that only warn ({@link #WARNING_CODES}). */
+        public List<Failure> warnings() {
+            return failures.stream().filter(f -> WARNING_CODES.contains(f.code())).toList();
+        }
+
+        /** The failures that count. */
+        public List<Failure> blocking() {
+            return failures.stream().filter(f -> !WARNING_CODES.contains(f.code())).toList();
+        }
+
         public boolean ok() {
             return failures.isEmpty();
         }

@@ -53,20 +53,6 @@ public record QuestionsPage(String repoId, String feature, int stage, String sta
                               List<String> findings, List<String> notes, String status, String statusNote,
                               String exportedAt, AnswerRow answer, boolean openAsk) {
 
-        /** "chunk-a, chunk-b" or empty. */
-        public String chunkList() {
-            return String.join(", ", chunks);
-        }
-
-        public String findingList() {
-            return String.join(", ", findings);
-        }
-
-        /** "DN-001, DN-002" or empty. */
-        public String noteList() {
-            return String.join(", ", notes);
-        }
-
         /** {@code High stakes}. */
         public String stakesText() {
             return stakes == null || stakes.isBlank() ? "Stakes not said"

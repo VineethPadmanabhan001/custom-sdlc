@@ -56,7 +56,7 @@ Do this for each release. A developer who already runs a version cannot install 
 
 1. In the folder `framework` run `java NewVersion.java 0.2.0`. It sets the version in every `pom.xml`, `release` in `platform/compatibility.yaml` and `version` in `platform/plugin/plugin.json`, and prints each change. It needs no network.
 2. Run `mvn -B clean install`. Do not leave out `clean`: files of the old version beside the new ones fail `DistArtefactsTest`. `CompatibilityYamlTest` fails when the three places differ.
-3. Run `pwsh -File platform/guards/Test-Guard.ps1`.
+3. Run `pwsh -File platform/guards/Test-Guard.ps1`. You need it only after a change to the guard script or its cases. The build in step 2 fails then and says so.
 4. Commit, set a tag, and copy the three files into the folder that developers install from. Remove the old files there first: the setup accepts one version in a folder. Developers then run `aisdlc update --from <folder>`.
 
 ### Put a new folder into the platform zip

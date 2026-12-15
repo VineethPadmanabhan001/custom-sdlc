@@ -36,7 +36,7 @@ Run only its tests, from the folder `framework`:
 
     mvn -B -pl aisdlc-guard -am "-Dtest=aisdlc/guard/**/*Test" "-Dsurefire.failIfNoSpecifiedTests=false" test
 
-- Maven tests only the Java form. After each rule change, also run the PowerShell form by hand: `pwsh -NoProfile -File platform\guards\Test-Guard.ps1`. Add `-Filter <text>` to run only the cases whose ID holds that text, or `-Shell powershell` to test Windows PowerShell 5.1.
+- Maven tests only the Java form. After each rule change, also run the PowerShell form by hand: `pwsh -NoProfile -File platform\guards\Test-Guard.ps1`. It takes about a quarter of an hour. A green run of all cases writes `platform/guards/tested.txt`; commit that file. The Maven build fails when the rules or the cases changed after that run. Add `-Filter <text>` to run only the cases whose ID holds that text, or `-Shell powershell` to test Windows PowerShell 5.1.
 - A new Copilot CLI version may rename tools or fields. The accepted names are in `HookInput`, in `EDIT_TOOLS` of `GuardRules` and in `DEFAULT_WEB_TOOLS` of `GuardState`. Their twins in the script are `Read-HookInput`, `$EditTools` and `$DefaultWebTools`. Check 16 of `aisdlc doctor --probe` names web tools the guard does not know.
 - The rules match text. They catch mistakes, not a determined attacker. So test look-alikes too: harmless calls that must stay allowed.
 - When a call is refused for no clear reason, read `.aisdlc/local/guard-errors.log` in the repo.

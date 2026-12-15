@@ -51,11 +51,6 @@ public final class Stages {
         return stage >= 0 && stage < CHECK_KEYS.length ? CHECK_KEYS[stage] : null;
     }
 
-    /** True for a stage of the workflow, 0 to 12. */
-    public static boolean isBuilt(int stage) {
-        return stage >= 0 && stage <= LAST;
-    }
-
     /** True for the stages run once per phase (8, 9, 10). */
     public static boolean isPhaseStage(int stage) {
         return stage >= PHASE_FIRST && stage <= PHASE_LAST;

@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * {@code aisdlc-contract.properties}, and written to {@link ContractCallRecorder}.
  *
  * <p>{@code contract.mode=on}: a violation fails the test. {@code contract.mode=report}: it is recorded and the test goes on.
+ * {@code contract.mode=off}: the call is made, and nothing is compared.
  */
 public abstract class ContractTestBase {
 
@@ -57,6 +58,9 @@ public abstract class ContractTestBase {
 
     private void validate(MvcResult result) throws IOException {
         Validation v = validation();
+        if (v.validator == null) {
+            return; // contract.mode=off
+        }
         MockHttpServletRequest req = result.getRequest();
         MockHttpServletResponse res = result.getResponse();
 
@@ -114,11 +118,16 @@ public abstract class ContractTestBase {
                 }
                 p.load(new java.io.InputStreamReader(in, StandardCharsets.UTF_8));
             }
+            String mode = p.getProperty("contract.mode", "on").trim();
+            if ("off".equalsIgnoreCase(mode)) {
+                validation = new Validation("", true, null);
+                return validation;
+            }
             String file = p.getProperty("contract.file", "").trim();
             if (file.isEmpty()) {
                 throw new IllegalStateException("contract.file is not set in aisdlc-contract.properties");
             }
-            boolean report = "report".equalsIgnoreCase(p.getProperty("contract.mode", "on").trim());
+            boolean report = "report".equalsIgnoreCase(mode);
             Path spec = Path.of(file).toAbsolutePath().normalize();
             if (!Files.isRegularFile(spec)) {
                 throw new IllegalStateException("the contract file " + spec + " does not exist (contract.file in aisdlc-contract.properties)");

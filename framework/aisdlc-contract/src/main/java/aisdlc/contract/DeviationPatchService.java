@@ -130,6 +130,7 @@ public final class DeviationPatchService {
             merged.add(v.key());
         }
         file.write(paths.deviationsFile());
+        DeviationReapply.closeSettled(paths, feature);
         EffectiveContract.Result eff = new EffectiveContract(paths.root(), clock, config).write(feature);
         StateStore store = new StateStore(paths.root(), clock);
         if (store.exists(feature)) {

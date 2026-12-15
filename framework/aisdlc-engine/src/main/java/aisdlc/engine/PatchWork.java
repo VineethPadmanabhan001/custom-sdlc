@@ -158,6 +158,7 @@ final class PatchWork {
             file.contract = pin.name();
             file.deviations.put(v.key(), v.entry());
             file.write(engine.paths().deviationsFile());
+            aisdlc.contract.DeviationReapply.closeSettled(engine.paths(), feature);
             new EffectiveContract(engine.root(), engine.clock(), engine.config()).write(feature);
             return;
         }

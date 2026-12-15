@@ -57,7 +57,7 @@ final class ManualProbe extends BaseProbe {
 
     static ManualProbe adoHandSteps() {
         return new ManualProbe("12", "The hand PR steps against the real ADO", Mode.MANUAL,
-                "needs a throwaway ADO repo and your own sign-in; the list is in spike/ado/README.md",
+                "needs a throwaway ADO repo and your own sign-in",
                 List.of(
                         "In a throwaway ADO repo (one where you may create branches and PRs), make a branch with one small commit and run"
                                 + " `git push -u origin <branch>`. Does it work with your existing sign-in, without a prompt?",
@@ -71,7 +71,7 @@ final class ManualProbe extends BaseProbe {
         return new ManualProbe("11", "Repo hooks run in -p mode (evals only)", Mode.INFO,
                 "this matters only to the CLI evals, which run on the build machine; nothing to do on the target",
                 List.of("Laptop check 11 settled it for CLI 1.0.96: repo hooks run in -p mode when GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS is set.",
-                        "If you want to know whether --trust-folder exists on this CLI, run `copilot --help` and look for it (VDI notes B1)."));
+                        "If you want to know whether --trust-folder exists on this CLI, run `copilot --help` and look for it."));
     }
 
 }

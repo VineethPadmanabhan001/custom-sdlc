@@ -146,6 +146,13 @@ class CheckPlanCommandTest {
         assertThat(f).extracting(n -> n.path("code").asText()).containsExactly("tick-unrecorded");
         assertThat(f.get(0).path("item").asText()).isEqualTo("P1-T2");
         assertThat(f.get(0).path("message").asText()).contains("only the jar ticks");
+        // a plan with a warning keeps it beside the failure
+        String warned = Files.readString(feature.resolve("plan.md")).replace("  - Tests: OrderListContractTest\n",
+                "  - Tests: OrderListContractTest\n  - Needs: somewhere\n");
+        Files.writeString(feature.resolve("plan.md"), warned);
+        JsonNode both = Json.parse(run("--json").out());
+        assertThat(both.path("failures")).extracting(n -> n.path("code").asText()).containsExactly("tick-unrecorded");
+        assertThat(both.path("warnings")).extracting(n -> n.path("code").asText()).containsExactly("needs-form");
 
         new StateStore(repo).update("order-status", s -> {
             FeatureState.Work w = new FeatureState.Work();

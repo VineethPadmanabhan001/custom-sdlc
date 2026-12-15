@@ -16,7 +16,7 @@ Builds and tests the service that an agent has changed, and records a result tha
 ## Where it sits
 
 - **Uses:** `aisdlc-core`, `aisdlc-contract`
-- **Used by:** `aisdlc-cli`, `aisdlc-engine`, `aisdlc-runner`, `aisdlc-ui`
+- **Used by:** `aisdlc-cli`, `aisdlc-engine`, `aisdlc-ui`
 - **Commands:** `aisdlc precheck`, `aisdlc test`
 - **Main outside library:** picocli
 

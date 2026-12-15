@@ -67,5 +67,6 @@ Run only its tests, from the folder `framework`:
 - **An allowed tool call gets no answer, never "allow".** The SDK's own `allow()` could skip the developer's approval. The SDK's approve-all handler is forbidden in the whole module, and a test looks for it.
 - **A gate that fails refuses the call.** The same holds for the second hook, which sees calls to MCP tools (tools of an outside server).
 - **The session runs with the agent that was asked for, or not at all** (`verifyAgent`). An engine that does not know the agent may fall back to its default agent.
+- **Nothing waits without a limit.** A turn ends at most `ABORT_WAIT` (10 seconds) after the developer stops it, also when the engine does not answer. `close()` ends a start that is still waiting.
 - **Callbacks never block and never throw.** They run on the SDK's threads. Events that come before the session has its ID wait in order and are then handed on.
 - **The engine JAR is never packed into aisdlc.** `UiJarArtefactTest` checks it. `aisdlc setup` and `aisdlc update` fetch it, and only for `mirror`.

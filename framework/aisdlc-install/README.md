@@ -67,7 +67,7 @@ Run only its tests, from the folder `framework`:
 
 ### Fetch new versions from your own Maven feed
 
-1. `aisdlc update --version <v>` fetches three files with Maven. Set their coordinates in the constants `PLATFORM`, `TOOL` and `UI` of `MavenFeed`.
+1. `aisdlc update --version <v>` fetches three files with Maven. Nothing here publishes them, so somebody must put them into the feed for each release. Set their coordinates in the constants `PLATFORM`, `TOOL` and `UI` of `MavenFeed`.
 2. After the fetch, the folder must hold `aisdlc-platform-<v>.zip`, `aisdlc-<v>.jar` and `aisdlc-ui-<v>.jar`. `VersionSource` looks for those names. If your feed uses others, rename the files in `MavenFeed.fetch`.
 3. The sign-in comes from the developer's own Maven settings. Put no password in this module.
 4. Change `aVersionComesFromTheFeedThroughMavenDependencyCopy` in `UpdateServiceTest`, which checks the fetch.

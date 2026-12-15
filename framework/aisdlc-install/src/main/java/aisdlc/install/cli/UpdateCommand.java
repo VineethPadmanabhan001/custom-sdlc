@@ -20,7 +20,8 @@ public class UpdateCommand implements Callable<Integer> {
     @Option(names = {"-h", "--help"}, usageHelp = true, description = "Show this help message and exit.")
     boolean help;
 
-    @Option(names = "--version", paramLabel = "<v>", description = "Fetch this version from the internal Maven feed.")
+    @Option(names = "--version", paramLabel = "<v>", description = "Fetch this version from the internal Maven feed. "
+            + "Only when your platform team publishes the release files there; else use --from.")
     String version;
 
     @Option(names = "--from", paramLabel = "<dir>", description = "A folder with the three artefacts of one version.")

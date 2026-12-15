@@ -3,6 +3,7 @@ package aisdlc.guard;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aisdlc.core.Clock;
+import aisdlc.core.Ids;
 import aisdlc.core.Json;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -67,6 +68,22 @@ class GuardVectorsTest {
                 "s2-any-ask-needs-done")) {
             assertThat(ids).anyMatch(i -> i.startsWith(prefix));
         }
+    }
+
+    /** Maven runs the Java form only. The PowerShell form takes a quarter of an hour, so its own suite leaves a mark instead. */
+    @Test
+    void thePowerShellFormWasTestedAfterItsLastChange() throws Exception {
+        Path folder = VECTORS.getParent();
+        Path mark = folder.resolve("tested.txt");
+        String run = "guard.ps1 or test-vectors.json changed after the last green run of the PowerShell suite. In the folder "
+                + "framework run: pwsh -NoProfile -File platform\\guards\\Test-Guard.ps1";
+        assertThat(mark).as(run).isRegularFile();
+        List<String> lines = Files.readAllLines(mark);
+        for (String file : List.of("guard.ps1", "test-vectors.json")) {
+            String text = Files.readString(folder.resolve(file)).replace("\r\n", "\n").replace("\uFEFF", "");
+            assertThat(lines).as(run).contains(file + " " + Ids.sha256(text));
+        }
+        assertThat(lines).contains("cases " + Json.readTree(VECTORS).get("cases").size());
     }
 
     @TestFactory

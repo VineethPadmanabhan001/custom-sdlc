@@ -23,8 +23,6 @@
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId></dependency>
       <!-- GuardToolGate and PermissionPolicy: HookInput, GuardRules, RepoContext (section 7) -->
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-guard</artifactId></dependency>
-      <!-- BuildFeed: the build log of a precheck or test run (10.4) -->
-      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId></dependency>
       <!-- the ask broker and late answers -->
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-questions</artifactId></dependency>
       <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
@@ -32,6 +30,8 @@
       <!-- tests (13.2): the fake engine, and 1a's and 1b's fake agents and fake Maven -->
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-copilot</artifactId><type>test-jar</type><scope>test</scope></dependency>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-engine</artifactId><type>test-jar</type><scope>test</scope></dependency>
+      <!-- BuildFeedTest reads a real build log with it -->
+      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-build</artifactId><scope>test</scope></dependency>
   </dependencies>
 
   <build>

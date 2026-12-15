@@ -14,7 +14,7 @@ It lists the company's own libraries that a service rests on, with their code or
 
 ## Where it sits
 
-- **Uses:** `aisdlc-core`, `aisdlc-docs`
+- **Uses:** `aisdlc-core`
 - **Used by:** `aisdlc-cli`, `aisdlc-engine`, `aisdlc-probe`
 - **Commands:** `aisdlc deps map`, `aisdlc deps show`, `aisdlc deps find`
 - **Main outside library:** picocli (the command line). Zip files and POMs are read with the JDK.

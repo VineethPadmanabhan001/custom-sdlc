@@ -118,6 +118,10 @@ class PlanCheckTest {
     void reliesUnknown() {
         assertCode(Fixtures.change(Fixtures.PLAN, "Relies on: C-001, D-001, A-002", "Relies on: C-001, D-001, A-009"), "relies-unknown");
         assertCode(Fixtures.change(Fixtures.PLAN, "Relies on: C-001, D-001, A-002", "Relies on: C-001, D-001, nonsense"), "relies-unknown");
+        assertThat(check(Fixtures.change(Fixtures.PLAN, "Relies on: C-001, D-001, A-002", "Relies on: C-001, D-001, TR-01"))
+                .withCode("relies-unknown").get(0).message()).contains("TR-01, which is a requirement: name it in Requirements");
+        assertThat(check(Fixtures.change(Fixtures.PLAN, "Relies on: C-001, D-001, A-002", "Relies on: C-001, D-001, A-009"))
+                .withCode("relies-unknown").get(0).message()).contains("A-009, which clarifications.md does not have");
     }
 
     @Test

@@ -16,7 +16,7 @@ Each phase becomes one pull request. Number the phases P1, P2 and so on, with no
 
 - `Kind`: `code` (the default), `contract-setup` or `scaffold`. The contract-setup task comes first (P1-T1) when the brief says the service has no contract-test setup. A `scaffold` task is the first task in a new repo: it makes the project from the library template.
 - `Files`: paths or globs the task may change, with forward slashes, relative to the repo root. Never `..`, and never under `docs/aisdlc/` or `.aisdlc/`.
-- `Requirements`: FR IDs from clarifications.md, or `none`. In quick mode the requirement is `QR-01`.
+- `Requirements`: FR and TR IDs from clarifications.md, or `none`. In quick mode the requirement is `QR-01`, with its TR IDs if there are any.
 - `Relies on`: C-, D- and A- IDs from clarifications.md that the task depends on, or `none`.
 - `Operations`: operationIds (or `METHOD /path`) of the contract the task implements. Every operation of the contract must appear in some task.
 - `Tests`: test classes or `Class#method`. `none` only for a contract-setup or scaffold task.

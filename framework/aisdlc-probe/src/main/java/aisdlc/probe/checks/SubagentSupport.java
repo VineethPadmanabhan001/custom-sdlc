@@ -51,5 +51,6 @@ final class SubagentSupport {
     }
 
     static final String PLUGIN_DIR_REFUSED = "this CLI did not accept --plugin-dir, so the test agents could not be loaded"
-            + " (nothing was installed). Not settled: do this check by hand with the spike kit (spike/cli).";
+            + " (nothing was installed). Not settled. Check it by hand: let a subagent do one task in a practice repo, and "
+            + "see whether it works as this check's title says.";
 }

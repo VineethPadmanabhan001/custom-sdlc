@@ -73,6 +73,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -113,7 +114,10 @@ public final class CurrentSdkEngine implements CopilotEngine {
 
     private static final Duration START_TIMEOUT = Duration.ofSeconds(90);
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(60);
+    /** How long a turn may take to end after the engine was asked to abort it. */
+    static final Duration ABORT_WAIT = Duration.ofSeconds(10);
     private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
+    private static final String CLOSED_MESSAGE = "the Copilot engine was closed";
     private static final String STOPPED_MESSAGE =
             "the Copilot engine stopped; start the run again (Retry) or run `aisdlc doctor --probe`";
     private static final String GUARD_FAILED = "the aisdlc guard failed: ";
@@ -127,9 +131,15 @@ public final class CurrentSdkEngine implements CopilotEngine {
             Pattern.compile("supports versions (\\d+)-(\\d+), but server reports version (\\d+)");
 
     private final EngineConnection connection;
+    /** Held through a whole start, so two starts never run beside each other; never taken by anything else. */
+    private final Object startLock = new Object();
+    /** Guards the fields below for a moment only: a start of up to 90 seconds must not hold up {@link #close()}. */
     private final Object lock = new Object();
     private final Set<SdkSession> sessions = ConcurrentHashMap.newKeySet();
     private volatile CopilotClient client;
+    private CopilotClient starting;
+    /** What a start in progress waits for; cancelled by {@link #close()}, so the start ends at once. */
+    private CompletableFuture<?> startWait;
     private EngineStatus status;
     private volatile boolean closed;
 
@@ -143,35 +153,71 @@ public final class CurrentSdkEngine implements CopilotEngine {
 
     @Override
     public EngineStatus start() {
-        synchronized (lock) {
-            if (closed) {
-                throw new EngineException(EngineException.Kind.STOPPED, "the Copilot engine was closed");
+        synchronized (startLock) {
+            CopilotClient old;
+            synchronized (lock) {
+                if (closed) {
+                    throw closedException(null);
+                }
+                if (client != null && client.getState() == ConnectionState.CONNECTED && status != null) {
+                    return status;
+                }
+                old = client;
+                client = null;
+                status = null;
             }
-            if (client != null && client.getState() == ConnectionState.CONNECTED && status != null) {
-                return status;
+            if (old != null) {
+                stopQuietly(old);
             }
-            discardClient();
             CopilotClient c = new CopilotClient(toClientOptions(connection));
+            synchronized (lock) {
+                if (!closed) {
+                    starting = c; // so close() can stop a CLI that is still starting
+                }
+            }
+            EngineStatus s;
             try {
-                get(c.start(), START_TIMEOUT);
+                requireOpen();
+                CompletableFuture<Void> started = c.start();
+                synchronized (lock) {
+                    requireOpen();
+                    startWait = started;
+                }
+                get(started, START_TIMEOUT);
                 GetStatusResponse st = get(c.getStatus(), CALL_TIMEOUT);
                 GetAuthStatusResponse auth = get(c.getAuthStatus(), CALL_TIMEOUT);
                 if (auth == null || !auth.isAuthenticated()) {
                     throw new EngineException(EngineException.Kind.NOT_SIGNED_IN,
                             "the Copilot CLI is not signed in; run `copilot login` once in a terminal");
                 }
-                status = new EngineStatus(CopilotEngineProvider.CURRENT, st == null ? null : st.getVersion(),
+                s = new EngineStatus(CopilotEngineProvider.CURRENT, st == null ? null : st.getVersion(),
                         st == null ? 0 : st.getProtocolVersion(), true, auth.getAuthType());
-                client = c;
-                return status;
-            } catch (EngineException e) {
-                stopQuietly(c);
-                throw e;
+                synchronized (lock) {
+                    requireOpen();
+                    client = c;
+                    status = s;
+                }
+                return s;
             } catch (Throwable t) {
                 stopQuietly(c);
-                throw startFailure(t, connection);
+                throw closed ? closedException(t) : t instanceof EngineException e ? e : startFailure(t, connection);
+            } finally {
+                synchronized (lock) {
+                    starting = null;
+                    startWait = null;
+                }
             }
         }
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw closedException(null);
+        }
+    }
+
+    private static EngineException closedException(Throwable cause) {
+        return new EngineException(EngineException.Kind.STOPPED, CLOSED_MESSAGE, cause);
     }
 
     @Override
@@ -236,14 +282,22 @@ public final class CurrentSdkEngine implements CopilotEngine {
     @Override
     public void close() {
         CopilotClient c;
+        CopilotClient half;
         synchronized (lock) {
             if (closed) {
                 return;
             }
             closed = true;
             c = client;
+            half = starting;
+            if (startWait != null) {
+                startWait.cancel(true);
+            }
             client = null;
             status = null;
+        }
+        if (half != null) {
+            stopQuietly(half);
         }
         for (SdkSession s : List.copyOf(sessions)) {
             s.engineStopped();
@@ -268,20 +322,12 @@ public final class CurrentSdkEngine implements CopilotEngine {
         synchronized (lock) {
             if (closed || client == null) {
                 throw new EngineException(EngineException.Kind.STOPPED,
-                        closed ? "the Copilot engine was closed" : "the Copilot engine is not started");
+                        closed ? CLOSED_MESSAGE : "the Copilot engine is not started");
             }
             if (client.getState() != ConnectionState.CONNECTED) {
                 throw new EngineException(EngineException.Kind.STOPPED, STOPPED_MESSAGE);
             }
             return client;
-        }
-    }
-
-    private void discardClient() {
-        if (client != null) {
-            stopQuietly(client);
-            client = null;
-            status = null;
         }
     }
 
@@ -722,6 +768,7 @@ public final class CurrentSdkEngine implements CopilotEngine {
         private boolean closed;
         private volatile Turn turn;
         private volatile boolean abortRequested;
+        private volatile long abortAskedAt;
         private volatile String lastMessage;
         private volatile ContinuedTurn continued;
 
@@ -743,6 +790,11 @@ public final class CurrentSdkEngine implements CopilotEngine {
 
         boolean abortRequested() {
             return abortRequested;
+        }
+
+        /** True when the engine was asked to abort and gave no end of the turn within {@code wait}. */
+        boolean abortOverdue(Duration wait) {
+            return abortRequested && System.nanoTime() - abortAskedAt >= wait.toNanos();
         }
 
         @Override
@@ -827,7 +879,41 @@ public final class CurrentSdkEngine implements CopilotEngine {
         }
 
         void markAbortRequested() {
-            abortRequested = true;
+            if (!abortRequested) {
+                abortAskedAt = System.nanoTime();
+                abortRequested = true;
+            }
+        }
+
+        /**
+         * Waits for the turn's end: its own event, the deadline, an engine that is gone, or an abort the engine did not
+         * answer within {@code abortWait}.
+         */
+        TurnResult await(Turn t, long deadline, Duration timeout, BooleanSupplier connected, Runnable requestAbort,
+                         Duration abortWait, long pollNanos) {
+            while (true) {
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    requestAbort.run();
+                    return TurnResult.timeout(timeout, lastMessage);
+                }
+                try {
+                    return t.done.get(Math.min(left, pollNanos), TimeUnit.NANOSECONDS);
+                } catch (TimeoutException e) {
+                    if (!connected.getAsBoolean()) {
+                        return TurnResult.engineStopped(STOPPED_MESSAGE, lastMessage);
+                    }
+                    if (abortOverdue(abortWait)) {
+                        return TurnResult.aborted(lastMessage);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    requestAbort.run();
+                    return TurnResult.aborted(lastMessage);
+                } catch (ExecutionException e) {
+                    return TurnResult.error(brief(e), lastMessage);
+                }
+            }
         }
 
         void end(Turn t) {
@@ -893,7 +979,7 @@ public final class CurrentSdkEngine implements CopilotEngine {
                     }
                     return TurnResult.error("could not send the prompt: " + brief(e), sink.lastMessage);
                 }
-                return await(t, deadline, timeout);
+                return sink.await(t, deadline, timeout, engine::connected, this::requestAbort, ABORT_WAIT, POLL_NANOS);
             } finally {
                 sink.end(t);
             }
@@ -915,7 +1001,7 @@ public final class CurrentSdkEngine implements CopilotEngine {
                 if (!engine.connected()) {
                     return TurnResult.engineStopped(STOPPED_MESSAGE, sink.lastMessage);
                 }
-                if (sink.abortRequested() && !c.workSeen()) {
+                if (sink.abortRequested() && !c.workSeen() || sink.abortOverdue(ABORT_WAIT)) {
                     c.cancel();
                     return TurnResult.aborted(sink.lastMessage);
                 }
@@ -936,29 +1022,6 @@ public final class CurrentSdkEngine implements CopilotEngine {
                 return TurnResult.engineStopped("the Copilot session shut down", sink.lastMessage);
             }
             return null;
-        }
-
-        private TurnResult await(Turn t, long deadline, Duration timeout) {
-            while (true) {
-                long left = deadline - System.nanoTime();
-                if (left <= 0) {
-                    requestAbort();
-                    return TurnResult.timeout(timeout, sink.lastMessage);
-                }
-                try {
-                    return t.done.get(Math.min(left, POLL_NANOS), TimeUnit.NANOSECONDS);
-                } catch (TimeoutException e) {
-                    if (!engine.connected()) {
-                        return TurnResult.engineStopped(STOPPED_MESSAGE, sink.lastMessage);
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    requestAbort();
-                    return TurnResult.aborted(sink.lastMessage);
-                } catch (ExecutionException e) {
-                    return TurnResult.error(brief(e), sink.lastMessage);
-                }
-            }
         }
 
         @Override

@@ -82,16 +82,6 @@ public record RunnerSettings(Duration agentStepTimeout, List<String> disabledMcp
                 copilotHome, watchMillis);
     }
 
-    public RunnerSettings withDisabledMcpServers(List<String> servers) {
-        return new RunnerSettings(agentStepTimeout, servers, activityItems, activityOutputLines, pluginDirs,
-                copilotHome, watchMillis);
-    }
-
-    public RunnerSettings withActivity(int items, int outputLines) {
-        return new RunnerSettings(agentStepTimeout, disabledMcpServers, items, outputLines, pluginDirs, copilotHome,
-                watchMillis);
-    }
-
     public RunnerSettings withCopilotHome(Path home) {
         return new RunnerSettings(agentStepTimeout, disabledMcpServers, activityItems, activityOutputLines, pluginDirs,
                 home, watchMillis);

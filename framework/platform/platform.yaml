@@ -41,9 +41,6 @@ agents:
 grill:
   maxRounds: 3
 
-clarifications:
-  scenarios: false
-
 contract:
   tests: "on"   # on | report | off (quoted: bare on is a boolean in YAML 1.1)
   validatorVersion: "2.44.9"

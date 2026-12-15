@@ -15,7 +15,7 @@ It lets AI agents read library documentation from approved places only, with a r
 ## Where it sits
 
 - **Uses:** `aisdlc-core`
-- **Used by:** `aisdlc-cli`, `aisdlc-deps`, `aisdlc-engine`, `aisdlc-ingest`, `aisdlc-probe`, `aisdlc-report`
+- **Used by:** `aisdlc-cli`, `aisdlc-engine`, `aisdlc-ingest`, `aisdlc-probe`, `aisdlc-report`
 - **Commands:** `aisdlc docs api`, `aisdlc docs web`
 - **Main outside library:** picocli (the command line). Web requests and zip files use the JDK alone.
 

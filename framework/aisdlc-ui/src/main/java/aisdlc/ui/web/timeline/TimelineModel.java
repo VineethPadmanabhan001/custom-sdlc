@@ -41,7 +41,7 @@ public final class TimelineModel {
         COMMAND,
         /** {@code export-questions}: <b>Export</b> on the Q&amp;A screen. */
         EXPORT,
-        /** {@code commit-or-stash}, {@code switch-branch}, {@code resolve-conflict}, {@code switch-back}: the command, and <b>Check again</b>. */
+        /** {@code commit-or-stash}, {@code switch-branch}, {@code switch-back}: the command, and <b>Check again</b>. */
         CHECK_AGAIN,
         /** {@code open-pr}, {@code retarget}: the PR panel. */
         PR,
@@ -129,8 +129,7 @@ public final class TimelineModel {
     private static final Pattern OVERRIDE = Pattern.compile("^aisdlc state advance\\b.*--override");
     private static final Pattern ONTO = Pattern.compile("--onto\\s+(\\S+)");
     private static final Pattern NEEDS_DONE = Pattern.compile("^aisdlc needs done (\\S+)");
-    private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "resolve-conflict",
-            "switch-back");
+    private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "switch-back");
 
     /** The title stage 1 shows (slice 2, 5.5; O-96): {@code Stages.name(1)} stays {@code ingest} in the engine. */
     public static final String GATHER_INPUTS_TITLE = "Gather inputs";

@@ -100,4 +100,22 @@ try {
 }
 Write-Host ('Ran ' + $ran + ' cases, ' + $failed + ' failed.')
 if ($failed -gt 0) { exit 1 }
+
+# A green run of all cases is noted in tested.txt, with what was tested. The Maven build (GuardVectorsTest) compares it
+# with the files, so a change of the guard that nobody tested in this form does not stay unseen.
+function Get-TextHash([string]$Path) {
+    $text = [System.IO.File]::ReadAllText($Path).Replace("`r`n", "`n")
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $bytes = $sha.ComputeHash((New-Object System.Text.UTF8Encoding($false)).GetBytes($text)) } finally { $sha.Dispose() }
+    return (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+$whole = (-not $Filter) -and ($GuardScript -eq (Join-Path $here 'guard.ps1')) -and ($Vectors -eq (Join-Path $here 'test-vectors.json'))
+if ($whole) {
+    $mark = 'Written by Test-Guard.ps1 after a green run of all cases. Do not edit.' + "`n" +
+        'guard.ps1 ' + (Get-TextHash $GuardScript) + "`n" + 'test-vectors.json ' + (Get-TextHash $Vectors) + "`n" + 'cases ' + $ran + "`n"
+    try {
+        [System.IO.File]::WriteAllText((Join-Path $here 'tested.txt'), $mark, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host 'Noted in tested.txt. Commit it with your change.'
+    } catch { Write-Host ('tested.txt could not be written: ' + $_.Exception.Message) }
+}
 exit 0

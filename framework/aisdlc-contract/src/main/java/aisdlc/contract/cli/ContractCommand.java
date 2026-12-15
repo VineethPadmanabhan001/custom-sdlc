@@ -94,7 +94,8 @@ public class ContractCommand implements Runnable {
     }
 
     /** {@code aisdlc contract setup [--module <dir>]}: generates the contract-test setup (section 10.5). */
-    @Command(name = "setup", description = "Generate the contract-test setup into the service (pom.xml, test base class, recorder, properties).")
+    @Command(name = "setup", description = "Generate the contract-test setup into the service (pom.xml, test base class, "
+            + "recorder, properties). Where it is already, write the mode of contract.tests into it.")
     public static class Setup extends CommandBase {
 
         @Option(names = "--module", paramLabel = "<dir>", description = "The service's module folder (default: the one with a @SpringBootApplication class).")
@@ -108,9 +109,14 @@ public class ContractCommand implements Runnable {
                 printJson(r.toMap());
                 return 0;
             }
-            println("Contract-test setup for module " + r.module() + " (package " + r.testPackage() + ", mode " + r.mode() + ")");
-            println("  pom.xml: " + (r.dependencyAdded() ? "validator dependency added" : "validator dependency already there")
-                    + (r.propertyAdded() ? ", version property added" : ""));
+            if (r.testPackage() == null) {
+                println("contract.tests is off: the contract tests of module " + r.module() + " are in mode " + r.mode() + " now. "
+                        + "Commit the file, so that the pipeline does the same.");
+            } else {
+                println("Contract-test setup for module " + r.module() + " (package " + r.testPackage() + ", mode " + r.mode() + ")");
+                println("  pom.xml: " + (r.dependencyAdded() ? "validator dependency added" : "validator dependency already there")
+                        + (r.propertyAdded() ? ", version property added" : ""));
+            }
             r.files().forEach(f -> println("  " + f.action() + ": " + f.path()));
             println("  contract: " + r.contractFile() + " (relative to the module)");
             r.notes().forEach(n -> println("  note: " + n));

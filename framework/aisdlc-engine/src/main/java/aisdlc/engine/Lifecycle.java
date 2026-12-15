@@ -26,7 +26,6 @@ import java.util.regex.Pattern;
  *   <li>{@code state skip} of stage 8, 9 or 10 applies to the current phase only (O-46). The phase is recorded in the
  *       skip's {@code phase} and in the history entry's {@code phase} (A-20; a skip of an older state names it as a
  *       {@code P<n>: } prefix of its reason, which is still honoured).</li>
- *   <li>The gates of D-022 are a hook point here ({@link #gateOpen}); every gate reads open.</li>
  *   <li>A stage whose handler is still a stub of a later package can be neither left nor skipped.</li>
  * </ul>
  */
@@ -300,11 +299,6 @@ public final class Lifecycle {
             }
         }
         return false;
-    }
-
-    /** The gates of D-022: built after the pilot. Every gate reads open. */
-    static boolean gateOpen(FeatureState s, int from, int to) {
-        return true;
     }
 
     private Moved finish(String feature, int from, FeatureState done, List<String> failures, boolean overridden,

@@ -1214,6 +1214,7 @@ public final class StageRunner implements AutoCloseable {
             case 6 -> "plan";
             case 8 -> "build";
             case 9 -> "review";
+            case 12 -> "retro";
             default -> "<stage>";
         };
     }

@@ -45,7 +45,6 @@ Every stage skill uses this loop. The `aisdlc` jar decides the order of steps. Y
   - `restack`: run `aisdlc restack` so the phases above pick up the change, then switch back to the branch the answer names.
   - `retarget`: in ADO, change the PR's target to the branch the answer names, then run `aisdlc pr record <number> --retargeted`.
   - `run-precheck`: run `aisdlc precheck` in a terminal (it can take many minutes), then type the skill again.
-  - `resolve-conflict`: a rebase hit a conflict and was undone. Name the branch and the files. The developer resolves them by hand.
   - `switch-back`: run `git switch <branch>` as the answer says, then type the skill again.
   - `needs`: a task waits for a linked feature in another repo. Tell the developer what the message says: the linked feature and phase to build first, or the library to release. Only the developer confirms it, with `aisdlc needs done <task>`. Never run that command yourself.
 

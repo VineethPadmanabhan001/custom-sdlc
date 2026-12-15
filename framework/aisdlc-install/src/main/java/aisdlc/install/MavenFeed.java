@@ -79,8 +79,14 @@ public final class MavenFeed {
         ProcessRunner.Result r = runner.run(ProcessRunner.Request.of(cmd, null, TIMEOUT));
         if (!r.ok()) {
             throw AisdlcException.refused("Maven could not fetch " + artifact + ": "
-                    + (r.notStarted() ? r.startError() : r.timedOut() ? "timed out" : lastLines(r.out())));
+                    + (r.notStarted() ? r.startError() : r.timedOut() ? "timed out" : lastLines(r.out())) + hint(artifact));
         }
+    }
+
+    /** aisdlc's build publishes nothing to a feed, so the usual reason for a miss is that nobody put the files there. */
+    private static String hint(String artifact) {
+        return artifact.startsWith("aisdlc:") ? ". --version works only when your platform team puts the release files into the Maven "
+                + "feed. Otherwise use the folder they gave you: aisdlc update --from <folder>" : "";
     }
 
     private static String lastLines(String out) {

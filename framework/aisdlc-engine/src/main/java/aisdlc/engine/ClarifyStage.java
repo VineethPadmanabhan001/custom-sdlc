@@ -221,12 +221,7 @@ public final class ClarifyStage implements StageHandler {
     public List<String> exitCheck(String feature, FeatureState s) {
         List<String> out = new ArrayList<>();
         if (!FeatureState.MODE_QUICK.equals(s.mode)) {
-            ClarificationsCheck.Result r = check(feature);
-            for (ClarificationsCheck.Failure f : r.failures()) {
-                if (!UNLISTED.equals(f.code())) {
-                    out.add(f.message());
-                }
-            }
+            check(feature).blocking().forEach(f -> out.add(f.message()));
         }
         out.addAll(patches.exitCheck(feature, s));
         return out;
@@ -240,9 +235,6 @@ public final class ClarifyStage implements StageHandler {
 
     // ---- the check, with the knowledge the jar matched (slice 2, DD-28) ----
 
-    /** The code of a matched skill that {@code ## Knowledge applied} leaves out. */
-    static final String UNLISTED = "knowledge-unlisted";
-
     /** {@code check clarifications} with the technical track's sources and the skills the jar matched before stage 5. */
     ClarificationsCheck.Result check(String feature) {
         return ClarificationsCheck.check(engine.root(), feature, new KnowledgeLayers(engine).technicalSources(feature, true));
@@ -250,10 +242,10 @@ public final class ClarifyStage implements StageHandler {
 
     /** True when the check has no failure but {@code knowledge-unlisted}, which only warns. */
     static boolean passes(ClarificationsCheck.Result r) {
-        return r.failures().stream().allMatch(f -> UNLISTED.equals(f.code()));
+        return r.blocking().isEmpty();
     }
 
     static List<String> warnings(ClarificationsCheck.Result r) {
-        return r.failures().stream().filter(f -> UNLISTED.equals(f.code())).map(ClarificationsCheck.Failure::message).toList();
+        return r.warnings().stream().map(ClarificationsCheck.Failure::message).toList();
     }
 }

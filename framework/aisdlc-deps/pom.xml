@@ -15,7 +15,6 @@
   <description>The internal dependency map: Maven's graph under the internal prefixes, parents and imported BOMs, sources or signatures, deps map, show and find (DD-29, WP60)</description>
   <dependencies>
       <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-core</artifactId></dependency>
-      <dependency><groupId>aisdlc</groupId><artifactId>aisdlc-docs</artifactId></dependency>
       <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
   </dependencies>
 </project>

@@ -188,7 +188,6 @@ class ConfigTest {
         assertThat(c.getInt("steps.leaseMinutes")).isEqualTo(240);
         assertThat(c.getInt("grill.maxRounds")).isEqualTo(3);
         assertThat(c.getString("agents.grill")).isEqualTo("aisdlc:griller");
-        assertThat(c.getBool("clarifications.scenarios", true)).isFalse();
         assertThat(c.getString("contract.tests")).isEqualTo("on");
         assertThat(c.getString("guards.form")).isEqualTo("java");
         assertThat(new ModelResolver(c).configured("aisdlc:griller")).contains("claude-sonnet-5.5");

@@ -47,8 +47,6 @@ public final class DepsSteps {
     public static final String CAUSE = CheckRunner.INFRASTRUCTURE;
     /** The {@code mechanical} marker's kind while the map is built. */
     public static final String KIND = "dependency map";
-    /** The words {@code status} and the timeline's badge use (spec 9.1, 9.5). */
-    public static final String NOT_BUILT = "dependency map not built";
 
     /** The moments of spec 9.4, in the events' {@code moment}. */
     public static final String MOMENT_GATHER_INPUTS = "gather-inputs";
