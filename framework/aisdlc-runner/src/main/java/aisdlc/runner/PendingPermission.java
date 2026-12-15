@@ -43,6 +43,8 @@ public record PendingPermission(String requestId, String feature, String session
         ALLOWED_FOR_RUN,
         /** Allowed without the screen: "allowed: your choice for this run" (7.2, step 3). */
         ALLOWED_BY_CHOICE,
+        /** Allowed without the screen: a read inside the repo needs no approval (D-082). */
+        ALLOWED_BY_RULE,
         /** The developer denied it; {@code note} holds the reason the agent sees. */
         DENIED,
         /** Refused before the screen: "refused by the guard" (7.2, step 2). */

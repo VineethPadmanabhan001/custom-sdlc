@@ -286,7 +286,56 @@ class PermissionPolicyTest {
         assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "aisdlc test OrderStatusTest"), env.root)).singleElement()
                 .satisfies(s -> assertThat(s.key()).isEqualTo("aisdlc:test"));
         // a remembered "all aisdlc test calls" does not cover the injected forms
-        assertThat(PermissionPolicy.keys(ask("shell", "fullCommandText", "aisdlc test $(Remove-Item src)"), env.root)).doesNotContain("aisdlc:test");
-        assertThat(PermissionPolicy.keys(ask("shell", "fullCommandText", ".\\aisdlc.cmd test"), env.root)).doesNotContain("aisdlc:test");
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", "aisdlc test $(Remove-Item src)"), env.root)).extracting(PermissionOffer.Scope::key).doesNotContain("aisdlc:test");
+        assertThat(PermissionPolicy.scopes(ask("shell", "fullCommandText", ".\\aisdlc.cmd test"), env.root)).extracting(PermissionOffer.Scope::key).doesNotContain("aisdlc:test");
+    }
+
+    private PermissionPolicy withReads(String... askFirst) {
+        ReadRule rule = new ReadRule(true, List.of(askFirst), dir -> List.of());
+        return new PermissionPolicy(env.root, env.clock, broker, (f, p) -> seen.add(p), () -> rule);
+    }
+
+    /** D-082: the developer is not asked for a read inside the repo; a write and a command still ask. */
+    @Test
+    void aReadInsideTheRepoIsAllowedByTheRuleAndRecordedAsThat() {
+        policy = withReads(".env");
+        assertThat(now(policy.ask(F, ask("read", "path", env.root.resolve("pom.xml").toString()))).kind())
+                .isEqualTo(PermissionReply.Kind.ALLOW_ONCE);
+        assertThat(broker.requests()).isEmpty();
+        assertThat(seen).singleElement().satisfies(p -> {
+            assertThat(p.state()).isEqualTo(PendingPermission.State.ALLOWED_BY_RULE);
+            assertThat(p.note()).isEqualTo(PermissionPolicy.BY_RULE);
+        });
+        assertThat(policy.remembered(F)).isEmpty();
+        policy.ask(F, ask("write", "fileName", env.root.resolve("docs/aisdlc/" + F + "/x.md").toString()));
+        policy.ask(F, ask("shell", "fullCommandText", "aisdlc status"));
+        policy.ask(F, ask("read", "path", tmp.resolve("elsewhere.txt").toString()));
+        assertThat(broker.requests()).hasSize(3);
+    }
+
+    @Test
+    void aFileThatAlwaysAsksIsNeverCoveredByTheWholeRepo() {
+        // the developer chose the whole repo while every read asked
+        CompletableFuture<PermissionReply> all = policy.ask(F, ask("read", "path", "pom.xml")).toCompletableFuture();
+        broker.allowForRun(broker.requests().get(0), "read:repo");
+        assertThat(all.join().kind()).isEqualTo(PermissionReply.Kind.ALLOW_ONCE);
+
+        policy = new PermissionPolicy(env.root, env.clock, broker, null, () -> new ReadRule(false, List.of(".env"), dir -> List.of()));
+        policy.ask(F, ask("read", "path", "pom.xml"));
+        broker.allowForRun(broker.requests().get(1), "read:repo");
+        assertThat(now(policy.ask(F, ask("read", "path", "src"))).kind()).isEqualTo(PermissionReply.Kind.ALLOW_ONCE);
+        policy.ask(F, ask("read", "path", ".env"));
+        assertThat(broker.requests()).hasSize(3);
+        assertThat(broker.requests().get(2).offer().scopes()).extracting(PermissionOffer.Scope::label)
+                .containsExactly("the path `.env`");
+    }
+
+    @Test
+    void settingsThatCannotBeReadNeverLetAReadThrough() {
+        policy = new PermissionPolicy(env.root, env.clock, broker, null, () -> {
+            throw new IllegalStateException("damaged");
+        });
+        policy.ask(F, ask("read", "path", "pom.xml"));
+        assertThat(broker.requests()).hasSize(1);
     }
 }

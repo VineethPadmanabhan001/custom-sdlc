@@ -71,6 +71,13 @@ review:
 inputs:                         # slice 2, DD-26
   maxFileMb: 20                 # a larger file is refused
   txtSplitLines: 200            # a .txt longer than this is split at blank lines
+approvals:                      # D-082; the web UI only. In a terminal Copilot asks, by its own rules
+  repoReads: allow              # allow | ask. allow: an agent reads files inside the repo without asking
+  askFirst:                     # these ask each time all the same, and so does a search through a folder that holds one.
+                                # a name, or a path from the repo's root. A team or a repo can add to it, and can set ask
+    [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "*.kdbx", "id_rsa*", "id_ed25519*",
+     ".git/**", ".git-credentials", ".netrc", ".npmrc", "settings-security.xml", "*secret*.y*ml", "*secret*.json",
+     "*secret*.properties", "*credential*.y*ml", "*credential*.json", "*credential*.properties", "**/secrets/**"]
 briefs:
   maxChars: 60000               # a larger brief gives a warning (DD-31 rule 4)
 knowledge:                      # DD-28; set here or in the team kit's team.yaml, never by a repo

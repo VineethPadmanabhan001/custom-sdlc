@@ -264,7 +264,7 @@ class SdkRunTest {
         List<JsonNode> log = lines("permissions.jsonl");
         assertThat(log).extracting(l -> l.path("kind").asText() + ":" + l.path("by").asText() + ":" + l.path("decision").asText())
                 .containsExactly("shell:allow-list:allow", "write:allow-list:allow", "shell:allow-list:reject",
-                        "shell:guard:reject", "url:guard:reject", "read:allow-list:allow");
+                        "shell:guard:reject", "url:guard:reject", "read:read-rule:allow");
         assertThat(log.get(2).path("reason").asText()).contains("git status");
         assertThat(log.get(3).path("reason").asText()).contains("refused by the aisdlc guard");
         JsonNode p = json("run.json").path("permissions");

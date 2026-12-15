@@ -147,7 +147,7 @@ public final class StageRunner implements AutoCloseable {
         this.specs = new SessionSpecs(repo, this.settings);
         this.toolGate = new GuardToolGate(repo.root(), repo.clock());
         this.policy = new PermissionPolicy(repo.root(), repo.clock(), Objects.requireNonNull(permissions, "permissions"),
-                this::permissionSeen);
+                this::permissionSeen, () -> ReadRule.of(repo.config(), repo.git()));
         this.usage = new UsageRecorder(repo.paths());
         this.approvals = new ApprovalLog(repo.paths());
         this.builds = new BuildFeed(repo.root(), BuildFeed.DEFAULT_KEEP, repo.clock(), scheduler);
@@ -1344,7 +1344,8 @@ public final class StageRunner implements AutoCloseable {
                             v.reason(), v.otherFeature());
                 }
             } else if (p.state() != PendingPermission.State.REFUSED_BY_GUARD
-                    && p.state() != PendingPermission.State.ALLOWED_BY_CHOICE && run.approvals > 0) {
+                    && p.state() != PendingPermission.State.ALLOWED_BY_CHOICE
+                    && p.state() != PendingPermission.State.ALLOWED_BY_RULE && run.approvals > 0) {
                 run.approvals--;
                 if (run.approvals == 0 && v != null && v.status() == RunView.Status.WAITING_FOR_APPROVAL) {
                     setView(run, RunView.Status.AGENT_RUNNING, v.answer(), v.agent(), v.sdkSessionId(), v.reason(),

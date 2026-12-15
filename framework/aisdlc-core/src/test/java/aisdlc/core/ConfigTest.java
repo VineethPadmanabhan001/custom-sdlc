@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -440,5 +441,22 @@ class ConfigTest {
         assertThat(Locations.of(null, null).probeLayerFile()).isNull();
         assertThat(Locations.of(null, null, tmp.resolve("u")).probeLayerFile().getFileName().toString())
                 .isEqualTo("platform.local.yaml");
+    }
+
+    /** D-082: a team or a repo can let every read ask and add files that always ask; it cannot loosen either. */
+    @Test
+    void approvalsCanOnlyBeMadeStricterBelowThePlatform() {
+        Map<String, Object> platform = Map.of("approvals", Map.of("repoReads", "allow", "askFirst", List.of(".env", "*.pem")));
+        Config stricter = Config.of(platform, Map.of("approvals", Map.of("askFirst", List.of("*.key"))),
+                Map.of("approvals", Map.of("repoReads", "ask", "askFirst", List.of("secrets/**", ".env"))));
+        assertThat(stricter.getString("approvals.repoReads")).isEqualTo("ask");
+        assertThat(stricter.getStringList("approvals.askFirst")).containsExactly(".env", "*.pem", "*.key", "secrets/**");
+        assertThat(stricter.warnings()).isEmpty();
+
+        Config looser = Config.of(Map.of("approvals", Map.of("repoReads", "ask", "askFirst", List.of(".env"))), Map.of(),
+                Map.of("approvals", Map.of("repoReads", "allow", "askFirst", List.of())));
+        assertThat(looser.getString("approvals.repoReads")).isEqualTo("ask");
+        assertThat(looser.getStringList("approvals.askFirst")).containsExactly(".env");
+        assertThat(looser.warnings()).singleElement().asString().contains("approvals.repoReads").contains("can only be 'ask' here");
     }
 }

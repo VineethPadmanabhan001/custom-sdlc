@@ -52,7 +52,7 @@ final class RunRecorder implements RunEvents {
 
     @Override
     public void permission(String feature, PendingPermission permission) {
-        permissions.guardRefused(permission);
+        permissions.decidedBefore(permission);
     }
 
     @Override

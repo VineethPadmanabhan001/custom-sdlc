@@ -109,9 +109,9 @@ class EvalPermissionBrokerTest {
         PermissionAsk a = ask("g1", "shell", "fullCommandText", "aisdlc state advance");
         PendingPermission refused = PendingPermission.of("order-status", a, List.of(), PendingPermission.State.REFUSED_BY_GUARD,
                 "refused by the aisdlc guard: only the developer may run this", Instant.now());
-        b.guardRefused(refused);
-        b.guardRefused(refused.with(PendingPermission.State.ALLOWED_ONCE, "x"));
-        b.guardRefused(null);
+        b.decidedBefore(refused);
+        b.decidedBefore(refused.with(PendingPermission.State.ALLOWED_ONCE, "x"));
+        b.decidedBefore(null);
 
         List<JsonNode> l = lines(log);
         assertThat(l).hasSize(1);

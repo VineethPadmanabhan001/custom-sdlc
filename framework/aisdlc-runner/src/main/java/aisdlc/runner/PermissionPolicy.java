@@ -14,7 +14,6 @@ import java.io.File;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -35,10 +35,12 @@ import java.util.regex.Pattern;
  *       {@code edit} for {@code write}, {@code view} for {@code read}, {@code web_fetch} for {@code url}, the tool's
  *       name for {@code mcp}) and goes through {@link GuardRules#decide}. {@code deny} or {@code ask} gives
  *       {@code REJECT} with the reason, starting {@value #REFUSED}; it never reaches the developer.</li>
+ *   <li><b>A read inside the repo</b> needs no approval, when the settings say so (D-082, {@link ReadRule}): "{@value #BY_RULE}".
+ *       A read that always asks is covered by a choice for that very path only, never by "every path inside the repo".</li>
  *   <li><b>A choice made for this run</b> (7.3) that covers the request gives {@code ALLOW_ONCE}: "allowed: your choice
  *       for this run".</li>
  *   <li><b>Everything else goes to the developer</b> through the {@link PermissionBroker}, with a
- *       {@link PermissionOffer}. Nothing is approved automatically; no timeout (O-66).</li>
+ *       {@link PermissionOffer}. Nothing else is approved automatically; no timeout (O-66).</li>
  * </ol>
  *
  * <p><b>It never blocks</b> (section 1): it returns a stage at once, which the broker completes. <b>It fails
@@ -53,6 +55,8 @@ public final class PermissionPolicy {
     public static final String FAILED = "the aisdlc permission check failed";
     /** The note of a request a choice for this run allowed. */
     public static final String BY_CHOICE = "allowed: your choice for this run";
+    /** The note of a read that needs no approval. */
+    public static final String BY_RULE = "allowed: reads inside the repo need no approval";
     /** The reason of a request that still waited when its agent's turn ended (m11). */
     public static final String TURN_ENDED = "the agent's turn ended before the developer answered";
 
@@ -70,6 +74,8 @@ public final class PermissionPolicy {
     private static final Pattern UNSAFE = Pattern.compile("[;&|\\r\\n$`(){}@<>]");
     /** Only the command on PATH itself: {@code aisdlc} or {@code aisdlc.cmd}, with no folder (B-20). */
     private static final Pattern AISDLC = Pattern.compile("(?i)^aisdlc(\\.cmd)?$");
+    /** The scope "every path inside the repo". */
+    private static final String READ_REPO = "read:repo";
     private static final Pattern WORD = Pattern.compile("^[a-z][a-z-]*$");
     private static final boolean WINDOWS = File.separatorChar == '\\';
 
@@ -78,6 +84,7 @@ public final class PermissionPolicy {
     private final PermissionBroker broker;
     private final Observer observer;
     private final Function<Path, RepoContext> context;
+    private final Supplier<ReadRule> reads;
     private final Map<String, Memory> runs = new ConcurrentHashMap<>();
 
     /** One feature's run: its choices, and the requests that wait for the developer. */
@@ -87,12 +94,23 @@ public final class PermissionPolicy {
     }
 
     public PermissionPolicy(Path repoRoot, Clock clock, PermissionBroker broker, Observer observer) {
-        this(repoRoot, clock, broker, observer, root -> RepoContext.of(root, clock));
+        this(repoRoot, clock, broker, observer, () -> ReadRule.ASK);
+    }
+
+    /** @param reads which reads need no approval, read again for each request */
+    public PermissionPolicy(Path repoRoot, Clock clock, PermissionBroker broker, Observer observer, Supplier<ReadRule> reads) {
+        this(repoRoot, clock, broker, observer, root -> RepoContext.of(root, clock), reads);
     }
 
     /** For tests: how the repo's guard state is read. */
     PermissionPolicy(Path repoRoot, Clock clock, PermissionBroker broker, Observer observer,
                      Function<Path, RepoContext> context) {
+        this(repoRoot, clock, broker, observer, context, () -> ReadRule.ASK);
+    }
+
+    private PermissionPolicy(Path repoRoot, Clock clock, PermissionBroker broker, Observer observer,
+                             Function<Path, RepoContext> context, Supplier<ReadRule> reads) {
+        this.reads = Objects.requireNonNull(reads, "reads");
         this.repoRoot = Objects.requireNonNull(repoRoot, "repoRoot").toAbsolutePath().normalize();
         this.clock = Objects.requireNonNull(clock, "clock");
         this.broker = Objects.requireNonNull(broker, "broker");
@@ -120,14 +138,26 @@ public final class PermissionPolicy {
                 tell(feature, ask, List.of(), PendingPermission.State.REFUSED_BY_GUARD, r.feedback());
                 return CompletableFuture.completedFuture(r);
             }
+            boolean first = false;
+            if ("read".equals(lower(ask.kind()))) {
+                ReadRule rule = rule();
+                if (rule.allows(repoRoot, ask.path())) {
+                    tell(feature, ask, List.of(), PendingPermission.State.ALLOWED_BY_RULE, BY_RULE);
+                    return CompletableFuture.completedFuture(PermissionReply.allowOnce());
+                }
+                first = rule != ReadRule.ASK && rule.asksFirst(repoRoot, ask.path());
+            }
+            scopes = scopes(ask, repoRoot);
+            if (first) {
+                scopes = scopes.stream().filter(s -> !READ_REPO.equals(s.key())).toList();
+            }
             Memory memory = memory(feature);
-            for (String key : keys(ask, repoRoot)) {
+            for (String key : scopes.stream().map(PermissionOffer.Scope::key).toList()) {
                 if (memory.remembered.contains(key)) {
                     tell(feature, ask, List.of(), PendingPermission.State.ALLOWED_BY_CHOICE, BY_CHOICE);
                     return CompletableFuture.completedFuture(PermissionReply.allowOnce());
                 }
             }
-            scopes = scopes(ask, repoRoot);
             PermissionOffer offer = new PermissionOffer(ask.requestId(), scopes, key -> remember(feature, memory, key));
             CompletableFuture<PermissionReply> out = new CompletableFuture<>();
             memory.waiting.put(ask.requestId(), out);
@@ -252,15 +282,6 @@ public final class PermissionPolicy {
         return out;
     }
 
-    /** Every scope key that would cover the request: what a remembered choice is matched against. */
-    static Set<String> keys(PermissionAsk ask, Path repoRoot) {
-        Set<String> out = new LinkedHashSet<>();
-        for (PermissionOffer.Scope s : scopes(ask, repoRoot)) {
-            out.add(s.key());
-        }
-        return out;
-    }
-
     /**
      * The {@code aisdlc} command of a shell command line, as its command words ({@code test},
      * {@code questions add}); null when the line is not one plain {@code aisdlc} call (B-20): the program is {@code aisdlc}
@@ -323,6 +344,15 @@ public final class PermissionPolicy {
     }
 
     // ---- inside ----
+
+    private ReadRule rule() {
+        try {
+            ReadRule r = reads.get();
+            return r == null ? ReadRule.ASK : r;
+        } catch (RuntimeException e) {
+            return ReadRule.ASK; // settings that cannot be read never let a read through
+        }
+    }
 
     private Memory memory(String feature) {
         return runs.computeIfAbsent(feature, f -> new Memory());

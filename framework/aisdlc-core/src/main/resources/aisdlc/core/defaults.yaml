@@ -46,6 +46,9 @@ network:
   docsGroups: [core]
   docsHosts: {}
   docs: { maxChars: 60000, maxUrlLength: 300, maxRedirects: 5, timeoutSeconds: 20 }
+approvals:
+  repoReads: ask                # platform.yaml says allow; without a platform every read asks (D-082)
+  askFirst: []
 watch:
   source: auto            # auto | session-log | hooks (D-060)
   copilotHome:            # empty: --copilot-home, else COPILOT_HOME, else <user.home>/.copilot

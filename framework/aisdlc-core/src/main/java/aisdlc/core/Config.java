@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -50,6 +51,7 @@ public final class Config {
     public static final String PROBE_FILE = "platform.local.yaml";
     private static final String DOCS_GROUPS = "network.docsGroups";
     private static final String CORE_GROUP = "core";
+    private static final String ASK_FIRST = "approvals.askFirst";
     private static final String DEFAULTS_RESOURCE = "/aisdlc/core/defaults.yaml";
 
     private final Map<String, Object> merged;
@@ -105,15 +107,47 @@ public final class Config {
         stripPlatformOnly(teamClean, "", "team.yaml", warnings);
         stripPlatformOnly(domainClean, "", Paths.CONFIG_REL, warnings);
         stripNotFromRepo(domainClean, warnings);
+        List<String> askFirst = new ArrayList<>();
+        addNames(askFirst, valueAt(platform, ASK_FIRST));
+        addNames(askFirst, onlyStricter(teamClean, "team.yaml", warnings));
+        addNames(askFirst, onlyStricter(domainClean, Paths.CONFIG_REL, warnings));
         Map<String, Object> result = merge(merge(deepCopy(platform), teamClean), domainClean);
         normalizeContractTests(result);
         putPath(result, DOCS_GROUPS, new ArrayList<Object>(groups));
+        putPath(result, ASK_FIRST, new ArrayList<Object>(askFirst));
         return new Config(result, Collections.unmodifiableList(warnings));
     }
 
     /** The groups the three levels name plus {@code core}, in that order, without repeats (DD-21). */
     public List<String> docsGroups() {
         return getStringList(DOCS_GROUPS);
+    }
+
+    // ---- the approvals (D-082) ----
+
+    /**
+     * A team or a repo may only make the approvals stricter: it can let every read ask, and it can add files that always ask.
+     * Takes {@code approvals.askFirst} out of the layer and returns it.
+     */
+    private static Object onlyStricter(Map<String, Object> layer, String label, List<String> warnings) {
+        if (!(layer.get("approvals") instanceof Map<?, ?> a)) {
+            return null;
+        }
+        Object reads = a.get("repoReads");
+        if (reads != null && !"ask".equals(String.valueOf(reads).strip().toLowerCase(Locale.ROOT))) {
+            a.remove("repoReads");
+            warnings.add(label + ": 'approvals.repoReads' can only be 'ask' here; the platform decides on 'allow'; ignored");
+        }
+        return a.remove("askFirst");
+    }
+
+    private static void addNames(List<String> out, Object value) {
+        for (Object o : value instanceof List<?> l ? l : value == null ? List.of() : List.of(value)) {
+            String s = o == null || o instanceof Map || o instanceof List ? "" : String.valueOf(o).strip();
+            if (!s.isEmpty() && !out.contains(s)) {
+                out.add(s);
+            }
+        }
     }
 
     // ---- the probe layer and docsGroups ----

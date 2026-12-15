@@ -651,6 +651,10 @@ public final class Trail {
                     text = "Let the " + agent + " " + what + ": your choice for this run covers it.";
                     minor = true;
                 }
+                case "ALLOWED_BY_RULE" -> {
+                    text = "Let the " + agent + " " + what + ": " + NO_APPROVAL;
+                    minor = true;
+                }
                 case "REFUSED_BY_GUARD" -> {
                     text = "Did not let the " + agent + " " + what + ".";
                     mark = "Refused";
@@ -665,6 +669,9 @@ public final class Trail {
                             : "Tool", text, join(a.target(), why), List.of(), Kind.APPROVAL, mark, minor));
         }
     }
+
+    /** The end of the entry of a read that needed no approval (D-082). */
+    public static final String NO_APPROVAL = "reads inside the repo need no approval.";
 
     /** The engine fills in "Running command" or "Read file: x" when an agent gives no reason of its own. */
     private static boolean saysNothing(ApprovalLog.Line a) {

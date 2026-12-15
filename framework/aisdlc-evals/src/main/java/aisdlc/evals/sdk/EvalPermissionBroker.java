@@ -28,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * everything else is refused, as {@code -p} refuses it. Nothing is approved for the session: {@code Allow once} only.
  *
  * <p>It is called only for requests that the guards did not refuse ({@code PermissionPolicy}, 7.2). Those refusals are
- * written to the same log by {@link #guardRefused}. Every decision is a line of {@code permissions.jsonl}:
+ * written to the same log by {@link #decidedBefore}. Every decision is a line of {@code permissions.jsonl}:
  * {@code at, feature, by (allow-list | guard), decision (allow | reject), rule, reason, requestId, sessionId, kind,
  * toolName, command, path, url, raw}. A line that cannot be written makes the request a refusal: the log is the evidence
  * the parity check reads (12.3).
@@ -41,6 +41,7 @@ public final class EvalPermissionBroker implements PermissionBroker {
     public static final String BY_ALLOW_LIST = "allow-list";
     /** {@code by} of a line for a request the guards refused before the list was asked. */
     public static final String BY_GUARD = "guard";
+    public static final String BY_READ_RULE = "read-rule";
 
     /** One logged decision. */
     public record Entry(String by, boolean allowed, String rule, String reason, String feature, String requestId,
@@ -95,18 +96,21 @@ public final class EvalPermissionBroker implements PermissionBroker {
     }
 
     /**
-     * Logs a request the runner's policy refused for the guards, before the list was asked ({@code RunEvents.permission}
-     * with state {@code REFUSED_BY_GUARD}). Other states are ignored: the list's decisions are logged by {@link #decide}.
+     * Logs a request the runner's policy decided before the list was asked ({@code RunEvents.permission}): refused by the
+     * guards, or a read inside the repo, which needs no approval (D-082). Other states are ignored: the list's decisions are
+     * logged by {@link #decide}.
      */
-    public void guardRefused(PendingPermission p) {
-        if (p == null || p.state() != PendingPermission.State.REFUSED_BY_GUARD) {
+    public void decidedBefore(PendingPermission p) {
+        boolean read = p != null && p.state() == PendingPermission.State.ALLOWED_BY_RULE;
+        if (p == null || !read && p.state() != PendingPermission.State.REFUSED_BY_GUARD) {
             return;
         }
+        String by = read ? BY_READ_RULE : BY_GUARD;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("at", Instant.now().toString());
         m.put("feature", p.feature());
-        m.put("by", BY_GUARD);
-        m.put("decision", "reject");
+        m.put("by", by);
+        m.put("decision", read ? "allow" : "reject");
         m.put("rule", null);
         m.put("reason", p.note());
         m.put("requestId", p.requestId());
@@ -122,7 +126,7 @@ public final class EvalPermissionBroker implements PermissionBroker {
         } catch (IOException e) {
             throw new IllegalStateException("cannot write " + log + ": " + e.getMessage(), e);
         }
-        entries.add(new Entry(BY_GUARD, false, null, p.note(), p.feature(), p.requestId(), p.sessionId(), p.kind(),
+        entries.add(new Entry(by, read, null, p.note(), p.feature(), p.requestId(), p.sessionId(), p.kind(),
                 p.toolName(), p.command(), p.path(), p.url()));
     }
 

@@ -196,6 +196,7 @@ class PermissionRunTest {
                         .asks("shell", Map.of("fullCommandText", "git status")).run());
                 outcomes.add(turn.tool("view").arg("path", "README.md")
                         .asks("read", Map.of("path", "README.md")).run());
+                outcomes.add(turn.tool("view").arg("path", ".env").asks("read", Map.of("path", ".env")).run());
             });
             h.start();
             h.permissions.deny(h.permissions.awaitRequest(1, RunnerHarness.WAIT), "not now");
@@ -203,9 +204,12 @@ class PermissionRunTest {
             String line = h.runner().abandon(F, false); // the second request still waits
             assertThat(line).contains("Ended the open run");
             assertThat(outcomes.get(0).reply()).isEqualTo(PermissionReply.reject("not now"));
+            // D-082, with the platform's own settings: the README needed no approval, the .env does
+            assertThat(outcomes.get(1).reply()).isEqualTo(PermissionReply.allowOnce());
+            assertThat(h.permissions.requests().get(1).ask().path()).isEqualTo(".env");
             assertThat(h.permissions.requests().get(1).reply()).isNotDone(); // the broker's own future: its banner's job
             assertThat(h.events.permissions()).extracting(PendingPermission::state)
-                    .contains(PendingPermission.State.DENIED);
+                    .contains(PendingPermission.State.DENIED, PendingPermission.State.ALLOWED_BY_RULE);
             assertThat(h.permissions.runsEnded()).containsExactly(F);
         }
     }

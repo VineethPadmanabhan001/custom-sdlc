@@ -82,6 +82,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         int allowed = 0;
         int denied = 0;
         int refused = 0;
+        int free = 0;
         for (Trail.Entry e : Trails.of(engine, repoId, s, usage)) {
             // stage 1's page also shows how the feature was started
             boolean here = e.stage() == stage || stage == 1 && e.stage() == 0;
@@ -91,6 +92,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
                 allowed += e.who() == Trail.Who.YOU && e.mark() == null ? 1 : 0;
                 denied += "Denied".equals(e.mark()) ? 1 : 0;
                 refused += "Refused".equals(e.mark()) ? 1 : 0;
+                free += e.text().endsWith(Trail.NO_APPROVAL) ? 1 : 0;
             } else if (here && !e.minor()) {
                 all.add(e.without("/r/" + repoId + "/f/" + s.feature + "/stages/" + stage));
             }
@@ -105,11 +107,11 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         return new StageRecord(linked(read(f, s, stage, phase), f, stage), List.copyOf(all.subList(from, all.size())), from,
                 linked(produced(f, s, stage, phase), f, stage), checks, failed && current ? "A failed check warns; you can go on with a reason, "
                 + "unless your team made it a blocking one." : null, closed, decisions, ai(Trail.uses(usage), all),
-                approvals(allowed, denied, refused),
+                approvals(allowed, denied, refused, free),
                 s.rebuiltAt);
     }
 
-    private static String approvals(int allowed, int denied, int refused) {
+    private static String approvals(int allowed, int denied, int refused, int free) {
         List<String> parts = new ArrayList<>();
         if (allowed > 0) {
             parts.add("you allowed " + allowed);
@@ -119,6 +121,9 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         }
         if (refused > 0) {
             parts.add("the guard refused " + refused);
+        }
+        if (free > 0) {
+            parts.add(free + (free == 1 ? " read" : " reads") + " inside the repo needed no approval");
         }
         return parts.isEmpty() ? null : capital(String.join(", ", parts));
     }

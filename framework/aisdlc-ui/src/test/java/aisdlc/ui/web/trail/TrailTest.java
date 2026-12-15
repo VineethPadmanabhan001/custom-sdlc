@@ -283,6 +283,7 @@ class TrailTest {
         request("r6", "REFUSED_BY_GUARD", PermissionPolicy.REFUSED + "git push is for people");
         request("r7", "ALLOWED_BY_CHOICE", PermissionPolicy.BY_CHOICE);
         request("r8", "NOT_AVAILABLE", null);
+        request("r9", "ALLOWED_BY_RULE", PermissionPolicy.BY_RULE);
         s.openStep = new FeatureState.OpenStep();
         s.openStep.id = "S-1";
         List<Entry> all = all();
@@ -296,10 +297,11 @@ class TrailTest {
                         "Tool: The builder agent ended before you answered its request to run a command.",
                         "Tool: [Refused] Did not let the builder agent run a command.",
                         "Tool: Let the builder agent run a command: your choice for this run covers it.",
-                        "Tool: Nobody could answer the request of the builder agent to run a command.");
+                        "Tool: Nobody could answer the request of the builder agent to run a command.",
+                        "Tool: Let the builder agent run a command: reads inside the repo need no approval.");
         assertThat(all.get(3).proof()).isEqualTo("aisdlc test\nYour reason: use the fast test");
         assertThat(all.get(5).proof()).contains("git push is for people");
-        assertThat(all).filteredOn(Entry::minor).hasSize(1);
+        assertThat(all).filteredOn(Entry::minor).hasSize(2);
     }
 
     private void attempt(String work, int n, String result, String ref) {
