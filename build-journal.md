@@ -723,3 +723,31 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Tried with real agents:** a second quick change, complete in under 8 minutes for 64.5 credits. 73 requests: 42 reads by the rule, 13 writes covered by "Allow for this run", 18 answered by the developer.
 - **Full build** of `711131e`: 4,138 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 39 minutes. The guards did not change.
 - **Merged** into `main` as a fast-forward, on this laptop only. No remote exists, and nothing was pushed.
+
+### A presentation in HTML, and documentation of the Java projects (2026-12-15)
+- **The user asked** why the presentation is a PowerPoint, and for documentation of each Java project: its goal, and how to maintain and extend it (D-083). Branch `java-docs`.
+- **The presentation** is one HTML file, `presentation/aisdlc-part-by-part.html`: 30 slides, arrow keys, notes, an overview, printing, no network. The PowerPoint is removed; `git restore --source f229948 presentation/aisdlc-part-by-part.pptx` brings it back. The older developers' deck still said "first slice being built"; its status is corrected.
+- **Each of the 25 Java projects has a `README.md`** with the same parts: what it does, where it sits, where to start reading, how to look after it, how to extend it step by step, and what not to break. `ModuleReadmesTest` fails when one names a project, class or file that is gone, or leaves out a dependency.
+- **The Java guide**, `presentation/aisdlc-java-guide.html`, is made from the READMEs by `java presentation/JavaGuide.java`: a map of the projects, a list "I want to change something", and every README. The same test fails when the guide is older than the READMEs.
+- **`framework/NewVersion.java`** raises the version in all 28 files. The release steps of the admin guide had a Maven plugin that needs the network, and left out `clean`, without which the build of a new version fails.
+- **Found while the code was read for the READMEs, and fixed** (`8038ecb`, `8989c1f`):
+  - A repo's hooks named the jar of one version when the terminal started the feature. After `aisdlc update` the repo kept the old guard. They name the stable copy now, as in the UI.
+  - Two fields that use one shared schema (a billing and a shipping address) counted as one difference between design and contract, so the second was lost.
+  - A file pattern with braces in a microskill was cut at its comma.
+  - Without a Maven wrapper, `aisdlc docs api` could not start Maven on Windows.
+  - An agent in a team kit could list `web_search` or `fetch` without a finding of `lint-kit`.
+  - Failed steps of an agent were not red in the web UI, and two texts there told the developer to type a command.
+  - Several tests had the version number in them, so the first release would have failed.
+- **The usage guide** left out two commands that only a person may run, check 19 of the self-test, the knowledge lines of `setup` and `doctor`, and the map of your own libraries. All are in it now.
+- **Left open, found in the same reading:**
+  - A `patch-conflict` finding is never closed, also when the patch fits again.
+  - `contract.tests: off` does not switch off the tests in a service that already has the contract-test setup.
+  - `aisdlc check clarifications` ends with exit code 1 for `knowledge-unlisted`, which is meant as a warning. The stage itself treats it as one.
+  - `PlanCheck` drops its warnings when a ticked task fails the check.
+  - The setting `clarifications.scenarios` is read nowhere.
+  - `aisdlc update --version` asks a Maven feed for names that were guessed; nothing publishes there. `update --from <folder>` is the way that works.
+  - `CurrentSdkEngine` (the adapter for newer Copilot CLIs, not used with 1.0.96) waits without a limit when a run is stopped.
+  - Two manual checks of the self-test name files in `spike/`, which an installation does not have.
+  - The Maven build does not run `Test-Guard.ps1`. It must be run by hand after a change to the guards, as the READMEs say.
+- **Full build** of `7a38dab`: 4,150 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green). The guard suite: 936 of 936; the guards did not change.
+- **A release tried for real** in a clone of its own: `java NewVersion.java 0.2.0`, then the full build: 4,150 tests, 0 failures, 0 errors, 1 skipped (the same one; green on its own), and the three files carry the new version. Not tried: `aisdlc update` from an installed 0.1.0 to these files, since it refuses while a Copilot program runs, and the user had some open. `UpdateServiceTest` covers it with a fake process list.
