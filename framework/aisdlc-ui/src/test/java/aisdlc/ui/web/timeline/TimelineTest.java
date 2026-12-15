@@ -127,9 +127,26 @@ class TimelineTest {
                 + "(2026-12-13T10:02:00Z)");
         assertThat(stage(html, 8)).contains(">current<", ">P1<", "red until P1-T2", "fix open: P1 (fix 1)");
         assertThat(stage(html, 11)).contains(">not reached<", "Skip stage");
-        assertThat(html).doesNotContain("data-stage=\"12\"");
+        // stage 12 is the retro since slice 2 (DD-32): its row links to the Retro screen; complete (13) has no row
+        assertThat(stage(html, 12)).contains("12 retro", ">not reached<", "Skip stage", "class=\"retro-link\"",
+                "href=\"" + base + "/retro\"");
+        assertThat(stage(html, 11)).doesNotContain("retro-link");
+        assertThat(html).doesNotContain("data-stage=\"13\"");
+        // the screen menu has the Retro screen
+        assertThat(html).contains("<a href=\"" + base + "/retro\">Retro</a>");
         // a timeline URL without the trailing slash works too
-        assertThat(page(base)).contains("data-stage=\"11\"");
+        assertThat(page(base)).contains("data-stage=\"12\"");
+    }
+
+    @Test
+    void aCompleteFeatureHasEveryRowDoneAndTheRetroRowStillLinksToItsScreen() throws Exception {
+        env.setStage(aisdlc.engine.Stages.COMPLETE);
+        String html = page(base + "/");
+        assertThat(html).contains(">Complete</h2>").doesNotContain("class=\"main-next\"");
+        for (int n = 0; n <= 12; n++) {
+            assertThat(stage(html, n)).as("stage " + n).contains(">done<").doesNotContain("Skip stage");
+        }
+        assertThat(stage(html, 12)).contains("12 retro", "href=\"" + base + "/retro\"");
     }
 
     @Test

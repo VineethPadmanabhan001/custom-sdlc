@@ -76,6 +76,11 @@ public final class TimelineModel {
         public boolean current() {
             return "current".equals(status);
         }
+
+        /** Stage 12, the retro (slice 2, DD-32): its row links to the Retro screen. */
+        public boolean retro() {
+            return stage == Stages.RETRO;
+        }
     }
 
     /** A typed ask's decision panel (6.2). */
@@ -159,7 +164,8 @@ public final class TimelineModel {
     }
 
     /**
-     * One row per stage of the feature's mode: 0 to 5 in mode understand, 0 to 11 otherwise.
+     * One row per stage of the feature's mode: 0 to 5 in mode understand, 0 to 12 otherwise (12 is the retro since
+     * slice 2; the feature is complete at 13, which has no row).
      *
      * @param noDesignTable true when the feature has no design (no {@code design/manifest.json}) once stage 1 is over:
      *                      stage 3's row then carries the badge "no design mapping table"

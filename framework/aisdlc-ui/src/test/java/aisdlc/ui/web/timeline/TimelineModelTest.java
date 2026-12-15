@@ -54,7 +54,8 @@ class TimelineModelTest {
         assertThat(complete.showNext()).isFalse();
         assertThat(complete.main()).isNull();
         assertThat(complete.continueIntoFull()).isTrue();
-        assertThat(TimelineModel.box(state("full", 12), view(RunView.Status.IDLE, null)).continueIntoFull()).isFalse();
+        assertThat(TimelineModel.box(state("full", aisdlc.engine.Stages.COMPLETE), view(RunView.Status.IDLE, null))
+                .continueIntoFull()).isFalse();
     }
 
     @Test
@@ -109,14 +110,47 @@ class TimelineModelTest {
         s.skipped.add(new FeatureState.Skip(9, "P1", "reviewed by hand", "2026-12-13T10:00:00Z"));
         s.skipped.add(new FeatureState.Skip(10, "P2", "no PR for this phase", "2026-12-13T10:00:00Z"));
         List<TimelineModel.StageRow> rows = TimelineModel.rows(s);
-        assertThat(rows).hasSize(12);
+        assertThat(rows).hasSize(13); // 0 to 12: stage 12 is the retro since slice 2 (DD-32)
         assertThat(rows.get(9).status()).isEqualTo("current");
         assertThat(rows.get(9).phase()).isEqualTo("P2");
         assertThat(rows.get(10).status()).isEqualTo("skipped"); // skipped for the current phase
         assertThat(rows.get(9).badges()).extracting(TimelineModel.Badge::text).contains("skipped in P1: reviewed by hand");
         assertThat(rows.get(8).skippable()).isFalse();
         assertThat(rows.get(11).skippable()).isTrue();
-        assertThat(TimelineModel.rows(state("understand", 3))).hasSize(6);
+        assertThat(rows.get(12).name()).isEqualTo("retro");
+        assertThat(rows.get(12).status()).isEqualTo("not-reached");
+        assertThat(rows.get(12).skippable()).isTrue();
+        assertThat(rows).filteredOn(TimelineModel.StageRow::retro).extracting(TimelineModel.StageRow::stage)
+                .containsExactly(12);
+        assertThat(TimelineModel.rows(state("understand", 3))).hasSize(6).noneMatch(TimelineModel.StageRow::retro);
+    }
+
+    @Test
+    void stageTwelveIsTheRetroAndTheFeatureIsCompleteAtThirteen() {
+        List<TimelineModel.StageRow> at12 = TimelineModel.rows(state("quick", 12));
+        assertThat(at12).hasSize(13);
+        assertThat(at12.get(12).current()).isTrue();
+        assertThat(at12.get(11).status()).isEqualTo("done");
+        TimelineModel.Box box = TimelineModel.box(state("quick", 12), view(RunView.Status.IDLE, answer(Answer.DONE)));
+        assertThat(box.complete()).as("stage 12 is not complete").isFalse();
+        assertThat(box.main()).isEqualTo(TimelineModel.Main.NEXT);
+        assertThat(box.showNext()).isTrue();
+
+        FeatureState done = state("full", aisdlc.engine.Stages.COMPLETE);
+        assertThat(TimelineModel.rows(done)).hasSize(13).allSatisfy(r -> {
+            assertThat(r.status()).isEqualTo("done");
+            assertThat(r.skippable()).isFalse();
+        });
+        TimelineModel.Box complete = TimelineModel.box(done, view(RunView.Status.IDLE, null));
+        assertThat(complete.complete()).isTrue();
+        assertThat(complete.showNext()).isFalse();
+        assertThat(complete.main()).isNull();
+        // a retro run again on a complete feature shows its agent at work, with Stop agent and Abandon
+        TimelineModel.Box running = TimelineModel.box(done, view(RunView.Status.AGENT_RUNNING, answer(Answer.AGENT)));
+        assertThat(running.canStopAgent()).isTrue();
+        assertThat(running.canAbandon()).isTrue();
+        assertThat(TimelineModel.box(done, view(RunView.Status.NEEDS_RESUME, answer(Answer.AGENT))).main())
+                .isEqualTo(TimelineModel.Main.RESUME);
     }
 
     // ---- slice 2, step 1 (6.8) ----

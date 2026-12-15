@@ -296,6 +296,7 @@
   <ol class="stages" start="0">
     <li th:each="r : ${rows}" class="stage" th:classappend="${r.status}" th:attr="data-stage=${r.stage}">
       <span class="stage-name" th:text="${r.stage + ' ' + r.name}">0 start</span>
+      <a class="retro-link" href="#" th:if="${r.retro()}" th:href="@{${base + '/retro'}}">Retro screen</a>
       <span class="badge status" th:classappend="${r.status == 'done' ? 'ok' : (r.current() ? 'info' : '')}"
             th:text="${r.status == 'not-reached' ? 'not reached' : r.status}">done</span>
       <span class="badge" th:if="${r.phase}" th:text="${r.phase}">P1</span>

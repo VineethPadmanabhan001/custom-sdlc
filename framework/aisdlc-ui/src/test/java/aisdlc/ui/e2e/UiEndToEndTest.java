@@ -68,7 +68,8 @@ import picocli.CommandLine.Command;
  * The whole slice from the UI (slice 1c, 13.3 and 17 item 1; WP40): MockMvc through the real filters (the launch token
  * once, then the cookie and the Host header on every request, and the Origin header on every change), a temp repo with
  * 1b's sample service and a bare {@code origin}, the fake engine playing the story's agents ({@link Story}), and the fake
- * Maven behind the real precheck. Full mode from <b>Start</b> to stage 12, and quick mode with and without an API change.
+ * Maven behind the real precheck. Full mode from <b>Start</b> through stage 12 (the retro, slice 2) to complete (13), then
+ * the retro run again from the Retro screen on a new signal; and quick mode with and without an API change.
  *
  * <p>Every step goes through the screens, as a person without JavaScript would click: <b>Start</b> on the features list;
  * <b>Run</b>, <b>Next</b>, the ingest and pin path fields and <b>Inputs complete</b> on the timeline; the answer on the Q&amp;A screen; each patch and
@@ -264,7 +265,7 @@ class UiEndToEndTest {
                 PendingPermission.State.ALLOWED_BY_CHOICE);
         approveForTheRun = false;
 
-        // ---- stage 9, P2: nothing blocking; stage 10, P2; stage 11; complete ----
+        // ---- stage 9, P2: nothing blocking; stage 10, P2; stage 11; stage 12, the retro; complete ----
         assertThat(next().answerKind()).isEqualTo(Answer.DONE);
         v = next();
         assertThat(v.answer().human.pr.target).isEqualTo(P1);
@@ -273,11 +274,9 @@ class UiEndToEndTest {
         v = next();
         assertThat(v.answer().message).contains("aisdlc report --measures").contains("Audit summary for order-status");
         assertThat(timeline().html()).contains("Audit summary for order-status");
-        String done = web.submitAndFollow(timeline().formWithClass("main-next"), Map.of("confirm", "yes"));
-        assertThat(done).isEqualTo(base + "/?result=complete");
-        runner.awaitSettled(F, WebFixture.WAIT);
+        stageTwelveThenComplete();
         FeatureState s = env.state();
-        assertThat(s.stage).isEqualTo(12);
+        assertThat(s.stage).isEqualTo(13);
         assertThat(s.completedAt).isNotNull();
         assertThat(featureRow(web.get("/"))).contains("complete");
         assertThat(env.root.resolve(".github/copilot/settings.local.json")).as("no open feature: guards removed").doesNotExist();
@@ -294,8 +293,97 @@ class UiEndToEndTest {
         assertThat(h.copilot().sessions()).hasSize(11).allSatisfy(x -> assertThat(x.isClosed()).isTrue());
         assertThat(broker.pending(repo, F)).isEmpty();
         assertThat(waiting.count()).isZero();
+
+        retroAgainOnTheRetroScreen();
         noSecret(output);
     }
+
+    /**
+     * Stage 12, the retro (slice 2, DD-32): Next from stage 11 moves to it and runs it at once. The story has no knowledge,
+     * so the evidence holds no signal: {@code done} "nothing to review", and no model is called. Its row links to the Retro
+     * screen, which says no retro has run yet. Next then completes the feature (stage 13).
+     */
+    private void stageTwelveThenComplete() throws Exception {
+        int sessions = h.copilot().sessions().size();
+        RunView v = next();
+        assertThat(v.answerKind()).isEqualTo(Answer.DONE);
+        assertThat(v.answer().message).contains("Stage 12 (retro): nothing to review").contains("No model was called");
+        assertThat(env.state().stage).isEqualTo(12);
+        assertThat(h.copilot().sessions()).as("no signal, no model call").hasSize(sessions);
+        String html = timeline().html();
+        assertThat(html).contains("Stage 12: retro", "class=\"retro-link\"", "href=\"" + base + "/retro\"");
+        String retro = web.get(base + "/retro").html();
+        assertThat(retro).contains("id=\"no-retro\"", "id=\"no-signals\"", "id=\"no-runs\"", "class=\"retro-run\"");
+        String done = web.submitAndFollow(timeline().formWithClass("main-next"), Map.of("confirm", "yes"));
+        assertThat(done).isEqualTo(base + "/?result=complete");
+        runner.awaitSettled(F, WebFixture.WAIT);
+        assertThat(env.state().stage).isEqualTo(13);
+    }
+
+    /**
+     * The retro after completion, through the Retro screen (slice 2, 10.5; T-16). A new signal (a waiver): <b>Run
+     * again</b> hands the retro's agent step to the runner, which runs it in a session of the fake engine with the guards
+     * back for the run; the agent writes its suggestions file; the jar records it; the screen shows the suggestions (the
+     * one from model memory last), the run, and the signal as seen. <b>Run again</b> once more finds nothing new and calls
+     * no model.
+     */
+    private void retroAgainOnTheRetroScreen() throws Exception {
+        Path settings = env.root.resolve(".github/copilot/settings.local.json");
+        h.copilot().agent("aisdlc:retro", Story.retro(env, this::sayToken, RETRO_SUGGESTIONS));
+        env.engine.store().update(F, st -> {
+            FeatureState.Waiver w = new FeatureState.Waiver();
+            w.id = "messaging.kafka";
+            w.reason = "the order events are not on Kafka here";
+            w.at = "2026-12-15T10:00:00Z";
+            st.knowledgeOrNew().waivers.add(w);
+        });
+        Page retro = web.get(base + "/retro");
+        assertThat(retro.html()).contains("data-key=\"" + RETRO_SIGNAL + "\"", ">new<", "id=\"no-retro\"");
+        int sessions = h.copilot().sessions().size();
+
+        String to = web.submitAndFollow(retro.formWithClass("retro-run"), Map.of("confirm", "yes"));
+        assertThat(to).isEqualTo(base + "/retro?result=agent-running");
+        RunView v = settle();
+        assertThat(v.answerKind()).as(v.reason()).isEqualTo(Answer.DONE);
+        assertThat(v.answer().message).contains("The feature is complete");
+        assertThat(h.copilot().sessions()).hasSize(sessions + 1);
+        assertThat(h.copilot().lastSession().spec().agent()).isEqualTo("aisdlc:retro");
+        FeatureState s = env.state();
+        assertThat(s.stage).isEqualTo(13);
+        assertThat(s.openStep).isNull();
+        assertThat(s.retro.seen).containsExactly(RETRO_SIGNAL);
+        assertThat(s.retro.runs).singleElement().satisfies(r -> {
+            assertThat(r.reportedAt).isNotNull();
+            assertThat(r.suggestions).isEqualTo(2);
+        });
+        assertThat(env.featureDir().resolve("retro-suggestions.json")).as("read, then deleted").doesNotExist();
+        assertThat(settings).as("the guards are removed again once the run ends").doesNotExist();
+
+        String html = web.get(base + "/retro?result=agent-running").html();
+        assertThat(html).contains("the retro agent runs", "RS-1: new:messaging.kafka-retry", "RS-2: new:messaging.dead-letter",
+                "from model memory, check it", "data-copy=\"#proposed-1\"", "id=\"proposed-2\"", ">seen<",
+                "data-step=\"" + s.retro.runs.get(0).step + "\"").doesNotContain("id=\"no-retro\"");
+        assertThat(html.indexOf("RS-2: new:messaging.dead-letter")).as("the one from model memory is last")
+                .isLessThan(html.indexOf("RS-1: new:messaging.kafka-retry"));
+
+        // nothing new: no model is called
+        to = web.submitAndFollow(web.get(base + "/retro").formWithClass("retro-run"), Map.of("confirm", "yes"));
+        assertThat(to).isEqualTo(base + "/retro?result=nothing-new");
+        assertThat(web.get(to).html()).contains("Nothing new to review: no model was called.");
+        assertThat(h.copilot().sessions()).hasSize(sessions + 1);
+        assertThat(env.state().retro.runs).hasSize(1);
+    }
+
+    /** The signal of the waiver {@link #retroAgainOnTheRetroScreen} adds. */
+    static final String RETRO_SIGNAL = "waiver:messaging.kafka:feature:all";
+
+    /** What the fake retro agent writes: a suggestion from model memory first; the jar lists it last. */
+    static final String RETRO_SUGGESTIONS = """
+            [{ "skill": "new:messaging.kafka-retry", "kind": "skill-missing", "evidence": ["%1$s"],
+               "proposed": "A skill for Kafka retries, from what the model remembers.", "confidence": "low", "fromMemory": true },
+             { "skill": "new:messaging.dead-letter", "kind": "skill-missing", "evidence": ["%1$s"],
+               "proposed": "Say where a message goes when it cannot be handled.", "confidence": "medium" }]
+            """.formatted(RETRO_SIGNAL);
 
     /** The checks of 1b's full story ({@code EndToEndSlice1bTest}), on what the UI's run left. */
     private void assertTheFilesOf1bFullStory(FeatureState s) throws Exception {
@@ -453,12 +541,10 @@ class UiEndToEndTest {
         recordPr(PLAN_BRANCH, prNumber);
         assertThat(run().answerKind()).isEqualTo(Answer.DONE);
         assertThat(next().answerKind()).isEqualTo(Answer.DONE); // stage 11
-        assertThat(web.submitAndFollow(timeline().formWithClass("main-next"), Map.of("confirm", "yes")))
-                .isEqualTo(base + "/?result=complete");
-        runner.awaitSettled(F, WebFixture.WAIT);
+        stageTwelveThenComplete(); // stage 12, the retro (no signal, no model call), then complete
 
         FeatureState s = env.state();
-        assertThat(s.stage).isEqualTo(12);
+        assertThat(s.stage).isEqualTo(13);
         assertThat(env.git.branchExists(P1)).as("quick mode makes no phase branch").isFalse();
         assertThat(s.prs).singleElement().satisfies(p -> {
             assertThat(p.kind).isEqualTo("phase");

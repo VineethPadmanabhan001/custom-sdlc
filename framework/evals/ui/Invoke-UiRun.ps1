@@ -242,6 +242,7 @@ $policy = @(
     'stage 6 done: one review comment on plan.md, sent back (POST .../review/plan/comments, then send-back, confirm=yes); the revise run finishes',
     'human action export-questions: Export on the Q&A screen (POST .../questions/export); then each open BA or API-designer question is answered with "Answer for" (POST .../questions/<id>/answer-for: by = "<role> (UI run stand-in)", text = the recommended answer), as their replies coming back',
     ('human action open-pr: record the stub numbers ' + $FirstPrNumber + ', ' + ($FirstPrNumber + 1) + ', ... on the PR panel (POST .../pr/record, confirm=yes)'),
+    'stage 12, the retro: it runs at once after Next from stage 11; with no new signal it is done and calls no model, with one its agent runs as any agent step; its answer is noted, then Next completes the feature (nothing is pressed on the Retro screen)',
     'a stage done: Next (POST .../next, confirm=yes); at stage 13 (complete) the run ends',
     ('any stop, any 422 the policy did not expect, a run in error, more than ' + $MaxAgentSteps + ' agent steps or ' + $TimeoutMinutes +
         ' minutes: the run is stopped (Stop agent if one runs), everything is kept, the reason is reported; Go on anyway is never pressed')
@@ -333,6 +334,7 @@ $script:NextPresses = 0
 $script:StepFirstSeen = @{}
 $script:ClarifySent = $false
 $script:PlanSent = $false
+$script:RetroNoted = $false
 $script:ResumeDone = $false
 $script:Resume = $null
 $script:Ui = $null
@@ -1249,6 +1251,11 @@ function Invoke-Idle($Tl) {
         Stop-Run ('the human action ' + $action + ' is done, but the timeline offers neither Continue nor Next')
     }
 
+    # stage 12, the retro (slice 2): its answer is noted once (with no new signal no model was called); Next completes the feature
+    if ($Tl.NextHighlighted -and ($stage -eq 12) -and (-not $script:RetroNoted)) {
+        $script:RetroNoted = $true
+        Add-Event 'stage 12 (the retro) is done' $Tl.Message
+    }
     if ($Tl.NextHighlighted) { Send-Next $Tl; return }
     if ($Tl.Run.Count -gt 0) { Send-Run $Tl; return }
     Save-HaltPage $script:LastHtml 'halt-page.html'

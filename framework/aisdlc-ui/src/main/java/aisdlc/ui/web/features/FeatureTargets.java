@@ -4,6 +4,7 @@ import aisdlc.core.Feature;
 import aisdlc.core.ProcessRunner;
 import aisdlc.engine.Engine;
 import aisdlc.engine.HumanActions;
+import aisdlc.engine.StepEngine;
 import aisdlc.runner.StageRunner;
 import aisdlc.ui.NotFoundException;
 import aisdlc.ui.RepoRegistry;
@@ -78,5 +79,16 @@ public final class FeatureTargets {
         StageRunner runner = runner(t);
         return engines.perRepo(t.root(), HumanActions.class,
                 e -> new HumanActions(runner.registry(), ProcessRunner.system()));
+    }
+
+    /**
+     * The step engine over the repo's runner's registry (slice 2, 10.5): the Retro screen's <b>Run again</b> calls
+     * {@code StepEngine.retro} on it, as {@code aisdlc retro} does, and an agent answer is then run by the runner. Kept per
+     * repo in {@link UiEngines#perRepo}; tests put their own in that slot.
+     */
+    public StepEngine steps(Target t) {
+        StageRunner runner = runner(t);
+        return engines.perRepo(t.root(), StepEngine.class,
+                e -> new StepEngine(runner.registry().engine(), runner.registry()));
     }
 }

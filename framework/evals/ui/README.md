@@ -70,6 +70,7 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 | Stage 6 done | one comment on `plan.md`, sent back; the revise run finishes; then Next |
 | `export-questions` | **Export** on the Q&A screen, then **Answer for** each open BA or API-designer question with its recommended answer and a stand-in name for the role (their replies coming back); then Continue |
 | `open-pr` | records the stub numbers `FirstPrNumber`, then +1, ... on the PR panel (`confirm=yes`); then Continue |
+| Stage 12 (the retro) | it runs at once after Next from stage 11. With no new signal it is done and calls no model; with one, the retro agent runs as any agent step. The script notes the stage's answer, then presses **Next**, which completes the feature. It presses nothing on the Retro screen |
 | A stage is done | **Next** (`confirm=yes`); stage 12 is the retro; at stage 13 (complete) the run ends |
 | Anything else | the run stops: any `stop`, any 422 the policy did not expect, a run in error, a human action it does not know, more than `-MaxAgentSteps` agent steps, the timeout. A running agent gets **Stop agent**; nothing is abandoned; everything is kept. It never presses **Go on anyway**. |
 

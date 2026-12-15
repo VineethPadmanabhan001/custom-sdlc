@@ -126,6 +126,8 @@ class UiRunScriptTest {
                 .contains("export-questions: Export on the Q&A screen").contains("Answer for").contains("(UI run stand-in)")
                 .contains("record the stub numbers 101, 102, ...")
                 .contains("a stage done: Next").contains("at stage 13 (complete) the run ends")
+                .contains("stage 12, the retro: it runs at once after Next from stage 11")
+                .contains("with no new signal it is done and calls no model").contains("nothing is pressed on the Retro screen")
                 .contains("more than 40 agent steps").contains("Go on anyway is never pressed")
                 .contains("for the user, by hand: L3").contains("for the user, by hand: L13").contains("L14");
     }
@@ -219,6 +221,8 @@ class UiRunScriptTest {
         // the one change the script makes through the jar happens after the UI stopped, on the top branch
         assertThat(text.indexOf("Stop-Ui 'end of the run'")).isLessThan(text.indexOf("'precheck', '--force'"));
         assertThat(text).doesNotContain("--override").doesNotContain("'state', 'advance'");
+        // stage 12 (slice 2): the script passes it with Next and never presses Run again on the Retro screen
+        assertThat(text).contains("($stage -eq 12)").doesNotContain("/retro/run").doesNotContain("'retro'");
     }
 
     @Test
@@ -260,7 +264,8 @@ class UiRunScriptTest {
         String t = Files.readString(UI_README);
         assertThat(t).contains("New-BuildEvalWorkspace.ps1").contains("-NoFeature").contains("Invoke-UiRun.ps1")
                 .contains("20 to 30 premium requests").contains("-ResumeCheck").contains("-DryRun")
-                .contains("ui-run.md").contains("for the user, by hand").contains("never run against a real UI");
+                .contains("ui-run.md").contains("for the user, by hand").contains("never run against a real UI")
+                .contains("| Stage 12 (the retro) |").contains("It presses nothing on the Retro screen");
     }
 
     /** The script without its help block and comment lines. */

@@ -102,6 +102,34 @@ final class Story {
     }
 
     /**
+     * The retro agent (slice 2, DD-32) as the fake engine plays it: reads the brief, says the step's token (the live panel
+     * must hide it), writes {@code suggestions} to {@code retro-suggestions.json} through an edit tool call (the retro role
+     * may edit only that file), reports usage and says it is done. The jar records the file when the step is reported.
+     */
+    static FakeCopilotEngine.Script retro(TestEnv env, Supplier<String> tokenToSay, String suggestions) {
+        return turn -> {
+            String brief = HandOff.briefOf(turn.prompt());
+            if (brief == null) {
+                throw new IllegalStateException("not a hand-off prompt: " + turn.prompt());
+            }
+            String model = turn.spec().model() != null ? turn.spec().model() : StoryAgents.MODEL;
+            turn.message("Reading the evidence.");
+            if (tokenToSay != null) {
+                turn.message("my token is " + tokenToSay.get());
+            }
+            turn.tool("view").arg("path", env.root.resolve(brief).toString()).result("the brief").run();
+            java.nio.file.Path file = env.featureDir().resolve("retro-suggestions.json");
+            FakeCopilotEngine.ToolOutcome done = turn.tool("edit").arg("path", file.toString())
+                    .does(() -> TextFiles.write(file, suggestions)).run();
+            if (done.denied()) {
+                throw new IllegalStateException("the guard denied the retro's suggestions file: " + done.decision().reason());
+            }
+            turn.usage(null, model, 900, 200, 0, 0, 0, 1.0);
+            turn.message("Done: the retro's suggestions are written.");
+        };
+    }
+
+    /**
      * What the agent of the open step does, on the workspace, with no session (the CLI's way); the fake engine's script
      * does the same inside a tool call.
      */

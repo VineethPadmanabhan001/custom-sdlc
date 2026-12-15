@@ -312,7 +312,7 @@ class FrontEndParityTest {
         }
     }
 
-    /** 1b's full story, stage 0 to 12, the same steps on either front end. */
+    /** 1b's full story, stage 0 to 12 (the retro, slice 2), then complete (13), the same steps on either front end. */
     static void fullStory(Way w, Path docx, Path contract) {
         w.start("full");
         assertThat(w.run().kind).isEqualTo(Answer.DONE);
@@ -357,8 +357,21 @@ class FrontEndParityTest {
         w.prRecord(103);
         assertThat(w.run().kind).isEqualTo(Answer.DONE);
         assertThat(w.next().message).contains("Audit summary for order-status"); // stage 11
-        w.next(); // complete
+        retroThenComplete(w);
+    }
+
+    /**
+     * Stage 12, the retro (slice 2, DD-32): no knowledge, so no signal and no model call on either front end; then Next
+     * completes the feature at stage 13.
+     */
+    static void retroThenComplete(Way w) {
+        Answer retro = w.next(); // stage 12
+        assertThat(retro.kind).isEqualTo(Answer.DONE);
+        assertThat(retro.message).contains("Stage 12 (retro): nothing to review");
         assertThat(w.env.state().stage).isEqualTo(12);
+        w.next(); // complete
+        assertThat(w.env.state().stage).isEqualTo(13);
+        assertThat(w.env.state().retro).as("no retro run, no retro record").isNull();
     }
 
     @Test
@@ -403,8 +416,7 @@ class FrontEndParityTest {
         w.prRecord(201);
         assertThat(w.run().kind).isEqualTo(Answer.DONE);
         assertThat(w.next().kind).isEqualTo(Answer.DONE); // stage 11
-        w.next(); // complete
-        assertThat(w.env.state().stage).isEqualTo(12);
+        retroThenComplete(w);
     }
 
     @Test
