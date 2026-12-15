@@ -82,7 +82,7 @@ Then run `aisdlc-ui` in the same folder: **Features** lists `practice-run`, and 
 The laptop could not settle these; do them once on the VDI, by hand:
 - **L3:** a selected agent sees the repo's `copilot-instructions.md`.
 - **L6:** the guard callback denies a guarded call in a UI session.
-- **L8:** a long `aisdlc test` streams its output to the live panel.
+- **L8:** a long `aisdlc test` shows its output as it runs. On the stage page press **See every step and its output**.
 - **L9:** `aisdlc watch` in a terminal follows a UI session, and in the UI the link **Step by step** in a stage's record opens a finished run from Copilot's own log.
 - **L10:** stop the UI during an agent step, start it again, press **Resume**.
 - **L13:** in Edge, check five things:
