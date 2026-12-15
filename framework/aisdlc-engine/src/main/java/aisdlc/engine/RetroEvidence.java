@@ -391,7 +391,7 @@ public final class RetroEvidence {
         }
         List<Matcher.Match> matches = new ArrayList<>(Matcher.artifacts(c,
                 KnowledgeLayers.pomCoordinates(engine.root().resolve("pom.xml")), "pom.xml"));
-        matches.addAll(Matcher.artifacts(c, KnowledgeLayers.depsCoordinates(engine.paths().depsJson()), "the dependency map"));
+        matches.addAll(Matcher.artifacts(c, new DepsSteps(engine).artifactCoordinates(), "the dependency map")); // a built or partial map only (WP62)
         for (Matcher.Match m : matches) {
             if (m.drift() != null && used.contains(m.id())) {
                 put(out, driftItem(m.id(), m.drift().artifact(), m.drift().major(), m.drift().version(),
