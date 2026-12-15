@@ -755,3 +755,6 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The self-test's manual checks** name no files of `spike/` any more.
 - **The Maven build notices an untested PowerShell guard:** `Test-Guard.ps1` notes a green run of all cases in `tested.txt`, and `GuardVectorsTest` compares it with the script and the cases.
 - **Also:** the message for an agent that is not found names the setting `agents.retro` at stage 12; the unused answer `resolve-conflict`, 13 methods that nothing called, and two unneeded dependencies between projects are gone.
+- **Full build** of `8796fe1`: 1 failure. `EndToEndKnowledgeTest` still expected exit code 1 from `check clarifications`; it now expects the pass and the warning (`128ce0c`).
+- **Full build** of `128ce0c`, on 2026-12-16: 4,157 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 44 minutes. The guard suite: 936 of 936.
+- **Merged** `java-docs` into `main` with the user's word, as a fast-forward, on this laptop only. Nothing was pushed.
