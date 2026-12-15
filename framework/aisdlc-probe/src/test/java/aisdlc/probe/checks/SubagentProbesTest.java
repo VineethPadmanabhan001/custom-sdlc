@@ -215,6 +215,21 @@ class SubagentProbesTest {
         assertThat(o.evidence()).contains("precheck.inStep: false, so that step hands the build to the developer");
     }
 
+    /** Seen on the laptop, 2026-12-15: refused after two seconds, and the fallback was written all the same. */
+    @Test
+    void aCallNobodyCouldApproveSettlesNothing(@TempDir Path tmp) {
+        Fx fx = new Fx(tmp);
+        fx.runner.onArgs(longCall("REFUSED: Permission denied because no interactive user response was available. Retry in an "
+                + "interactive session so the user can approve it.", 3500, false), "--plugin-dir");
+
+        Outcome o = new LongCallProbe().run(fx.ctx());
+
+        assertThat(o.status()).isEqualTo(Status.FAIL);
+        assertThat(o.settings()).isEmpty();
+        assertThat(o.evidence()).contains("not settled");
+        assertThat(fx.runner.callsWith("-p").get(0).command()).contains("shell(Start-Sleep:*)", "shell(Write-Output:*)");
+    }
+
     @Test
     void aRunThatTimedOutPicksTheFallbackToo(@TempDir Path tmp) {
         Fx fx = new Fx(tmp);

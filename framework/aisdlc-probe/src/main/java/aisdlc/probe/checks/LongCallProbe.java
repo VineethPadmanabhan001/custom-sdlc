@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Check 13: does a shell call of several minutes finish inside a subagent without a timeout? This decides whether
@@ -17,11 +18,14 @@ import java.util.Optional;
  * found a 30 second default when the call sets none; check 13). One premium request, and it takes as long as the call.
  *
  * <p>{@code precheck.inStep} is a probe key (Config.PROBE_KEYS, A-23), so the runner writes the finding to
- * {@code platform.local.yaml}. A run that fails for another reason (the CLI did not start, no reply) sets nothing.
+ * {@code platform.local.yaml}. A run that fails for another reason (the CLI did not start, no reply, the call was not
+ * permitted) sets nothing: {@code false} would make every developer run the full check by hand.
  */
 final class LongCallProbe extends BaseProbe {
 
     private static final String DONE = "long-call-done";
+    /** How CLI 1.0.96 words a call that nobody was there to approve. */
+    private static final Pattern NOT_PERMITTED = Pattern.compile("(?i)permission denied|not (?:allowed|permitted)|requires? permission");
 
     LongCallProbe() {
         super("13", "A shell call of several minutes finishes in a subagent", Mode.MODEL_CALLS, "precheck.inStep");
@@ -50,7 +54,8 @@ final class LongCallProbe extends BaseProbe {
                 + "; Write-Output " + DONE;
         CopilotRun.Result r = CopilotRun.run(ctx, cli, work, prompt,
                 List.of("--model", SubagentSupport.mainModel(ctx), "--plugin-dir", plugin.toString(),
-                        "--allow-tool", "shell(Start-Sleep:*)"),
+                        // the CLI asks for each half of the command line on its own
+                        "--allow-tool", "shell(Start-Sleep:*)", "--allow-tool", "shell(Write-Output:*)"),
                 "check13", Duration.ofSeconds(seconds + (long) ctx.tuning().modelRunSeconds()), Map.of());
         if (SubagentSupport.pluginDirRefused(r)) {
             return Outcome.skipped(SubagentSupport.PLUGIN_DIR_REFUSED);
@@ -69,9 +74,12 @@ final class LongCallProbe extends BaseProbe {
             return Outcome.fail("the reply holds " + DONE + " but the run took only " + r.durationMs() / 1000 + " seconds for a "
                     + seconds + " second call: not settled");
         }
+        if (refused && !r.timedOut() && NOT_PERMITTED.matcher(text).find()) {
+            return Outcome.fail("not settled: the CLI did not permit the call, so nothing is known about its length");
+        }
         if (refused || r.timedOut()) {
             return Outcome.fail("the call of " + seconds + " seconds did not finish (" + (r.timedOut() ? "the run timed out"
-                    : "the agent was refused or timed out") + "): precheck.inStep: false, so that step hands the build to"
+                    : "the call was cut off") + "): precheck.inStep: false, so that step hands the build to"
                     + " the developer (design check 13)",
                     Outcome.setting("precheck.inStep", "false"));
         }

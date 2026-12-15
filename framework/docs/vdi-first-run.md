@@ -40,7 +40,7 @@ aisdlc doctor --probe
 
 It repeats the checks only the VDI can settle and writes the paths it picks to `%LOCALAPPDATA%\aisdlc\platform.local.yaml`, the user home (DD-25, O-10): the SDK adapter (`ui.sdk`), the guards' route, the network route, the activity feed. It sends no prompt.
 
-Then, once, with model calls. The command prints their cost in premium requests before it starts:
+Then, once, with model calls. The command prints their number before it starts: about 10 short runs, roughly 50 to 100 AI credits. It takes up to ten minutes, because **check 13** waits four minutes on purpose. Look at that check: only when it says `precheck.inStep: false` does a developer have to run the full check by hand after each task. "Not settled" changes nothing.
 
 ```
 aisdlc doctor --probe --allow-model-calls
