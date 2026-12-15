@@ -41,9 +41,9 @@ public class Answer {
     public static final String STOP_CHECK_FAILED = "check-failed";
     public static final String STOP_CONFLICT = "conflict";
 
-    /** Values of {@code human.action} (1a's and 1b's). */
+    /** Values of {@code human.action} (1a's and 1b's; slice 2's {@code gather-inputs} and {@code needs}). */
     public static final List<String> HUMAN_ACTIONS = List.of("advance", "run-command", "gather-inputs", "export-questions", "commit-or-stash",
-            "switch-branch", "open-pr", "restack", "retarget", "run-precheck", "resolve-conflict", "switch-back");
+            "switch-branch", "open-pr", "restack", "retarget", "run-precheck", "resolve-conflict", "switch-back", "needs");
 
     public String kind;
     public String id;

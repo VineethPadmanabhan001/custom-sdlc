@@ -27,7 +27,11 @@ public final class PlanDoc {
     /** The level 2 sections a plan must have, in order. */
     public static final List<String> SECTIONS =
             List.of("Approach", "Phases", "Deviations", "Risks", "Deferred and waived", "Revision log");
-    public static final List<String> KINDS = List.of("code", "contract-setup");
+    /** The values of {@code Kind}; {@code scaffold} (slice 2, DD-30) is the first task in a new repo. */
+    public static final List<String> KINDS = List.of("code", "contract-setup", "scaffold");
+    /** A {@code Needs} entry (slice 2, DD-30): {@code <linked feature>#P<n>} or {@code <linked feature>#released}. */
+    private static final Pattern NEED = Pattern.compile("^([a-z][a-z0-9-]*)#(?:[Pp](\\d+)|(released))$",
+            Pattern.CASE_INSENSITIVE);
 
     private static final Pattern TITLE = Pattern.compile("^#\\s+Plan\\s*:\\s*(.*)$");
     private static final Pattern H2 = Pattern.compile("^##\\s+(.+?)\\s*$");
@@ -150,6 +154,34 @@ public final class PlanDoc {
             return out;
         }
 
+        /** True for {@code Kind: scaffold}: the first task in a new repo (slice 2, DD-30). */
+        public boolean isScaffold() {
+            return "scaffold".equals(kind());
+        }
+
+        /**
+         * The entries of the {@code Needs} key (slice 2, DD-30): {@code Needs: util-x#P1, util-y#released}. Empty for
+         * {@code none} or when the key is absent. An entry the jar cannot read is kept, with {@link Need#valid()} false.
+         */
+        public List<Need> needs() {
+            List<Need> out = new ArrayList<>();
+            for (String raw : splitList(key("Needs"))) {
+                String text = raw.replace("`", "").strip();
+                if (text.isEmpty() || text.equalsIgnoreCase("none")) {
+                    continue;
+                }
+                Matcher m = NEED.matcher(text);
+                String f = m.matches() ? m.group(1).toLowerCase(Locale.ROOT) : null;
+                int phase = f == null || m.group(2) == null ? 0 : phaseNumber(m.group(2));
+                if (f != null && aisdlc.core.Feature.isValid(f) && (m.group(3) != null || phase > 0)) {
+                    out.add(new Need(text, f, phase, m.group(3) != null));
+                } else {
+                    out.add(new Need(text, null, 0, false));
+                }
+            }
+            return out;
+        }
+
         public String finishedBy() {
             return key("Finished by");
         }
@@ -173,6 +205,23 @@ public final class PlanDoc {
 
     /** One entry of a task's {@code Uses} key: a microskill ID and the planner's reason. */
     public record Use(String id, String reason) {
+    }
+
+    /**
+     * One entry of a task's {@code Needs} key (slice 2, DD-30): the linked feature and the phase of it the task waits for
+     * ({@code P<n>}), or its release ({@code released}, phase 0). {@code feature} is null for an entry the jar cannot read.
+     */
+    public record Need(String text, String feature, int phase, boolean released) {
+
+        /** True when the entry reads as {@code <linked feature>#P<n>} or {@code <linked feature>#released}. */
+        public boolean valid() {
+            return feature != null;
+        }
+
+        /** The entry in its plain form, {@code util-x#P1} or {@code util-x#released}; the text as written when not valid. */
+        public String key() {
+            return !valid() ? text : feature + "#" + (released ? "released" : "P" + phase);
+        }
     }
 
     /** One phase: {@code ### P1: title}. */
@@ -568,6 +617,15 @@ public final class PlanDoc {
     }
 
     // ---- helpers ----
+
+    /** A phase number of a {@code Needs} entry; 0 when it is too large to be one. */
+    private static int phaseNumber(String digits) {
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
 
     static String norm(String key) {
         return key.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);

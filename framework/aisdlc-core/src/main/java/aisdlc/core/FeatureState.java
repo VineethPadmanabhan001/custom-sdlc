@@ -14,7 +14,7 @@ import java.util.Map;
     "branches", "skipped", "overrides", "ingest", "inputs", "knowledge", "retro", "contract", "grill", "clarify", "phases", "work",
     "prechecks",
     "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
-    "run", "openStep", "history"})
+    "link", "needs", "run", "openStep", "history"})
 public class FeatureState {
 
     /**
@@ -87,6 +87,15 @@ public class FeatureState {
     public Run run;
     public OpenStep openStep;
     public List<HistoryEntry> history = new ArrayList<>();
+
+    // ---- slice 2, step 6: linked features (DD-30). Optional: absent from the file when null or empty ----
+
+    /** The home feature this feature is linked to ({@code start --linked-to}); null for a feature that is not linked. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Link link;
+    /** The developer's confirmations of tasks' {@code Needs} ({@code needs done}, human-only); empty for most features. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    public List<NeedConfirmation> needs = new ArrayList<>();
 
     public FeatureState() {
     }
@@ -583,6 +592,26 @@ public class FeatureState {
         public String doneAt;
         /** Path relative to the feature folder, with forward slashes, to the SHA-256 the jar last wrote. */
         public Map<String, String> hashes = new LinkedHashMap<>();
+    }
+
+    // ---- slice 2, step 6: linked features (DD-30) ----
+
+    /** A linked feature's home: the path of the home repo's clone, its repo ID, the home feature, and when it was linked. */
+    @JsonPropertyOrder({"homeRepo", "homeRepoId", "homeFeature", "at"})
+    public static class Link {
+        public String homeRepo;
+        public String homeRepoId;
+        public String homeFeature;
+        public String at;
+    }
+
+    /** One {@code Needs} entry of a task ({@code util-x#P1}, {@code util-x#released}) the developer confirmed by hand. */
+    @JsonPropertyOrder({"task", "need", "reason", "at"})
+    public static class NeedConfirmation {
+        public String task;
+        public String need;
+        public String reason;
+        public String at;
     }
 
     // ---- slice 2, step 3: the knowledge base (DD-28) ----

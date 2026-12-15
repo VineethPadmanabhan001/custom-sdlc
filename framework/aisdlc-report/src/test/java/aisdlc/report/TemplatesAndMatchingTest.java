@@ -38,7 +38,8 @@ class TemplatesAndMatchingTest {
     void thePrDescriptionTemplateUsesOnlyTheseNames() throws Exception {
         assertThat(placeholders("pr-description.md")).containsExactlyInAnyOrder("title", "covers", "aiAssisted",
                 "agentTasks", "assumptions", "deviations", "contractTests", "changes", "redUntil", "stackRule",
-                "knowledge"); // slice 2, DD-28: empty for a feature with no knowledge
+                "knowledge", // slice 2, DD-28: empty for a feature with no knowledge
+                "linked"); // slice 2, DD-30: empty for a feature with no linked feature
     }
 
     @Test

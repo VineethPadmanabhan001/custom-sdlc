@@ -33,12 +33,13 @@ Keep the structure of the file the brief names. Do not rename a heading and do n
 - Phases are `### P<n>: <title>`, numbered from 1 with no gaps. An optional `Goal:` line may follow the title.
 - A task is `- [ ] P<n>-T<m>: <title>`, followed by indented `  - Key: value` lines. Lists are comma-separated. A task ID starts with its phase.
 - Keys:
-  - `Kind`: `code` (the default; leave it out) or `contract-setup`.
+  - `Kind`: `code` (the default; leave it out), `contract-setup` or `scaffold`.
   - `Files`: the paths or globs the task may change. Forward slashes, relative to the repo root, no `..`. Never `docs/aisdlc/` or `.aisdlc/`. Required.
   - `Requirements`: the FR and TR IDs the task covers, exactly as `clarifications.md` has them (`QR-01` in quick mode), or `none`. Required.
   - `Relies on`: the `C-`, `D-` and `A-` IDs the task builds on, or `none`. Required.
   - `Operations`: the operationIds (or `METHOD /path`) the task implements or tests.
-  - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` task. Required. Write each entry as the exact class name the builder will create (for example `OmsClientTest`), with nothing else in it: the jar ticks the task only when every named test has run and passed.
+  - `Tests`: test classes, or `Class#method`. `none` only for a `contract-setup` or `scaffold` task. Required. Write each entry as the exact class name the builder will create (for example `OmsClientTest`), with nothing else in it: the jar ticks the task only when every named test has run and passed.
+  - `Needs`: only when the task waits for a linked feature in another repo (below). Leave it out otherwise.
   - `Uses`: the microskills the task uses, each with its reason in brackets (below). Leave it out when the task uses none.
   - `Revision`: only in a revise run (below).
   - `Superseded by`: only when you split a task (below).
@@ -75,6 +76,16 @@ A microskill holds the team's standard for one concern, such as one back-end sys
 - To find a skill that the brief does not list, run `aisdlc knowledge find <words>`. To read one card, run `aisdlc knowledge show <id>`.
 - You cannot remove a rule match. The jar adds each rule match to the task's brief, even when `Uses` leaves it out. Only the developer can waive one.
 - `check plan` warns about a task whose `Uses` lacks one of its rule matches, an unknown ID, and an applied skill that no task uses. A warning never fails the check. Fix it when the warning is right.
+
+## Linked features: the `Needs` key
+
+Some work belongs in another repo, such as a new library. There it is a linked feature with its own plan. A TR that names another `Repo` is the work of that feature, not of this plan.
+
+- The brief may list the linked features of this feature, with the stage each one is at.
+- A task that needs a phase of a linked feature has the key `Needs: <linked feature>#P<n>`, for example `Needs: util-x#P1`. The jar starts the task only when that phase is built.
+- The service builds against the snapshot of the library until the library is released. So when a task needs a linked feature, the last phase ends with the task "Move to the released version of <linked feature>". It has `Needs: <linked feature>#released`, and it changes the version line of the library in the POM. Only the developer confirms a release.
+- Name only the linked features the brief lists. `check plan` warns about a `Needs` entry it cannot read, and about one that names no linked feature. A warning never fails the check.
+- In a new repo, the first task is `Kind: scaffold`. It makes the project from the library template. Name the microskill that gives the parent POM and the layout in its `Uses`. Its `Tests` may be `none`.
 
 ## Quick mode
 
@@ -117,6 +128,7 @@ The brief says "revision" and gives a `REV-` ID, the reason, the current phase, 
 - Every FR ID and TR ID is covered or deferred. Every `D-` ID has a row, a matching `Side`, and a task.
 - Every operation is named. A phase is not above the task limit.
 - Each skill of `## Knowledge applied` is in the `Uses` of a task that needs it.
+- Each `Needs` entry names a linked feature the brief lists.
 - Every ID you wrote exists in `clarifications.md`.
 
 End with a short summary: how many phases and tasks, which deviations and operations each phase covers, and any question you raised. Do not repeat the plan.

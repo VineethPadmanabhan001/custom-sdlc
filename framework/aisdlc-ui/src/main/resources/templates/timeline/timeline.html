@@ -36,6 +36,8 @@
     <p class="result ok" th:case="'task-done'">The task was marked done by hand.</p>
     <p class="result ok" th:case="'split'">The planner will split the task at the next step.</p>
     <p class="result ok" th:case="'edit-accepted'">The hand edit was accepted. A plan revision is recorded.</p>
+    <p class="result ok" th:case="'needs-confirmed'">The needs of the task are confirmed. Press Continue to build it.</p>
+    <p class="result ok" th:case="'needs-unchanged'">Nothing changed: the needs of the task were confirmed already.</p>
     <p class="result ok" th:case="'decided'">Your decision was recorded.</p>
   </th:block>
   <!--/* slice 2 (O-109): what the exit checks of the last Next only warned about */-->
@@ -205,6 +207,16 @@
         <input type="hidden" name="confirm" value="">
         <button type="submit">Run the precheck</button>
         <a href="#" th:href="@{${base + '/live'}}">Build lines in the live panel</a>
+      </form>
+      <!-- slice 2, DD-30: a task waits for a linked feature; Confirm is needs done (human-only) -->
+      <form method="post" action="#" th:if="${k == 'NEEDS' and box.human.task != null}"
+            th:action="@{${base + '/human/needs-done'}}" class="human-needs"
+            data-confirm="Confirm that the needs of this task are met? The confirmation is recorded.">
+        <input type="hidden" name="confirm" value="">
+        <input type="hidden" name="task" th:value="${box.human.task}">
+        <label for="needs-reason">Why they are met (optional: for example, the released version)</label>
+        <input type="text" id="needs-reason" name="reason">
+        <button type="submit">Confirm</button>
       </form>
     </div>
 

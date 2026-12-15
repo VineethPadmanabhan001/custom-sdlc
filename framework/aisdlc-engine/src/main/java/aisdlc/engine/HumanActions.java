@@ -353,8 +353,14 @@ public final class HumanActions {
         return new KnowledgeWaivers(engine).waive(feature, id, reason, task, rule).message();
     }
 
-    /** {@code needs done <task>} (DD-30, human-only). Built with linked features (slice 2, step 6); until then refused. */
+    /**
+     * {@code needs done <task> [--reason <text>]} (DD-30, human-only): the developer confirms the task's {@code Needs} (a
+     * linked feature's phase is built, or its library is released). Recorded in {@code needs} and the history. Refused
+     * while an agent step is open; an unknown task, or one with no {@code Needs}, is exit 2. Returns the command's line.
+     *
+     * @param reason null for none
+     */
     public String needsDone(String feature, String task, String reason) {
-        throw aisdlc.core.AisdlcException.refused("needs done comes with linked features (slice 2, step 6)");
+        return new NeedsCheck(engine).confirm(feature, task, reason).message();
     }
 }

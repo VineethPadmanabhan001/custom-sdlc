@@ -7,7 +7,10 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-/** {@code aisdlc start <feature> [--mode full|understand|quick] [--description-file <f> --api-change yes|no]}: stage 0. */
+/**
+ * {@code aisdlc start <feature> [--mode full|understand|quick] [--description-file <f> --api-change yes|no]
+ * [--linked-to <home repo path>#<home feature>]}: stage 0.
+ */
 @Command(name = "start", description = "Start a feature: its folder, plan branch, local state and the repo's guards (stage 0).")
 public class StartCommand extends EngineCommand {
 
@@ -26,6 +29,12 @@ public class StartCommand extends EngineCommand {
             + "With no, the contract stages and the grilling are skipped.")
     String apiChange;
 
+    @Option(names = "--linked-to", paramLabel = "<home repo path>#<home feature>", description = "Slice 2: start a linked "
+            + "feature for work of a home feature that belongs in this repo. The home repo is the path of its clone on "
+            + "this machine. The jar reads the home feature's technical requirements for this repo, its notes and its "
+            + "knowledge into the input source linked-<home feature>; the home is never written.")
+    String linkedTo;
+
     @Option(names = "--make-folder", description = "Quick mode, before the start: only make the empty feature folder, so the "
             + "description file can be written into it. Nothing is started.")
     boolean makeFolder;
@@ -33,9 +42,9 @@ public class StartCommand extends EngineCommand {
     @Override
     protected int run() {
         if (makeFolder) {
-            if (!"quick".equalsIgnoreCase(mode) || descriptionFile != null || apiChange != null) {
-                throw aisdlc.core.AisdlcException.usage("--make-folder goes with --mode quick only (no --description-file or "
-                        + "--api-change)");
+            if (!"quick".equalsIgnoreCase(mode) || descriptionFile != null || apiChange != null || linkedTo != null) {
+                throw aisdlc.core.AisdlcException.usage("--make-folder goes with --mode quick only (no --description-file, "
+                        + "--api-change or --linked-to; give those to the start that follows)");
             }
             String file = new StartService(engine()).prepareQuick(name);
             if (json) {
@@ -49,7 +58,7 @@ public class StartCommand extends EngineCommand {
             }
             return 0;
         }
-        StartService.Result r = new StartService(engine()).start(name, mode, descriptionFile, apiChange);
+        StartService.Result r = new StartService(engine()).start(name, mode, descriptionFile, apiChange, linkedTo);
         if (json) {
             printJson(r.toMap());
             return 0;
@@ -58,6 +67,9 @@ public class StartCommand extends EngineCommand {
         println("  folder: " + r.featureDir());
         println("  branch: " + r.branch() + " (you are on it now)");
         println("  guards: installed in the " + r.guardForm() + " form (act only during a driver run)");
+        if (r.linkedTo() != null) {
+            println("  linked to: " + r.linkedTo());
+        }
         if ("quick".equals(r.mode())) {
             StringBuilder sb = new StringBuilder();
             for (int s : r.skipped()) {

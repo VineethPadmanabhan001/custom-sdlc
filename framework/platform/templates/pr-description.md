@@ -4,6 +4,8 @@
 
 {{covers}}
 
+{{linked}}
+
 ## AI assistance
 
 AI-Assisted: {{aiAssisted}}

@@ -90,6 +90,17 @@ public final class GatherInputs {
         return a;
     }
 
+    /**
+     * The input source a linked feature gets from its home feature at {@code start --linked-to} (slice 2, DD-30): text
+     * the jar wrote from the home's files, kind technical, recorded as any source ({@code input.added}, the hashes).
+     */
+    public InputService.Added addLinked(String feature, String name, String text, Path originFile, String label) {
+        requireFeature(feature);
+        InputService.Added a = service().addDerived(feature, name, Links.SOURCE_KIND, text, originFile, label);
+        recorded(feature, a);
+        return a;
+    }
+
     private void recorded(String feature, InputService.Added a) {
         List<String> stale = new ArrayList<>();
         List<String> gone = new ArrayList<>(a.changedChunks());

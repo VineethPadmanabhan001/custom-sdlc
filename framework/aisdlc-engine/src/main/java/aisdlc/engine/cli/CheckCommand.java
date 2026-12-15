@@ -35,13 +35,17 @@ public class CheckCommand implements Runnable {
         }
     }
 
-    /** {@code check plan} with the knowledge warnings (slice 2, DD-28; O-109), which never fail the check. */
+    /**
+     * {@code check plan} with the knowledge warnings (slice 2, DD-28; O-109) and the {@code Needs} warnings (DD-30), which
+     * never fail the check.
+     */
     @Command(name = "plan", description = "Check plan.md (stage 6 exit check).")
     public static class Plan extends CheckPlanCommand {
         @Override
         protected aisdlc.plan.PlanCheck.Result result(java.nio.file.Path root, String name) {
-            return aisdlc.plan.PlanCheck.check(root, name, new aisdlc.engine.KnowledgeLayers(Engine.forRepo(root))
-                    .planKnowledge(name));
+            Engine engine = Engine.forRepo(root);
+            return aisdlc.plan.PlanCheck.check(root, name, new aisdlc.engine.KnowledgeLayers(engine).planKnowledge(name),
+                    new aisdlc.engine.Links(engine).namesForPlan(name));
         }
     }
 

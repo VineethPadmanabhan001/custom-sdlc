@@ -47,6 +47,7 @@ Every stage skill uses this loop. The `aisdlc` jar decides the order of steps. Y
   - `run-precheck`: run `aisdlc precheck` in a terminal (it can take many minutes), then type the skill again.
   - `resolve-conflict`: a rebase hit a conflict and was undone. Name the branch and the files. The developer resolves them by hand.
   - `switch-back`: run `git switch <branch>` as the answer says, then type the skill again.
+  - `needs`: a task waits for a linked feature in another repo. Tell the developer what the message says: the linked feature and phase to build first, or the library to release. Only the developer confirms it, with `aisdlc needs done <task>`. Never run that command yourself.
 
 **stop.** The jar will not go on.
 - Explain `reason` in plain words and what the developer can do about it. It may list several failures; give each one.

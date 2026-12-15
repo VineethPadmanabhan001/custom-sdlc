@@ -152,6 +152,8 @@ class SecurityTest {
         assertThat(checked).contains("POST /r/{repo}/f/{feature}/knowledge/waive");
         // slice 2's Retro screen and Run again (10.5)
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/retro", "POST /r/{repo}/f/{feature}/retro/run");
+        // slice 2's Confirm of a needs answer (DD-30)
+        assertThat(checked).contains("POST /r/{repo}/f/{feature}/human/needs-done");
     }
 
     @Test
@@ -207,7 +209,7 @@ class SecurityTest {
         String feature = "/r/0123456789ab/f/order-status";
         List<String> changes = List.of(feature + "/inputs/design", feature + "/inputs/add", feature + "/inputs/url",
                 feature + "/inputs/note", feature + "/inputs/remove", feature + "/inputs/withdraw",
-                feature + "/human/input-done");
+                feature + "/human/input-done", feature + "/human/needs-done"); // slice 2, DD-30: Confirm
         for (String path : changes) {
             // no cookie
             mvc.perform(post(path).param("confirm", "yes").header("Host", host()).header("Origin", origin()))

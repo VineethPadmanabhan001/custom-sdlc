@@ -18,12 +18,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.view.RedirectView;
 
 /**
  * The timeline (sections 9.4, 6.2, 6.3, 6.5, 6.7; WP34): {@code GET /r/{repo}/f/{feature}/} and its buttons.
@@ -459,6 +462,53 @@ public class TimelineController {
                 default -> "edit-accepted";
             };
         });
+    }
+
+    /**
+     * <b>Confirm</b> on a {@code needs} answer (slice 2, DD-30; WP66): {@code needs done <task> [--reason <text>]}, a
+     * human-only command, through {@link HumanActions#needsDone}. Without {@code confirm=yes} the answer is the
+     * confirmation page. A confirmation redirects (303) to the timeline with {@code needs-confirmed}, or
+     * {@code needs-unchanged} when every need of the task was confirmed already. A refusal (no task, an unknown task, a
+     * task with no {@code Needs}, an open agent step, a step that runs) is the timeline with status 422 and its message.
+     */
+    @PostMapping(BASE + "/human/needs-done")
+    public ModelAndView needsDone(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
+                                  @RequestParam(name = "task", required = false) String task,
+                                  @RequestParam(name = "reason", required = false) String reason,
+                                  @RequestParam(name = "confirm", required = false) String confirm,
+                                  Model model, HttpServletResponse response) {
+        FeatureTargets.Target t = targets.require(repoId, feature);
+        String id = trim(task);
+        String why = trim(reason);
+        if (id == null) {
+            return new ModelAndView(refused(t, model, response, "name the task whose needs are met", null, null));
+        }
+        if (!confirmed(confirm)) {
+            Map<String, String> f = new LinkedHashMap<>();
+            f.put("task", id);
+            f.put("reason", why);
+            return new ModelAndView(confirm(t, model, "human/needs-done", "Confirm that the needs of " + id + " are met? "
+                    + "Do this when the linked feature's phase is built, or its library is released. The confirmation is "
+                    + "recorded.", f));
+        }
+        try {
+            requireSettled(targets.runner(t), feature);
+            int before = confirmations(t);
+            targets.actions(t).needsDone(feature, id, why);
+            String code = confirmations(t) > before ? "needs-confirmed" : "needs-unchanged";
+            RedirectView view = new RedirectView("/r/" + t.repoId() + "/f/" + t.feature() + "/?result=" + code, false,
+                    false, false);
+            view.setStatusCode(HttpStatus.SEE_OTHER);
+            return new ModelAndView(view);
+        } catch (AisdlcException | IllegalArgumentException | IllegalStateException e) {
+            return new ModelAndView(refused(t, model, response, FeaturesController.oneLine(e.getMessage()), null, null));
+        }
+    }
+
+    /** How many needs the developer has confirmed in the feature. */
+    private static int confirmations(FeatureTargets.Target t) {
+        FeatureState s = t.engine().store().read(t.feature());
+        return s.needs == null ? 0 : s.needs.size();
     }
 
     /** True when the developer has said the inputs are complete ({@code inputs.doneAt}). */

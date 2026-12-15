@@ -86,7 +86,8 @@ public final class PlanStage implements StageHandler {
         if (s.plan.attempts == 0) {
             return run(ctx, s, List.of(), false);
         }
-        PlanCheck.Result check = PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature));
+        PlanCheck.Result check = PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature),
+                new Links(engine).namesForPlan(feature)); // slice 2, DD-30: a Needs that names no linked feature warns
         if (!check.ok()) {
             if (s.plan.attempts >= attempts()) {
                 return ctx.stop(Answer.STOP_CHECK_FAILED, "plan.md still fails check plan after " + attempts() + " planner runs.",
@@ -126,6 +127,7 @@ public final class PlanStage implements StageHandler {
         String hash = hasComments ? Ids.sha256(commentsFile) : null;
         Map<String, String> v = values(feature, s);
         v.putAll(new KnowledgeBriefs(engine).planner(feature)); // slice 2, DD-28: Knowledge applied and the cards
+        v.putAll(new Links(engine).planner(feature)); // slice 2, DD-30: the linked features, Needs and the last task
         v.put("reviewComments", commentsText);
         v.put("failures", Briefs.bullets(failures));
         String brief = ctx.briefs().write("plan", feature, v);
@@ -262,15 +264,26 @@ public final class PlanStage implements StageHandler {
         return new ArrayList<>(PlanCheck.check(engine.root(), feature).messages());
     }
 
-    /** The knowledge warnings of {@code check plan} (O-109): listed by {@code state advance}, never a failure. */
+    /**
+     * The warnings of {@code check plan} (O-109): the knowledge warnings, and (slice 2, DD-30) a {@code Needs} entry that
+     * is malformed or names no linked feature. Listed by {@code state advance}, never a failure.
+     */
     @Override
     public List<String> exitWarnings(String feature, FeatureState s) {
-        KnowledgeLayers knowledge = new KnowledgeLayers(engine);
-        if (!knowledge.any() || !Files.isRegularFile(engine.paths().planMd(feature))) {
+        if (!Files.isRegularFile(engine.paths().planMd(feature))) {
             return List.of();
         }
-        knowledge.recordPlan(feature);
-        return PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature)).warningMessages();
+        KnowledgeLayers knowledge = new KnowledgeLayers(engine);
+        boolean any = knowledge.any();
+        java.util.Set<String> linked = new Links(engine).namesForPlan(feature);
+        if (!any && linked == null) {
+            return List.of();
+        }
+        if (any) {
+            knowledge.recordPlan(feature);
+        }
+        return PlanCheck.check(engine.root(), feature, any ? knowledge.planKnowledge(feature) : null, linked)
+                .warningMessages();
     }
 
     // ---- the plan brief's placeholders (section 8.12) ----

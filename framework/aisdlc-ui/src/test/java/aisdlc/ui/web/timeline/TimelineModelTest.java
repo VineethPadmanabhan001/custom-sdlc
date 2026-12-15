@@ -78,6 +78,15 @@ class TimelineModelTest {
         h.action = "restack";
         h.command = "aisdlc restack --onto aisdlc/order-status/p1";
         assertThat(TimelineModel.human(h).onto()).isEqualTo("aisdlc/order-status/p1");
+        // slice 2, DD-30: a task waits for a linked feature; Confirm names its task
+        assertThat(kind("needs", "aisdlc needs done P2-T1")).isEqualTo(TimelineModel.HumanKind.NEEDS);
+        h.action = "needs";
+        h.command = "aisdlc needs done P2-T1";
+        assertThat(TimelineModel.human(h).task()).isEqualTo("P2-T1");
+        assertThat(TimelineModel.human(h).onto()).isNull();
+        h.action = "restack";
+        h.command = "aisdlc restack";
+        assertThat(TimelineModel.human(h).task()).isNull();
     }
 
     private static TimelineModel.HumanKind kind(String action, String command) {

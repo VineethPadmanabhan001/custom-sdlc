@@ -118,6 +118,15 @@ public final class PlanCheck {
     }
 
     public static Result check(PlanDoc plan, PlanInputs in) {
+        return check(plan, in, null);
+    }
+
+    /**
+     * As {@link #check(PlanDoc, PlanInputs)}, with the names of the feature's linked features (slice 2, DD-30): a
+     * {@code Needs} entry that names none of them warns ({@code needs-unknown}). {@code linked} null: the linked features
+     * are not known, so only the form of each entry is checked ({@code needs-form}).
+     */
+    public static Result check(PlanDoc plan, PlanInputs in, Set<String> linked) {
         List<Failure> out = new ArrayList<>();
         structure(plan, in, out);
         numbering(plan, out);
@@ -136,7 +145,9 @@ public final class PlanCheck {
         if (in.quick() && plan.phases().size() > 1) {
             out.add(new Failure("quick-one-phase", "", "quick mode allows one phase; the plan has " + plan.phases().size()));
         }
-        return new Result(out, in.knowledge() == null ? List.of() : knowledge(plan, in, live));
+        List<Failure> warnings = new ArrayList<>(in.knowledge() == null ? List.of() : knowledge(plan, in, live));
+        warnings.addAll(needs(live, linked));
+        return new Result(out, warnings);
     }
 
     /**
@@ -144,13 +155,21 @@ public final class PlanCheck {
      * {@code knowledge} null: as {@link #check(Path, String)}.
      */
     public static Result check(Path repoRoot, String feature, PlanKnowledge knowledge) {
+        return check(repoRoot, feature, knowledge, null);
+    }
+
+    /**
+     * As {@link #check(Path, String, PlanKnowledge)}, with the names of the feature's linked features (slice 2, DD-30;
+     * null when they are not known): a {@code Needs} entry that names none of them warns.
+     */
+    public static Result check(Path repoRoot, String feature, PlanKnowledge knowledge, Set<String> linked) {
         Paths paths = new Paths(repoRoot);
         Path file = paths.planMd(feature);
         if (!Files.isRegularFile(file)) {
             return check(repoRoot, feature);
         }
         PlanDoc plan = PlanDoc.read(file);
-        Result r = check(plan, PlanInputs.gather(repoRoot, feature).withKnowledge(knowledge));
+        Result r = check(plan, PlanInputs.gather(repoRoot, feature).withKnowledge(knowledge), linked);
         List<Failure> ticks = unrecordedTicks(plan, repoRoot, feature);
         if (ticks.isEmpty()) {
             return r;
@@ -203,6 +222,33 @@ public final class PlanCheck {
                     && !k.chained().contains(id) && !k.chained().contains(r) && reported.add(r)) {
                 out.add(new Failure("applied-unused", id, "skill " + id + " is in '## Knowledge applied', but no task uses "
                         + "it and nobody waived it (name it in a task's Uses, or the developer waives it)"));
+            }
+        }
+        return out;
+    }
+
+    // ---- linked features (slice 2, DD-30): warnings only ----
+
+    /** The warning codes of the {@code Needs} key, in the order they are reported. */
+    public static final List<String> NEEDS_WARNING_CODES = List.of("needs-form", "needs-unknown");
+
+    /**
+     * {@code needs-form}: an entry that is not {@code <linked feature>#P<n>} or {@code <linked feature>#released};
+     * {@code needs-unknown}: an entry whose feature is not among {@code linked} (only when {@code linked} is known).
+     */
+    static List<Failure> needs(List<PlanDoc.Task> live, Set<String> linked) {
+        List<Failure> out = new ArrayList<>();
+        for (PlanDoc.Task t : live) {
+            for (PlanDoc.Need n : t.needs()) {
+                if (!n.valid()) {
+                    out.add(new Failure("needs-form", t.id(), "task " + t.id() + " has the Needs entry '" + n.text()
+                            + "', which is not <linked feature>#P<n> or <linked feature>#released"));
+                } else if (linked != null && !linked.contains(n.feature())) {
+                    out.add(new Failure("needs-unknown", t.id(), "task " + t.id() + " needs " + n.key() + ", but this "
+                            + "feature has no known linked feature " + n.feature() + " (start it in its own repo with "
+                            + "aisdlc start " + n.feature() + " --linked-to <this repo>#<this feature>, or the developer "
+                            + "confirms the need with aisdlc needs done " + t.id() + ")"));
+                }
             }
         }
         return out;
@@ -285,7 +331,7 @@ public final class PlanCheck {
             }
             if (t.hasKey("Kind") && !PlanDoc.KINDS.contains(t.kind())) {
                 out.add(new Failure("task-key", t.id(), "task " + t.id() + " has Kind '" + t.key("Kind")
-                        + "'; it must be code or contract-setup"));
+                        + "'; it must be code, contract-setup or scaffold"));
             }
         }
     }

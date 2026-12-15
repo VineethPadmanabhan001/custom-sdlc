@@ -14,12 +14,13 @@ Weigh two ways to build the feature, then choose one.
 
 Each phase becomes one pull request. Number the phases P1, P2 and so on, with no gaps. Keep a phase to `plan.phase.maxTasks` tasks or fewer. A task line is `- [ ] P<phase>-T<n>: <title>` with the keys below it:
 
-- `Kind`: `code` (the default) or `contract-setup`. The contract-setup task comes first (P1-T1) when the brief says the service has no contract-test setup.
+- `Kind`: `code` (the default), `contract-setup` or `scaffold`. The contract-setup task comes first (P1-T1) when the brief says the service has no contract-test setup. A `scaffold` task is the first task in a new repo: it makes the project from the library template.
 - `Files`: paths or globs the task may change, with forward slashes, relative to the repo root. Never `..`, and never under `docs/aisdlc/` or `.aisdlc/`.
 - `Requirements`: FR IDs from clarifications.md, or `none`. In quick mode the requirement is `QR-01`.
 - `Relies on`: C-, D- and A- IDs from clarifications.md that the task depends on, or `none`.
 - `Operations`: operationIds (or `METHOD /path`) of the contract the task implements. Every operation of the contract must appear in some task.
-- `Tests`: test classes or `Class#method`. `none` only for a contract-setup task.
+- `Tests`: test classes or `Class#method`. `none` only for a contract-setup or scaffold task.
+- `Needs`: only when the task waits for a linked feature in another repo. Write `Needs: <linked feature>#P<n>` when that phase must be built first, or `Needs: <linked feature>#released` when the library must be released first.
 - `Uses`: only when the task uses a microskill. Give each skill's ID with the reason in brackets, for example `Uses: concurrency.parallel-calls (three calls run side by side)`. The jar adds the skills its rules match.
 - `Revision`: only in a revise run. The REV ID the brief gives you, on every task you add or change.
 - `Superseded by`: only when a task is split. The IDs of the tasks that replace it.

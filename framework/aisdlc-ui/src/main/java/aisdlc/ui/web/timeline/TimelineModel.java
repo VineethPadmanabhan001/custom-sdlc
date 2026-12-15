@@ -4,6 +4,7 @@ import aisdlc.core.FeatureState;
 import aisdlc.engine.Answer;
 import aisdlc.engine.Engine;
 import aisdlc.engine.IngestStage;
+import aisdlc.engine.NeedsCheck;
 import aisdlc.engine.Stages;
 import aisdlc.runner.RunView;
 import aisdlc.watch.Agent;
@@ -47,7 +48,12 @@ public final class TimelineModel {
         /** {@code restack}: <b>Restack</b>. */
         RESTACK,
         /** {@code run-precheck}: <b>Run the precheck</b>, with the build lines. */
-        PRECHECK
+        PRECHECK,
+        /**
+         * {@code needs} (slice 2, DD-30): a task waits for a linked feature. The message, and <b>Confirm</b> with an
+         * optional reason ({@code needs done <task>}, human-only).
+         */
+        NEEDS
     }
 
     /** How one of a {@code stop}'s options is shown (6.7). */
@@ -95,8 +101,8 @@ public final class TimelineModel {
     public record Question(String stepId, String questionId, String question, String recommended) {
     }
 
-    /** A {@code human} answer's control. */
-    public record HumanControl(String action, HumanKind kind, String command, String onto) {
+    /** A {@code human} answer's control. {@code task}: the task of a {@code needs} answer, else null. */
+    public record HumanControl(String action, HumanKind kind, String command, String onto, String task) {
     }
 
     /** One option of a {@code stop}. */
@@ -127,6 +133,7 @@ public final class TimelineModel {
     private static final Pattern ACCEPT_EDIT = Pattern.compile("^aisdlc state accept-edit (\\S+) --reason");
     private static final Pattern OVERRIDE = Pattern.compile("^aisdlc state advance\\b.*--override");
     private static final Pattern ONTO = Pattern.compile("--onto\\s+(\\S+)");
+    private static final Pattern NEEDS_DONE = Pattern.compile("^aisdlc needs done (\\S+)");
     private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "resolve-conflict",
             "switch-back");
 
@@ -389,6 +396,8 @@ public final class TimelineModel {
             kind = HumanKind.RESTACK;
         } else if ("run-precheck".equals(action)) {
             kind = HumanKind.PRECHECK;
+        } else if (NeedsCheck.ACTION.equals(action)) {
+            kind = HumanKind.NEEDS;
         } else {
             kind = HumanKind.COMMAND;
         }
@@ -397,7 +406,12 @@ public final class TimelineModel {
             Matcher m = ONTO.matcher(cmd);
             onto = m.find() ? m.group(1) : null;
         }
-        return new HumanControl(action, kind, command, onto);
+        String task = null;
+        if (kind == HumanKind.NEEDS) {
+            Matcher m = NEEDS_DONE.matcher(cmd);
+            task = m.find() ? m.group(1) : null;
+        }
+        return new HumanControl(action, kind, command, onto, task);
     }
 
     /** How a {@code stop} option is shown (6.7). */

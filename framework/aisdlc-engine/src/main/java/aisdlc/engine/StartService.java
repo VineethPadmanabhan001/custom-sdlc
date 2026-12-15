@@ -42,10 +42,15 @@ public final class StartService {
 
     /** What a start did. */
     public record Result(String feature, String mode, String branch, String featureDir, String guardForm,
-                         List<Integer> skipped, String descriptionFile, List<String> notes) {
+                         List<Integer> skipped, String descriptionFile, List<String> notes, String linkedTo) {
 
         public Result(String feature, String mode, String branch, String featureDir, String guardForm) {
-            this(feature, mode, branch, featureDir, guardForm, List.of(), null, List.of());
+            this(feature, mode, branch, featureDir, guardForm, List.of(), null, List.of(), null);
+        }
+
+        public Result(String feature, String mode, String branch, String featureDir, String guardForm,
+                      List<Integer> skipped, String descriptionFile, List<String> notes) {
+            this(feature, mode, branch, featureDir, guardForm, skipped, descriptionFile, notes, null);
         }
 
         public Map<String, Object> toMap() {
@@ -59,6 +64,9 @@ public final class StartService {
             if (FeatureState.MODE_QUICK.equals(mode)) {
                 m.put("skipped", skipped);
                 m.put("description", descriptionFile);
+            }
+            if (linkedTo != null) {
+                m.put("linkedTo", linkedTo); // slice 2, DD-30
             }
             if (!notes.isEmpty()) {
                 m.put("notes", notes);
@@ -112,6 +120,18 @@ public final class StartService {
      * @param apiChange       quick mode only: {@code yes} or {@code no}
      */
     public Result start(String feature, String mode, Path descriptionFile, String apiChange) {
+        return start(feature, mode, descriptionFile, apiChange, null);
+    }
+
+    /**
+     * Starts a feature, linked to a home feature in another repo when {@code linkedTo} is given (slice 2, DD-30):
+     * {@code <home repo path>#<home feature>}. The state records the {@code link}, and the feature gets the input source
+     * {@code linked-<home feature>} (kind technical) built from the home feature, which is only read. A home repo or
+     * feature that does not exist is refused (exit 2) before anything is made.
+     *
+     * @param linkedTo null for a feature that is not linked
+     */
+    public Result start(String feature, String mode, Path descriptionFile, String apiChange, String linkedTo) {
         Feature.require(feature);
         String m = mode == null || mode.isBlank() ? FeatureState.MODE_FULL : mode.trim().toLowerCase(Locale.ROOT);
         boolean quick = FeatureState.MODE_QUICK.equals(m);
@@ -144,6 +164,10 @@ public final class StartService {
         Path description = quick ? descriptionIn(feature, descriptionFile) : null;
         String text = quick ? readDescription(description) : null;
         refuseExistingContent(feature, description);
+        // slice 2, DD-30: the home is checked and read before anything is made; it is never written
+        Links links = new Links(engine);
+        Links.Home home = linkedTo == null ? null : links.requireHome(linkedTo);
+        String linkedText = home == null ? null : links.sourceText(home);
         Config config = engine.config();
         Git git = engine.git();
         String branch = Paths.planBranch(config.getString("branches.prefix", "aisdlc"), feature);
@@ -186,15 +210,27 @@ public final class StartService {
             detail.put("apiChange", api);
             detail.put("skipped", skipped);
         }
+        if (home != null) {
+            s.link = links.link(home);
+            detail.put("linkedTo", s.link.homeRepo + "#" + s.link.homeFeature);
+        }
         s.record(engine.clock(), "start", detail);
         engine.store().create(s);
         List<String> notes = new ArrayList<>();
+        if (home != null) {
+            aisdlc.ingest.InputService.Added added = new GatherInputs(engine).addLinked(feature,
+                    Links.sourceName(home.feature()), linkedText, Links.originFile(home), "linked from " + home.feature());
+            notes.add("linked to feature " + home.feature() + " in " + home.root() + "; its technical requirements for this "
+                    + "repo, notes and knowledge are the input source " + added.name() + " (" + added.chunks()
+                    + " chunk(s), kind " + added.kind() + ")");
+        }
         String listed = listRepo();
         if (listed != null) {
             notes.add(listed);
         }
         return new Result(feature, m, branch, engine.featureRel(feature), config.getString("guards.form", "java"), skipped,
-                description == null ? null : paths.rel(description), notes);
+                description == null ? null : paths.rel(description), notes,
+                home == null ? null : home.root() + "#" + home.feature());
     }
 
     /** The description file, which must be a file inside the feature folder. */

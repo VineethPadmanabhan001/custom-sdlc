@@ -41,7 +41,7 @@ The assumptions that tasks may rely on:
 
 The operations of the contract. Each one is named in the `Operations` of at least one task:
 
-{{operations}}{{knowledge}}
+{{operations}}{{knowledge}}{{linked}}
 
 Review comments from the developer (empty if there are none). Answer each, as your agent file says:
 

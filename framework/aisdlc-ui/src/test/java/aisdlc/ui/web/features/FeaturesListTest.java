@@ -120,6 +120,17 @@ class FeaturesListTest {
         }
     }
 
+    /** Slice 2, DD-30 (WP66): a linked feature shows its link as one line of text; a feature with no link shows none. */
+    @Test
+    void aLinkedFeatureShowsItsLinkLine() throws Exception {
+        a.start("full");
+        new StartService(b.engine).start("util-x", "full", null, null, a.root + "#" + TestEnv.FEATURE);
+        String html = page("/");
+        assertThat(row(html, "util-x")).contains("<span class=\"muted\">linked to order-status in "
+                + escape(a.root.toString()) + "</span>");
+        assertThat(row(html, TestEnv.FEATURE)).doesNotContain("linked to");
+    }
+
     @Test
     void startRunsStartServiceWithTheStableJar() throws Exception {
         String repoA = WebFixture.id(a.root);

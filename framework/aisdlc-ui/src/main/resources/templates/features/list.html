@@ -29,7 +29,8 @@
       <tbody>
       <tr th:each="f : ${r.features}" class="feature-row" th:attr="data-feature=${f.name}">
         <td><a href="#" th:href="@{/r/{repo}/f/{feature}/(repo=${r.id},feature=${f.name})}" th:text="${f.name}">feature</a>
-          <span class="muted" th:if="${f.problem}" th:text="${f.problem}">problem</span></td>
+          <span class="muted" th:if="${f.problem}" th:text="${f.problem}">problem</span>
+          <span class="muted" th:if="${f.link}" th:text="${f.link}">linked to order-status in D:\repo</span></td>
         <td th:text="${f.mode}">full</td>
         <td><span th:if="${f.stage >= 0 and !f.complete}" th:text="${f.stage + ' ' + f.stageName}">4 grill</span>
           <span th:if="${f.phase}" class="badge" th:text="${f.phase}">P1</span>

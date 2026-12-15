@@ -367,7 +367,9 @@ public final class PrSteps {
         String now = engine.clock().iso();
         String rel = engine.paths().rel(file);
         // the file first: the description reads the PR below from the state, and this PR's target from its base
-        PrDescription.Rendered text = new PrDescription(reportEnv()).parts(feature, t.branch());
+        // slice 2, DD-30: a home feature's phase PR names the linked features' PRs to merge and release first
+        PrDescription.Rendered text = new PrDescription(reportEnv())
+                .withLinked(new Links(engine).prSection(feature, KIND_PLAN.equals(t.kind()))).parts(feature, t.branch());
         aisdlc.core.TextFiles.write(file, text.text());
         FeatureState written = engine.store().update(feature, st -> {
             FeatureState.Pr pr = prOf(st, t.branch());

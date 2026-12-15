@@ -5,6 +5,7 @@ import aisdlc.core.Feature;
 import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
 import aisdlc.engine.Engine;
+import aisdlc.engine.Links;
 import aisdlc.engine.StartService;
 import aisdlc.engine.Stages;
 import aisdlc.ui.RepoRegistry;
@@ -63,10 +64,13 @@ public class FeaturesController {
         this.context = context;
     }
 
-    /** One feature of a repo, as the list shows it. */
+    /**
+     * One feature of a repo, as the list shows it. {@code link} (slice 2, DD-30): a linked feature's line, "linked to
+     * &lt;home feature&gt; in &lt;home repo&gt;", from its own state; null for a feature that is not linked.
+     */
     public record FeatureRow(String name, String mode, int stage, String stageName, String phase, boolean complete,
                              String runFrontEnd, String runSince, String runLeaseUntil, boolean runExpired,
-                             int waitingApprovals, String lastChange, String problem) {
+                             int waitingApprovals, String lastChange, String problem, String link) {
 
         public boolean hasRun() {
             return runFrontEnd != null;
@@ -189,10 +193,11 @@ public class FeaturesController {
                 out.add(new FeatureRow(f, s.mode, s.stage, complete ? "complete" : TimelineModel.stageName(s.stage),
                         phase, complete, run == null ? null : run.frontEnd, run == null ? null : run.startedAt,
                         run == null ? null : run.leaseUntil,
-                        run != null && context.clock().isExpired(run.leaseUntil), waiting, s.updatedAt, null));
+                        run != null && context.clock().isExpired(run.leaseUntil), waiting, s.updatedAt, null,
+                        Links.linkLine(s)));
             } catch (RuntimeException e) {
                 out.add(new FeatureRow(f, null, -1, null, null, false, null, null, null, false, waiting, null,
-                        "its state cannot be read: " + oneLine(e.getMessage())));
+                        "its state cannot be read: " + oneLine(e.getMessage()), null));
             }
         }
         return out;

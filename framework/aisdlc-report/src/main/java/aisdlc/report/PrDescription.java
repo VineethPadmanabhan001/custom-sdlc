@@ -28,9 +28,19 @@ public final class PrDescription {
     }
 
     private final ReportEnv env;
+    private String linked = "";
 
     public PrDescription(ReportEnv env) {
         this.env = env;
+    }
+
+    /**
+     * The section a home feature's PR gets from its linked features (slice 2, DD-30): their PRs to merge and release
+     * first. The engine finds them; empty (the default) for a feature with none, so the description is as before.
+     */
+    public PrDescription withLinked(String section) {
+        this.linked = section == null ? "" : section;
+        return this;
     }
 
     /** The file text of section 6.5: the title, a blank line, then the description. */
@@ -49,6 +59,7 @@ public final class PrDescription {
         v.put("feature", feature);
         v.put("branch", branch);
         v.put("covers", covers(d, info));
+        v.put("linked", linked); // slice 2, DD-30: only for a home feature with linked features
         List<String> agents = agentTasks(d, info);
         v.put("aiAssisted", aiAssisted(d, info) ? "yes" : "no");
         v.put("agentTasks", Md.bullets(agents));

@@ -39,6 +39,8 @@ public final class TestEnv {
     public final Git git;
     /** The dependency map's builder (slice 2, DD-29): a fake Maven, so no engine test starts Maven. */
     public final FakeDeps deps;
+    /** The local Maven install of a linked feature (slice 2, DD-30): a fake, so no engine test starts Maven. */
+    public final FakeInstall install = new FakeInstall();
 
     public TestEnv(Path tmp) throws IOException {
         this(tmp, false);
@@ -71,7 +73,8 @@ public final class TestEnv {
         git.add("README.md");
         git.commit("initial");
         this.deps = new FakeDeps(tmp.resolve("deps-fake"), clock);
-        this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar).useDepsBuilder(deps);
+        this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar).useDepsBuilder(deps)
+                .useInstaller(install);
         this.steps = new StepEngine(engine);
         this.lifecycle = new Lifecycle(engine);
     }
@@ -99,7 +102,16 @@ public final class TestEnv {
     }
 
     public Engine engineWithTeam(Path team) {
-        return new Engine(root, Locations.of(platformHome, team), clock, jar).useDepsBuilder(deps);
+        return new Engine(root, Locations.of(platformHome, team), clock, jar).useDepsBuilder(deps).useInstaller(install);
+    }
+
+    /**
+     * An engine on this repo with a user-level folder (slice 2, DD-30): {@code start} lists the repo in its
+     * {@code repos.json}, and a home feature finds its linked features there. Give the test's own folder, never the
+     * developer's real one.
+     */
+    public Engine engineWithUserHome(aisdlc.core.UserHome home) {
+        return new Engine(root, engine.locations(), clock, jar, home).useDepsBuilder(deps).useInstaller(install);
     }
 
     /** Sets {@code deps.internalGroups} (committed) and writes the service's {@code pom.xml} (slice 2, DD-29). */

@@ -34,6 +34,7 @@ public final class Engine {
     private final Git git;
     private final UserHome userHome;
     private volatile DepsBuilder depsBuilder;
+    private volatile Installer installer;
 
     /**
      * Builds and writes the dependency map of a repo (slice 2, DD-29): {@code DepsMap} over the repo's Maven for real.
@@ -43,6 +44,17 @@ public final class Engine {
     @FunctionalInterface
     public interface DepsBuilder {
         DepsMap.Result build(Path repoRoot, Config config);
+    }
+
+    /**
+     * Runs the Maven wrapper's {@code install} in a linked feature's repo (slice 2, DD-30): {@code mvnw -B -q install
+     * -DskipTests}, so the home feature builds against the snapshot in the local Maven repository. Tests replace it with
+     * a fake ({@link #useInstaller}), so no test starts Maven. It returns Maven's result and does not throw for a Maven
+     * failure.
+     */
+    @FunctionalInterface
+    public interface Installer {
+        ProcessRunner.Result install(Path repoRoot, Config config);
     }
 
     /** An engine that records nothing in a user-level folder ({@code repos.json} is not written): for tests and tools. */
@@ -64,6 +76,7 @@ public final class Engine {
         this.store = new StateStore(root, clock);
         this.git = new Git(root);
         this.depsBuilder = this::realDeps;
+        this.installer = Engine::realInstall;
     }
 
     /**
@@ -138,6 +151,24 @@ public final class Engine {
         UserHome home = userHome != null ? userHome : UserHome.fromEnvironment();
         return new DepsMap(repoRoot, DepsMap.Settings.of(config), Maven.forRepo(repoRoot, config, ProcessRunner.system()),
                 home.depsCacheDir(), clock, new Paths(repoRoot).localDir()).build();
+    }
+
+    /** What runs the local Maven install of a linked feature ({@link InstallStep} calls it). */
+    public Installer installer() {
+        return installer;
+    }
+
+    /** Replaces what runs the local Maven install (tests pass a fake); null restores the real one. Returns this engine. */
+    public Engine useInstaller(Installer i) {
+        this.installer = i != null ? i : Engine::realInstall;
+        return this;
+    }
+
+    /** The real install: the repo's Maven wrapper (else {@code mvn}), within {@code precheck.timeoutMinutes}. */
+    private static ProcessRunner.Result realInstall(Path repoRoot, Config config) {
+        int minutes = Math.max(1, config.getInt("precheck.timeoutMinutes", 30));
+        return Maven.forRepo(repoRoot, config, ProcessRunner.system()).run(InstallStep.ARGS, repoRoot,
+                java.time.Duration.ofMinutes(minutes));
     }
 
     /** The feature's state; exit 2 when it has none. */

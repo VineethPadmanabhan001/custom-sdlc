@@ -133,7 +133,21 @@ public final class BuildStage implements StageHandler, AttemptOwner {
         }
         PlanDoc.Task task = nextTask(phase.get(), s);
         if (task == null) {
-            return ctx.done("Phase " + phaseId + " is built: every task is ticked or superseded. " + ctx.nextHint());
+            // slice 2, DD-30: a linked feature installs the phase's library locally, once, after its green precheck
+            String installed = "";
+            Optional<InstallStep.Ran> ran = new InstallStep(engine).afterPhase(ctx, phaseId);
+            if (ran.isPresent() && ran.get().ok()) {
+                installed = ran.get().line() + " ";
+            } else if (ran.isPresent()) {
+                ctx.warn(ran.get().line());
+            }
+            return ctx.done("Phase " + phaseId + " is built: every task is ticked or superseded. " + installed
+                    + ctx.nextHint());
+        }
+        // slice 2, DD-30: a task whose Needs is not met waits for the developer (a linked feature first)
+        Optional<Answer> waits = new NeedsCheck(engine).waiting(ctx, s, task);
+        if (waits.isPresent()) {
+            return waits.get();
         }
         if (task.isContractSetup()) {
             Answer a = contractSetup(ctx, task);

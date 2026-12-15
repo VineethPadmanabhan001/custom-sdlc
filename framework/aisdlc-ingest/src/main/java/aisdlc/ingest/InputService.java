@@ -250,6 +250,33 @@ public final class InputService {
         return write(feature, sourceName, kind == null ? null : k, Readers.URL, origin, u, doc).added();
     }
 
+    /**
+     * Adds a source the jar wrote itself (slice 2, DD-30: a linked feature's input, built from its home feature's files),
+     * read as Markdown, format {@code md}. {@code originFile} is the file outside this repo it mostly comes from, or null:
+     * with it, "changed since it was added" compares that file's SHA-256, as for any file. {@code label} names where the
+     * text came from ({@code source.fileName}). A source of that name already there is a re-add: chunks keep their IDs
+     * where the text matches.
+     */
+    public Added addDerived(String feature, String name, String kind, String text, Path originFile, String label) {
+        Feature.require(feature);
+        String k = kind(kind);
+        InputNames.require(name);
+        Doc doc = MarkdownReader.parse(text == null ? "" : text);
+        if (doc.blocks().isEmpty()) {
+            throw AisdlcException.usage("the text of source " + name + " is empty");
+        }
+        Manifest.Origin origin = new Manifest.Origin();
+        Path file = originFile == null ? null : originFile.toAbsolutePath().normalize();
+        if (file != null && Files.isRegularFile(file)) {
+            origin.path = file.toString();
+            origin.repoPath = file.startsWith(paths.root()) ? paths.rel(file) : null;
+            origin.sha256 = Ids.sha256(file);
+        } else {
+            origin.sha256 = Ids.sha256(text);
+        }
+        return write(feature, name, k, Readers.MD, origin, label, doc).added();
+    }
+
     /** Deletes the source's folder and returns the qualified IDs of the chunks it had; exit 2 when there is none. */
     public Removed remove(String feature, String name) {
         Feature.require(feature);

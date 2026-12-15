@@ -58,9 +58,10 @@ class BriefTemplatesTest {
         m.put("quick-clarify", Set.of("description", "contractFile", "patchesFile", "contractTests", "failures"));
         m.put("late-answer", Set.of("questions", "affectedTasks", "clarifications", "patchesFile", "reason"));
         // slice 2 (DD-28): the planner, the builder, the reviewer and a review fix carry knowledge
+        // slice 2 (DD-30): the planner's brief carries the linked features, empty for a feature with none
         m.put("plan", union(KNOWLEDGE, Set.of("mode", "description", "clarifications", "requirements", "deviations",
                 "assumptions", "operations", "contractTests", "contractSetupNeeded", "phaseMaxTasks", "reviewComments",
-                "failures", "planFile")));
+                "failures", "planFile", "linked")));
         m.put("plan-revise", Set.of("revision", "reason", "reasonDetail", "currentPhase", "allowedPhases", "lockedTasks",
                 "failures", "planFile"));
         m.put("build-task", union(KNOWLEDGE, Set.of("task", "taskBlock", "files", "requirements", "reliesOn", "operations",

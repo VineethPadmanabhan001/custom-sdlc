@@ -71,6 +71,10 @@ class NoNewInputTest {
             }
             values.putAll(new KnowledgeBriefs(env.engine).planner(TestEnv.FEATURE)); // no match: empty values
             assertThat(values.get("knowledge")).isEmpty();
+            if (name.equals("plan")) {
+                values.putAll(new Links(env.engine).planner(TestEnv.FEATURE)); // slice 2, DD-30: no link, empty value
+                assertThat(values.get(Links.PLANNER_KEY)).isEmpty();
+            }
             String now = read(b.write(name, TestEnv.FEATURE, values));
             useOld(name + ".md");
             String before = read(b.write(name, TestEnv.FEATURE, values));
@@ -91,9 +95,12 @@ class NoNewInputTest {
         assertThat(now).doesNotContain("Technical requirements").doesNotContain("{{");
     }
 
-    /** The placeholders slice 2's step 3 adds (DD-28); each renders empty for a feature with no knowledge. */
+    /**
+     * The placeholders slice 2's step 3 adds (DD-28), and step 6's linked features in the planner's brief (DD-30); each
+     * renders empty for a feature with no knowledge and no link.
+     */
     private static String withoutKnowledge(String template) {
-        return template.replace("{{knowledge}}", "").replace("{{knowledgeSources}}", "");
+        return template.replace("{{knowledge}}", "").replace("{{knowledgeSources}}", "").replace("{{linked}}", "");
     }
 
     @Test

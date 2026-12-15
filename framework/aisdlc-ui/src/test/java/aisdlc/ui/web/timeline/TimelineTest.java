@@ -15,6 +15,7 @@ import aisdlc.engine.DepsSteps;
 import aisdlc.engine.FakeDeps;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.IngestStage;
+import aisdlc.engine.NeedsCheck;
 import aisdlc.engine.StepEngine;
 import aisdlc.engine.TestEnv;
 import aisdlc.runner.RunView;
@@ -261,9 +262,14 @@ class TimelineTest {
                 Map.entry("restack|aisdlc restack --onto main", List.of("class=\"human-restack\"",
                         "name=\"onto\" value=\"main\"", "Restack onto main")),
                 Map.entry("run-precheck|aisdlc precheck", List.of("class=\"human-precheck\"", "Run the precheck",
-                        "action=\"" + base + "/human/precheck\"")));
+                        "action=\"" + base + "/human/precheck\"")),
+                // slice 2, DD-30: a task waits for a linked feature; Confirm is needs done
+                Map.entry("needs|aisdlc needs done P1-T1", List.of("class=\"human-needs\"",
+                        "action=\"" + base + "/human/needs-done\"", "name=\"task\" value=\"P1-T1\"", "name=\"reason\"",
+                        ">Confirm<", "class=\"main-run\"")));
         List<String> actions = new java.util.ArrayList<>(Answer.HUMAN_ACTIONS);
         assertThat(actions).as("slice 2's stage 1 is listed").contains(IngestStage.ACTION);
+        assertThat(actions).as("slice 2's linked features are listed").contains(NeedsCheck.ACTION);
         for (String action : actions) {
             List<String> keys = expected.keySet().stream().filter(k -> k.equals(action) || k.startsWith(action + "|"))
                     .toList();
@@ -333,6 +339,64 @@ class TimelineTest {
         assertThat(v.answerKind()).isEqualTo(Answer.DONE);
         assertThat(v.answer().message).contains("Stage 1 (gather inputs) is done: 1 source(s).");
         assertThat(page(base + "/")).contains("class=\"primary next highlighted\"");
+    }
+
+    // ---- slice 2, DD-30 (WP66): Confirm on a needs answer ----
+
+    @Test
+    void confirmOnANeedsAnswerRunsNeedsDoneThroughHumanActions() throws Exception {
+        String path = base + "/human/needs-done";
+        // without JavaScript, a confirmation page first; nothing is recorded
+        String confirm = mvc.perform(post(path).param("task", "P1-T1").param("reason", "util-x 1.0.0 is released"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(confirm).contains("Please confirm", "Confirm that the needs of P1-T1 are met?",
+                "action=\"" + path + "\"", "name=\"task\" value=\"P1-T1\"",
+                "name=\"reason\" value=\"util-x 1.0.0 is released\"", "name=\"confirm\" value=\"yes\"");
+        assertThat(env.state().needs).isEmpty();
+
+        // no task, or no such task in the plan: refused on the timeline (422)
+        assertThat(mvc.perform(post(path).param("confirm", "yes")).andExpect(status().is(422)).andReturn().getResponse()
+                .getContentAsString()).contains("class=\"result refusal\"", "name the task whose needs are met");
+        assertThat(mvc.perform(post(path).param("task", "P1-T1").param("confirm", "yes")).andExpect(status().is(422))
+                .andReturn().getResponse().getContentAsString()).contains("plan.md has no task P1-T1");
+
+        // P1-T1 waits for the release of linked feature util-x
+        TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false).replace(
+                "  - Tests: OrderStatusContractTest, StatusDerivationTest#shipped\n",
+                "  - Tests: OrderStatusContractTest, StatusDerivationTest#shipped\n  - Needs: util-x#released\n"));
+        // an agent step is open: needs done is the developer's own, never while an agent works
+        env.engine.store().update(F, s -> {
+            FeatureState.OpenStep os = new FeatureState.OpenStep();
+            os.id = "S-agent";
+            os.kind = "agent";
+            os.frontEnd = "cli";
+            os.issuedAt = "2026-12-13T10:00:00Z";
+            os.leaseUntil = "2999-01-01T00:00:00Z";
+            s.openStep = os;
+        });
+        assertThat(mvc.perform(post(path).param("task", "P1-T1").param("confirm", "yes")).andExpect(status().is(422))
+                .andReturn().getResponse().getContentAsString()).contains("human-only");
+        env.engine.store().update(F, s -> s.openStep = null);
+        assertThat(env.state().needs).isEmpty();
+
+        mvc.perform(post(path).param("task", "P1-T1").param("reason", "util-x 1.0.0 is released").param("confirm", "yes"))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location", base + "/?result=needs-confirmed"));
+        assertThat(env.state().needs).singleElement().satisfies(c -> {
+            assertThat(c.task).isEqualTo("P1-T1");
+            assertThat(c.need).isEqualTo("util-x#released");
+            assertThat(c.reason).isEqualTo("util-x 1.0.0 is released");
+        });
+        assertThat(page(base + "/?result=needs-confirmed")).contains("The needs of the task are confirmed.");
+        // a second press changes nothing, and says so
+        mvc.perform(post(path).param("task", "P1-T1").param("confirm", "yes"))
+                .andExpect(status().isSeeOther())
+                .andExpect(header().string("Location", base + "/?result=needs-unchanged"));
+        assertThat(env.state().needs).hasSize(1);
+        // the box of a needs answer shows the message and Confirm
+        String box = shown(TimelineViews.idle(F, TimelineViews.human(NeedsCheck.ACTION, "aisdlc needs done P1-T1")));
+        assertThat(box).contains("data-action=\"needs\"", "Do this: needs", "class=\"human-needs\"", ">Confirm<",
+                "data-confirm=\"Confirm that the needs of this task are met? The confirmation is recorded.\"");
     }
 
     @Test
