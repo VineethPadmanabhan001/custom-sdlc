@@ -104,6 +104,8 @@ class StateSchema3Test {
               "mechanical": { "kind": "precheck", "id": "PC-0009", "startedAt": "2026-12-07T09:30:00Z", "pid": 77 },
               "completedAt": "2026-12-10T10:00:00Z",
               "rebuiltAt": "2026-12-09T10:00:00Z",
+              "link": { "homeRepo": "D:/repos/orders", "homeRepoId": "0123456789ab", "homeFeature": "order-status", "at": "2026-12-01T10:00:00Z" },
+              "needs": [ { "task": "P2-T1", "need": "util-x#P1", "reason": "built by hand", "at": "2026-12-04T10:00:00Z" } ],
               "run": { "id": "R-1", "startedAt": "2026-12-10T09:00:00Z", "leaseUntil": "2026-12-10T13:00:00Z", "frontEnd": "ui" },
               "openStep": { "id": "S-9", "kind": "agent", "tokenSha256": "tk", "issuedAt": "2026-12-10T09:00:00Z",
                             "leaseUntil": "2026-12-10T13:00:00Z", "frontEnd": "ui", "pid": 4242, "sdkSessionId": "sess",
