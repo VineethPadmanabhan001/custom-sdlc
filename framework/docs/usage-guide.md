@@ -685,7 +685,7 @@ A guard refusal reads like `aisdlc guard: ... If this run is stuck, the develope
 
 ### Approval prompts
 
-Agents ask for your approval before most tool calls. No permission rule approves them for you.
+Agents ask for your approval before they change a file or run a command. Reads inside the repo need none, in the terminal and in the UI.
 
 **In the terminal** you answer the Copilot CLI's own permission prompt. For a human-only command, the guard asks: "`aisdlc state advance` is a command only the developer may run. Confirm to run it."
 
@@ -701,14 +701,26 @@ Each request and your choice are kept in the **Audit trail**, under **Approvals*
 | One plain `aisdlc` command | "all `aisdlc test` calls", and so on, for that command |
 | Any other single shell command | "the command ..., exactly" |
 | A file write | "the file ...", or "every file inside the repo" |
-| A read | "the path ...", or "every path inside the repo" |
+| A read that still asks | "the path ...". When every read asks, also "every path inside the repo" |
 | A command of several lines, a URL, an MCP call | none: **Allow once** only |
 
 An `aisdlc` scope covers one plain command only. It never covers a second command on the same line, a sub-expression, a redirection or another program with the same name.
 
 Requests never time out. A request waits until you answer, the run ends, or the UI stops.
 
-The UI asks for reads inside the repo too. The terminal does not. Do you trust the run? Then answer the first read with **Allow for this run: every path inside the repo**. This cuts the prompts a lot.
+**Reads in the UI.** An agent reads files inside the repo without asking. Three kinds of read still ask:
+- A file that looks like a secret: `.env`, a key, a keystore, a `*secret*` or `*credential*` settings file. The list is `approvals.askFirst`.
+- A search through a folder that holds such a file. A file that git ignores does not count here, because Copilot's search skips it.
+- Anything outside the repo. A link that leads out of the repo counts as outside.
+
+The Audit trail keeps each read that needed no approval: press **Show ... more** at the end of the list. To let every read ask again in one repo, put this in its `.aisdlc/config.yaml`:
+
+```yaml
+approvals:
+  repoReads: ask
+```
+
+**Files that no agent may see.** The list above makes the UI ask. It does not stop you from saying yes, and it does not apply to the terminal. To block a file for Copilot altogether, use GitHub's **content exclusion**. It needs a Copilot Business or Enterprise plan. An organization owner sets it on GitHub, for repos in Azure DevOps too. GitHub itself says that it is not a security boundary: an agent may still reach a file indirectly, for example through a command. So keep real secrets out of the repo.
 
 Human-only commands never reach the approval list. The UI refuses them from agents and tells the agent to use the button.
 
@@ -1036,6 +1048,8 @@ Set these in the team kit's `team.yaml`. A repo can override them in `.aisdlc/co
 | `review.maxRounds` | 3 | Review rounds per phase |
 | `branches.prefix`, `branches.base` | `aisdlc`, `main` | Branch names and the base branch |
 | `agents.<stage>` | the platform agents | Points a stage at your team's own agent |
+| `approvals.repoReads` | `allow` | `ask` lets every file read ask in the UI. A team or a repo can only set `ask` |
+| `approvals.askFirst` | `.env`, keys, keystores and the like | Adds files whose reads always ask in the UI |
 | `network.docsGroups` | `[core]` | Turns on more groups of documentation sites |
 
 The platform team sets the rest, such as `contract.tests` (`on`, `report` or `off`), the models and the documentation allow list.
