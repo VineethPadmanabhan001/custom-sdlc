@@ -702,3 +702,7 @@ ol.stack { list-style: none; margin: var(--space-m) 0 0; padding: 0; }
 .two-cards > .card { margin: 0; }
 .two-cards h2 { margin: 0; }
 @media (max-width: 1000px) { .two-cards { grid-template-columns: minmax(0, 1fr); } }
+
+.compare-form { align-items: center; }
+.compare-form label { margin: 0; }
+.compare-form select { width: auto; }

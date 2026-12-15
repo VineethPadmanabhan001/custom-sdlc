@@ -39,5 +39,33 @@ public record Evidence(String title, String status, String tone, String what, Li
 
     /** One line of a change; {@code kind}: file, hunk, add, del or same. */
     public record DiffLine(String kind, String text) {
+
+        /** The most lines of a change a page shows. */
+        public static final int MAX = 4000;
+
+        /** The lines of a {@code git diff}, at most {@value #MAX}. */
+        public static List<DiffLine> of(String diff) {
+            List<DiffLine> out = new java.util.ArrayList<>();
+            for (String line : diff.split("\n", -1)) {
+                if (out.size() >= MAX) {
+                    break;
+                }
+                out.add(new DiffLine(kind(line), line.endsWith("\r") ? line.substring(0, line.length() - 1) : line));
+            }
+            return out;
+        }
+
+        /** What a page says when the change is longer than it shows; else null. */
+        public static String note(String diff) {
+            return diff.lines().limit(MAX + 1L).count() > MAX ? "Only the first " + MAX + " lines are shown." : null;
+        }
+
+        private static String kind(String line) {
+            if (line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("--- ") || line.startsWith("+++ ")
+                    || line.startsWith("new file") || line.startsWith("deleted file")) {
+                return "file";
+            }
+            return line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "same";
+        }
     }
 }

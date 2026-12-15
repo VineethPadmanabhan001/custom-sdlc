@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--/*
+  Compare versions (UI redesign, step 8): two versions of the record or the plan, as git shows their difference. The versions
+  are chosen with a GET form, so it works without JavaScript. Every text goes out with th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': compare ' + compare.document()}, content=~{::main})}">
+<body>
+<main class="screen evidence" id="compare">
+  <p><a href="#" th:href="@{${compare.base()}(doc=${compare.id()})}">Back to Documents</a></p>
+  <section class="card">
+    <h1 th:text="${compare.document() + ': version ' + compare.from().n() + ' to version ' + compare.to().n()}">plan.md: version 1 to version 2</h1>
+    <p class="lead">Each version is the text as an agent left it at the end of a run. The tool's own ticks in the plan make no version.</p>
+    <form method="get" action="#" th:action="@{${compare.base() + '/' + compare.id() + '/compare'}}" class="field-row compare-form">
+      <label for="from">From</label>
+      <select id="from" name="from"><option th:each="v : ${compare.versions()}" th:value="${v.n()}" th:selected="${v.n() == compare.from().n()}" th:text="${'Version ' + v.n() + ', ' + when.at(v.at())}">Version 1</option></select>
+      <label for="to">To</label>
+      <select id="to" name="to"><option th:each="v : ${compare.versions()}" th:value="${v.n()}" th:selected="${v.n() == compare.to().n()}" th:text="${'Version ' + v.n() + ', ' + when.at(v.at())}">Version 2</option></select>
+      <button type="submit">Compare</button>
+    </form>
+  </section>
+  <p class="notice-inline" id="compare-note" th:if="${compare.note()}" th:text="${compare.note()}">The two versions are the same.</p>
+  <section class="card flush" th:unless="${#lists.isEmpty(compare.diff())}">
+    <div class="card-title"><h2>What changed</h2><div class="muted">A line that went is marked with a minus, a line that came with a plus.</div></div>
+    <pre class="mono evidence-text diff"><span th:each="d : ${compare.diff()}" th:class="${d.kind()}" th:text="${d.text()}">+ line</span></pre>
+  </section>
+</main>
+</body>
+</html>

@@ -54,6 +54,7 @@
   <section class="card flush" id="document">
     <div class="card-title">
       <h2 class="mono-title" th:text="${page.file}">plan.md</h2>
+      <div class="muted" id="doc-version" th:if="${compare != null}"><span th:text="${'Version ' + version + '.'}">Version 2.</span> <a href="#" th:href="@{${compare}}">See what the last run changed</a></div>
       <div class="muted" th:unless="${page.exists()}">It does not exist yet for this feature.</div>
       <div class="muted" th:if="${page.exists() and page.notYet()}">This document is not at its review stage yet. You can read it and comment on it; the comments go back once its stage is reached.</div>
       <div class="muted" th:if="${page.exists() and page.step()}">Read it line by line. Press Comment on a line to say what should change.</div>

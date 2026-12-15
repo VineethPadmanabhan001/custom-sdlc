@@ -164,7 +164,8 @@ class SecurityTest {
         // the audit trail and its export (step 6)
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/audit", "GET /r/{repo}/f/{feature}/audit/export");
         // the documents (step 7)
-        assertThat(checked).contains("GET /r/{repo}/f/{feature}/documents", "GET /r/{repo}/f/{feature}/documents/{id}");
+        assertThat(checked).contains("GET /r/{repo}/f/{feature}/documents", "GET /r/{repo}/f/{feature}/documents/{id}",
+                "GET /r/{repo}/f/{feature}/documents/{id}/compare");
     }
 
     @Test

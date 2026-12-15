@@ -467,6 +467,15 @@ public final class Trail {
             links.add(new Link("Brief", base + "/briefs/" + m.group(1)));
         }
         links.add(new Link("Step by step", base + "/runs/" + step));
+        for (FeatureState.HistoryEntry x : mine) {
+            if ("document.written".equals(x.event) && x.detail != null && step.equals(String.valueOf(x.detail.get("step")))
+                    && num(x.detail, "version") > 1) {
+                String doc = str(x.detail, "document").replaceFirst("\\.md$", "");
+                if (doc.equals("plan") || doc.equals("clarifications")) {
+                    links.add(new Link("What it changed", base + "/documents/" + doc + "/compare?to=" + num(x.detail, "version")));
+                }
+            }
+        }
         if (work != null) {
             attemptOf(work, step, links);
         }

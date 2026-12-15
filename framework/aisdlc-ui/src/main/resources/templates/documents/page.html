@@ -56,7 +56,8 @@
       <h2 class="break" th:text="${x.doc().name()}">clarifications.md</h2>
       <div class="pills"><span class="pill" th:classappend="${x.doc().tone()}" th:text="${x.doc().state()}">Locked</span></div>
       <p class="muted" th:text="${x.text()}">The working spec.</p>
-      <div class="actions"><a class="button primary" href="#" th:href="@{${x.open()}}">Open</a></div>
+      <div class="actions"><a class="button primary" href="#" th:href="@{${x.open()}}">Open</a>
+        <a class="button" href="#" th:if="${x.compare()}" th:href="@{${x.compare()}}">Compare versions</a></div>
       <th:block th:unless="${#lists.isEmpty(x.history())}">
         <div class="caps record-head">History of this document</div>
         <div class="doc-event" th:each="e : ${x.history()}">

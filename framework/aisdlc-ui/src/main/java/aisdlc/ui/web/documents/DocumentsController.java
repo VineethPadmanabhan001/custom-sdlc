@@ -1,7 +1,9 @@
 package aisdlc.ui.web.documents;
 
 import aisdlc.core.FeatureState;
+import aisdlc.core.Git;
 import aisdlc.core.TextFiles;
+import aisdlc.engine.DocumentVersions;
 import aisdlc.ui.NotFoundException;
 import aisdlc.ui.web.evidence.Evidence;
 import aisdlc.ui.web.features.FeatureTargets;
@@ -41,6 +43,45 @@ public class DocumentsController {
         model.addAttribute("repoId", repoId);
         model.addAttribute("feature", feature);
         return "documents/page";
+    }
+
+    /**
+     * <b>Compare versions</b> (step 8): the difference between two kept versions of the record or the plan, as git shows it.
+     * Without numbers, the last two. The versions come from the feature's history, never from the address.
+     */
+    @GetMapping(BASE + "/documents/{id}/compare")
+    public String compare(@PathVariable("repo") String repoId, @PathVariable("feature") String feature,
+                          @PathVariable("id") String id, @RequestParam(name = "from", required = false) String from,
+                          @RequestParam(name = "to", required = false) String to, Model model) {
+        FeatureTargets.Target t = targets.require(repoId, feature);
+        FeatureState s = t.engine().store().read(feature);
+        String document = "plan".equals(id) || "clarifications".equals(id) ? id + ".md" : null;
+        List<DocumentVersions.Version> versions = document == null ? List.of() : DocumentVersions.of(s, document);
+        if (versions.size() < 2) {
+            throw new NotFoundException("no two versions of '" + id + "' in " + feature);
+        }
+        DocumentVersions.Version b = version(versions, to, versions.get(versions.size() - 1));
+        DocumentVersions.Version a = version(versions, from, versions.get(Math.max(0, versions.indexOf(b) - 1)));
+        Git.Result r = t.engine().git().exec("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--end-of-options", a.blob(),
+                b.blob());
+        String diff = r.exitCode() == 0 ? r.out() : null;
+        model.addAttribute("compare", new Compare(document, "/r/" + repoId + "/f/" + feature + "/documents", id, versions, a, b,
+                diff == null ? List.of() : Evidence.DiffLine.of(diff).stream().filter(x -> !"file".equals(x.kind())).toList(),
+                diff == null ? "One of the two versions is not in this clone of the repo any more." : diff.isBlank()
+                        ? "The two versions are the same." : Evidence.DiffLine.note(diff)));
+        model.addAttribute("repoId", repoId);
+        model.addAttribute("feature", feature);
+        return "documents/compare";
+    }
+
+    /** What the compare page shows. */
+    public record Compare(String document, String base, String id, List<DocumentVersions.Version> versions,
+                          DocumentVersions.Version from, DocumentVersions.Version to, List<Evidence.DiffLine> diff, String note) {
+    }
+
+    private static DocumentVersions.Version version(List<DocumentVersions.Version> versions, String n,
+                                                    DocumentVersions.Version otherwise) {
+        return versions.stream().filter(v -> String.valueOf(v.n()).equals(n)).findFirst().orElse(otherwise);
     }
 
     @GetMapping(BASE + "/documents/{id}")

@@ -3,6 +3,7 @@ package aisdlc.ui.web.documents;
 import aisdlc.core.FeatureState;
 import aisdlc.core.Ids;
 import aisdlc.core.Paths;
+import aisdlc.engine.DocumentVersions;
 import aisdlc.engine.Engine;
 import aisdlc.engine.GatherInputs;
 import aisdlc.engine.ReviewFindings;
@@ -72,8 +73,14 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
      * @param open    where it is read
      * @param history what happened to it, oldest first
      * @param usedBy  the stages that read it, or null
+     * @param compare where its versions are compared, or null when there are not two
      */
-    public record Selected(Doc doc, String text, String open, List<Trail.Entry> history, String usedBy) {
+    public record Selected(Doc doc, String text, String open, List<Trail.Entry> history, String usedBy, String compare) {
+    }
+
+    /** Where the last two versions of a document are compared, or null when there are not two. */
+    public static String compare(FeatureState s, String base, String id) {
+        return DocumentVersions.of(s, id + ".md").size() < 2 ? null : base + "/documents/" + id + "/compare";
     }
 
     private static final List<String> FIRST_CHOICE = List.of("plan", "clarifications", "questions", "design");
@@ -288,7 +295,7 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
         Predicate<Trail.Entry> about = about(d);
         List<Trail.Entry> history = Trails.of(engine, repoId, s, Trails.usage(engine, s.feature)).stream()
                 .filter(e -> e.kind() != Trail.Kind.APPROVAL && !e.minor() && about.test(e)).toList();
-        return new Selected(d, text(d, s), open(base, d), history, usedBy(d.id()));
+        return new Selected(d, text(d, s), open(base, d), history, usedBy(d.id()), compare(s, base, d.id()));
     }
 
     /** The record and the plan open in their review view; every other document on a page of its own. */

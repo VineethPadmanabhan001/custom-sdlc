@@ -183,6 +183,7 @@ public final class StepEngine {
             detail.put("work", view.work());
         }
         String problem = null;
+        List<Map<String, Object>> kept = List.of();
         if (view.isAsk() && !view.isChoice()) {
             if (report.choice() != null) {
                 throw AisdlcException.usage("step " + os.id + " is a question: record the answer with "
@@ -220,7 +221,11 @@ public final class StepEngine {
             if (report.choice() != null) {
                 throw AisdlcException.usage("step " + os.id + " is an agent step: report it without --choice");
             }
+            boolean writes = DOCUMENT_ROLES.contains(view.role());
+            DocumentVersions versions = new DocumentVersions(engine);
+            List<DocumentVersions.Version> found = writes ? versions.written(feature, s, os) : List.of();
             problem = owner.afterAgent(ctx, view, report);
+            kept = versions.keep(feature, found);
             if (report.reportedModel() != null) {
                 detail.put("reportedModel", report.reportedModel());
             }
@@ -231,8 +236,10 @@ public final class StepEngine {
         String agentName = view.isAgent() && view.answer().agent != null ? view.answer().agent.name : null;
         boolean documents = view.isAgent() && DOCUMENT_ROLES.contains(view.role());
         String bad = problem;
+        List<Map<String, Object>> written = kept;
         engine.store().update(feature, st -> {
             st.record(engine.clock(), "step.reported", detail);
+            written.forEach(d -> st.record(engine.clock(), DocumentVersions.WRITTEN, d));
             st.openStep = null;
             if (documents && agentName != null && !st.documents.pendingAgents.contains(agentName)) {
                 st.documents.pendingAgents.add(agentName);

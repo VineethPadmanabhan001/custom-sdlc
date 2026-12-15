@@ -3,6 +3,7 @@ package aisdlc.ui.web.stages;
 import aisdlc.core.AisdlcException;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.DepsSteps;
+import aisdlc.engine.DocumentVersions;
 import aisdlc.engine.Engine;
 import aisdlc.engine.GrillStage;
 import aisdlc.engine.Links;
@@ -17,6 +18,7 @@ import aisdlc.ui.web.live.WaitingRequests;
 import aisdlc.ui.web.pr.PrPages;
 import aisdlc.ui.web.progress.ProgressPages;
 import aisdlc.ui.web.questions.FeatureAccess;
+import aisdlc.ui.web.documents.DocumentsPage;
 import aisdlc.ui.web.questions.QuestionsPage;
 import aisdlc.ui.web.retro.RetroPage;
 import aisdlc.ui.web.review.ReviewPages;
@@ -168,6 +170,9 @@ public class StagePages {
                 if (!r.parts.containsKey("review")) {
                     m.put("review", ReviewPages.load(e, t.repoId(), t.feature(), stage == 5 ? "clarifications" : "plan"));
                 }
+                String id = stage == 5 ? "clarifications" : "plan";
+                m.put("version", DocumentVersions.of(s, id + ".md").size());
+                m.put("compare", DocumentsPage.compare(s, "/r/" + t.repoId() + "/f/" + t.feature(), id));
                 if (stage == Stages.LAST_UNDERSTAND && FeatureState.MODE_UNDERSTAND.equals(s.mode) && Engine.isComplete(s)) {
                     // mode understand has no stage 12: its retro runs on request once it is complete (O-115)
                     m.put("retro", RetroPage.build(t.repoId(), t.feature(), e, !view.settled(), null, null));

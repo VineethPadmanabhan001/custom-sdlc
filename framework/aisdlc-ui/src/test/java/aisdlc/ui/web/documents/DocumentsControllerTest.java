@@ -140,6 +140,57 @@ class DocumentsControllerTest {
         assertThat(html).contains("5d1c7aa");
     }
 
+    /** Two versions of the record, kept as the step engine keeps them. */
+    private void twoVersions() {
+        Path file = env.featureDir().resolve("clarifications.md");
+        for (int i = 1; i <= 2; i++) {
+            TextFiles.write(file, "# Clarifications\n\nkept line\nversion " + i + " " + EVIL + "\n");
+            String blob = env.git.run("hash-object", "-w", "--", env.engine.paths().rel(file)).out().strip();
+            int n = i;
+            env.engine.store().update(F, s -> {
+                java.util.Map<String, Object> issued = new java.util.LinkedHashMap<>();
+                issued.put("id", "S-" + n);
+                issued.put("kind", "agent");
+                issued.put("stage", 5);
+                issued.put("agent", "aisdlc:griller");
+                s.record(env.clock, "step.issued", issued);
+                s.record(env.clock, "step.reported", new java.util.LinkedHashMap<>(java.util.Map.of("id", "S-" + n)));
+                java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("document", "clarifications.md");
+                d.put("version", n);
+                d.put("blob", blob);
+                d.put("step", "S-" + n);
+                s.record(env.clock, "document.written", d);
+            });
+        }
+    }
+
+    @Test
+    void twoVersionsAreComparedAndTheRunThatMadeTheLaterOneLeadsThere() throws Exception {
+        twoVersions();
+        env.setStage(5);
+        String compare = base + "/documents/clarifications/compare";
+        String html = page(compare);
+        assertThat(html).contains("clarifications.md: version 1 to version 2", "-version 1 " + EVIL_OUT, "+version 2 " + EVIL_OUT,
+                " kept line", "class=\"del\"", "class=\"add\"", "<option value=\"1\" selected").doesNotContain(EVIL)
+                .as("git's own header lines say nothing to the reader").doesNotContain("diff --git");
+        assertThat(page(compare + "?from=2&to=2")).contains("The two versions are the same.");
+        assertThat(page(compare + "?from=--output%3Dx&to=99")).as("a number it does not know is the last two")
+                .contains("version 1 to version 2");
+        assertThat(page(base + "/documents?doc=clarifications")).contains("href=\"" + compare + "\">Compare versions</a>",
+                "href=\"" + compare + "?to=2\">What it changed</a>");
+        assertThat(page(base + "/stages/5")).contains("Version 2.", "See what the last run changed");
+    }
+
+    @Test
+    void withoutTwoVersionsThereIsNothingToCompare() throws Exception {
+        TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false));
+        assertThat(page(base + "/documents?doc=plan")).doesNotContain("Compare versions");
+        for (String id : List.of("plan", "design", "state")) {
+            mvc.perform(signedInGet(base + "/documents/" + id + "/compare", port.get(), cookie)).andExpect(status().isNotFound());
+        }
+    }
+
     @Test
     void onlyTheListsOwnIdsOpenADocument() throws Exception {
         env.ingest();

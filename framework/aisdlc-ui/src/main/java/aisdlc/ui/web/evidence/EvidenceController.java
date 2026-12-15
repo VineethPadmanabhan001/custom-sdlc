@@ -48,8 +48,6 @@ public class EvidenceController {
 
     /** The longest text a page shows. */
     static final int MAX_CHARS = 200_000;
-    /** The most lines of a change a page shows. */
-    static final int MAX_DIFF = 4000;
 
     private static final Pattern BRIEF = Pattern.compile("[0-9a-f]{16}");
     private static final Pattern STEP = Pattern.compile("S-[0-9a-zA-Z]{1,40}");
@@ -313,13 +311,8 @@ public class EvidenceController {
                 note = "The saved code of this attempt is not in this clone of the repo any more.";
             } else {
                 String text = r.out();
-                for (String line : text.split("\n", -1)) {
-                    if (diff.size() >= MAX_DIFF) {
-                        note = "Only the first " + MAX_DIFF + " lines are shown.";
-                        break;
-                    }
-                    diff.add(new DiffLine(kind(line), line.endsWith("\r") ? line.substring(0, line.length() - 1) : line));
-                }
+                diff.addAll(DiffLine.of(text));
+                note = DiffLine.note(text);
                 if (text.isBlank()) {
                     diff.clear();
                     note = "This attempt changed no file.";
@@ -340,14 +333,6 @@ public class EvidenceController {
                 ? "What the attempt changed. Its check was green, so the tool committed it."
                 : "What the attempt changed. It is kept for the record only: it is not in the branch.", facts, note,
                 diff.isEmpty() ? List.of() : List.of(new Block("The change", null, List.of(), diff)), List.of(), null, null));
-    }
-
-    private static String kind(String line) {
-        if (line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("--- ") || line.startsWith("+++ ")
-                || line.startsWith("new file") || line.startsWith("deleted file")) {
-            return "file";
-        }
-        return line.startsWith("@@") ? "hunk" : line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "same";
     }
 
     // ---- the page ----
