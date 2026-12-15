@@ -111,6 +111,9 @@ public class LayoutAdvice {
         String base = "/r/" + repoId + "/f/" + feature;
         int at = uri.indexOf(base);
         String rest = at < 0 ? "" : uri.substring(at + base.length());
+        if (rest.equals("/audit") || rest.startsWith("/audit/")) {
+            return ShellView.AUDIT;
+        }
         if (rest.equals("/pr") || rest.startsWith("/pr/")) {
             return ShellView.PULL_REQUESTS;
         }

@@ -28,10 +28,12 @@ import java.util.Set;
  * @param closed    true once the stage was left
  * @param decisions the decisions with their reasons
  * @param ai        the AI use, or null when the stage had no run with a usage record
+ * @param approvals how the agents' requests were decided, in one line, or null when there were none
  * @param since     where the record starts when the state was rebuilt (gap G7), or null
  */
 public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlier, List<Row> produced, List<Check> checks,
-                          String checkNote, boolean closed, List<Trail.Entry> decisions, Ai ai, String since) {
+                          String checkNote, boolean closed, List<Trail.Entry> decisions, Ai ai, String approvals,
+                          String since) {
 
     /** The longest list of events the record shows. */
     static final int SHOWN = 12;
@@ -59,10 +61,19 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
     public static StageRecord of(Engine engine, FeatureState s, String repoId, int stage, String phase, boolean current) {
         List<UsageLine> usage = Trails.usage(engine, s.feature);
         List<Trail.Entry> all = new ArrayList<>();
+        int allowed = 0;
+        int denied = 0;
+        int refused = 0;
         for (Trail.Entry e : Trails.of(engine, repoId, s, usage)) {
             // stage 1's page also shows how the feature was started
             boolean here = e.stage() == stage || stage == 1 && e.stage() == 0;
-            if (here && !e.minor() && (phase == null || e.phase() == null || phase.equals(e.phase()))) {
+            here &= phase == null || e.phase() == null || phase.equals(e.phase());
+            if (here && e.kind() == Trail.Kind.APPROVAL) {
+                // a build asks often, so the record counts them and the Audit trail lists them
+                allowed += e.who() == Trail.Who.YOU && e.mark() == null ? 1 : 0;
+                denied += "Denied".equals(e.mark()) ? 1 : 0;
+                refused += "Refused".equals(e.mark()) ? 1 : 0;
+            } else if (here && !e.minor()) {
                 all.add(e.without("/r/" + repoId + "/f/" + s.feature + "/stages/" + stage));
             }
         }
@@ -76,7 +87,26 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         return new StageRecord(read(f, s, stage, phase), List.copyOf(all.subList(from, all.size())), from,
                 produced(f, s, stage, phase), checks, failed && current ? "A failed check warns; you can go on with a reason, "
                 + "unless your team made it a blocking one." : null, closed, decisions, ai(Trail.uses(usage), all),
+                approvals(allowed, denied, refused),
                 s.rebuiltAt);
+    }
+
+    private static String approvals(int allowed, int denied, int refused) {
+        List<String> parts = new ArrayList<>();
+        if (allowed > 0) {
+            parts.add("you allowed " + allowed);
+        }
+        if (denied > 0) {
+            parts.add("you denied " + denied);
+        }
+        if (refused > 0) {
+            parts.add("the guard refused " + refused);
+        }
+        return parts.isEmpty() ? null : capital(String.join(", ", parts));
+    }
+
+    private static String capital(String x) {
+        return Character.toUpperCase(x.charAt(0)) + x.substring(1);
     }
 
     // ---- what it read ----

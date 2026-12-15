@@ -14,7 +14,7 @@
     <p class="muted intention" th:text="${a.intention}">why</p>
   </th:block>
   <div class="label-line">Why you are asked</div>
-  <p class="muted">Nothing you allowed in this run covers this request.</p>
+  <p class="muted">Nothing you allowed in this run covers this request. Your choice is recorded in the audit trail.</p>
   <div class="actions">
     <form method="post" action="#" th:action="@{/approvals/{id}(id=${a.requestId})}" class="approve-once">
       <input type="hidden" name="decision" value="once">

@@ -648,3 +648,23 @@ pre.diff .add { color: var(--ok-text); background: var(--ok-bg); }
 pre.diff .del { color: var(--bad-text); background: var(--bad-bg); }
 ol.evidence-steps { margin: 0; padding: 0 var(--space-xl) var(--space-m); border-top: 1px solid var(--stroke); }
 ol.evidence-steps .line { display: block; }
+
+/* ---- the audit trail (UI redesign, step 6) ---- */
+.tab-page { display: flex; flex-direction: column; gap: var(--space-l); }
+.tab-page > .card { margin: 0; }
+.tab-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-m) var(--space-xl); }
+.tab-head h1 { margin: 0; font-size: 20px; line-height: 28px; }
+.tab-head p { margin: 0; max-width: 76ch; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s) var(--space-xl); padding: var(--space-m) var(--space-xl); border-bottom: 1px solid var(--stroke); }
+.filters form { display: flex; align-items: center; gap: var(--space-s); margin: 0; }
+.filters select, .filters button { min-height: 28px; height: 28px; padding: 0 var(--space-s); width: auto; }
+.filters label { margin: 0; }
+.table-scroll { overflow-x: auto; }
+table.trail { min-width: 720px; }
+table.trail td:nth-child(2) { width: 16%; }
+table.trail td:nth-child(4) { width: 36%; }
+table.trail td:nth-child(5) { width: 28%; }
+table.trail td:nth-child(5) > div { white-space: pre-line; }
+.pill.you { background: var(--text); color: #ffffff; }
+.card-foot { display: flex; flex-wrap: wrap; gap: var(--space-xs, 4px) var(--space-l); padding: var(--space-m) var(--space-xl); border-top: 1px solid var(--stroke); }
+.empty { margin: 0; padding: var(--space-l) var(--space-xl); color: var(--text-2); }

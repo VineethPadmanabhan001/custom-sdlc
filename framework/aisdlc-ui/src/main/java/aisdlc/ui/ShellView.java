@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * @param approvalRepoId   the repo of the oldest waiting request, or null
  * @param approvalFeature  the feature of the oldest waiting request, or null
  * @param version          the UI's version
- * @param view             the feature view the page belongs to: workflow, pull-requests or usage
+ * @param view             the feature view the page belongs to: workflow, audit, pull-requests or usage
  * @param header           the feature header, computed on first use
  * @param needs            "Needs you", computed on first use
  */
@@ -26,6 +26,7 @@ public record ShellView(String repoId, String repoPath, String feature, EngineLi
                         Once<ShellDetails.FeatureHeader> header, Once<ShellDetails.NeedsYou> needs) {
 
     public static final String WORKFLOW = "workflow";
+    public static final String AUDIT = "audit";
     public static final String PULL_REQUESTS = "pull-requests";
     public static final String USAGE = "usage";
 

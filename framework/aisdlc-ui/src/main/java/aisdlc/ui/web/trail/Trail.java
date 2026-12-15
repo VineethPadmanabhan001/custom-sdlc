@@ -3,6 +3,8 @@ package aisdlc.ui.web.trail;
 import aisdlc.core.FeatureState;
 import aisdlc.engine.Stages;
 import aisdlc.questions.Question;
+import aisdlc.runner.ApprovalLog;
+import aisdlc.runner.PermissionPolicy;
 import aisdlc.runner.UsageLine;
 import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.stages.Times;
@@ -29,7 +31,7 @@ public final class Trail {
     public enum Who { YOU, AGENT, TOOL }
 
     /** What kind of thing it is, for the filters. */
-    public enum Kind { DECISION, AGENT_RUN, CHECK, OTHER }
+    public enum Kind { DECISION, APPROVAL, AGENT_RUN, CHECK, OTHER }
 
     /** A link to a proof: its words and an address of this UI. */
     public record Link(String text, String href) {
@@ -127,6 +129,8 @@ public final class Trail {
     private final Map<String, Integer> runs = new LinkedHashMap<>();
     private final List<Entry> out = new ArrayList<>();
     private final Times when = Times.local();
+    /** The phase each agent step ran in, on a phase stage. */
+    private final Map<String, String> phases = new LinkedHashMap<>();
     private int stage;
     private String phase;
 
@@ -142,15 +146,17 @@ public final class Trail {
      * @param usage     the UI's usage lines
      * @param questions the questions with their answers
      * @param comments  the review comments
+     * @param approvals the permission requests of the runs from this UI
      */
     public static List<Entry> of(String base, FeatureState s, List<UsageLine> usage, List<Question> questions,
-                                 List<Comment> comments) {
+                                 List<Comment> comments, List<ApprovalLog.Line> approvals) {
         Trail t = new Trail(base, s, usage);
         t.history();
         List<Entry> history = List.copyOf(t.out);
         t.out.clear();
         t.answers(questions);
         t.comments(comments);
+        t.approvals(approvals);
         t.out.sort(Comparator.comparing(Trail::time));
         return group(merge(history, t.out));
     }
@@ -422,6 +428,9 @@ public final class Trail {
             return;
         }
         String step = str(d, "id");
+        if (phase != null) {
+            phases.put(step, phase);
+        }
         String agent = Agent.shortName(str(d, "agent"));
         String work = d.get("work") == null ? null : str(d, "work");
         List<FeatureState.HistoryEntry> mine = new ArrayList<>();
@@ -562,33 +571,109 @@ public final class Trail {
         }
     }
 
+    /**
+     * The permission requests (gap G1). One that the developer's own choice for the run covered is the tool's housekeeping:
+     * the choice itself is an entry already.
+     */
+    private void approvals(List<ApprovalLog.Line> lines) {
+        for (ApprovalLog.Line a : lines) {
+            String agent = a.agent() == null ? "agent" : Agent.shortName(a.agent()) + " agent";
+            String what = wants(a.kind());
+            Who who = a.byDeveloper() ? Who.YOU : Who.TOOL;
+            String text;
+            String mark = null;
+            String why = a.intention() == null ? null : "The agent's reason: " + a.intention();
+            boolean minor = false;
+            switch (a.decision()) {
+                case "WAITING" -> {
+                    who = Who.AGENT;
+                    text = "Asked to " + what + ". It waits for you.";
+                    mark = "Approval asked";
+                }
+                case "ALLOWED_ONCE" -> text = "Allowed the " + agent + " to " + what + ", once.";
+                case "ALLOWED_FOR_RUN" -> text = "Allowed the " + agent + " to " + what + ", and for the rest of this run: "
+                        + (a.note() == null ? "the same again" : a.note()) + ".";
+                case "DENIED" -> {
+                    if (a.note() != null && (a.note().equals(PermissionPolicy.TURN_ENDED) || a.note().startsWith("the aisdlc run ended"))) {
+                        who = Who.TOOL;
+                        text = "The " + agent + " ended before you answered its request to " + what + ".";
+                    } else {
+                        text = "Did not let the " + agent + " " + what + ".";
+                        mark = "Denied";
+                        why = a.note() == null || a.note().isBlank() ? why : "Your reason: " + a.note();
+                    }
+                }
+                case "ALLOWED_BY_CHOICE" -> {
+                    text = "Let the " + agent + " " + what + ": your choice for this run covers it.";
+                    minor = true;
+                }
+                case "REFUSED_BY_GUARD" -> {
+                    text = "Did not let the " + agent + " " + what + ".";
+                    mark = "Refused";
+                    why = a.note();
+                }
+                default -> text = "Nobody could answer the request of the " + agent + " to " + what + ".";
+            }
+            String in = a.work() != null && a.work().matches("P\\d{1,4}-.*") ? a.work().replaceFirst("-.*$", "")
+                    : phases.get(a.step());
+            out.add(new Entry(a.at(), a.stage() < 0 ? 0 : a.stage(), Stages.isPhaseStage(a.stage()) ? in : null, who,
+                    who == Who.YOU ? "You" : who == Who.AGENT ? capital(a.agent() == null ? "Agent" : Agent.shortName(a.agent()))
+                            : "Tool", text, join(a.target(), why), List.of(), Kind.APPROVAL, mark, minor));
+        }
+    }
+
+    private static String wants(String kind) {
+        return switch (kind == null ? "" : kind.toLowerCase(Locale.ROOT)) {
+            case "shell" -> "run a command";
+            case "write" -> "change a file";
+            case "read" -> "read a file";
+            case "url" -> "open a web address";
+            default -> "use a tool";
+        };
+    }
+
+    private static String join(String a, String b) {
+        return a == null ? b : b == null ? a : a + "\n" + b;
+    }
+
     /** Answers of one person in a row, on one stage, are one line: "Answered GQ-001 to GQ-006." */
     private static List<Entry> group(List<Entry> all) {
         List<Entry> out = new ArrayList<>();
         int i = 0;
         while (i < all.size()) {
-            Entry e = all.get(i);
-            int j = i;
-            while (isAnswer(e) && j + 1 < all.size() && isAnswer(all.get(j + 1)) && e.actor().equals(all.get(j + 1).actor())
-                    && java.util.Objects.equals(e.proof(), all.get(j + 1).proof())) {
-                j++;
-            }
-            if (j > i) {
-                List<String> ids = new ArrayList<>();
-                for (Entry x : all.subList(i, j + 1)) {
-                    String id = x.text().replaceFirst("^Answered ", "").replaceFirst("\\.$", "");
-                    if (!ids.contains(id)) {
-                        ids.add(id);
-                    }
-                }
-                out.add(new Entry(all.get(j).at(), e.stage(), e.phase(), e.who(), e.actor(), "Answered " + String.join(", ", ids)
-                        + ".", e.proof(), List.of(e.links().get(0)), e.kind(), e.mark(), false));
-            } else {
+            Entry e = all.get(i++);
+            if (!isAnswer(e)) {
                 out.add(e);
+                continue;
             }
-            i = j + 1;
+            List<String> ids = new ArrayList<>();
+            List<Entry> between = new ArrayList<>(); // the tool's housekeeping does not part them
+            String at = e.at();
+            ids.add(answered(e));
+            for (int j = i; j < all.size(); j++) {
+                Entry x = all.get(j);
+                if (x.minor()) {
+                    between.add(x);
+                } else if (isAnswer(x) && e.actor().equals(x.actor()) && java.util.Objects.equals(e.proof(), x.proof())) {
+                    if (!ids.contains(answered(x))) {
+                        ids.add(answered(x));
+                    }
+                    at = x.at();
+                    out.addAll(between);
+                    between.clear();
+                    i = j + 1;
+                } else {
+                    break;
+                }
+            }
+            out.add(ids.size() == 1 ? e : new Entry(at, e.stage(), e.phase(), e.who(), e.actor(), "Answered "
+                    + String.join(", ", ids) + ".", e.proof(), e.links(), e.kind(), e.mark(), false));
         }
         return List.copyOf(out);
+    }
+
+    private static String answered(Entry e) {
+        return e.text().replaceFirst("^Answered ", "").replaceFirst("\\.$", "");
     }
 
     private static boolean isAnswer(Entry e) {

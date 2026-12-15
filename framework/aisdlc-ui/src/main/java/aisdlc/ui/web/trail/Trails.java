@@ -4,6 +4,7 @@ import aisdlc.core.FeatureState;
 import aisdlc.engine.Engine;
 import aisdlc.engine.ReviewComments;
 import aisdlc.questions.Question;
+import aisdlc.runner.ApprovalLog;
 import aisdlc.runner.UsageLine;
 import aisdlc.runner.UsageRecorder;
 import java.util.ArrayList;
@@ -25,13 +26,23 @@ public final class Trails {
 
     /** As the other, from a state and usage lines that were read already. */
     public static List<Trail.Entry> of(Engine engine, String repoId, FeatureState s, List<UsageLine> usage) {
-        return Trail.of("/r/" + repoId + "/f/" + s.feature, s, usage, questions(engine, s.feature), comments(engine, s.feature));
+        return Trail.of("/r/" + repoId + "/f/" + s.feature, s, usage, questions(engine, s.feature), comments(engine, s.feature),
+                approvals(engine, s.feature));
     }
 
     /** The UI's usage lines; runs from a terminal have none. */
     public static List<UsageLine> usage(Engine engine, String feature) {
         try {
             return new UsageRecorder(engine.paths()).read(feature);
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    /** The permission requests of the runs from this UI; those of a terminal run are not recorded anywhere. */
+    public static List<ApprovalLog.Line> approvals(Engine engine, String feature) {
+        try {
+            return new ApprovalLog(engine.paths()).read(feature);
         } catch (RuntimeException e) {
             return List.of();
         }

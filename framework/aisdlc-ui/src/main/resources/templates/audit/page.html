@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!--/*
+  The Audit trail tab (UI redesign, step 6): everything that happened on the feature, in order. The filters are links and
+  one GET form, so they work without JavaScript. Every text goes out with th:text.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': audit trail'}, content=~{::main})}">
+<body>
+<main class="screen tab-page" id="audit">
+  <div class="tab-head">
+    <div>
+      <h1>Audit trail</h1>
+      <p class="muted">Everything that happened on this feature, in order: who did it, what it was based on and the proof. It is read from the feature's own records. Nothing here can be edited.</p>
+    </div>
+    <a class="button" id="export" href="#" th:href="@{${audit.exportHref()}}">Export the trail</a>
+  </div>
+  <section class="card flush">
+    <div class="filters">
+      <div class="chips" role="group" aria-label="Who"><span class="caps">Who</span>
+        <a class="chip" href="#" th:each="c : ${audit.whos()}" th:href="@{${c.href()}}" th:attr="aria-current=${c.current() ? 'true' : null}" th:text="${c.text()}">Everyone</a></div>
+      <div class="chips" role="group" aria-label="Show"><span class="caps">Show</span>
+        <a class="chip" href="#" th:each="c : ${audit.shows()}" th:href="@{${c.href()}}" th:attr="aria-current=${c.current() ? 'true' : null}" th:text="${c.text()}">Agent runs 9</a></div>
+      <form method="get" action="#" th:action="@{${audit.base() + '/audit'}}" class="stage-filter">
+        <input type="hidden" name="who" th:if="${audit.who()}" th:value="${audit.who().name().toLowerCase()}">
+        <input type="hidden" name="show" th:if="${audit.show()}" th:value="${audit.show().name().toLowerCase().replace('_', '-')}">
+        <input type="hidden" name="all" value="yes" th:if="${audit.all()}">
+        <label for="stage" class="caps">Stage</label>
+        <select id="stage" name="stage">
+          <option value="">All stages</option>
+          <option th:each="o : ${audit.stages()}" th:value="${o.value()}" th:selected="${o.selected()}" th:text="${o.text()}">4 Questions</option>
+        </select>
+        <button type="submit">Show</button>
+      </form>
+    </div>
+    <p class="empty" th:if="${#lists.isEmpty(audit.entries())}">Nothing matches these filters.</p>
+    <div class="table-scroll" th:unless="${#lists.isEmpty(audit.entries())}">
+      <table class="plain trail">
+        <thead><tr><th scope="col">When</th><th scope="col">Stage</th><th scope="col">Who</th><th scope="col">What happened</th><th scope="col">Based on, and proof</th></tr></thead>
+        <tbody>
+          <tr th:each="e, i : ${audit.entries()}" th:id="${i.last ? 'latest' : null}">
+            <td class="muted nowrap" th:text="${when.at(e.at())}">14 Dec 2026, 09:12</td>
+            <td th:text="${e.where()}">4 Questions</td>
+            <td><span class="pill" th:classappend="${e.who().name() == 'YOU' ? 'you' : (e.who().name() == 'AGENT' ? 'brand' : '')}" th:text="${e.actor()}">You</span></td>
+            <td class="break"><span class="pill warn" th:if="${e.mark()}" th:text="${e.mark()}">Override</span>
+              <span th:text="${e.text()}">Answered GQ-001.</span></td>
+            <td class="break"><div class="muted" th:if="${e.proof()}" th:text="${e.proof()}">Your reason</div>
+              <div class="proofs" th:unless="${#lists.isEmpty(e.links())}"><a href="#" th:each="l : ${e.links()}" th:href="@{${l.href()}}" th:text="${l.text()}">Brief</a></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot muted">
+      <span th:text="${#lists.size(audit.entries()) + ' of ' + audit.total() + ' entries.'}">15 of 43 entries.</span>
+      <a href="#" id="show-all" th:if="${audit.hidden() > 0}" th:href="@{${audit.everythingHref()}}" th:text="${'Show ' + audit.hidden() + ' more: the tool\'s own housekeeping'}">Show 12 more</a>
+      <a href="#" id="show-fewer" th:if="${audit.all()}" th:href="@{${audit.plainHref()}}">Leave out the tool's own housekeeping</a>
+      <span>Approvals given in a terminal are not listed: Copilot asks there itself, and the tool cannot see it.</span>
+    </div>
+  </section>
+</main>
+</body>
+</html>

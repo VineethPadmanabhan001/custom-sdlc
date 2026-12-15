@@ -171,7 +171,7 @@
       box.appendChild(el('p', 'muted intention', p.intention));
     }
     box.appendChild(el('div', 'label-line', 'Why you are asked'));
-    box.appendChild(el('p', 'muted', 'Nothing you allowed in this run covers this request.'));
+    box.appendChild(el('p', 'muted', 'Nothing you allowed in this run covers this request. Your choice is recorded in the audit trail.'));
     var actions = el('div', 'actions');
     var once = approvalForm(p, repo, feature, 'once', 'approve-once', back);
     once.appendChild(el('button', 'primary', 'Allow once'));

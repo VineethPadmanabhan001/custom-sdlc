@@ -19,7 +19,7 @@
 
   <div class="caps record-head">What happened</div>
   <p class="muted small" th:if="${#lists.isEmpty(r.happened())}">Nothing yet.</p>
-  <p class="muted small" id="earlier" th:if="${r.earlier() > 0}" th:text="${r.earlier() + ' earlier entries are not shown here.'}">12 earlier entries</p>
+  <p class="muted small" id="earlier" th:if="${r.earlier() > 0}"><a href="#" th:href="@{${stagePage.base() + '/audit'}(stage=${stagePage.stage()})}" th:text="${r.earlier() + (r.earlier() == 1 ? ' earlier entry' : ' earlier entries')}">12 earlier entries</a></p>
   <table class="rec happened" th:unless="${#lists.isEmpty(r.happened())}"><tbody>
     <tr th:each="e : ${r.happened()}">
       <th scope="row" class="muted" th:title="${when.at(e.at())}" th:text="${when.clock(e.at())}">09:12</th>
@@ -53,6 +53,11 @@
       <div class="break" th:text="${e.text()}">Went on with TR-03 not covered.</div>
       <div class="muted break" th:text="${e.proof()}">Your reason</div>
     </div>
+  </th:block>
+
+  <th:block th:if="${r.approvals()}">
+    <div class="caps record-head">Requests of the agents</div>
+    <div class="small"><span th:text="${r.approvals()}">You allowed 12</span>. <a href="#" th:href="@{${stagePage.base() + '/audit'}(show='approval',stage=${stagePage.stage()})}">See each one</a></div>
   </th:block>
 
   <th:block th:if="${r.ai()}">

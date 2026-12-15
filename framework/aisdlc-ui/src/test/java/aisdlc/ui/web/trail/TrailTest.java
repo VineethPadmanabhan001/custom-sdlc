@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import aisdlc.core.FeatureState;
 import aisdlc.questions.Answer;
 import aisdlc.questions.Question;
+import aisdlc.runner.ApprovalLog;
+import aisdlc.runner.PermissionPolicy;
 import aisdlc.runner.UsageLine;
 import aisdlc.ui.web.trail.Trail.Entry;
 import aisdlc.ui.web.trail.Trail.Kind;
@@ -24,6 +26,7 @@ class TrailTest {
     private final List<UsageLine> usage = new ArrayList<>();
     private final List<Question> questions = new ArrayList<>();
     private final List<Trail.Comment> comments = new ArrayList<>();
+    private final List<ApprovalLog.Line> approvals = new ArrayList<>();
     private int minute;
 
     TrailTest() {
@@ -44,7 +47,7 @@ class TrailTest {
     }
 
     private List<Entry> all() {
-        return Trail.of(BASE, s, usage, questions, comments);
+        return Trail.of(BASE, s, usage, questions, comments, approvals);
     }
 
     private Entry last() {
@@ -195,6 +198,16 @@ class TrailTest {
         assertThat(all.get(0).without(BASE + "/stages/5").links()).hasSize(1);
     }
 
+    @Test
+    void housekeepingBetweenTwoAnswersDoesNotPartThem() {
+        event("run.started", "frontEnd", "ui");
+        event("run.ended", "why", "asked");
+        answer("GQ-001", "developer", Answer.UI, at(1));
+        answer("GQ-002", "developer", Answer.UI, at(3));
+        assertThat(all()).extracting(Entry::text).containsExactly("Opened a run from the UI.", "Closed the run (asked).",
+                "Answered GQ-001, GQ-002.");
+    }
+
     private void answer(String id, String by, String source, String at) {
         Question q = new Question();
         q.id = id;
@@ -231,5 +244,37 @@ class TrailTest {
         event("lateanswers.processed", "questions", List.of("GQ-025"), "how", "as-assumed");
         assertThat(all().stream().filter(e -> !e.minor())).extracting(Entry::text)
                 .containsExactly("The late answer to GQ-025 is what was assumed. Nothing had to change.");
+    }
+
+    private void request(String id, String decision, String note) {
+        approvals.add(new ApprovalLog.Line(at(20), at(19), id, 8, "S-1", "P1-T2", "aisdlc:builder", "shell", "aisdlc test",
+                "Run the tests", decision, note));
+    }
+
+    @Test
+    void eachRequestOfAnAgentSaysWhoDecidedAndWhy() {
+        request("r1", "WAITING", null);
+        request("r2", "ALLOWED_ONCE", null);
+        request("r3", "ALLOWED_FOR_RUN", "all `aisdlc test` calls");
+        request("r4", "DENIED", "use the fast test");
+        request("r5", "DENIED", PermissionPolicy.TURN_ENDED);
+        request("r6", "REFUSED_BY_GUARD", PermissionPolicy.REFUSED + "git push is for people");
+        request("r7", "ALLOWED_BY_CHOICE", PermissionPolicy.BY_CHOICE);
+        request("r8", "NOT_AVAILABLE", null);
+        List<Entry> all = all();
+        assertThat(all).allSatisfy(e -> assertThat(e.kind()).isEqualTo(Kind.APPROVAL))
+                .allSatisfy(e -> assertThat(e.phase()).isEqualTo("P1"));
+        assertThat(all).extracting(e -> e.actor() + ": " + (e.mark() == null ? "" : "[" + e.mark() + "] ") + e.text())
+                .containsExactly("Builder: [Approval asked] Asked to run a command. It waits for you.",
+                        "You: Allowed the builder agent to run a command, once.",
+                        "You: Allowed the builder agent to run a command, and for the rest of this run: all `aisdlc test` calls.",
+                        "You: [Denied] Did not let the builder agent run a command.",
+                        "Tool: The builder agent ended before you answered its request to run a command.",
+                        "Tool: [Refused] Did not let the builder agent run a command.",
+                        "Tool: Let the builder agent run a command: your choice for this run covers it.",
+                        "Tool: Nobody could answer the request of the builder agent to run a command.");
+        assertThat(all.get(3).proof()).isEqualTo("aisdlc test\nYour reason: use the fast test");
+        assertThat(all.get(5).proof()).contains("git push is for people");
+        assertThat(all).filteredOn(Entry::minor).hasSize(1);
     }
 }
