@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--/*
+  A proof, read-only (UI redesign, step 4): an agent's brief, a run step by step, a check's output, a test run, or what an
+  attempt changed. The text is what the tool or Copilot stored, escaped (th:text only), and cut at a fixed size, which the
+  page says. Nothing here can be changed.
+*/-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': ' + e.title()}, content=~{::main})}">
+<body>
+<main class="evidence" id="evidence">
+  <p><a href="#" th:href="@{${e.back()}}" th:text="${'Back to ' + e.backName()}">Back to Build</a></p>
+  <section class="card">
+    <div class="card-head"><h1 th:text="${e.title()}">Check PC-0002</h1>
+      <span class="pill" th:if="${e.status()}" th:classappend="${e.tone()}" th:text="${e.status()}">red</span></div>
+    <p class="lead" th:text="${e.what()}">What this is.</p>
+    <div class="facts-line" th:unless="${#lists.isEmpty(e.facts())}">
+      <span th:each="f : ${e.facts()}"><span class="label" th:text="${f.label() + ' '}">Ran </span><span th:classappend="${f.code() ? 'mono' : ''}" th:text="${f.text()}">14 Dec</span></span>
+    </div>
+  </section>
+  <p class="notice-inline" id="evidence-note" th:if="${e.note()}" th:text="${e.note()}">The log is gone.</p>
+
+  <section class="card flush" th:each="b : ${e.blocks()}">
+    <div class="card-title"><h2 th:text="${b.title()}">Failed tests</h2></div>
+    <ul class="plain-list" th:unless="${#lists.isEmpty(b.lines())}"><li class="mono break" th:each="l : ${b.lines()}" th:text="${l}">a line</li></ul>
+    <pre class="mono evidence-text" th:if="${b.text()}" th:text="${b.text()}">text</pre>
+    <pre class="mono evidence-text diff" th:unless="${#lists.isEmpty(b.diff())}"><span th:each="d : ${b.diff()}" th:class="${d.kind()}" th:text="${d.text()}">+ line</span></pre>
+  </section>
+
+  <section class="card flush" id="steps" th:unless="${#lists.isEmpty(e.steps())}">
+    <div class="card-title"><h2 th:text="${'Steps: ' + #lists.size(e.steps())}">Steps: 12</h2></div>
+    <ol class="items evidence-steps">
+      <li class="item" th:each="c : ${e.steps()}" th:classappend="${c.item == null ? 'output-only' : 'kind-' + c.item.kind}">
+        <th:block th:if="${c.item}">
+          <span class="time" th:text="${when.seconds(c.item.time)}">time</span>
+          <span class="tool" th:text="${c.item.tool}">powershell</span>
+          <span class="summary" th:text="${c.item.summary}">summary</span>
+        </th:block>
+        <details th:unless="${#lists.isEmpty(c.output)}">
+          <summary th:text="${'Output, ' + #lists.size(c.output) + (#lists.size(c.output) == 1 ? ' line' : ' lines')}">Output, 12 lines</summary>
+          <pre class="mono block"><span class="line" th:each="o : ${c.output}" th:text="${o.summary}">output line</span></pre>
+        </details>
+      </li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

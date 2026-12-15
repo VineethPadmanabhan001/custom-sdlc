@@ -85,6 +85,10 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
         if (stage == 1 && !inputsDone) {
             return gather();
         }
+        if (box.reason() != null && LEASE.matcher(box.reason()).find()) {
+            return yours("The last agent run did not finish its step. Run it again.", "Its time ran out before it reported. "
+                    + "The tool starts the step again, with a new agent session.");
+        }
         return yours(stage == 0 ? "Start the feature." : "Start this stage.", StageTexts.of(Math.max(1, stage)).agent()
                 ? "The tool takes the next step. It starts an agent when the step needs one."
                 : "The tool takes the next step. No AI model is used in this stage.");
@@ -141,6 +145,9 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
 
     private static final Pattern HINT = Pattern.compile("\\s*Run /aisdlc:next \\(aisdlc state advance\\)[^.]*(?:\\.|, or to stage 11 after the "
             + "last one\\.|, the retro\\.)");
+    /** The engine writes "1 question(s)"; the page writes "1 question" and "2 questions". */
+    private static final Pattern ONE = Pattern.compile("(\\b1 (?:[a-z]+ )?[a-z]+)\\(s\\)");
+    private static final Pattern MANY = Pattern.compile("(\\b\\d+ (?:[a-z]+ )?[a-z]+)\\(s\\)");
     private static final Pattern DONE = Pattern.compile("^Stage \\d+ \\([a-z -]+\\) is done: ");
 
     /**
@@ -152,6 +159,37 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
             return null;
         }
         String s = DONE.matcher(HINT.matcher(message).replaceAll("").strip()).replaceFirst("").strip();
+        s = ONE.matcher(s).replaceAll("$1");
+        s = MANY.matcher(s).replaceAll("$1s");
+        return s.isEmpty() ? null : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static final Pattern LEASE = Pattern.compile("^the lease of step \\S+ ran out");
+    private static final Pattern HELD = Pattern.compile("^a step is running elsewhere: (\\w+) step (\\S+) on the \\S+ front end "
+            + "since (\\S+) \\(lease until \\S+\\)$");
+    private static final Pattern MECHANICAL = Pattern.compile("^a (\\S+) has been running since (\\S+) \\(process (\\d+)\\)$");
+
+    /**
+     * The runner's one-line reason as the page shows it: its step IDs and leases mean nothing to the reader, and what they
+     * mean for the reader stands above it already. Null leaves the line out; a reason this does not know is shown as it is.
+     */
+    static String reason(String reason) {
+        if (reason == null || LEASE.matcher(reason).find() || reason.startsWith("step ") && reason.contains("does not hold it")) {
+            return null;
+        }
+        java.util.regex.Matcher held = HELD.matcher(reason);
+        if (held.matches()) {
+            return "The open step is " + held.group(2) + ("agent".equals(held.group(1)) ? ", for an agent" : "") + ", since "
+                    + Times.local().at(held.group(3)) + ".";
+        }
+        java.util.regex.Matcher m = MECHANICAL.matcher(reason);
+        if (m.matches()) {
+            return ("precheck".equals(m.group(1)) ? "A full check" : "A step of the tool (" + m.group(1) + ")")
+                    + " has been running since " + Times.local().at(m.group(2)) + ", in process " + m.group(3) + ".";
+        }
+        String s = reason.replaceFirst("^step \\S+ was abandoned from a terminal$", "The step was given up from a terminal.")
+                .replaceFirst("^step \\S+ was taken over by another UI process$", "Another running UI took the step over.")
+                .replaceFirst("^step \\S+ is no longer open$", "The step is no longer open.");
         return s.isEmpty() ? null : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 

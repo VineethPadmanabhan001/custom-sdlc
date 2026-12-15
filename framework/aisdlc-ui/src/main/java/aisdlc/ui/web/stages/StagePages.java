@@ -108,7 +108,10 @@ public class StagePages {
 
         Map<String, Object> m = new LinkedHashMap<>();
         QuestionsPage questions = stage == QUESTIONS || current && box.question() != null ? questions(t, view, r.track) : null;
-        m.put("stagePage", page(t, s, stage, last, phase, when, now, nowPhase, complete, box, view));
+        StageRecord record = "not-reached".equals(when) ? null
+                : StageRecord.of(t.engine(), s, t.repoId(), stage, phase, current);
+        m.put("record", record);
+        m.put("stagePage", page(t, s, stage, last, phase, when, now, nowPhase, complete, box, view, record));
         m.put("repoId", t.repoId());
         m.put("feature", t.feature());
         m.put("resultText", r.resultText != null ? r.resultText : StageResults.sentence(stage, r.resultCode));
@@ -122,6 +125,7 @@ public class StagePages {
             m.put("box", box);
             m.put("turn", StageTurn.of(s.stage, box, questions, s.inputs != null && s.inputs.doneAt != null));
             m.put("said", StageTurn.said(box.message()));
+            m.put("reason", StageTurn.reason(box.reason()));
             m.put("inputsDoneAt", s.inputs == null ? null : s.inputs.doneAt);
             m.put("leaseUntil", s.openStep == null ? null : s.openStep.leaseUntil);
             m.put("linked", box.human() != null && box.human().kind() == TimelineModel.HumanKind.NEEDS ? linked(t) : List.of());
@@ -184,7 +188,7 @@ public class StagePages {
     // ---- the header ----
 
     private StagePage page(FeatureTargets.Target t, FeatureState s, int stage, int last, String phase, String when, int now,
-                           String nowPhase, boolean complete, TimelineModel.Box box, RunView view) {
+                           String nowPhase, boolean complete, TimelineModel.Box box, RunView view, StageRecord record) {
         StageTexts.Text text = StageTexts.of(stage);
         String base = "/r/" + t.repoId() + "/f/" + t.feature();
         List<StagePage.PhaseLink> phases = new ArrayList<>();
@@ -202,7 +206,14 @@ public class StagePages {
         boolean skippable = false;
         for (TimelineModel.StageRow row : TimelineModel.rows(s, noDesignTable(t, s, box))) {
             if (row.stage() == stage) {
-                notes.addAll(row.badges());
+                for (TimelineModel.Badge b : row.badges()) {
+                    // an override or a skip stands in the record's decisions, with its time, once the history has it
+                    boolean told = record != null && record.decisions().stream().anyMatch(e -> "override".equals(b.kind())
+                            ? "Override".equals(e.mark()) : "skipped".equals(b.kind()) && "Skip".equals(e.mark()));
+                    if (!told) {
+                        notes.add(b);
+                    }
+                }
                 if (stage == QUESTIONS && "done".equals(when) && !GrillStage.ran(s)) {
                     notes.add(new TimelineModel.Badge("not-asked", "warn", "left before the questioning agent ran"));
                 }
@@ -211,12 +222,12 @@ public class StagePages {
             }
         }
         return new StagePage(t.repoId(), t.feature(), s.mode, stage, last, text, heading, pill(when, stage, box), phase,
-                phases, when, complete, nowText, base + "/", facts(s, stage, phase, text, shown), notes, notices(t, s),
+                phases, when, complete, nowText, base + "/", facts(s, stage, phase, text, shown, record), notes, notices(t, s),
                 skippable, "current".equals(when) ? next(s, last, box, view) : null);
     }
 
     private static List<StagePage.Fact> facts(FeatureState s, int stage, String phase, StageTexts.Text text,
-                                              FeatureState.Phase shown) {
+                                              FeatureState.Phase shown, StageRecord record) {
         List<StagePage.Fact> f = new ArrayList<>();
         f.add(new StagePage.Fact("Done by", text.doneBy(), false));
         if (!text.agent()) {
@@ -230,6 +241,9 @@ public class StagePages {
         }
         if (shown != null && shown.branch != null) {
             f.add(new StagePage.Fact("Branch", shown.branch, true));
+        }
+        if (record != null && record.ai() != null && !record.ai().models().isEmpty()) {
+            f.add(new StagePage.Fact("Model", record.ai().models(), false));
         }
         StageVisits.Visit v = StageVisits.of(s, stage, phase);
         if (v != null && v.left() != StageVisits.Left.SKIPPED) {

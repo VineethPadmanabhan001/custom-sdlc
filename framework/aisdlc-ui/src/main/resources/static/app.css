@@ -622,3 +622,28 @@ ul.signals > li { padding: var(--space-m) var(--space-xl); border-top: 1px solid
 dl.confirm-facts { margin: 0 0 var(--space-l); border-top: 1px solid var(--stroke-subtle); }
 dl.confirm-facts dt { margin-top: var(--space-m); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-3); }
 dl.confirm-facts dd { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+
+/* ---- the stage record and the proofs (UI redesign, step 4) ---- */
+.nowrap { white-space: nowrap; }
+#stage-record .record-head { margin-top: var(--space-l); }
+table.rec th { width: 46%; }
+table.rec.happened th { width: 46px; white-space: nowrap; }
+.proofs { display: flex; flex-wrap: wrap; gap: 2px var(--space-m); margin-top: 2px; font-size: 13px; line-height: 18px; }
+.check-row { display: flex; gap: var(--space-s); margin-top: var(--space-s); font-size: 13px; line-height: 18px; }
+.check-row .icon { flex-shrink: 0; margin-top: 1px; }
+#stage-record .check-row + .muted { margin-top: var(--space-s); }
+.decision-row { margin-top: var(--space-s); }
+.evidence { display: flex; flex-direction: column; gap: var(--space-l); }
+.evidence > p, .evidence > .card { margin: 0; }
+.evidence h1 { margin: 0; font-size: 20px; line-height: 28px; }
+.evidence .lead { margin-top: var(--space-s); }
+pre.evidence-text { margin: 0; border: 0; border-top: 1px solid var(--stroke); border-radius: 0; padding: var(--space-m) var(--space-xl); background: var(--surface); max-height: 75vh; overflow: auto; }
+ul.plain-list { list-style: none; margin: 0; padding: var(--space-s) var(--space-xl) var(--space-m); border-top: 1px solid var(--stroke); }
+ul.plain-list li { padding: 2px 0; }
+pre.diff span { display: block; min-height: 18px; }
+pre.diff .file { color: var(--text-3); font-weight: 600; }
+pre.diff .hunk { color: var(--brand-text); background: var(--brand-bg); }
+pre.diff .add { color: var(--ok-text); background: var(--ok-bg); }
+pre.diff .del { color: var(--bad-text); background: var(--bad-bg); }
+ol.evidence-steps { margin: 0; padding: 0 var(--space-xl) var(--space-m); border-top: 1px solid var(--stroke); }
+ol.evidence-steps .line { display: block; }

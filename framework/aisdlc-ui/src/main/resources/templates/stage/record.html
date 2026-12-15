@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!--/*
+  The stage record (UI redesign, step 4; ui-redesign.md section 4): what the stage read, what happened, what it produced,
+  its checks, the decisions people made and its AI use, each from a stored record. Every text goes out with th:text.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="card(r)" class="card" id="stage-record">
+  <h3>Stage record</h3>
+  <div class="muted small">What this stage read, did and produced. Kept with the feature.</div>
+  <p class="small" th:if="${r.since()}" th:text="${'The state was rebuilt on ' + when.at(r.since()) + '. What happened before is lost.'}">rebuilt</p>
+
+  <th:block th:unless="${#lists.isEmpty(r.read())}">
+    <div class="caps record-head">Read as input</div>
+    <table class="rec"><tbody>
+      <tr th:each="x : ${r.read()}"><th scope="row" class="break"><a href="#" th:if="${x.stage() > 0 and x.stage() != stagePage.stage()}" th:href="@{${stagePage.base() + '/stages/' + x.stage()}}" th:text="${x.name()}">design.md</a><span th:unless="${x.stage() > 0 and x.stage() != stagePage.stage()}" th:text="${x.name()}">design.md</span></th><td class="muted" th:text="${x.detail()}">23 sections</td></tr>
+    </tbody></table>
+  </th:block>
+
+  <div class="caps record-head">What happened</div>
+  <p class="muted small" th:if="${#lists.isEmpty(r.happened())}">Nothing yet.</p>
+  <p class="muted small" id="earlier" th:if="${r.earlier() > 0}" th:text="${r.earlier() + ' earlier entries are not shown here.'}">12 earlier entries</p>
+  <table class="rec happened" th:unless="${#lists.isEmpty(r.happened())}"><tbody>
+    <tr th:each="e : ${r.happened()}">
+      <th scope="row" class="muted" th:title="${when.at(e.at())}" th:text="${when.clock(e.at())}">09:12</th>
+      <td><strong th:if="${e.who().name() == 'YOU'}" th:text="${e.actor() + '. '}">You. </strong><span th:text="${e.text()}">Griller run 1: asked 11 questions.</span>
+        <div class="muted" th:if="${e.proof()}" th:text="${e.proof()}">claude-sonnet-5.5, 4 min 10 s</div>
+        <div class="proofs" th:unless="${#lists.isEmpty(e.links())}"><a href="#" th:each="l : ${e.links()}" th:href="@{${l.href()}}" th:text="${l.text()}">Brief</a></div></td>
+    </tr>
+  </tbody></table>
+
+  <th:block th:unless="${#lists.isEmpty(r.produced())}">
+    <div class="caps record-head">Produced</div>
+    <table class="rec"><tbody>
+      <tr th:each="x : ${r.produced()}"><th scope="row" class="break" th:text="${x.name()}">questions.md</th><td class="muted" th:text="${x.detail()}">14 questions</td></tr>
+    </tbody></table>
+  </th:block>
+
+  <th:block th:unless="${#lists.isEmpty(r.checks())}">
+    <div class="caps record-head" th:text="${r.closed() ? 'Checks when the stage closed' : 'Check before moving on'}">Check before moving on</div>
+    <div class="check-row" th:each="c : ${r.checks()}">
+      <svg th:if="${c.met()}" class="icon" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Met"><circle cx="8" cy="8" r="7" fill="#107c10"/><path d="M5 8.4l2 2L11 6" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg th:unless="${c.met()}" class="icon" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Not met"><path d="M8 1.5 15 14H1Z" fill="#fdf6f3" stroke="#bc4b09" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.6" stroke="#8a3707" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <span class="break" th:text="${c.text()}">No blocking question is open.</span>
+    </div>
+    <div class="muted small" th:if="${r.checkNote()}" th:text="${r.checkNote()}">A failed check warns.</div>
+  </th:block>
+
+  <th:block th:unless="${#lists.isEmpty(r.decisions())}">
+    <div class="caps record-head">Decisions by people</div>
+    <div class="small decision-row" th:each="e : ${r.decisions()}">
+      <strong th:text="${(e.mark() == null ? 'Decision' : e.mark()) + ', ' + when.at(e.at())}">Override, 14 Dec 11:58</strong>
+      <div class="break" th:text="${e.text()}">Went on with TR-03 not covered.</div>
+      <div class="muted break" th:text="${e.proof()}">Your reason</div>
+    </div>
+  </th:block>
+
+  <th:block th:if="${r.ai()}">
+    <div class="caps record-head">AI use in this stage</div>
+    <table class="rec"><tbody>
+      <tr><th scope="row">Agent runs from this UI</th><td class="muted" th:text="${r.ai().runs() + (r.ai().models().isEmpty() ? '' : ', ' + r.ai().models())}">2 agent runs</td></tr>
+      <tr><th scope="row">Agent time</th><td class="muted" th:text="${r.ai().time()}">9 min</td></tr>
+      <tr th:if="${r.ai().credits()}"><th scope="row">AI credits</th><td class="muted" th:text="${r.ai().credits()}">3.4</td></tr>
+      <tr><th scope="row">Cost</th><td><a href="#" th:href="@{${stagePage.base() + '/usage'}}">See usage and cost</a></td></tr>
+    </tbody></table>
+  </th:block>
+</div>
+</body>
+</html>

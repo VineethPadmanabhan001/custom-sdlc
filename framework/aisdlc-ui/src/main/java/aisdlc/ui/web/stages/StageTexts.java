@@ -51,7 +51,7 @@ public final class StageTexts {
                     "You can still add an input or a note. It counts as a late input, and the workflow asks you whether it "
                             + "changes what is built."),
             new Text(2, "Pin the API contract", UNDERSTAND,
-                    "The API contract is the agreed shape of the API. Pinning copies it into the repo at one exact commit. "
+                    "The API contract is the agreed shape of the API. Pinning copies it into the repo, with a fingerprint. "
                             + "From then on the design is compared with, and the code is tested against, a contract that "
                             + "cannot shift under the work.",
                     "You and the tool", "aisdlc contract pin",

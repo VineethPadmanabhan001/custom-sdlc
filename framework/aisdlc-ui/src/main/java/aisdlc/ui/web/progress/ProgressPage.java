@@ -76,14 +76,46 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
      * @param canDoneByHand  true when the <b>Done by hand</b> button is offered
      * @param why            the requirements the plan says it covers, and what it relies on; empty when the plan names none
      * @param commit         the commit it ended in, short, or null
+     * @param attempts       each attempt, in order
      */
     public record TaskRow(String id, String title, String kind, boolean ticked, String status, int counted, int max, int all,
                           String finishedBy, boolean escalated, String lastResult, String lastPrecheck,
-                          boolean canDoneByHand, List<String> why, String commit) {
+                          boolean canDoneByHand, List<String> why, String commit, List<AttemptRow> attempts) {
 
-        /** {@code 2 of 4}, with the total when it differs. */
+        /** {@code 2 of 4}: the attempts that count, of those the task may have. */
         public String attemptsText() {
-            return counted + " of " + max + (all != counted ? " (" + all + " in all)" : "");
+            return all == 0 && over() ? "None" : counted + " of " + max;
+        }
+
+        /** What attempts that do not count were, or null: the build failed for a reason outside the code, or a run was cut off. */
+        public String uncountedText() {
+            int n = all - counted;
+            return n <= 0 ? null : n == 1 ? "1 more did not count" : n + " more did not count";
+        }
+
+        /** True for the work item of a fix: after a code review, or for pull request comments. */
+        public boolean isFix() {
+            return "review-fix".equals(kind) || "phase-fix".equals(kind);
+        }
+
+        /** The title: the plan's, or what a fix is for. */
+        public String titleText() {
+            return title != null ? title : "review-fix".equals(kind) ? "Fixes after the code review"
+                    : "phase-fix".equals(kind) ? "Fixes for pull request comments" : null;
+        }
+
+        /** Who finished it, in words, or null. */
+        public String byText() {
+            return finishedBy == null ? null : switch (finishedBy) {
+                case "aisdlc" -> "by the tool itself";
+                case "developer" -> "by the developer";
+                default -> "by the " + aisdlc.watch.Agent.shortName(finishedBy) + " agent";
+            };
+        }
+
+        /** True once the work is over: no check of it is still to come. */
+        public boolean over() {
+            return ticked || "ok".equals(tone());
         }
 
         /** The status in words. */
@@ -95,7 +127,7 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
                 case "stopped" -> "Stopped, needs you";
                 case "superseded" -> "Replaced by another task";
                 case "not started" -> ticked ? "Done" : "Not started";
-                case "open" -> "In progress";
+                case "open" -> isFix() && "green".equals(lastResult) ? "Done" : "In progress";
                 default -> status;
             };
         }
@@ -105,9 +137,23 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
             return switch (status == null ? "" : status) {
                 case "done", "by-hand", "partial" -> "ok";
                 case "stopped" -> "bad";
-                case "open" -> "info";
+                case "open" -> isFix() && "green".equals(lastResult) ? "ok" : "info";
                 default -> "";
             };
+        }
+    }
+
+    /**
+     * One attempt on a task (mock-up 4): who tried, what the tool's check said, and what can be opened.
+     *
+     * @param changes true when what it changed was saved, so it can be shown
+     * @param step    the agent step, for its run step by step
+     */
+    public record AttemptRow(int n, String agent, String model, String at, String result, String precheck, String summary,
+                             boolean changes, String step) {
+
+        public boolean green() {
+            return "green".equals(result);
         }
     }
 
@@ -175,11 +221,13 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
             }
             FeatureState.Pr pr = lastPr(state, p.branch);
             boolean current = state.phase > 0 && p.id != null && p.id.equals("P" + state.phase);
-            int done = (int) tasks.stream().filter(t -> t.ticked() || "done".equals(t.status())
+            // fixes for a review or for pull request comments are work too, but no task of the plan
+            List<TaskRow> counted = tasks.stream().filter(t -> !t.isFix()).toList();
+            int done = (int) counted.stream().filter(t -> t.ticked() || "done".equals(t.status())
                     || "by-hand".equals(t.status()) || "partial".equals(t.status()) || "superseded".equals(t.status())).count();
             phases.add(new PhaseRow(p.id, p.title, p.branch, pr == null || pr.number == null ? null : "#" + pr.number,
                     prState(pr), p.review == null ? 0 : p.review.rounds, blocking, nonBlocking, current,
-                    current && !aisdlc.engine.Engine.isComplete(state), done, tasks.size(), tasks));
+                    current && !aisdlc.engine.Engine.isComplete(state), done, counted.size(), tasks));
         }
         List<TaskRow> other = new ArrayList<>();
         for (var e : state.work.entrySet()) {
@@ -234,7 +282,19 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
         boolean byHand = !closed && (kind == null || "task".equals(kind) || "code".equals(kind));
         return new TaskRow(id, planned != null ? planned.title() : title, kind, ticked, status, counted, max, all, finished,
                 escalated, result, precheck, byHand, why(planned), w == null || w.commit == null || w.commit.isBlank() ? null
-                        : w.commit.length() > 7 ? w.commit.substring(0, 7) : w.commit);
+                        : w.commit.length() > 7 ? w.commit.substring(0, 7) : w.commit, attempts(w));
+    }
+
+    private static List<AttemptRow> attempts(FeatureState.Work w) {
+        List<AttemptRow> out = new ArrayList<>();
+        if (w != null) {
+            for (FeatureState.Attempt a : w.attempts) {
+                out.add(new AttemptRow(a.n, a.agent == null ? "developer" : aisdlc.watch.Agent.shortName(a.agent),
+                        a.reportedModel != null ? a.reportedModel : a.model, a.issuedAt, a.result, a.precheck, a.summary,
+                        aisdlc.ui.web.trail.Trail.saved(w, a) != null, a.step));
+            }
+        }
+        return List.copyOf(out);
     }
 
     private static List<String> why(PlanDoc.Task planned) {

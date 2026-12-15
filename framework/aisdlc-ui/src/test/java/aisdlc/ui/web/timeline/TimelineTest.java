@@ -703,7 +703,7 @@ class TimelineTest {
                 "action=\"" + base + "/stop-agent\"", "data-stream=\"" + base + "/live/stream\"");
         assertThat(html).doesNotContain("class=\"main-run\"");
         html = shown(TimelineViews.of(F, RunView.Status.ENGINE_PROBLEM, agent, "aisdlc:griller", "the turn ended with an error"));
-        assertThat(html).contains("the turn ended with an error", "class=\"main-retry\"", "class=\"abandon\"");
+        assertThat(html).contains("The turn ended with an error", "class=\"main-retry\"", "class=\"abandon\"");
         html = shown(TimelineViews.of(F, RunView.Status.NEEDS_RESUME, agent, "aisdlc:griller", "step S-1 is open"));
         assertThat(html).contains("class=\"main-resume\"", "class=\"abandon\"")
                 .as("no agent works, so the page opens no stream of the run").doesNotContain("data-stream=");
@@ -728,7 +728,7 @@ class TimelineTest {
         TextFiles.write(env.root.resolve(".aisdlc/config.yaml"), "watch:\n  copilotHome: '" + copilot + "'\n");
 
         String html = page(base + "/");
-        assertThat(html).contains("data-status=\"HELD_ELSEWHERE\"", "A terminal session is running this feature.", "a step is running elsewhere");
+        assertThat(html).contains("data-status=\"HELD_ELSEWHERE\"", "A terminal session is running this feature.", "The open step is S-");
         assertThat(html).contains("Watch the terminal session", "href=\"/r/" + repo + "/sessions/cli-session-1\"");
         assertThat(html).contains("class=\"abandon-it ", "End the terminal's run", "name=\"adopt\" value=\"yes\"",
                 "Do this only once that terminal session has ended");

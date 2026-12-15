@@ -37,7 +37,7 @@
         <div class="pad check-line">
           <div id="last-check" th:if="${page.lastCheck}">
             <strong>The last full check</strong>
-            <span class="mono" th:text="${page.lastCheck.id}">PC-1</span>
+            <a class="mono" href="#" th:href="@{${base + '/checks/' + page.lastCheck.id}}" th:text="${page.lastCheck.id}">PC-1</a>
             <span class="badge" th:classappend="${page.lastCheck.result == 'green' ? 'ok' : (page.lastCheck.result == 'red' ? 'bad' : '')}" th:text="${page.lastCheck.result}">green</span>
             <span class="muted small" th:text="${when.at(page.lastCheck.at) + (page.lastCheck.work != null ? ', for ' + page.lastCheck.work : '')}">time</span>
           </div>
@@ -48,6 +48,8 @@
           </form>
         </div>
       </section>
+
+      <th:block th:each="t : ${p.tasks}"><th:block th:if="${t.attempts.size() > 1}"><section th:replace="~{progress/fragments :: attempts(${t}, ${base})}"></section></th:block></th:block>
 
       <!--/* slice 2, 8.7: each task's skills, gaps, waivers and the findings that cite a rule */-->
       <th:block th:if="${page.knowledge != null and page.knowledge.phase(p.id) != null}">

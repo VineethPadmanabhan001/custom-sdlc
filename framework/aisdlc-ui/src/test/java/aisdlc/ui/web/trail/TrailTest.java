@@ -1,0 +1,235 @@
+package aisdlc.ui.web.trail;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import aisdlc.core.FeatureState;
+import aisdlc.questions.Answer;
+import aisdlc.questions.Question;
+import aisdlc.runner.UsageLine;
+import aisdlc.ui.web.trail.Trail.Entry;
+import aisdlc.ui.web.trail.Trail.Kind;
+import aisdlc.ui.web.trail.Trail.Who;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** What happened, in sentences: from the history, the usage lines, the answers and the comments (UI redesign, step 4). */
+class TrailTest {
+
+    private static final String BASE = "/r/0123456789ab/f/order-status";
+
+    private final FeatureState s = new FeatureState();
+    private final List<UsageLine> usage = new ArrayList<>();
+    private final List<Question> questions = new ArrayList<>();
+    private final List<Trail.Comment> comments = new ArrayList<>();
+    private int minute;
+
+    TrailTest() {
+        s.feature = "order-status";
+        s.phases = new ArrayList<>();
+    }
+
+    private void event(String event, Object... kv) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            d.put((String) kv[i], kv[i + 1]);
+        }
+        s.history.add(new FeatureState.HistoryEntry(at(++minute), event, kv.length == 0 ? null : d));
+    }
+
+    private static String at(int minute) {
+        return "2026-12-14T10:%02d:00Z".formatted(minute);
+    }
+
+    private List<Entry> all() {
+        return Trail.of(BASE, s, usage, questions, comments);
+    }
+
+    private Entry last() {
+        List<Entry> all = all();
+        return all.get(all.size() - 1);
+    }
+
+    private void use(String step, String model, long millis, String outcome) {
+        usage.add(new UsageLine(at(30), "order-status", 8, step, null, "aisdlc:builder", "sdk-1", model, 0, 0, 0, 0, 0, 0, null,
+                1, millis, "ui", outcome));
+    }
+
+    @Test
+    void anEntryNamesItsStageAndPhaseFromWhereTheWorkflowWas() {
+        FeatureState.Phase p1 = new FeatureState.Phase();
+        p1.id = "P1";
+        FeatureState.Phase p2 = new FeatureState.Phase();
+        p2.id = "P2";
+        s.phases.addAll(List.of(p1, p2));
+        event("start", "mode", "full", "branch", "aisdlc/order-status/plan");
+        event("state.advance", "from", 0);
+        event("ingest", "source", "design.docx", "chunks", 13, "sha256", "c8715e3aa", "changed", 0, "removed", 0);
+        for (int i = 1; i <= 9; i++) {
+            event("state.advance", "from", i);
+        }
+        event("branch.pushed", "branch", "aisdlc/order-status/p1", "commit", "abcdef012");
+        event("state.advance", "from", 10);
+        event("phase.branch", "phase", "P2", "branch", "aisdlc/order-status/p2", "base", "aisdlc/order-status/p1");
+        List<Entry> all = all();
+        assertThat(all.get(0).where()).isEqualTo("Start");
+        assertThat(all.get(2).where()).isEqualTo("1 Gather inputs");
+        assertThat(all.get(2).text()).isEqualTo("Added the design document.");
+        assertThat(all.get(2).proof()).isEqualTo("design.docx, 13 sections, fingerprint c8715e3");
+        assertThat(all).extracting(Entry::text).contains("Pushed the branch.");
+        assertThat(all.stream().filter(e -> e.text().startsWith("Pushed")).findFirst().orElseThrow().where())
+                .isEqualTo("10 Phase pull request, phase 1");
+        assertThat(last().where()).isEqualTo("8 Build, phase 2");
+    }
+
+    @Test
+    void anAgentRunIsOneEntryWithItsModelItsTimeItsBriefAndItsSteps() {
+        event("step.issued", "id", "S-1", "kind", "agent", "agent", "aisdlc:griller", "stage", 4, "brief",
+                ".aisdlc/local/briefs/0123456789abcdef.md");
+        event("step.reported", "id", "S-1");
+        event("grill.run.completed", "questionsAdded", 6, "track", "technical");
+        use("S-1", "claude-sonnet-5.5", 60_000, "idle");
+        use("S-1", null, 42_000, "idle");
+        Entry e = all().get(0);
+        assertThat(e.who()).isEqualTo(Who.AGENT);
+        assertThat(e.kind()).isEqualTo(Kind.AGENT_RUN);
+        assertThat(e.text()).isEqualTo("Griller run 1: asked 6 questions (technical).");
+        assertThat(e.proof()).as("the turns of one step are added up").isEqualTo("claude-sonnet-5.5, 1 min 42 s");
+        assertThat(e.links()).extracting(Trail.Link::href).containsExactly(BASE + "/briefs/0123456789abcdef", BASE + "/runs/S-1");
+    }
+
+    @Test
+    void aRunSaysHowItEnded() {
+        event("step.issued", "id", "S-1", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P1-T1");
+        event("step.expired", "id", "S-1");
+        event("step.issued", "id", "S-2", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P1-T1");
+        s.openStep = new FeatureState.OpenStep();
+        s.openStep.id = "S-2";
+        use("S-2", "claude-sonnet-5.5", 134_000, "error");
+        List<String> texts = all().stream().map(Entry::text).toList();
+        assertThat(texts).contains("Builder run 1, on P1-T1: given up before it was done.",
+                "Builder run 2, on P1-T1: not finished yet.");
+        assertThat(last().proof()).isEqualTo("claude-sonnet-5.5, 2 min 14 s, ended with error");
+    }
+
+    @Test
+    void theGreenCheckStandsBeforeTheTickThatRestsOnIt() {
+        FeatureState.Work w = new FeatureState.Work();
+        w.commit = "abf31b5000";
+        FeatureState.Attempt a = new FeatureState.Attempt();
+        a.n = 1;
+        a.step = "S-1";
+        a.result = "green";
+        a.precheck = "PC-0003";
+        w.attempts.add(a);
+        s.work.put("P1-T3", w);
+        event("step.issued", "id", "S-1", "kind", "agent", "agent", "aisdlc:builder", "stage", 8, "work", "P1-T3");
+        event("step.reported", "id", "S-1");
+        event("task.done", "task", "P1-T3", "commit", "abf31b5000");
+        event("attempt.green", "work", "P1-T3", "attempt", 1);
+        // both at the same second, as the engine writes them
+        s.history.get(3).at = s.history.get(2).at;
+        assertThat(all()).extracting(Entry::text).containsExactly("Builder run 1, on P1-T3: wrote a test and the code.",
+                "Ran the full check PC-0003: green.", "Ticked P1-T3 and made its commit.");
+        assertThat(all().get(0).links()).extracting(Trail.Link::href).contains(BASE + "/attempts/P1-T3/1",
+                BASE + "/checks/PC-0003");
+        assertThat(all().get(1).links()).extracting(Trail.Link::href).containsExactly(BASE + "/checks/PC-0003");
+    }
+
+    @Test
+    void anAcceptedChangeStandsBeforeTheContractItWentInto() {
+        event("contract.patches", "merged", List.of("order-status/D-005"));
+        event("patch.accepted", "deviation", "D-005");
+        assertThat(all()).extracting(Entry::text).containsExactly(
+                "Accepted the change to the contract's working copy for D-005.",
+                "Wrote the accepted changes into the contract's working copy: D-005.");
+    }
+
+    @Test
+    void onlyTheLastGreenAttemptIsTheCommit() {
+        FeatureState.Work w = new FeatureState.Work();
+        w.commit = "c2";
+        for (int i = 1; i <= 3; i++) {
+            FeatureState.Attempt a = new FeatureState.Attempt();
+            a.n = i;
+            a.result = i == 2 ? "red" : "green";
+            a.ref = i == 2 ? "refs/aisdlc/attempts/P1-review/2" : null;
+            w.attempts.add(a);
+        }
+        assertThat(Trail.saved(w, w.attempts.get(0))).as("a later commit holds it").isNull();
+        assertThat(Trail.saved(w, w.attempts.get(1))).isEqualTo("refs/aisdlc/attempts/P1-review/2");
+        assertThat(Trail.saved(w, w.attempts.get(2))).isEqualTo("c2");
+    }
+
+    @Test
+    void anOverrideAndAWaiverCarryTheReason() {
+        FeatureState.Override o = new FeatureState.Override(4, "exit check of stage 4 (grill): 1 blocking question is open",
+                "the BA is away", at(2));
+        s.overrides.add(o);
+        event("state.advance", "from", 3);
+        event("state.advance", "from", 4, "overridden", true);
+        Entry e = last();
+        assertThat(e.mark()).isEqualTo("Override");
+        assertThat(e.kind()).isEqualTo(Kind.DECISION);
+        assertThat(e.text()).isEqualTo("Went on from Questions past a failed check: 1 blocking question is open.");
+        assertThat(e.proof()).isEqualTo("Your reason: the BA is away");
+        event("knowledge.waived", "id", "resilience.timeouts", "rule", "M2", "task", "P1-T2", "reason", "no client here");
+        assertThat(last().text()).isEqualTo("Waived rule M2 of resilience.timeouts for P1-T2.");
+        assertThat(last().mark()).isEqualTo("Waiver");
+    }
+
+    @Test
+    void answersOfOnePersonInARowAreOneEntry() {
+        for (String id : List.of("GQ-001", "GQ-002")) {
+            answer(id, "developer", Answer.UI, at(5));
+        }
+        answer("GQ-003", "Priya N.", Answer.IMPORT, at(6));
+        List<Entry> all = all();
+        assertThat(all).extracting(Entry::text).containsExactly("Answered GQ-001, GQ-002.", "Answered GQ-003.");
+        assertThat(all.get(0).actor()).isEqualTo("You");
+        assertThat(all.get(1).actor()).isEqualTo("Priya N.");
+        assertThat(all.get(1).proof()).isEqualTo("Recorded by you, from an imported file");
+        assertThat(all.get(0).without(BASE + "/stages/4").links()).as("no link to the page it stands on").isEmpty();
+        assertThat(all.get(0).without(BASE + "/stages/5").links()).hasSize(1);
+    }
+
+    private void answer(String id, String by, String source, String at) {
+        Question q = new Question();
+        q.id = id;
+        q.answer = new Answer();
+        q.answer.by = by;
+        q.answer.source = source;
+        q.answer.at = at;
+        questions.add(q);
+    }
+
+    @Test
+    void aCommentBelongsToItsDocumentsStage() {
+        comments.add(new Trail.Comment("plan.md", at(1), "P1-T2", "Split this one."));
+        assertThat(all().get(0).stage()).isEqualTo(6);
+        assertThat(all().get(0).text()).isEqualTo("Commented on P1-T2.");
+        assertThat(all().get(0).proof()).isEqualTo("\"Split this one.\"");
+    }
+
+    @Test
+    void anEventWithoutASentenceIsNeverDropped() {
+        event("something.new", "x", 1);
+        assertThat(last().text()).isEqualTo("Recorded \"something.new\".");
+        assertThat(last().minor()).isTrue();
+        // a line without a detail must not break the page
+        event("attempt.failed");
+        event("state.advance");
+        event("review.round");
+        assertThat(all()).hasSizeGreaterThanOrEqualTo(4);
+    }
+
+    @Test
+    void aLateAnswerSaysWhatCameOfIt() {
+        event("lateanswers.handled", "questions", List.of("GQ-025"));
+        event("lateanswers.processed", "questions", List.of("GQ-025"), "how", "as-assumed");
+        assertThat(all().stream().filter(e -> !e.minor())).extracting(Entry::text)
+                .containsExactly("The late answer to GQ-025 is what was assumed. Nothing had to change.");
+    }
+}

@@ -128,7 +128,9 @@
     </div>
   </div>
 
-  <aside class="stage-aside" aria-label="About this stage" th:if="${activity != null or not #lists.isEmpty(stagePage.notes) or not #lists.isEmpty(stagePage.notices)}">
+  <aside class="stage-aside" aria-label="About this stage" th:if="${record != null or activity != null or not #lists.isEmpty(stagePage.notes) or not #lists.isEmpty(stagePage.notices)}">
+    <th:block th:if="${activity != null and activity.working()}"><div th:replace="~{stage/activity :: card(${activity})}"></div></th:block>
+    <th:block th:if="${record != null}"><div th:replace="~{stage/record :: card(${record})}"></div></th:block>
     <div class="card" id="stage-notes" th:if="${not #lists.isEmpty(stagePage.notes)}">
       <h3>Notes on this stage</h3>
       <p class="note-line" th:each="b : ${stagePage.notes}"><span class="badge" th:classappend="${b.css() + ' badge-' + b.kind()}" th:text="${b.text()}">override</span></p>
@@ -140,7 +142,7 @@
         <div class="muted" th:text="${n.text()}">What it means.</div>
       </div>
     </div>
-    <th:block th:if="${activity != null}"><div th:replace="~{stage/activity :: card(${activity})}"></div></th:block>
+    <th:block th:if="${activity != null and !activity.working()}"><div th:replace="~{stage/activity :: card(${activity})}"></div></th:block>
   </aside>
   <script th:if="${activity != null and activity.working()}" th:src="@{/live.js}" defer></script>
 </main>

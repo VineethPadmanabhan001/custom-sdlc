@@ -34,10 +34,12 @@ public record FindingsPage(String phase, int rounds, int round, List<Row> findin
      * @param where   the file and line, or null
      * @param skill   the team rule's skill when the finding cites one, else null
      * @param rule    the rule, {@code M2}, or null
+     * @param testRun the ID of the test run that proves it, or null
      * @param last    the last entry of the finding's history in words, or null
      */
     public record Row(String id, int round, boolean blocking, boolean open, String title, String detail, String task,
-                      String proof, String against, String where, String skill, String rule, String last) {
+                      String proof, String testRun, String against, String where, String skill, String rule,
+                      String last) {
     }
 
     /** Something the reviewer was given. */
@@ -96,7 +98,8 @@ public record FindingsPage(String phase, int rounds, int round, List<Row> findin
         boolean cites = m.matches() && knowledge;
         ReviewFindings.Event e = x.history.isEmpty() ? null : x.history.get(x.history.size() - 1);
         return new Row(x.id, x.round, x.isBlocking(), x.isOpen(), x.title, x.detail,
-                x.task == null || x.task.isBlank() ? null : x.task, proof, against, where, cites ? m.group(1) : null,
+                x.task == null || x.task.isBlank() ? null : x.task, proof,
+                x.proof != null && ReviewFindings.PROOF_TEST.equals(x.proof.kind) ? x.proof.testRun : null, against, where, cites ? m.group(1) : null,
                 cites ? m.group(2) : null, e == null || e.note == null || e.note.isBlank() ? null : e.note);
     }
 

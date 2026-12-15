@@ -87,9 +87,9 @@ class ProgressControllerTest {
     void thePageShowsTheFixtureData() throws Exception {
         String html = page();
         assertThat(html).contains("P1", "Contract tests and the order lookup", "aisdlc/order-status/p1", "#7", "open",
-                "1 blocking and 2 other findings open", "1 of 3 done");
-        assertThat(html).contains("Status of a known order", "3 of 4 (4 in all)", "PC-0005", "infrastructure",
-                "aisdlc:builder");
+                "1 blocking and 2 other findings open", "1 of 2 done");
+        assertThat(html).contains("Status of a known order", "3 of 4", "1 more did not count", "PC-0005", "infrastructure",
+                "by the builder agent", "Fixes after the code review");
         assertThat(html).contains("The tests stay red until P1-T2", "the effective contract changed after a late answer");
         assertThat(html).contains("A fix for review comments is open on phase 1", "It returns to aisdlc/order-status/p2");
         assertThat(html).contains("The last full check", "PC-0005");

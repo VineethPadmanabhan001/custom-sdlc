@@ -90,4 +90,28 @@ class StageTurnTest {
         assertThat(StageTurn.said("Run /aisdlc:next (aisdlc state advance) to complete the feature.")).isNull();
         assertThat(StageTurn.said(null)).isNull();
     }
+
+    @Test
+    void theRunnersReasonsComeOutInWords() {
+        assertThat(StageTurn.reason(null)).isNull();
+        // the card's own words say these already
+        assertThat(StageTurn.reason("the lease of step S-12 ran out; Run starts afresh")).isNull();
+        assertThat(StageTurn.reason("step S-12 is open on the UI, but this UI does not hold it (the UI restarted). Resume it, "
+                + "or abandon it.")).isNull();
+        assertThat(StageTurn.reason("a step is running elsewhere: agent step S-12 on the cli front end since "
+                + "2026-12-14T10:00:00Z (lease until 2026-12-14T10:45:00Z)")).startsWith("The open step is S-12, for an agent, since ")
+                .endsWith(".").doesNotContain("lease");
+        assertThat(StageTurn.reason("a precheck has been running since 2026-12-14T10:00:00Z (process 4242)"))
+                .startsWith("A full check has been running since ").endsWith(", in process 4242.");
+        assertThat(StageTurn.reason("step S-12 was abandoned from a terminal")).isEqualTo("The step was given up from a terminal.");
+        assertThat(StageTurn.reason("the model is overloaded")).as("what it does not know, it shows")
+                .isEqualTo("The model is overloaded");
+    }
+
+    @Test
+    void theEnginesCountsComeOutAsPeopleWriteThem() {
+        assertThat(StageTurn.said("1 question(s), 0 blocking, 0 open.")).isEqualTo("1 question, 0 blocking, 0 open.");
+        assertThat(StageTurn.said("the check ran now: 8 open finding(s).")).isEqualTo("The check ran now: 8 open findings.");
+        assertThat(StageTurn.said("no blocking finding is open after 2 round(s).")).endsWith("after 2 rounds.");
+    }
 }

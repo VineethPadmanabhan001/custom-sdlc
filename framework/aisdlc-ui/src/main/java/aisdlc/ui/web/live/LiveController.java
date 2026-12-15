@@ -205,7 +205,7 @@ public class LiveController {
      * The agent's items in order. A tool call's output lines (their {@code detail} is the call's ID) go under the latest
      * {@code tool} item of the same tool that has none yet; else they make a group of their own.
      */
-    static List<Call> calls(List<ItemView> items) {
+    public static List<Call> calls(List<ItemView> items) {
         List<Call> out = new ArrayList<>();
         Map<String, Call> byCall = new LinkedHashMap<>();
         Call lastTool = null;

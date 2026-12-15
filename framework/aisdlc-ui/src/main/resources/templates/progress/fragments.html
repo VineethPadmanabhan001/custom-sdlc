@@ -10,18 +10,19 @@
   </thead>
   <tbody>
     <tr th:each="t : ${rows}" th:id="${'task-' + t.id}">
-      <td><span class="mono" th:text="${t.id}">P1-T1</span> <span th:text="${t.title}">title</span></td>
-      <td class="small"><span class="muted" th:if="${t.why.isEmpty()}">Not named in the plan</span><span th:unless="${t.why.isEmpty()}" th:text="${#strings.listJoin(t.why, ', ')}">FR-01, D-001</span></td>
+      <td><span class="mono" th:text="${t.id}">P1-T1</span> <span th:text="${t.titleText()}">title</span></td>
+      <td class="small"><span class="muted" th:if="${t.why.isEmpty()}" th:text="${t.isFix() ? 'Not a task of the plan' : t.kind == 'contract-setup' ? 'Sets up the contract tests' : 'Not named in the plan'}">Not named in the plan</span><span th:unless="${t.why.isEmpty()}" th:text="${#strings.listJoin(t.why, ', ')}">FR-01, D-001</span></td>
       <td><span th:text="${t.attemptsText}">0 of 4</span>
+        <div class="muted small" th:if="${t.uncountedText}" th:text="${t.uncountedText}">1 more did not count</div>
         <div class="muted small" th:if="${t.escalated}">with the second builder agent</div></td>
       <td>
-        <span class="mono" th:if="${t.lastPrecheck}" th:text="${t.lastPrecheck}">PC-1</span>
+        <a class="mono" href="#" th:if="${t.lastPrecheck}" th:href="@{${base + '/checks/' + t.lastPrecheck}}" th:text="${t.lastPrecheck}">PC-1</a>
         <span class="badge" th:if="${t.lastResult}" th:classappend="${t.lastResult == 'green' ? 'ok' : 'bad'}" th:text="${t.lastResult}">green</span>
-        <span class="muted" th:if="${t.lastResult == null}">Not run yet</span>
+        <span class="muted" th:if="${t.lastResult == null}" th:text="${t.over() ? 'None' : 'Not run yet'}">Not run yet</span>
       </td>
       <td><span class="badge" th:classappend="${t.tone()}" th:text="${t.statusText()}">Not started</span>
-        <div class="muted small" th:if="${t.commit}">Commit <span class="mono" th:text="${t.commit}">a81f3c2</span></div>
-        <div class="muted small" th:if="${t.finishedBy}" th:text="${'by ' + t.finishedBy}">by builder</div></td>
+        <div class="muted small nowrap" th:if="${t.commit}">Commit <span class="mono" th:text="${t.commit}">a81f3c2</span></div>
+        <div class="muted small nowrap" th:if="${t.finishedBy}" th:text="${t.byText}">by the builder agent</div></td>
       <td>
         <form method="post" th:if="${t.canDoneByHand and settled}" th:action="@{${base} + '/progress/tasks/' + ${t.id} + '/done-by-hand'}" class="done-by-hand"
               data-confirm="Record this task as done by you? It needs a green full check of the code.">
@@ -32,6 +33,27 @@
     </tr>
   </tbody>
 </table>
+
+<!--/* the attempts on one task: what each was given, what it changed and what the check said (mock-up 4) */-->
+<section th:fragment="attempts(t, base)" class="card flush attempts" th:id="${'attempts-' + t.id}">
+  <div class="card-title">
+    <h2 th:text="${'Why ' + t.id + ' took ' + t.attempts.size() + ' attempts'}">Why P1-T2 took 3 attempts</h2>
+    <div class="muted">Each attempt starts with a fresh context. Open what the agent was given, what it changed and what the check said.</div>
+  </div>
+  <article class="row-item" th:each="a : ${t.attempts}">
+    <div class="finding-head">
+      <strong th:text="${'Attempt ' + a.n}">Attempt 1</strong>
+      <span class="muted small" th:text="${a.agent + (a.model == null ? '' : ', ' + a.model) + (a.at == null ? '' : ', ' + when.at(a.at))}">builder, 14 Dec 12:40</span>
+      <span class="badge" th:if="${a.result}" th:classappend="${a.green() ? 'ok' : 'bad'}" th:text="${(a.precheck == null ? '' : a.precheck + ' ') + a.result}">PC-2 red</span>
+    </div>
+    <div class="pre-text small" th:if="${a.summary}" th:text="${a.summary}">what failed</div>
+    <div class="proofs">
+      <a href="#" th:if="${a.step}" th:href="@{${base + '/runs/' + a.step}}">The run, step by step</a>
+      <a href="#" th:if="${a.changes}" th:href="@{${base + '/attempts/' + t.id + '/' + a.n}}">What it changed</a>
+      <a href="#" th:if="${a.precheck}" th:href="@{${base + '/checks/' + a.precheck}}">Check output</a>
+    </div>
+  </article>
+</section>
 
 <!--/*
   A phase's team knowledge (slice 2, 8.7; DD-28): each task's skills (what its brief carried, with the origin), its gaps,

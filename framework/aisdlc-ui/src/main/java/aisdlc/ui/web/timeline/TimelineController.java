@@ -319,7 +319,7 @@ public class TimelineController {
                             null);
                 }
                 question = "Pin the contract at " + p + "?";
-                what = "It is copied into the repo, with the commit it was at.";
+                what = "It is copied into the repo, with its path and a fingerprint.";
                 yes = "Pin the contract";
             }
             case "restack" -> {

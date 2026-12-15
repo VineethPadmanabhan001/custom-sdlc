@@ -50,7 +50,7 @@
       <div class="finding-title" th:text="${x.title()}">The 404 response body does not follow the contract.</div>
       <div class="pre-text" th:if="${x.detail()}" th:text="${x.detail()}">detail</div>
       <dl class="finding-facts">
-        <th:block th:if="${x.proof()}"><dt>Proof</dt><dd th:text="${x.proof()}">Test run T-0012 failed</dd></th:block>
+        <th:block th:if="${x.proof()}"><dt>Proof</dt><dd><span th:text="${x.proof()}">Test run T-0012 failed</span> <a href="#" th:if="${x.testRun()}" th:href="@{${base + '/tests/' + x.testRun()}}">Test output</a></dd></th:block>
         <th:block th:if="${x.against() != null or x.skill() != null}"><dt>Checked against</dt>
           <dd><span th:if="${x.against()}" th:text="${x.against()}">FR-03</span><span th:if="${x.skill()}" th:text="${(x.against() == null ? '' : ', ') + 'team rule ' + x.skill() + ', ' + x.rule()}">team rule</span></dd></th:block>
         <th:block th:if="${x.where()}"><dt>Where</dt><dd class="mono" th:text="${x.where()}">Handler.java:41</dd></th:block>

@@ -81,9 +81,9 @@
   </div>
 
   <!--/* what the run says */-->
-  <div class="said" th:if="${box.reason}">
+  <div class="said" th:if="${reason}">
     <div class="caps" th:if="${box.status == 'ENGINE_PROBLEM'}">What the engine reported</div>
-    <p class="reason" th:text="${box.reason}">reason</p>
+    <p class="reason" th:text="${reason}">reason</p>
   </div>
   <div class="said" th:if="${said}">
     <p class="message" th:text="${said}">message</p>
@@ -108,7 +108,7 @@
       <input type="hidden" name="confirm" value="">
       <label for="pin-path">Path of the contract (.yaml) on this machine</label>
       <input type="text" class="wide" id="pin-path" name="path" required placeholder="D:\repos\api-contracts\orders\order-api.yaml">
-      <p class="muted small">A path copied from Explorer with quotes is fine. The tool records the repo, the path and the commit it was at.</p>
+      <p class="muted small">A path copied from Explorer with quotes is fine. The tool copies the file, and records its path and its fingerprint.</p>
       <label for="pin-name">Name in this service (optional)</label>
       <input type="text" id="pin-name" name="name" placeholder="order-api">
       <div class="actions"><button type="submit" class="primary">Pin the contract</button></div>

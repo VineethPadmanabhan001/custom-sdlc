@@ -4,6 +4,7 @@ import aisdlc.core.FeatureState;
 import aisdlc.engine.Engine;
 import aisdlc.runner.RunView;
 import aisdlc.runner.StageRunner;
+import aisdlc.ui.web.stages.StageFacts;
 import aisdlc.ui.web.stages.StagePages;
 import aisdlc.ui.web.stages.StageTexts;
 import aisdlc.ui.web.timeline.TimelineModel;
@@ -33,8 +34,9 @@ public final class ShellDetails {
      * @param state  done, current, not-reached or skipped (the timeline's words)
      * @param href   its page
      * @param phase  the phase, on the current row of a phase stage; else null
+     * @param line   what the stage came to, in a few words (gap G9), or null
      */
-    public record StageItem(int stage, String name, String group, String state, String href, String phase) {
+    public record StageItem(int stage, String name, String group, String state, String href, String phase, String line) {
 
         public boolean current() {
             return "current".equals(state);
@@ -96,6 +98,7 @@ public final class ShellDetails {
                     ? null : s.quick.description.strip();
             int now = s.stage == 0 && !Engine.isComplete(s) ? StagePages.now(s) : -1;
             List<StageItem> items = new ArrayList<>();
+            StageFacts facts = new StageFacts(engine, s);
             for (TimelineModel.StageRow r : TimelineModel.rows(s)) {
                 if (r.stage() < 1) {
                     continue; // stage 0 sets the feature up; it has no place in the list (plan, step 3a)
@@ -104,7 +107,8 @@ public final class ShellDetails {
                 String state = r.stage() == now ? "current" : r.status();
                 StageTexts.Text t = StageTexts.of(r.stage());
                 items.add(new StageItem(r.stage(), t.name(), t.group(), state,
-                        base + "/stages/" + r.stage(), r.phase()));
+                        base + "/stages/" + r.stage(), r.phase(), "not-reached".equals(state) || "skipped".equals(state) ? null
+                                : facts.line(r.stage(), "P" + Math.max(1, s.phase), "current".equals(state))));
             }
             return new FeatureHeader(StageTexts.modeName(s.mode), description, Engine.isComplete(s), List.copyOf(items));
         } catch (RuntimeException e) {

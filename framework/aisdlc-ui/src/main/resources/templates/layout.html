@@ -96,7 +96,8 @@
         </th:block>
         <span class="text">
           <span class="name" th:text="${s.stage() + ' ' + s.name()}">4 Questions</span>
-          <span class="line" th:if="${s.phase() != null}" th:text="${'Phase ' + s.phase().substring(1)}">Phase 1</span>
+          <span class="line" th:if="${s.phase() != null}" th:text="${'Phase ' + s.phase().substring(1) + (s.line() == null ? '' : ': ' + s.line())}">Phase 1: 2 of 5 tasks done</span>
+          <span class="line" th:if="${s.phase() == null and s.line() != null}" th:classappend="${s.current() and s.line().endsWith('your answer') ? 'warn' : ''}" th:text="${s.line()}">14 questions, 1 open</span>
           <span class="line" th:if="${s.state() == 'skipped'}">Skipped</span>
         </span>
       </a>

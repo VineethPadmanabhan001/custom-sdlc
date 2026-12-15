@@ -157,6 +157,10 @@ class SecurityTest {
         // the stage pages and the measures export (UI redesign, step 3)
         assertThat(checked).contains("GET /r/{repo}/f/{feature}/", "GET /r/{repo}/f/{feature}/stages/{stage}",
                 "GET /r/{repo}/f/{feature}/measures.json");
+        // the proofs behind the stage record (UI redesign, step 4)
+        assertThat(checked).contains("GET /r/{repo}/f/{feature}/briefs/{id}", "GET /r/{repo}/f/{feature}/runs/{step}",
+                "GET /r/{repo}/f/{feature}/checks/{id}", "GET /r/{repo}/f/{feature}/tests/{id}",
+                "GET /r/{repo}/f/{feature}/attempts/{work}/{n}");
     }
 
     @Test

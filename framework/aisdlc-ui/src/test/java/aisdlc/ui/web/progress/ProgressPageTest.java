@@ -67,7 +67,10 @@ class ProgressPageTest {
         ProgressPage.TaskRow t2 = p1.tasks().get(1);
         assertThat(t2.ticked()).isFalse();
         assertThat(t2.status()).isEqualTo("open");
-        assertThat(t2.attemptsText()).isEqualTo("3 of 4 (4 in all)");
+        assertThat(t2.attemptsText()).isEqualTo("3 of 4");
+        assertThat(t2.uncountedText()).isEqualTo("1 more did not count");
+        assertThat(t1.uncountedText()).isNull();
+        assertThat(t1.byText()).isEqualTo("by the builder agent");
         assertThat(t2.escalated()).isTrue();
         assertThat(t2.lastResult()).isEqualTo("infrastructure");
         assertThat(t2.lastPrecheck()).isEqualTo("PC-0005");
@@ -75,10 +78,11 @@ class ProgressPageTest {
 
         ProgressPage.TaskRow review = p1.tasks().get(2);
         assertThat(review.title()).isNull();
+        assertThat(review.titleText()).isEqualTo("Fixes after the code review");
         assertThat(review.kind()).isEqualTo("review-fix");
         assertThat(review.canDoneByHand()).as("only a task is done by hand").isFalse();
         assertThat(p1.tasksDone()).isEqualTo(1);
-        assertThat(p1.tasksTotal()).isEqualTo(3);
+        assertThat(p1.tasksTotal()).as("a fix is no task of the plan").isEqualTo(2);
     }
 
     @Test

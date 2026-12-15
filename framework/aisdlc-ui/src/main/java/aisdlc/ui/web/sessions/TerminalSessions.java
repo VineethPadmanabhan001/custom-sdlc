@@ -136,7 +136,8 @@ public final class TerminalSessions implements DisposableBean {
         }
     }
 
-    private SessionFinder finder(Path root) {
+    /** Where the repo's Copilot session logs are: also for a finished agent run's steps (UI redesign, step 4). */
+    public SessionFinder finder(Path root) {
         return new SessionFinder(SessionFinder.copilotHome(null, config(root).getString("watch.copilotHome"), env), root);
     }
 
