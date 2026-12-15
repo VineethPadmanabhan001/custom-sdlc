@@ -43,8 +43,18 @@
     return i >= 0 ? String(agent).substring(i + 1) : String(agent);
   }
 
+  // a duration as the server writes it (Times.took): 1 min 40 s
   function took(ms) {
-    return typeof ms === 'number' ? Math.floor(ms / 1000) + ' s' : '';
+    if (typeof ms !== 'number' || ms < 0) {
+      return '';
+    }
+    var s = Math.floor(ms / 1000);
+    var min = Math.floor(s / 60);
+    var h = Math.floor(min / 60);
+    if (h >= 24) {
+      return Math.floor(h / 24) + (h < 48 ? ' day ' : ' days ') + (h % 24) + ' h';
+    }
+    return h > 0 ? h + ' h ' + (min % 60) + ' min' : min > 0 ? min + ' min ' + (s % 60) + ' s' : s + ' s';
   }
 
   // a step's time as the server writes it (Times.seconds): 09:12:04, on this machine's clock
@@ -238,9 +248,13 @@
 
     stream(main.getAttribute('data-stream'), {
       answer: function (v) {
-        setText('run-status', v.status);
+        var words = document.getElementById('run-words');
+        var said = words ? findByAttr(words, 'li', 'data-status', v.status) : null;
+        if (said) {
+          setText('run-status', said.textContent);
+        }
         setText('run-agent', shortName(v.agent));
-        setText('run-reason', v.reason);
+        setText('run-reason', '');
       },
       item: function (i) {
         if (!items || typeof i.seq !== 'number' || i.seq <= lastSeq) {

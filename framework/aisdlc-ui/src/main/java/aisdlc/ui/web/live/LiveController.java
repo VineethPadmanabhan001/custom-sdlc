@@ -12,6 +12,7 @@ import aisdlc.runner.activity.ItemView;
 import aisdlc.runner.activity.RunActivity;
 import aisdlc.ui.NotFoundException;
 import aisdlc.ui.web.features.FeatureTargets;
+import aisdlc.ui.web.stages.StageTexts;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,6 +92,7 @@ public class LiveController {
         model.addAttribute("repoId", t.repoId());
         model.addAttribute("feature", feature);
         model.addAttribute("view", view);
+        model.addAttribute("words", StageTexts.runWords());
         model.addAttribute("agentLabel", view.agent() == null ? null : aisdlc.watch.Agent.shortName(view.agent()));
         model.addAttribute("approvals", waiting.of(t.repoId(), feature));
         model.addAttribute("agents", activity.agents());

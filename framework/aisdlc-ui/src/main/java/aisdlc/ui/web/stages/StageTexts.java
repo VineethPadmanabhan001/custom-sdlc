@@ -2,7 +2,10 @@ package aisdlc.ui.web.stages;
 
 import aisdlc.core.FeatureState;
 import aisdlc.engine.Stages;
+import aisdlc.runner.RunView;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The fixed words of each stage, in one place so the wording is reviewed once (UI redesign plan, steps 2 and 3;
@@ -39,6 +42,24 @@ public final class StageTexts {
     }
 
     private static final String NOTHING = "Nothing here can be changed.";
+
+    /** What a run does, in words, by {@code RunView.Status} name: what to do about it is on the current stage's page. */
+    public static Map<String, String> runWords() {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (RunView.Status s : RunView.Status.values()) {
+            m.put(s.name(), switch (s) {
+                case IDLE -> "No agent is running.";
+                case STEPPING -> "The tool is working.";
+                case AGENT_RUNNING -> "An agent is working.";
+                case WAITING_FOR_APPROVAL -> "An agent waits for your approval.";
+                case WAITING_FOR_DEVELOPER -> "The workflow waits for you, on the current stage's page.";
+                case HELD_ELSEWHERE -> "A terminal session is running this feature.";
+                case ENGINE_PROBLEM -> "The agent stopped. The current stage's page says why.";
+                case NEEDS_RESUME -> "A step was cut off when the UI closed. Finish it on the current stage's page.";
+            });
+        }
+        return m;
+    }
 
     /** {@code 4 Questions}; before the first stage {@code Start}, after the last one {@code Completion}. */
     public static String numbered(int stage) {

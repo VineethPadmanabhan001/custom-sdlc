@@ -121,7 +121,7 @@
     if (link) {
       var href = '/';
       if (waiting > 0 && REPO_ID.test(String(data.repo)) && FEATURE.test(String(data.feature))) {
-        href = '/r/' + encodeURIComponent(data.repo) + '/f/' + encodeURIComponent(data.feature) + '/live';
+        href = '/r/' + encodeURIComponent(data.repo) + '/f/' + encodeURIComponent(data.feature) + '/';
       }
       link.setAttribute('href', href);
     }

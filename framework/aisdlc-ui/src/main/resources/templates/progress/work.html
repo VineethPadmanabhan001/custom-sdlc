@@ -35,11 +35,11 @@
         </th:block>
         <p class="muted pad" th:if="${p.tasks.isEmpty()}">No task yet.</p>
         <div class="pad check-line">
-          <div id="last-check" th:if="${page.lastCheck}">
+          <div id="last-check" th:if="${p.lastCheck}">
             <strong>The last full check</strong>
-            <a class="mono" href="#" th:href="@{${base + '/checks/' + page.lastCheck.id}}" th:text="${page.lastCheck.id}">PC-1</a>
-            <span class="badge" th:classappend="${page.lastCheck.result == 'green' ? 'ok' : (page.lastCheck.result == 'red' ? 'bad' : '')}" th:text="${page.lastCheck.result}">green</span>
-            <span class="muted small" th:text="${when.at(page.lastCheck.at) + (page.lastCheck.work != null ? ', for ' + page.lastCheck.work : '')}">time</span>
+            <a class="mono" href="#" th:href="@{${base + '/checks/' + p.lastCheck.id}}" th:text="${p.lastCheck.id}">PC-1</a>
+            <span class="badge" th:classappend="${p.lastCheck.result == 'green' ? 'ok' : (p.lastCheck.result == 'red' ? 'bad' : '')}" th:text="${p.lastCheck.result}">green</span>
+            <span class="muted small" th:text="${when.at(p.lastCheck.at) + (p.lastCheck.work != null ? ', for ' + p.lastCheck.work : '')}">time</span>
           </div>
           <form method="post" th:if="${p.canPrecheck and settled}" th:action="@{${base} + '/progress/precheck'}" class="check-again"
                 data-confirm="Run the full check again? It runs the whole build and its tests, and can take many minutes.">

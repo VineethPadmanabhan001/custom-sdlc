@@ -236,12 +236,12 @@ class LiveStreamTest {
         run();
         String html = page(base + "/live");
         assertThat(html).contains("id=\"live\"", "data-stream=\"" + base + "/live/stream\"", "/live.js",
-                "class=\"refresh\"", "Show all");
+                "class=\"refresh\"", "Show all lines", "Back to the current stage");
         assertThat(html).contains("&lt;img src=x onerror=alert(1)&gt;").doesNotContain(AGENT_TEXT);
         AgentView main = runner.activity(F).agents().stream().filter(a -> a.key().endsWith(".main")).findFirst()
                 .orElseThrow();
         assertThat(html).contains("href=\"" + base + "/live/agents/" + main.key() + "\"", ">griller</a>");
-        assertThat(html).contains("<span id=\"run-status\">WAITING_FOR_DEVELOPER</span>");
+        assertThat(html).contains("data-status=\"WAITING_FOR_DEVELOPER\">The workflow waits for you");
         assertThat(html).containsPattern("id=\"no-approvals\"(?![^>]*hidden)");
         mvc.perform(signedInGet("/r/" + repo + "/f/no-such-feature/live", port.get(), cookie))
                 .andExpect(status().isNotFound());

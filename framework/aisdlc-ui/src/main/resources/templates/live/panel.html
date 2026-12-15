@@ -1,17 +1,18 @@
 <!DOCTYPE html>
 <!--/*
-  The live run panel (slice 1c, D-060, section 9.5; WP34). Without JavaScript: the waiting approvals with their three
-  buttons, the agents, the last 200 items and the build lines, with Refresh. With it, live.js follows the stream
-  (.../live/stream) and keeps each list up to date. Text goes in with th:text here and textContent in live.js.
+  The whole run (slice 1c, D-060, section 9.5; WP34; in the new layout since the UI redesign): the waiting approvals with
+  their three buttons, the agents, the last 200 steps and the build's lines. Without JavaScript it is a snapshot with
+  Refresh; with it, live.js follows the stream (.../live/stream) and keeps each list up to date. The words of a run's state
+  stand in the hidden list run-words, for both. Text goes in with th:text here and textContent in live.js.
 */-->
-<html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page(title=${feature} + ' live', content=~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': the whole run'}, content=~{::main})}">
 <body>
-<main class="screen live" id="live" th:with="base=${'/r/' + repoId + '/f/' + feature}"
+<main class="screen evidence live" id="live" th:with="base=${'/r/' + repoId + '/f/' + feature}"
       th:data-stream="@{${base + '/live/stream'}}" th:data-agent-base="@{${base + '/live/agents/'}}"
       th:data-last-seq="${lastSeq}" th:data-repo-id="${repoId}" th:data-feature-name="${feature}"
       th:data-all-builds="${allBuilds ? 'yes' : 'no'}">
-  <h1>Live run: <span th:text="${feature}">feature</span></h1>
+  <p><a href="#" th:href="@{${base + '/'}}">Back to the current stage</a></p>
 
   <th:block th:switch="${result}">
     <p class="result ok" th:case="'allowed'">The request was allowed once.</p>
@@ -20,41 +21,41 @@
   </th:block>
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
 
-  <p class="run-status">
-    <span class="muted">Run:</span> <span id="run-status" th:text="${view.status().name()}">IDLE</span>
-    <span id="run-agent" th:text="${agentLabel}">griller</span>
-    <span id="run-reason" class="muted" th:text="${view.reason()}">reason</span>
-    <a href="#" th:href="@{${base + '/'}}">Timeline</a>
-    <a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a>
-  </p>
+  <section class="card">
+    <div class="turn-head"><h1>The whole run</h1><a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a></div>
+    <p class="lead">What every agent of this feature did since the UI was started, and what the build printed. Earlier runs are in the audit trail.</p>
+    <p class="run-status"><strong id="run-status" th:data-status="${view.status().name()}" th:text="${words[view.status().name()]}">No agent is running.</strong>
+      <span id="run-agent" th:text="${agentLabel}">griller</span>
+      <span id="run-reason" class="muted"></span></p>
+    <ul id="run-words" hidden><li th:each="w : ${words}" th:data-status="${w.key}" th:text="${w.value}">No agent is running.</li></ul>
+  </section>
 
-  <section class="approvals" id="approvals" aria-live="polite">
-    <h2>Waiting approvals</h2>
+  <section class="card approvals" id="approvals" aria-live="polite">
+    <h2>Requests that wait for you</h2>
     <p id="no-approvals" class="muted" th:hidden="${!#lists.isEmpty(approvals)}">No request waits.</p>
     <th:block th:each="a : ${approvals}"><div th:replace="~{live/approval :: approval(${a}, ${repoId}, ${feature}, 'live')}"></div></th:block>
   </section>
 
-  <section class="agents-section">
-    <h2>Agents</h2>
-    <p id="no-agents" class="muted" th:hidden="${!#lists.isEmpty(agents)}">No agent has run yet.</p>
-    <table class="agents" th:hidden="${#lists.isEmpty(agents)}" id="agents-table">
-      <thead><tr><th>Agent</th><th>Model</th><th>State</th><th>Tool calls</th><th>Time taken</th></tr></thead>
+  <section class="card flush agents-section">
+    <div class="card-title"><h2>Agents</h2>
+      <p id="no-agents" class="muted" th:hidden="${!#lists.isEmpty(agents)}">No agent has run since the UI was started.</p></div>
+    <div class="table-scroll"><table class="plain agents" th:hidden="${#lists.isEmpty(agents)}" id="agents-table">
+      <thead><tr><th scope="col">Agent</th><th scope="col">Model</th><th scope="col">State</th><th scope="col">Tool calls</th><th scope="col">Time taken</th></tr></thead>
       <tbody id="agents">
       <tr th:each="a : ${agents}" th:data-key="${a.key}">
         <td><a href="#" th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${a.key})}" th:text="${a.label}">griller</a></td>
         <td th:text="${a.model}">model</td>
         <td th:text="${a.state}">running</td>
         <td th:text="${a.toolCalls}">0</td>
-        <td th:text="${a.tookMs == null ? '' : (a.tookMs / 1000) + ' s'}">1 s</td>
+        <td th:text="${when.took(a.tookMs)}">1 s</td>
       </tr>
       </tbody>
-    </table>
+    </table></div>
   </section>
 
-  <section class="activity">
-    <h2>Activity</h2>
-    <p class="muted">The last 200 items. <a href="#" th:href="@{${base + '/live'}}" class="refresh">Refresh</a></p>
-    <ol class="items" id="items">
+  <section class="card flush activity">
+    <div class="card-title"><h2>Steps</h2><div class="muted">The last 200, of all agents.</div></div>
+    <ol class="items evidence-steps" id="items">
       <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
         <span class="time" th:text="${when.seconds(i.time)}">time</span>
         <span class="agent" th:text="${i.label}">griller</span>
@@ -64,13 +65,11 @@
     </ol>
   </section>
 
-  <section class="builds-section">
-    <h2>Build</h2>
-    <p class="muted">
-      <a href="#" th:unless="${allBuilds}" th:href="@{${base + '/live'}(builds='all')}" id="show-all-builds">Show all</a>
-      <a href="#" th:if="${allBuilds}" th:href="@{${base + '/live'}}">Important lines only</a>
-    </p>
-    <ol class="builds" id="builds">
+  <section class="card flush builds-section">
+    <div class="card-title"><h2>What the build printed</h2>
+      <div class="muted"><th:block th:unless="${allBuilds}">Only the lines that matter. <a href="#" th:href="@{${base + '/live'}(builds='all')}" id="show-all-builds">Show all lines</a></th:block>
+        <th:block th:if="${allBuilds}">Every line. <a href="#" th:href="@{${base + '/live'}}">Show only the lines that matter</a></th:block></div></div>
+    <ol class="builds evidence-steps" id="builds">
       <li th:each="b : ${builds}" th:data-seq="${b.seq}" th:classappend="${b.important ? 'important' : 'detail'}">
         <span class="label" th:text="${b.label}">build</span>
         <span class="text" th:text="${b.text}">[INFO] BUILD SUCCESS</span>

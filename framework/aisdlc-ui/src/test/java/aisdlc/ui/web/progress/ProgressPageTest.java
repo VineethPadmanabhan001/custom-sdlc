@@ -105,8 +105,9 @@ class ProgressPageTest {
         assertThat(page.fix().phase()).isEqualTo("P1");
         assertThat(page.fix().n()).isEqualTo(2);
         assertThat(page.fix().returnTo()).isEqualTo("aisdlc/order-status/p2");
-        assertThat(page.lastCheck().id()).isEqualTo("PC-0005");
-        assertThat(page.lastCheck().result()).isEqualTo("infrastructure");
+        assertThat(page.phases().get(0).lastCheck().id()).isEqualTo("PC-0005");
+        assertThat(page.phases().get(0).lastCheck().result()).isEqualTo("infrastructure");
+        assertThat(page.phases().get(1).lastCheck()).as("a phase shows its own checks only").isNull();
         assertThat(page.stage()).isEqualTo(8);
         assertThat(page.complete()).isFalse();
     }
@@ -131,6 +132,5 @@ class ProgressPageTest {
         assertThat(page.otherWork()).isEmpty();
         assertThat(page.redUntil()).isNull();
         assertThat(page.fix()).isNull();
-        assertThat(page.lastCheck()).isNull();
     }
 }

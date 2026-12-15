@@ -134,7 +134,7 @@ class ShellPagesTest {
             String html = page("/r/000000000000/f/other/test-page");
             assertThat(html).containsPattern("<title>\\(!\\) Test");
             assertThat(html).doesNotContainPattern("id=\"approval-banner\"[^>]*hidden");
-            assertThat(html).contains("href=\"/r/" + repoId + "/f/" + FEATURE + "/live\">An agent is waiting for your approval");
+            assertThat(html).contains("href=\"/r/" + repoId + "/f/" + FEATURE + "/\">An agent is waiting for your approval");
         } finally {
             reply.complete("ALLOW_ONCE");
         }

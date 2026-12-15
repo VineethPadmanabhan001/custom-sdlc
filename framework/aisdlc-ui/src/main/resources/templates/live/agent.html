@@ -1,47 +1,52 @@
 <!DOCTYPE html>
 <!--/*
-  One agent of the live run panel (slice 1c, D-060, section 9.5; WP34): its items, and a shell command's output as it
-  arrives, grouped under its tool call. live.js follows .../live/agents/{key}/stream. Text goes out with th:text only.
+  One agent, every step and its output as it comes (slice 1c, D-060, section 9.5; WP34; in the new layout since the UI
+  redesign). live.js follows .../live/agents/{key}/stream and puts a command's output under its tool call. Text goes out
+  with th:text only. What an earlier run did is in the audit trail: "Step by step".
 */-->
-<html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page(title=${agent.label} + ' - ' + ${feature} + ' live', content=~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=${feature + ': ' + agent.label}, content=~{::main})}">
 <body>
-<main class="screen live-agent" id="live-agent" th:with="base=${'/r/' + repoId + '/f/' + feature}"
+<main class="screen evidence live-agent" id="live-agent" th:with="base=${'/r/' + repoId + '/f/' + feature}"
       th:data-stream="@{/r/{repo}/f/{feature}/live/agents/{key}/stream(repo=${repoId},feature=${feature},key=${agent.key})}"
       th:data-last-seq="${lastSeq}" th:data-agent-key="${agent.key}">
-  <h1>Agent <span th:text="${agent.label}">griller</span></h1>
-  <p><a href="#" th:href="@{${base + '/live'}}">Back to the live panel</a>
-    <a href="#" class="refresh" th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${agent.key})}">Refresh</a></p>
+  <p class="jumps"><a href="#" th:href="@{${base + '/'}}">Back to the current stage</a> <a href="#" th:href="@{${base + '/live'}}">The whole run</a></p>
+  <section class="card flush">
+    <div class="card-title"><div class="turn-head"><h1 th:text="${'Every step of the ' + agent.label + ' agent'}">Every step of the griller agent</h1>
+      <a href="#" class="refresh" th:href="@{/r/{repo}/f/{feature}/live/agents/{key}(repo=${repoId},feature=${feature},key=${agent.key})}">Refresh</a></div>
+      <div class="muted">What it does as it does it, from the Copilot session, with the output of each command.</div></div>
+    <div class="table-scroll"><table class="plain agent-summary">
+      <thead><tr><th scope="col">Name</th><th scope="col">Model</th><th scope="col">State</th><th scope="col">Tool calls</th><th scope="col">Time taken</th><th scope="col">Tokens in / out</th></tr></thead>
+      <tbody id="agent-summary">
+      <tr>
+        <td class="name" th:text="${agent.name != null ? agent.name : agent.label}">aisdlc:griller</td>
+        <td class="model" th:text="${agent.model}">model</td>
+        <td class="state" th:text="${agent.state}">running</td>
+        <td class="tool-calls" th:text="${agent.toolCalls}">0</td>
+        <td class="took" th:text="${when.took(agent.tookMs)}">1 s</td>
+        <td class="tokens" th:text="${agent.inputTokens + ' / ' + agent.outputTokens}">0 / 0</td>
+      </tr>
+      </tbody>
+    </table></div>
+  </section>
 
-  <table class="agent-summary">
-    <thead><tr><th>Name</th><th>Model</th><th>State</th><th>Tool calls</th><th>Time taken</th><th>Tokens in / out</th></tr></thead>
-    <tbody id="agent-summary">
-    <tr>
-      <td class="name" th:text="${agent.name != null ? agent.name : agent.label}">aisdlc:griller</td>
-      <td class="model" th:text="${agent.model}">model</td>
-      <td class="state" th:text="${agent.state}">running</td>
-      <td class="tool-calls" th:text="${agent.toolCalls}">0</td>
-      <td class="took" th:text="${agent.tookMs == null ? '' : (agent.tookMs / 1000) + ' s'}">1 s</td>
-      <td class="tokens" th:text="${agent.inputTokens + ' / ' + agent.outputTokens}">0 / 0</td>
-    </tr>
-    </tbody>
-  </table>
-
-  <h2>Activity</h2>
-  <ol class="items agent-items" id="agent-items">
-    <li class="item" th:each="c : ${calls}" th:data-call="${c.callId}"
-        th:classappend="${c.item == null ? 'output-only' : 'kind-' + c.item.kind}"
-        th:data-seq="${c.item == null ? null : c.item.seq}" th:data-tool="${c.item == null ? null : c.item.tool}">
-      <th:block th:if="${c.item}">
-        <span class="time" th:text="${when.seconds(c.item.time)}">time</span>
-        <span class="tool" th:text="${c.item.tool}">powershell</span>
-        <span class="summary" th:text="${c.item.summary}">summary</span>
-      </th:block>
-      <div class="output mono block" th:unless="${#lists.isEmpty(c.output)}" th:data-call="${c.callId}">
-        <span class="line" th:each="o : ${c.output}" th:data-seq="${o.seq}" th:text="${o.summary}">output line</span>
-      </div>
-    </li>
-  </ol>
+  <section class="card flush">
+    <div class="card-title"><h2>Steps</h2></div>
+    <ol class="items evidence-steps agent-items" id="agent-items">
+      <li class="item" th:each="c : ${calls}" th:data-call="${c.callId}"
+          th:classappend="${c.item == null ? 'output-only' : 'kind-' + c.item.kind}"
+          th:data-seq="${c.item == null ? null : c.item.seq}" th:data-tool="${c.item == null ? null : c.item.tool}">
+        <th:block th:if="${c.item}">
+          <span class="time" th:text="${when.seconds(c.item.time)}">time</span>
+          <span class="tool" th:text="${c.item.tool}">powershell</span>
+          <span class="summary" th:text="${c.item.summary}">summary</span>
+        </th:block>
+        <div class="output mono block" th:unless="${#lists.isEmpty(c.output)}" th:data-call="${c.callId}">
+          <span class="line" th:each="o : ${c.output}" th:data-seq="${o.seq}" th:text="${o.summary}">output line</span>
+        </div>
+      </li>
+    </ol>
+  </section>
   <script src="/live.js" th:src="@{/live.js}" defer></script>
 </main>
 </body>

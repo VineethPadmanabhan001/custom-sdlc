@@ -259,6 +259,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
     /** The build's commits, failed attempts and checks of a phase. */
     private static void work(List<Row> out, FeatureState s, String phase) {
         int commits = 0;
+        int checked = 0;
         int failed = 0;
         Set<String> checks = new LinkedHashSet<>();
         for (FeatureState.Work w : s.work.values()) {
@@ -266,6 +267,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
                 continue;
             }
             commits += w.commit == null ? 0 : 1;
+            checked += w.commit != null && w.attempts.stream().anyMatch(a -> "green".equals(a.result)) ? 1 : 0;
             for (FeatureState.Attempt a : w.attempts) {
                 failed += a.result == null || "green".equals(a.result) ? 0 : 1;
                 if (a.precheck != null) {
@@ -273,7 +275,8 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
                 }
             }
         }
-        row(out, commits == 0 ? null : StageFacts.count(commits, "commit"), "each on a green check");
+        row(out, commits == 0 ? null : StageFacts.count(commits, "commit"), checked == commits ? "each on a green check"
+                : checked == 0 ? "without a check of its own" : checked + " of them on a green check");
         row(out, failed == 0 ? null : StageFacts.count(failed, "failed attempt"), "kept for the record, not in the branch");
         row(out, checks.isEmpty() ? null : StageFacts.count(checks.size(), "check"), "by the tool, with the output");
     }

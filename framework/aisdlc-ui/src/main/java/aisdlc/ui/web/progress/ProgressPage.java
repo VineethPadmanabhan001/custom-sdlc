@@ -28,7 +28,6 @@ import java.util.function.Function;
  * @param redUntil     the task the tests are red until, or null
  * @param fix          the open fix on a phase, or null
  * @param run          the run's status, or null when the runner has no view
- * @param lastCheck    the newest entry of the state's precheck index, or null
  * @param planProblem  why the plan's titles are missing (no plan, or one that cannot be read), or null
  * @param resultText   the sentence of the result code in the address, or null
  * @param error        a refusal's one-line message, or null
@@ -37,27 +36,27 @@ import java.util.function.Function;
  */
 public record ProgressPage(String repoId, String feature, String mode, int stage, String stageName, boolean complete,
                            List<PhaseRow> phases, List<TaskRow> otherWork, RedUntil redUntil, FixRow fix, RunRow run,
-                           CheckRow lastCheck, String planProblem, String resultText, String error,
+                           String planProblem, String resultText, String error,
                            ProgressKnowledge knowledge) {
 
     /** The page as before slice 2: no knowledge. */
     public ProgressPage(String repoId, String feature, String mode, int stage, String stageName, boolean complete,
                         List<PhaseRow> phases, List<TaskRow> otherWork, RedUntil redUntil, FixRow fix, RunRow run,
-                        CheckRow lastCheck, String planProblem, String resultText, String error) {
-        this(repoId, feature, mode, stage, stageName, complete, phases, otherWork, redUntil, fix, run, lastCheck,
+                        String planProblem, String resultText, String error) {
+        this(repoId, feature, mode, stage, stageName, complete, phases, otherWork, redUntil, fix, run,
                 planProblem, resultText, error, null);
     }
 
     /** The same page with the feature's knowledge, built from its state and its phases' findings. */
     ProgressPage withKnowledge(FeatureState state, Function<String, ReviewFindings> findings) {
         return new ProgressPage(repoId, feature, mode, stage, stageName, complete, phases, otherWork, redUntil, fix, run,
-                lastCheck, planProblem, resultText, error, ProgressKnowledge.of(state, phases, findings));
+                planProblem, resultText, error, ProgressKnowledge.of(state, phases, findings));
     }
 
     /** One phase: its branch, its PR, its review rounds, its open findings and its tasks. */
     public record PhaseRow(String id, String title, String branch, String prNumber, String prState, int reviewRounds,
                            int openBlocking, int openNonBlocking, boolean current, boolean canPrecheck,
-                           int tasksDone, int tasksTotal, List<TaskRow> tasks) {
+                           int tasksDone, int tasksTotal, List<TaskRow> tasks, CheckRow lastCheck) {
     }
 
     /**
@@ -170,7 +169,7 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
     public record RunRow(String status, String reason, String agent, String since, boolean needsResume) {
     }
 
-    /** The newest precheck of the state's index. */
+    /** A full check, from the state's index. */
     public record CheckRow(String id, String at, String result, String work, boolean counted) {
     }
 
@@ -227,7 +226,7 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
                     || "by-hand".equals(t.status()) || "partial".equals(t.status()) || "superseded".equals(t.status())).count();
             phases.add(new PhaseRow(p.id, p.title, p.branch, pr == null || pr.number == null ? null : "#" + pr.number,
                     prState(pr), p.review == null ? 0 : p.review.rounds, blocking, nonBlocking, current,
-                    current && !aisdlc.engine.Engine.isComplete(state), done, counted.size(), tasks));
+                    current && !aisdlc.engine.Engine.isComplete(state), done, counted.size(), tasks, lastCheck(state, p.id, current)));
         }
         List<TaskRow> other = new ArrayList<>();
         for (var e : state.work.entrySet()) {
@@ -237,13 +236,23 @@ public record ProgressPage(String repoId, String feature, String mode, int stage
         }
         FeatureState.RedUntil red = state.contract == null ? null : state.contract.redUntil;
         FeatureState.Fix fix = state.fix;
-        FeatureState.PrecheckEntry last = state.prechecks.isEmpty() ? null : state.prechecks.get(state.prechecks.size() - 1);
         return new ProgressPage(repoId, state.feature, state.mode, state.stage, TimelineModel.stageName(state.stage),
                 aisdlc.engine.Engine.isComplete(state), phases, other,
                 red == null ? null : new RedUntil(red.task, red.since, red.reason),
                 fix == null ? null : new FixRow(fix.phase, fix.n, fix.startedAt, fix.returnTo == null ? null : fix.returnTo.branch),
-                run(view), last == null ? null : new CheckRow(last.id, last.at, last.result, last.work, last.counted),
+                run(view),
                 planProblem, resultText, error);
+    }
+
+    /** The newest check of a phase's own work; one a person asked for by hand names no work and is the current phase's. */
+    private static CheckRow lastCheck(FeatureState state, String phase, boolean current) {
+        for (int i = state.prechecks.size() - 1; i >= 0; i--) {
+            FeatureState.PrecheckEntry x = state.prechecks.get(i);
+            if (x.work == null ? current : phase != null && x.work.startsWith(phase + "-")) {
+                return new CheckRow(x.id, x.at, x.result, x.work, x.counted);
+            }
+        }
+        return null;
     }
 
     private static TaskRow task(String id, String title, PlanDoc.Task planned, FeatureState.Work w, int max,

@@ -64,7 +64,7 @@
 <div id="approval-banner" class="banner" role="alert" th:hidden="${shell == null or shell.waitingApprovals == 0}">
   <svg class="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1 15 14H1Z M8 6v4 M8 11.5v1"/></svg>
   <a id="approval-link" href="/"
-     th:href="${shell != null and shell.hasApprovalLink()} ? @{/r/{repo}/f/{feature}/live(repo=${shell.approvalRepoId},feature=${shell.approvalFeature})} : @{/}">An agent is waiting for your approval</a>
+     th:href="${shell != null and shell.hasApprovalLink()} ? @{/r/{repo}/f/{feature}/(repo=${shell.approvalRepoId},feature=${shell.approvalFeature})} : @{/}">An agent is waiting for your approval</a>
 </div>
 <div class="feature-head" th:if="${shell != null and shell.hasFeature()}"
      th:with="head=${shell.featureHeader()},r=${shell.repoId},f=${shell.feature}">

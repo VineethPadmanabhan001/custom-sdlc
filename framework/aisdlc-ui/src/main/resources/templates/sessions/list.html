@@ -1,31 +1,33 @@
 <!DOCTYPE html>
 <!--/*
-  A repo's terminal sessions (slice 1c, D-060, section 10.3; WP34): the Copilot CLI sessions SessionFinder finds for the
-  repo, live ones first; or the guard's hook feed. Read only.
+  A repo's terminal sessions (slice 1c, D-060, section 10.3; WP34; in the new layout since the UI redesign): the Copilot CLI
+  sessions SessionFinder finds for the repo, live ones first; or the guard's hook feed. Read only.
 */-->
-<html xmlns:th="http://www.thymeleaf.org"
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title='Terminal sessions', content=~{::main})}">
 <body>
-<main class="screen sessions" id="sessions">
-  <h1>Terminal sessions</h1>
-  <p class="muted mono" th:text="${repoPath}">D:\repo</p>
-  <p class="note" th:if="${hooksOnly}">This repo reads the guard's hook feed (<code>watch.source: hooks</code>), which has
-    less detail than the session log.</p>
-
-  <table class="sessions-table" th:unless="${#lists.isEmpty(sessions)}">
-    <thead><tr><th>Session</th><th>State</th><th>Folder</th><th>Last write</th></tr></thead>
-    <tbody>
-    <tr th:each="s : ${sessions}" th:data-session="${s.id}">
-      <td><a href="#" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${s.id})}" th:text="${s.id}">id</a></td>
-      <td><span class="badge" th:classappend="${s.live ? 'ok' : ''}" th:text="${s.live ? 'live' : 'ended'}">live</span></td>
-      <td class="mono" th:text="${s.cwd}">D:\repo</td>
-      <td class="muted" th:text="${s.modified}">time</td>
-    </tr>
-    </tbody>
-  </table>
-  <p class="muted" th:if="${#lists.isEmpty(sessions) and !hooksOnly}">No Copilot CLI session of this repo was found.</p>
-  <p th:if="${hookFeed}"><a class="hook-feed" href="#" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${hooksId})}">The
-    guard's hook feed</a></p>
+<main class="screen evidence sessions" id="sessions">
+  <p><a href="/" th:href="@{/}">Back to Features</a></p>
+  <section class="card flush">
+    <div class="card-title"><h1>Terminal sessions</h1>
+      <div class="muted">The Copilot sessions that were started in a terminal in this repo, from Copilot's own log. You can watch them here; you cannot change them.</div></div>
+    <p class="notice-inline" th:if="${hooksOnly}">This repo reads the guard's hook feed (<code>watch.source: hooks</code>), which has
+      less detail than the session log.</p>
+    <div class="table-scroll" th:unless="${#lists.isEmpty(sessions)}"><table class="plain sessions-table">
+      <thead><tr><th scope="col">Session</th><th scope="col">State</th><th scope="col">Folder</th><th scope="col">Last write</th></tr></thead>
+      <tbody>
+      <tr th:each="s : ${sessions}" th:data-session="${s.id}">
+        <td><a class="mono" href="#" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${s.id})}" th:text="${s.id}">id</a></td>
+        <td><span class="badge" th:classappend="${s.live ? 'ok' : ''}" th:text="${s.live ? 'live' : 'ended'}">live</span></td>
+        <td class="mono break" th:text="${s.cwd}">D:\repo</td>
+        <td class="muted" th:text="${when.at(s.modified)}">time</td>
+      </tr>
+      </tbody>
+    </table></div>
+    <p class="muted pad" th:if="${#lists.isEmpty(sessions) and !hooksOnly}">No Copilot CLI session of this repo was found.</p>
+    <p class="pad" th:if="${hookFeed}"><a class="hook-feed" href="#" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${hooksId})}">The
+      guard's hook feed</a></p>
+  </section>
 </main>
 </body>
 </html>

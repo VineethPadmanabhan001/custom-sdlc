@@ -95,6 +95,9 @@ live       live.js  id no-agents
 live       live.js  id run-status
 live       live.js  id run-agent
 live       live.js  id run-reason
+live       live.js  id run-words
+live       live.js  selector li
+live       live.js  attr data-status
 live       live.js  selector .approval
 live       live.js  attr data-request
 live       live.js  attr data-seq

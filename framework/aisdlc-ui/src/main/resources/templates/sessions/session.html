@@ -1,43 +1,51 @@
 <!DOCTYPE html>
 <!--/*
-  One terminal session (slice 1c, D-060, section 10.3; WP34), followed as `aisdlc watch` follows it. Without JavaScript:
-  the last 200 items and the agents, read now, with Refresh. With it, live.js follows .../stream. A terminal session has
-  no partial output: the log keeps a command's output only at its end.
+  One terminal session (slice 1c, D-060, section 10.3; WP34; in the new layout since the UI redesign), followed as
+  `aisdlc watch` follows it. Without JavaScript: the last 200 steps and the agents, read now, with Refresh. With it, live.js
+  follows .../stream. A terminal session has no partial output: the log keeps a command's output only at its end.
 */-->
-<html xmlns:th="http://www.thymeleaf.org"
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(title=${'Session ' + sessionId}, content=~{::main})}">
 <body>
-<main class="screen terminal" id="terminal"
+<main class="screen evidence terminal" id="terminal"
       th:data-stream="@{/r/{repo}/sessions/{id}/stream(repo=${repoId},id=${sessionId})}" th:data-last-seq="${lastSeq}">
-  <h1>Terminal session <span class="mono" th:text="${sessionId}">id</span></h1>
-  <p class="note" th:if="${note}" th:text="${note}">Showing the guard's hook feed.</p>
-  <p><a href="#" th:href="@{/r/{repo}/sessions(repo=${repoId})}">All sessions</a>
-    <a href="#" class="refresh" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${sessionId})}">Refresh</a></p>
+  <p><a href="#" th:href="@{/r/{repo}/sessions(repo=${repoId})}">All terminal sessions</a></p>
+  <section class="card">
+    <div class="turn-head"><h1>Terminal session</h1>
+      <a href="#" class="refresh" th:href="@{/r/{repo}/sessions/{id}(repo=${repoId},id=${sessionId})}">Refresh</a></div>
+    <p class="lead">What a Copilot session in a terminal does, from its own log. You can only watch it here: answer it in its terminal.</p>
+    <p class="mono muted break" th:text="${sessionId}">id</p>
+  </section>
+  <p class="notice-inline" th:if="${note}" th:text="${note}">Showing the guard's hook feed.</p>
 
-  <h2>Agents</h2>
-  <p id="no-agents" class="muted" th:hidden="${!#lists.isEmpty(agents)}">No agent yet.</p>
-  <table class="agents" th:hidden="${#lists.isEmpty(agents)}" id="agents-table">
-    <thead><tr><th>Agent</th><th>Model</th><th>State</th><th>Tool calls</th><th>Time taken</th></tr></thead>
-    <tbody id="agents">
-    <tr th:each="a : ${agents}" th:data-key="${a.key}">
-      <td th:text="${a.label}">main</td>
-      <td th:text="${a.model}">model</td>
-      <td th:text="${a.state}">running</td>
-      <td th:text="${a.toolCalls}">0</td>
-      <td th:text="${a.tookMs == null ? '' : (a.tookMs / 1000) + ' s'}">1 s</td>
-    </tr>
-    </tbody>
-  </table>
+  <section class="card flush">
+    <div class="card-title"><h2>Agents</h2>
+      <p id="no-agents" class="muted" th:hidden="${!#lists.isEmpty(agents)}">No agent yet.</p></div>
+    <div class="table-scroll"><table class="plain agents" th:hidden="${#lists.isEmpty(agents)}" id="agents-table">
+      <thead><tr><th scope="col">Agent</th><th scope="col">Model</th><th scope="col">State</th><th scope="col">Tool calls</th><th scope="col">Time taken</th></tr></thead>
+      <tbody id="agents">
+      <tr th:each="a : ${agents}" th:data-key="${a.key}">
+        <td th:text="${a.label}">main</td>
+        <td th:text="${a.model}">model</td>
+        <td th:text="${a.state}">running</td>
+        <td th:text="${a.toolCalls}">0</td>
+        <td th:text="${when.took(a.tookMs)}">1 s</td>
+      </tr>
+      </tbody>
+    </table></div>
+  </section>
 
-  <h2>Activity</h2>
-  <ol class="items" id="items">
-    <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
-      <span class="time" th:text="${when.seconds(i.time)}">time</span>
-      <span class="agent" th:text="${i.label}">main</span>
-      <span class="tool" th:text="${i.tool}">powershell</span>
-      <span class="summary" th:text="${i.summary}">summary</span>
-    </li>
-  </ol>
+  <section class="card flush">
+    <div class="card-title"><h2>Steps</h2><div class="muted">The last 200.</div></div>
+    <ol class="items evidence-steps" id="items">
+      <li class="item" th:each="i : ${items}" th:data-seq="${i.seq}" th:classappend="${'kind-' + i.kind}">
+        <span class="time" th:text="${when.seconds(i.time)}">time</span>
+        <span class="agent" th:text="${i.label}">griller</span>
+        <span class="tool" th:text="${i.tool}">powershell</span>
+        <span class="summary" th:text="${i.summary}">summary</span>
+      </li>
+    </ol>
+  </section>
   <script src="/live.js" th:src="@{/live.js}" defer></script>
 </main>
 </body>

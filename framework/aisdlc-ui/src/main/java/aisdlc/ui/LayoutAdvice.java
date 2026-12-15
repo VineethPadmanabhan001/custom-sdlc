@@ -88,7 +88,7 @@ public class LayoutAdvice {
             approvalRepo = waiting.get(0).repoId();
             approvalFeature = waiting.get(0).feature();
         }
-        String approvalHref = approvalRepo == null ? "/" : "/r/" + approvalRepo + "/f/" + approvalFeature + "/live";
+        String approvalHref = approvalRepo == null ? "/" : "/r/" + approvalRepo + "/f/" + approvalFeature + "/"; // its current stage asks
         String view = viewOf(request.getRequestURI(), repoId, feature);
         RepoRegistry.Repo shown = repoPath == null ? null : repo;
         String repoIdShown = repoId;
