@@ -104,6 +104,8 @@ class PathsTest {
         assertThat(p.rel(p.usageFile(f))).isEqualTo(".aisdlc/local/usage/order-status.jsonl");
         assertThat(p.rel(p.clarificationsReviewComments(f))).isEqualTo("docs/aisdlc/order-status/reviews/clarifications.md");
         assertThatThrownBy(() -> p.usageFile("../x")).isInstanceOf(AisdlcException.class);
+        assertThat(p.rel(p.approvalsFile(f))).isEqualTo(".aisdlc/local/approvals/order-status.jsonl");
+        assertThatThrownBy(() -> p.approvalsFile("../x")).isInstanceOf(AisdlcException.class);
         assertThatThrownBy(() -> p.clarificationsReviewComments("A")).isInstanceOf(AisdlcException.class);
     }
 

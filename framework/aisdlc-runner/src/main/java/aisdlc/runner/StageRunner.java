@@ -100,6 +100,7 @@ public final class StageRunner implements AutoCloseable {
     private final GuardToolGate toolGate;
     private final PermissionPolicy policy;
     private final UsageRecorder usage;
+    private final ApprovalLog approvals;
     private final BuildFeed builds;
     private final PollScheduler scheduler;
     private final long pid = ProcessHandle.current().pid();
@@ -148,6 +149,7 @@ public final class StageRunner implements AutoCloseable {
         this.policy = new PermissionPolicy(repo.root(), repo.clock(), Objects.requireNonNull(permissions, "permissions"),
                 this::permissionSeen);
         this.usage = new UsageRecorder(repo.paths());
+        this.approvals = new ApprovalLog(repo.paths());
         this.builds = new BuildFeed(repo.root(), BuildFeed.DEFAULT_KEEP, repo.clock(), scheduler);
         int n = NUMBER.incrementAndGet();
         String name = repo.root().getFileName() == null ? "repo" : repo.root().getFileName().toString();
@@ -1329,6 +1331,7 @@ public final class StageRunner implements AutoCloseable {
                 p.kind(), p.toolName(), mask(p.command()), mask(p.path()), mask(p.url()), mask(p.intention()),
                 p.scopes(), p.state(), mask(p.note()), p.since());
         emit(() -> events.permission(feature, masked));
+        record(run, masked);
         if (run == null) {
             return;
         }
@@ -1348,6 +1351,23 @@ public final class StageRunner implements AutoCloseable {
                             v.otherFeature());
                 }
             }
+        }
+    }
+
+    /** Keeps the request and its decision ({@link ApprovalLog}). A record that cannot be written never stops the agent. */
+    private void record(Run run, PendingPermission p) {
+        Held h = run == null ? null : run.held;
+        Answer a = h == null ? null : h.answer;
+        String target = p.command() != null ? p.command() : p.path() != null ? p.path() : p.url() != null ? p.url()
+                : p.toolName();
+        String asked = p.since() == null ? null : p.since().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+        try {
+            approvals.record(p.feature(), new ApprovalLog.Line(p.state().answered() ? repo.clock().iso() : asked, asked,
+                    p.requestId(), a == null || a.stage == null ? -1 : a.stage, h == null ? null : h.id,
+                    a == null || a.agent == null ? null : a.agent.work, h == null ? null : h.agentName(), p.kind(), target,
+                    p.intention(), p.state().name(), p.note()));
+        } catch (RuntimeException e) {
+            log(Level.WARNING, p.feature() + ": the approval record was not written: " + firstLine(e));
         }
     }
 

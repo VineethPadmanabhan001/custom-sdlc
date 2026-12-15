@@ -29,6 +29,9 @@ import java.util.function.Function;
  */
 public final class QuestionService {
 
+    /** The history event of a recorded answer: {@code id}, {@code by}, {@code source}. */
+    public static final String ANSWERED = "question.answered";
+
     /** The Markdown for an export and the IDs it holds. */
     public record Exported(String markdown, List<String> ids) {
     }
@@ -312,7 +315,7 @@ public final class QuestionService {
             Question q = require(f, id);
             q.answer = new Answer(text, Question.DEVELOPER, source, clock.iso(), vsAssumption);
             return q;
-        });
+        }, q -> List.of(q));
     }
 
     /**
@@ -334,7 +337,7 @@ public final class QuestionService {
             Question q = require(f, id);
             q.answer = new Answer(text, name, Answer.UI_ENTRY, clock.iso(), vsAssumption);
             return q;
-        });
+        }, q -> List.of(q));
     }
 
     private static void requireText(String text) {
@@ -368,7 +371,7 @@ public final class QuestionService {
             q.status = Question.ASSUMPTION;
             q.statusNote = null;
             return q;
-        });
+        }, q -> List.of(q));
     }
 
     /** Builds the export of open BA and API-designer questions, and marks them exported. */
@@ -401,6 +404,7 @@ public final class QuestionService {
      */
     public Imported importAnswers(String markdown) {
         List<QuestionsExchange.Returned> sections = QuestionsExchange.parse(markdown);
+        List<Question> answered = new ArrayList<>();
         return mutate(f -> {
             List<String> unknown = new ArrayList<>();
             for (QuestionsExchange.Returned r : sections) {
@@ -438,9 +442,10 @@ public final class QuestionService {
                 }
                 q.answer = new Answer(r.text(), r.by(), Answer.IMPORT, clock.iso(), r.vsAssumption());
                 imported.add(r.id());
+                answered.add(q);
             }
             return new Imported(imported, unchanged, pending, skipped);
-        });
+        }, r -> answered);
     }
 
     /** Marks questions that point to any of the chunks stale. Returns the IDs marked. */
@@ -484,6 +489,32 @@ public final class QuestionService {
             store.save(f);
             return result;
         });
+    }
+
+    /**
+     * As {@link #mutate(Function)}, for a change that records answers: each is also a {@value #ANSWERED} event in the
+     * state's history (who gave it, and where), so a later answer does not hide that there was an earlier one (UI
+     * redesign plan, step 5). Both are written under one lock; a change that is refused records nothing.
+     */
+    private <T> T mutate(Function<QuestionsFile, T> change, Function<T, List<Question>> answered) {
+        if (!stateStore.exists(feature)) {
+            return mutate(change);
+        }
+        List<T> out = new ArrayList<>(1);
+        stateStore.update(feature, state -> {
+            QuestionsFile f = store.load();
+            T result = change.apply(f);
+            store.save(f);
+            for (Question q : answered.apply(result)) {
+                Map<String, Object> d = new java.util.LinkedHashMap<>();
+                d.put("id", q.id);
+                d.put("by", q.answer.by);
+                d.put("source", q.answer.source);
+                state.record(clock, ANSWERED, d);
+            }
+            out.add(result);
+        });
+        return out.get(0);
     }
 
     private static Question require(QuestionsFile f, String id) {

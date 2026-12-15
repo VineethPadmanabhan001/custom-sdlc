@@ -158,6 +158,11 @@ public final class Paths {
         return usageDir().resolve(Feature.require(feature) + ".jsonl");
     }
 
+    /** {@code .aisdlc/local/approvals/<feature>.jsonl}: the permission requests of UI runs and how each was decided. */
+    public Path approvalsFile(String feature) {
+        return localDir().resolve("approvals").resolve(Feature.require(feature) + ".jsonl");
+    }
+
     // ---- slice 1b: docs/aisdlc/<feature> ----
 
     public Path planMd(String feature) {

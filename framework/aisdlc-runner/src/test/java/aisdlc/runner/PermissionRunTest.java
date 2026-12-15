@@ -74,6 +74,21 @@ class PermissionRunTest {
             assertThat(h.events.statuses(F)).containsSubsequence(RunView.Status.AGENT_RUNNING,
                     RunView.Status.WAITING_FOR_APPROVAL, RunView.Status.AGENT_RUNNING);
 
+            // each request is kept, once, with who asked, for what, and how it was decided (UI redesign, step 5)
+            List<ApprovalLog.Line> kept = new ApprovalLog(h.env.engine.paths()).read(F);
+            assertThat(kept).extracting(ApprovalLog.Line::decision).containsExactly("REFUSED_BY_GUARD", "REFUSED_BY_GUARD",
+                    "ALLOWED_FOR_RUN", "ALLOWED_BY_CHOICE");
+            ApprovalLog.Line allowed = kept.get(2);
+            assertThat(allowed.agent()).isEqualTo("aisdlc:griller");
+            assertThat(allowed.stage()).isEqualTo(4);
+            assertThat(allowed.step()).startsWith("S-");
+            assertThat(allowed.kind()).isEqualTo("shell");
+            assertThat(allowed.target()).startsWith("aisdlc status");
+            assertThat(allowed.note()).as("what the choice covers").contains("aisdlc status");
+            assertThat(allowed.byDeveloper()).isTrue();
+            assertThat(kept.get(3).byDeveloper()).isFalse();
+            assertThat(allowed.askedAt()).isNotNull();
+
             // the run goes on through the ask; at its end the choice is dropped
             assertThat(h.runner().permissions().remembered(F)).containsExactly("aisdlc:status");
             h.env.questions().acceptRecommended("GQ-001");
@@ -140,6 +155,8 @@ class PermissionRunTest {
             h.start();
             TestPermissions.Request dead = h.permissions.awaitRequest(1, RunnerHarness.WAIT);
             h.runner().await(F, x -> x.status() == RunView.Status.WAITING_FOR_APPROVAL, RunnerHarness.WAIT);
+            assertThat(new ApprovalLog(h.env.engine.paths()).read(F)).as("a waiting request is kept too")
+                    .singleElement().satisfies(x -> assertThat(x.waiting()).isTrue());
 
             h.runner().stopAgent(F);
             RunView v = h.settle();

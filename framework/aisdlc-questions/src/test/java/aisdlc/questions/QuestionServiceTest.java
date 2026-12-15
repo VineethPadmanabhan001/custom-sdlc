@@ -384,4 +384,36 @@ class QuestionServiceTest {
         assertThat(svc.nextDeveloperQuestion()).isEmpty();
         assertThat(svc.answersSinceLastRound()).isEmpty();
     }
+
+    // ---- the history (UI redesign, step 5) ----
+
+    private List<String> answered() {
+        return repo.states.read(svc.feature()).history.stream()
+                .filter(h -> QuestionService.ANSWERED.equals(h.event))
+                .map(h -> h.detail.get("id") + " " + h.detail.get("by") + " " + h.detail.get("source")).toList();
+    }
+
+    @Test
+    void eachAnswerIsAnEventWithWhoGaveItAndWhere() {
+        svc.add(List.of(TestRepo.q("one", "developer", false, "low"), TestRepo.q("two", "ba", false, "low"),
+                TestRepo.q("three", "developer", false, "low")));
+        svc.answer("GQ-001", "first", null);
+        svc.answer("GQ-001", "second thoughts", null, Answer.UI);
+        svc.answerFor("GQ-002", "yes", "Priya N.", null);
+        svc.acceptRecommended("GQ-003", Answer.UI);
+        assertThat(answered()).containsExactly("GQ-001 developer " + Answer.CHAT, "GQ-001 developer " + Answer.UI,
+                "GQ-002 Priya N. " + Answer.UI_ENTRY, "GQ-003 developer " + Answer.UI);
+        // the status of an answered question, or an export, is not an answer
+        svc.setStatus("GQ-001", Question.ANSWERED, null);
+        svc.export();
+        assertThat(answered()).hasSize(4);
+    }
+
+    @Test
+    void aRefusedAnswerRecordsNothing() {
+        svc.add(List.of(TestRepo.q("one", "developer", false, "low")));
+        assertThatThrownBy(() -> svc.answer("GQ-009", "x", null)).isInstanceOf(AisdlcException.class);
+        assertThatThrownBy(() -> svc.answer("GQ-001", " ", null)).isInstanceOf(AisdlcException.class);
+        assertThat(answered()).isEmpty();
+    }
 }
