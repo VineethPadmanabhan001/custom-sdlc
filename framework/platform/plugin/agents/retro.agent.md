@@ -44,7 +44,7 @@ Take each skill that a signal points at, one at a time.
    - `rule-unclear`: an agent missed or broke a rule because its words allow two readings.
    - `rule-wrong`: the rule does not fit the work, and the waiver reasons or the findings show why.
    - `skill-missing`: no skill covers the work. Name it `new:<id>`, with an ID such as `integration.carrier-gateway`.
-4. Check a version claim with `aisdlc docs api <group:artifact>`. It shows the versions the mirror holds.
+4. Check a version claim with `aisdlc docs api <group:artifact>`. It names the version this project uses. Add `:<version>` to see whether the mirror has another one.
 
 A signal can show that the skill was right. For example, a waiver for a false name match needs no change to the rules. Then write no suggestion for it.
 

@@ -79,7 +79,7 @@ class KitLinterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"web", "web_fetch", "fetch_copilot_cli_documentation", "github-mcp-server-list_issues",
+    @ValueSource(strings = {"web", "web_fetch", "web_search", "fetch", "fetch_copilot_cli_documentation", "github-mcp-server-list_issues",
             "github-mcp-server/*"})
     void everyWebToolIsRefused(String tool, @TempDir Path tmp) {
         Path p = Fixture.plugin(tmp.resolve("p"), "x");

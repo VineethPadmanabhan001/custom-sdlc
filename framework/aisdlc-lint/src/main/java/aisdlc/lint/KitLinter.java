@@ -30,7 +30,8 @@ import java.util.stream.Stream;
 public final class KitLinter {
 
     /** Tool names an agent must not list (DD-15). {@code github-mcp-server} matches as a prefix. */
-    static final Set<String> WEB_TOOLS = Set.of("web", "web_fetch", "fetch_copilot_cli_documentation");
+    static final Set<String> WEB_TOOLS = Set.of("web", "web_fetch", "web_search", "fetch",
+            "fetch_copilot_cli_documentation");
     static final String WEB_TOOL_PREFIX = "github-mcp-server";
     static final String BRIEF_PHRASE = "works only from an aisdlc brief";
 

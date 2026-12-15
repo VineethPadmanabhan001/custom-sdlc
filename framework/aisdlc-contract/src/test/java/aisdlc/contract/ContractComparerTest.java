@@ -147,4 +147,40 @@ class ContractComparerTest {
         assertThat(f.get(0).message).doesNotContain("possibly");
         assertThat(f.get(1).message).doesNotContain("possibly");
     }
+
+    /** Two fields of one shared schema have the same place in the contract: each missing field is a difference of its own. */
+    @Test
+    void missingFieldsOfASharedSchemaAreNotTakenForOne() {
+        OpenApiModel m = OpenApiModel.parse(Json.parseYaml("""
+                openapi: 3.0.0
+                paths:
+                  /things:
+                    get:
+                      responses:
+                        "200":
+                          description: ok
+                          content:
+                            application/json:
+                              schema:
+                                type: object
+                                properties:
+                                  billing: { $ref: "#/components/schemas/Address" }
+                                  shipping: { $ref: "#/components/schemas/Address" }
+                components:
+                  schemas:
+                    Address:
+                      type: object
+                      properties:
+                        street: { type: string }
+                """));
+        OpenApiModel.Operation op = m.operations().get(0);
+        DesignFields.Table design = new DesignFields.Table("final-api-mapping", List.of(), "/things");
+        List<Finding> now = ContractComparer.compare(design, op, op.successResponse().orElseThrow());
+        assertThat(now).extracting(f -> f.design.text).contains("no row for billing.street", "no row for shipping.street");
+        List<Finding> first = FindingsFile.merge(List.of(), now);
+        assertThat(first).hasSameSizeAs(now).extracting(f -> f.id).doesNotHaveDuplicates();
+        // a later run finds the same ones again, and adds none
+        List<Finding> again = FindingsFile.merge(first, ContractComparer.compare(design, op, op.successResponse().orElseThrow()));
+        assertThat(again).hasSameSizeAs(first).allSatisfy(f -> assertThat(f.status).isEqualTo(Finding.OPEN));
+    }
 }

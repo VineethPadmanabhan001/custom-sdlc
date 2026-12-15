@@ -79,9 +79,14 @@ public class Finding {
         extra.put(key, value);
     }
 
-    /** What makes a finding the same finding on a later run: its kind, its design row key and its contract pointer. */
+    /**
+     * What makes a finding the same finding on a later run: its kind, its design row key and its contract pointer. A field
+     * that the design misses has no row, and two fields of one shared schema have the same pointer (a billing and a shipping
+     * address), so there the field's own path tells them apart.
+     */
     public String key() {
-        return kind + "\u0000" + (design == null ? "" : Objects.toString(design.rowKey, ""))
+        String row = design == null ? null : design.rowKey == null && MISSING_IN_DESIGN.equals(kind) ? design.text : design.rowKey;
+        return kind + "\u0000" + Objects.toString(row, "")
                 + "\u0000" + (contract == null ? "" : Objects.toString(contract.pointer, ""));
     }
 }

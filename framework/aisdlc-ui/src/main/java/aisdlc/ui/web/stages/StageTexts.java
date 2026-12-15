@@ -209,6 +209,6 @@ public final class StageTexts {
     public static String plain(String failure) {
         return failure.replaceAll("\\s*\\(aisdlc [^()]*\\)", "")
                 .replaceAll(";? ?[Oo]pen it in ADO, then: aisdlc pr record .*$", "; open it in Azure DevOps, then record its number here")
-                .replaceAll("; run `?aisdlc .*$", "").replaceAll("\\bPR\\b", "pull request").strip();
+                .replaceAll("; run:? `?aisdlc .*$", "").replaceAll(" with `aisdlc [^`]*`", "").replaceAll("\\bPR\\b", "pull request").strip();
     }
 }

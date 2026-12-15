@@ -1,5 +1,7 @@
 package aisdlc.knowledge;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import aisdlc.core.Json;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -281,5 +283,13 @@ class MicroskillParserTest {
         Fx.write(crlf, Fx.md("integration.s3").replace("\n", "\r\n"));
         assertThat(MicroskillParser.parse(crlf).skill().sha256()).isEqualTo(MicroskillParser.parse(lf).skill().sha256());
         assertThat(MicroskillParser.parse(crlf).problems()).isEmpty();
+    }
+
+    /** A comma inside braces is a part of the pattern, in a list and in one text. */
+    @Test
+    void aPatternWithBracesStaysWhole() {
+        JsonNode n = Json.parse("{ \"a\": [\"src/{main,test}/**\", \"x, y\"], \"b\": \"*.yaml, src/{main,test}/**,z\" }");
+        assertThat(MicroskillParser.list(n, "a")).containsExactly("src/{main,test}/**", "x", "y");
+        assertThat(MicroskillParser.list(n, "b")).containsExactly("*.yaml", "src/{main,test}/**", "z");
     }
 }

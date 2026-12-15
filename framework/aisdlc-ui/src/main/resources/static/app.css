@@ -462,7 +462,7 @@ ol.items li, ol.builds li { padding: var(--space-xs) 0; border-bottom: 1px solid
 ol.items .time { color: var(--text-3); font-size: 12px; }
 ol.items .agent { font-weight: 600; }
 ol.items .tool { color: var(--brand); }
-ol.items li.kind-tool-failed .summary, ol.items li.kind-session-error .summary { color: var(--bad-text); }
+ol.items li.kind-tool\.failed .summary, ol.items li.kind-session\.error .summary { color: var(--bad-text); }
 ol.builds li .label { color: var(--text-3); font-size: 12px; }
 ol.builds li.detail { color: var(--text-3); }
 .output .line { display: block; white-space: pre-wrap; }

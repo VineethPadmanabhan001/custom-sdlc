@@ -124,6 +124,10 @@ class StageTurnTest {
                 .isEqualTo("The plan pull request is not prepared (aisdlc/x/plan)");
         assertThat(StageTexts.check("the plan PR's number is not recorded; open it in ADO, then: aisdlc pr record <number>"))
                 .isEqualTo("The plan pull request's number is not recorded; open it in Azure DevOps, then record its number here");
+        assertThat(StageTexts.check("the contract check has not run (no findings.json); run: aisdlc check contract"))
+                .isEqualTo("The contract check has not run (no findings.json)");
+        assertThat(StageTexts.check("phase P1 has not been reviewed: no reviewer round has run (run the review, or skip it with "
+                + "`aisdlc state skip 9 --reason \"<why>\"`)")).endsWith("(run the review, or skip it)");
         assertThat(StageTexts.check("plan.md is missing")).as("a file's name is spelled as it is").isEqualTo("plan.md is missing");
         assertThat(StageTexts.check("2 differences")).isEqualTo("2 differences");
     }

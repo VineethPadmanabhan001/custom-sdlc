@@ -18,11 +18,11 @@ final class MavenLocator {
     private MavenLocator() {
     }
 
-    /** The repo's Maven wrapper (absolute path), else {@code mvn} from the path. */
+    /** The repo's Maven wrapper (absolute path), else {@code mvn} from the path; on Windows a program is found by its full name only. */
     static String mvnw(Path repoRoot) {
         boolean windows = System.getProperty("os.name", "").toLowerCase().contains("win");
         Path wrapper = repoRoot.resolve(windows ? "mvnw.cmd" : "mvnw");
-        return Files.isRegularFile(wrapper) ? wrapper.toAbsolutePath().toString() : "mvn";
+        return Files.isRegularFile(wrapper) ? wrapper.toAbsolutePath().toString() : windows ? "mvn.cmd" : "mvn";
     }
 
     /** {@code .mvn/maven.config}, then {@code ~/.m2/settings.xml}, then {@code ~/.m2/repository}. */

@@ -15,6 +15,7 @@ import aisdlc.deps.DepsMap;
 import aisdlc.deps.Maven;
 import aisdlc.guard.GuardInstaller;
 import aisdlc.questions.QuestionService;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -80,11 +81,20 @@ public final class Engine {
     }
 
     /**
-     * The engine for a repo as the commands use it: platform home and team kit from the environment (a system property of the same name wins), the system clock and the running jar.
+     * The engine for a repo as the commands use it: platform home and team kit from the environment (a system property of the same name wins), the system clock and the jar for the repo's hooks.
      */
     public static Engine forRepo(Path repoRoot) {
-        return new Engine(repoRoot, Locations.fromEnvironment(), Clock.system(), GuardInstaller.runningJar(),
-                UserHome.fromEnvironment());
+        UserHome home = UserHome.fromEnvironment();
+        return new Engine(repoRoot, Locations.fromEnvironment(), Clock.system(), hooksJar(home, GuardInstaller.runningJar()), home);
+    }
+
+    /**
+     * The jar a repo's hooks name: the stable copy in {@code <user home>\bin} (O-11), as in the UI. {@code aisdlc.cmd} runs
+     * the jar of one version, and {@code update} moves on to another: hooks that name the old one would keep the old guard,
+     * and refuse every tool call once its folder is gone. Without a stable copy, the jar that runs.
+     */
+    static Path hooksJar(UserHome home, Path running) {
+        return running == null || home == null || !Files.isRegularFile(home.stableJar()) ? running : home.stableJar();
     }
 
     /** The user-level folder, or null when this engine records nothing there. */

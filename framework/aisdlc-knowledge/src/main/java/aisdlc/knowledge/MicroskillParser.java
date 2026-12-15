@@ -541,6 +541,9 @@ public final class MicroskillParser {
         return n == null || n.isNull() || !n.isValueNode() ? null : n.asText().strip();
     }
 
+    /** A comma between two values; one inside braces belongs to a pattern, such as {@code src/{main,test}/**}. */
+    private static final Pattern COMMA = Pattern.compile(",(?![^{}]*\\})");
+
     /** A list value, or a comma-separated text split into a list; empty when absent. */
     static List<String> list(JsonNode node, String key) {
         List<String> out = new ArrayList<>();
@@ -550,14 +553,14 @@ public final class MicroskillParser {
         }
         if (n.isArray()) {
             n.forEach(e -> {
-                for (String part : e.asText().split(",")) {
+                for (String part : COMMA.split(e.asText())) {
                     if (!part.isBlank()) {
                         out.add(part.strip());
                     }
                 }
             });
         } else if (n.isValueNode()) {
-            for (String part : n.asText().split(",")) {
+            for (String part : COMMA.split(n.asText())) {
                 if (!part.isBlank()) {
                     out.add(part.strip());
                 }

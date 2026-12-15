@@ -42,7 +42,7 @@ aisdlc docs api <group:artifact> [<class>]
 aisdlc docs web <url>
 ```
 
-Use `docs api` to see which versions of a library the mirror holds, and their sources. Use `docs web` only for a page on the allow list. Put no project names and no design text in a URL.
+Use `docs api` to see which version of a library this project uses, and its sources. Add `:<version>` to see whether the mirror has another one. Use `docs web` only for a page on the allow list. Put no project names and no design text in a URL.
 
 ## Commands to record results
 
