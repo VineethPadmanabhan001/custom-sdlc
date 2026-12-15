@@ -113,7 +113,7 @@ class AuditControllerTest {
         String html = page(base + "/audit?show=approval");
         assertThat(html).contains("Allowed the griller agent", "name=\"show\" value=\"approval\"")
                 .doesNotContain("Added the design document.");
-        assertThat(page(base + "/audit?who=you&stage=0")).contains("Added the design document.", "<option value=\"0\" selected")
+        assertThat(page(base + "/audit?who=you&stage=1")).contains("Added the design document.", "<option value=\"1\" selected")
                 .doesNotContain("Answered GQ-001.");
         assertThat(page(base + "/audit?who=agent&stage=1")).contains("Nothing matches these filters.");
     }

@@ -717,6 +717,14 @@ public final class Trail {
         int at = stage;
         String in = phase;
         Map<String, Object> d = h.detail == null ? Map.of() : h.detail;
+        // the contract, and inputs given before the first move, belong to their own stages whenever they come
+        if ("contract.pin".equals(h.event) || "check.contract".equals(h.event)) {
+            at = "contract.pin".equals(h.event) ? 2 : 3;
+            in = null;
+        } else if (at == 0 && h.event != null && (h.event.equals("ingest") || h.event.startsWith("input")
+                || h.event.startsWith("note."))) {
+            at = 1;
+        }
         // a pull request's own events belong to its stage, however late they come
         if (h.event != null && (h.event.startsWith("pr-") || "pr.prepared".equals(h.event))) {
             for (FeatureState.Pr pr : s.prs) {

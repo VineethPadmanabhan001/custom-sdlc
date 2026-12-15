@@ -62,6 +62,8 @@ Check 9 fails with "clash" if the aisdlc plugin is also installed in a way that 
 
 ```
 aisdlc start practice-run
+aisdlc step
+aisdlc state advance
 aisdlc ingest <path of a design .docx>
 aisdlc input done
 aisdlc step

@@ -239,6 +239,15 @@ class TrailTest {
     }
 
     @Test
+    void aContractPinnedEarlyStillBelongsToItsOwnStage() {
+        event("ingest", "source", "design.docx");
+        event("state.advance", "from", 0);
+        event("contract.pin", "name", "orders-api", "sha256", "3ffd02b930");
+        assertThat(all().get(0).stage()).as("before the first move").isEqualTo(1);
+        assertThat(last().stage()).isEqualTo(2);
+    }
+
+    @Test
     void aLateAnswerSaysWhatCameOfIt() {
         event("lateanswers.handled", "questions", List.of("GQ-025"));
         event("lateanswers.processed", "questions", List.of("GQ-025"), "how", "as-assumed");
