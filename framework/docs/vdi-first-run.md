@@ -11,7 +11,8 @@ mvn -B install
 ```
 
 - The jar runs on Java 17 or later; the services need JDK 25 for their Maven wrapper.
-- The full build runs about 3,100 tests and takes about 45 minutes. `-DskipTests` makes the artefacts in a few minutes.
+- The full build runs about 4,100 tests and takes about 45 to 60 minutes. `-DskipTests` makes the artefacts in a few minutes.
+- The tests write several hundred MB to the temp folder, which is on drive C: by default. If C: is nearly full, the build stops with "There is not enough space on the disk". Then set `TEMP` and `TMP` to a folder on another drive first: `$env:TEMP = 'D:\tmp'; $env:TMP = 'D:\tmp'`.
 - The artefacts are in `aisdlc-dist\target\dist\`, all with one version (DD-16):
   - `aisdlc-<v>.jar` (the tool);
   - `aisdlc-ui-<v>.jar` (the UI; no Copilot engine inside);
@@ -54,8 +55,25 @@ Check 9 fails with "clash" if the aisdlc plugin is also installed in a way that 
 
 ## 4. Start work
 
-- **From the CLI:** in a service repo, `/aisdlc:start <feature>`, then `/aisdlc:next` between stages.
+- **From the CLI:** in a service repo, start `copilot`, type `/aisdlc:start <feature>`, then `/aisdlc:next` between stages.
 - **From the UI:** `aisdlc-ui` in a terminal opens the browser on `http://127.0.0.1:<port>/`. Close the terminal to stop it.
+
+**Try it without AI first.** Stages 1 to 3 use no model, so they show that the install works at no cost. In a throwaway clone of a service repo:
+
+```
+aisdlc start practice-run
+aisdlc ingest <path of a design .docx>
+aisdlc input done
+aisdlc step
+aisdlc state advance
+aisdlc contract pin <path of an OpenAPI .yaml>
+aisdlc step
+aisdlc state advance
+aisdlc step
+aisdlc status
+```
+
+Then run `aisdlc-ui` in the same folder: **Features** lists `practice-run`, and stage 3 shows the differences between the design and the contract. End it with `aisdlc close practice-run`.
 
 ## 5. Checks left for a person
 
@@ -63,13 +81,15 @@ The laptop could not settle these; do them once on the VDI, by hand:
 - **L3:** a selected agent sees the repo's `copilot-instructions.md`.
 - **L6:** the guard callback denies a guarded call in a UI session.
 - **L8:** a long `aisdlc test` streams its output to the live panel.
-- **L9:** `aisdlc watch` in a terminal follows a UI session.
+- **L9:** `aisdlc watch` in a terminal follows a UI session, and in the UI the link **Step by step** in a stage's record opens a finished run from Copilot's own log.
 - **L10:** stop the UI during an agent step, start it again, press **Resume**.
-- **L13:** in Edge, check four things:
+- **L13:** in Edge, check five things:
   - launch and the cookie;
   - a second launch;
   - the copy buttons;
-  - the live panel reconnecting after the machine sleeps.
+  - the stage page updating by itself while an agent works, and reconnecting after the machine sleeps;
+  - **Export the trail** on the Audit trail tab, which downloads a file.
+- **The AI credits:** after the first agent run, the **Usage and cost** tab shows a figure for it. "Not reported" would mean that the company's CLI gives none.
 
 ## 6. Open points to decide
 

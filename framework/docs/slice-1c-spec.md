@@ -570,6 +570,21 @@ A stale `instance.json` (its process is gone) is removed, and the launch goes on
 
 ### 9.2 The screens at a glance
 
+> **Changed by the UI redesign (December 2026; build-journal.md, "UI redesign", steps 0 to 11).** The routes below that change something are as they were. The screens are laid out anew, and sections 9.3 to 9.11 describe the engine calls behind them, not their look:
+>
+> | Now | Address | What it took in |
+> |---|---|---|
+> | Features; How a feature moves | `GET /`; `GET /how-it-works` | 9.3 |
+> | A page for each stage, beside the list of the 12 stages | `GET F/` (the current stage), `GET F/stages/{n}?phase=&track=` | the timeline (9.4), Q&A (9.6), the reviews (9.8), Progress (9.9), and slice 2's Inputs and Retro. Their old `GET` addresses redirect to the stage, with the query kept |
+> | The proofs, read-only | `GET F/briefs/{id}`, `F/runs/{step}`, `F/checks/{id}`, `F/tests/{id}`, `F/attempts/{work}/{n}` | new |
+> | Audit trail | `GET F/audit?who=&show=&stage=&all=`, `F/audit/export` | new |
+> | Documents | `GET F/documents?doc=`, `F/documents/{id}`, `F/documents/{id}/compare?from=&to=` | new |
+> | Pull requests | `GET F/pr` | 9.7 |
+> | Usage and cost | `GET F/usage` | 9.10, without premium requests |
+> | The measures as a file | `GET F/measures.json` | `aisdlc report --measures --export` |
+>
+> New records: `.aisdlc/local/approvals/<feature>.jsonl` (the runner's `ApprovalLog`), the history events `question.answered` and `document.written`, and the refs `refs/aisdlc/docs/<feature>/<document>/<n>`.
+
 Base path for a feature: `/r/{repo}/f/{feature}` (section 3).
 
 | Screen | URL | Data from | Writes |

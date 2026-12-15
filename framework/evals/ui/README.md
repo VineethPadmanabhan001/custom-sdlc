@@ -50,12 +50,14 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 
 1. Starts `<userhome>\bin\aisdlc-ui.cmd --repo <ws> --port <p> --no-browser` with the working folder set to the workspace and the build eval's environment: `AISDLC_USER_HOME` (the sandbox), `JAVA_HOME` (JDK 25), `PATH` with the sandbox `bin` first (and the CLI's folder, when `install.json` does not name `-CliPath`). Its output goes to `out\ui-stdout-<n>.log`. The launch token printed there is single use; the script redacts it in that file when the UI stops, and never prints or logs the token or the cookie.
 2. Reads the launch address, `GET /launch?t=<token>` once, keeps the `aisdlc_ui` cookie, and keeps one web session.
-3. Plays the developer, one look at the timeline at a time, through the screens only. It reads the screens' HTML and, read only, `aisdlc state show --feature <f>`. While the UI runs it runs no jar command that changes anything.
+3. Plays the developer, one look at the stage page at a time, through the screens only. It reads the screens' HTML and, read only, `aisdlc state show --feature <f>`. While the UI runs it runs no jar command that changes anything.
 4. Stops the UI the way the UI offers (`POST /shutdown`, `confirm=yes`). If the process is still there after 30 seconds, it stops only the process it started, by its ID.
 5. Runs `aisdlc precheck --force` on the top branch as the human (as the build eval does), then `java -jar aisdlc-evals.jar grade-build ...`, which must accept `AI-Model-Reported` (B-15).
 6. Writes the evidence (below).
 
 ### The policy (the developer)
+
+The names below are the ones of the routes. On the pages since the UI redesign, **Next** reads **Continue to stage ...**, **Retry** reads **Run the step again** and **Send back** reads **Send the comments back**. The script finds each form by its address, so the words do not matter to it. `markup-contract.txt` in the UI's tests lists what it reads from each page.
 
 | When | The script |
 |---|---|
@@ -63,18 +65,18 @@ Parameters: `-RunDir`, `-CliPath`, `-Jdk25Home`, `-Port` (7431), `-FirstPrNumber
 | Stage 1 (human, "Gather inputs") | ingest `source/<docx>` with the path field (`.../human/ingest`, `confirm=yes`); then **Inputs complete** (`.../human/input-done`, `confirm=yes`); then **Continue** |
 | Stage 2 (human) | pin `source/<contract>` as the contract name, with the path field (`.../human/pin`, `confirm=yes`); then **Continue** |
 | A stage is idle | **Run** (`.../run`); then it looks every few seconds until the run settles |
-| A permission request waits | **Allow once** on the live panel (`/approvals/{id}`, `decision=once`); the request's shown text is recorded |
-| An open question | **Accept the recommended answer** on the Q&A screen |
+| A permission request waits | **Allow once** on the stage page or the live page (`/approvals/{id}`, `decision=once`); the request's shown text is recorded |
+| An open question | **Accept the recommended answer** on stage 4's page |
 | A typed decision | `accept` for a patch or a files ask; `reject` with the text "skipped tests are not accepted" for a tests ask |
 | Stage 5 done | one comment on `clarifications.md`, sent back; the revise run finishes; then Next |
 | Stage 6 done | one comment on `plan.md`, sent back; the revise run finishes; then Next |
-| `export-questions` | **Export** on the Q&A screen, then **Answer for** each open BA or API-designer question with its recommended answer and a stand-in name for the role (their replies coming back); then Continue |
-| `open-pr` | records the stub numbers `FirstPrNumber`, then +1, ... on the PR panel (`confirm=yes`); then Continue |
+| `export-questions` | **Export the open questions** on stage 4's page, then **Record their answer** for each open BA or API-designer question with its recommended answer and a stand-in name for the role (their replies coming back); then Continue |
+| `open-pr` | records the stub numbers `FirstPrNumber`, then +1, ... on the Pull requests tab (`confirm=yes`); then Continue |
 | Stage 12 (the retro) | it runs at once after Next from stage 11. With no new signal it is done and calls no model; with one, the retro agent runs as any agent step. The script notes the stage's answer, then presses **Next**, which completes the feature. It presses nothing on the Retro screen |
 | A stage is done | **Next** (`confirm=yes`); stage 12 is the retro; at stage 13 (complete) the run ends |
 | Anything else | the run stops: any `stop`, any 422 the policy did not expect, a run in error, a human action it does not know, more than `-MaxAgentSteps` agent steps, the timeout. A running agent gets **Stop agent**; nothing is abandoned; everything is kept. It never presses **Go on anyway**. |
 
-After every click that starts something (Run, Continue, Next, Send back, an answer) the script waits until the timeline shows something else, so a slow redirect never makes it press twice.
+After every click that starts something (Run, Continue, Next, Send back, an answer) the script waits until the stage page shows something else, so a slow redirect never makes it press twice.
 
 With `-ResumeCheck`, once, during the first builder agent step (stage 8, after the step has worked for 25 seconds): the script stops the UI process it started (the whole tree, so the CLI child ends too), starts the UI again, exchanges the new token, expects `NEEDS_RESUME`, presses **Resume**, and records whether the step finished and whether it resumed in the same session or opened a new one (L10).
 
@@ -83,7 +85,7 @@ With `-ResumeCheck`, once, during the first builder agent step (stage 8, after t
 | File | What it is |
 |---|---|
 | `ui-run.log` | every step, as printed |
-| `ui-run.md`, `ui-run.json` | the result and the evidence for L1 to L14 (below), the steps, each permission request as shown, the agents of the live panel, the commits with AI trailers |
+| `ui-run.md`, `ui-run.json` | the result and the evidence for L1 to L14 (below), the steps, each permission request as shown, the agents of the live page, the commits with AI trailers |
 | `report.md`, `report.json` | the grader's report |
 | `runs.json` | the run log the grader reads: one entry for each UI agent session (from `usage.jsonl`), and `halted` |
 | `ui-stdout-<n>.log`, `ui-stderr-<n>.log` | the UI's console (the launch token is redacted) |

@@ -48,13 +48,14 @@ aisdlc turns a solution design and an OpenAPI contract into reviewed code, one p
 - A Copilot plugin, `aisdlc`. Its skills and agents are Markdown files that say how to do each piece of work.
 - A Java command-line tool, `aisdlc`. It holds the control. It knows the stage, decides the next step, runs the build, checks the results and records them. Guards stop agents from unsafe actions while they work.
 
-You move from one stage to the next yourself: with `/aisdlc:next` in the terminal, or **Next** in the UI.
+You move from one stage to the next yourself: with `/aisdlc:next` in the terminal, or with **Continue to stage ...** in the UI.
 
 ```text
 design (.docx) and contract (OpenAPI)
-  0 start > 1 ingest > 2 pin > 3 contract check > 4 grill > 5 clarify > 6 plan > 7 plan PR
-  then, for each phase of the plan:  8 build > 9 review > 10 phase PR
-  then 11 finish
+  1 Gather inputs > 2 Pin the API contract > 3 Check design against contract > 4 Questions > 5 Clarifications record
+  6 Plan > 7 Plan pull request
+  then, for each phase of the plan:  8 Build > 9 Code review > 10 Phase pull request
+  then 11 Finish and report > 12 Retro
 ```
 
 ## 2. Roles
@@ -222,14 +223,16 @@ Both front ends use the same tool, the same agents, the same files and the same 
 | | Terminal (Copilot CLI with the plugin) | UI (a local web page) |
 |---|---|---|
 | Start it | `copilot` in the repo folder, then `/aisdlc:start` | `aisdlc-ui` in the repo folder |
-| Move on | `/aisdlc:next`, then approve `aisdlc state advance` at the prompt | **Next** on the timeline |
-| Answer questions | In the chat, one at a time | On the **Q&A** screen |
-| Decisions (patches, files, tests) | In the chat | In the decision panel on the timeline |
-| Watch the agents | `aisdlc watch` in a second terminal | The **Live** panel |
-| Approve agent requests | The CLI's own permission prompt | **Allow once**, **Allow for the rest of this run** or **Deny** |
-| Review comments | Write them in `reviews/clarifications.md` or `reviews/plan.md` | Comment on a block of the document, then **Send back** |
-| Pull requests | The `open-pr` skill shows the steps | The **PR** panel, with copy buttons |
-| Usage | The UI's **Usage** page, under "Terminal runs" | The **Usage** page |
+| Do the next step | Type the stage's skill, such as `/aisdlc:build` | **Run** (or **Continue**) under "Your turn" |
+| Move to the next stage | `/aisdlc:next`, then approve `aisdlc state advance` at the prompt | **Continue to stage ...** |
+| Answer questions | In the chat, one at a time | On stage 4, **Questions** |
+| Decisions (patches, files, tests) | In the chat | Under "Your turn" on the stage's page |
+| Watch the agents | `aisdlc watch` in a second terminal | **Agent activity** beside the stage, and **The whole run** |
+| Approve agent requests | The CLI's own permission prompt | **Allow once**, **Allow for this run: ...** or **Deny** |
+| Review comments | Write them in `reviews/clarifications.md` or `reviews/plan.md` | **Comment** on a line of the document, then **Send the comments back** |
+| Pull requests | The `open-pr` skill shows the steps | Three steps on stages 7 and 10, with copy buttons, and the **Pull requests** tab |
+| What happened, and why | `docs/aisdlc/<feature>/` and `aisdlc report` | The record beside each stage, and the **Audit trail** tab |
+| Cost | The UI's **Usage and cost** tab, under "Runs started from a terminal" | The **Usage and cost** tab |
 | Agent sessions | One skill's session runs its agents as subagents | Each agent step runs in its own session |
 
 **Start the UI:**
@@ -239,16 +242,43 @@ cd C:\src\YOUR-SERVICE
 aisdlc-ui
 ```
 
-The browser opens the UI with a one-time link. The window prints `aisdlc UI running at http://127.0.0.1:PORT/ (close this window to stop it)`. To stop the UI, close that window, or press **Stop the UI** in the top bar. An open agent step stays open, and **Resume** picks it up after the next start.
+The browser opens the UI with a one-time link. The window prints `aisdlc UI running at http://127.0.0.1:PORT/ (close this window to stop it)`. To stop the UI, close that window, or open **Settings** in the top bar and press **Stop the UI**. An open agent step stays open, and **Resume** picks it up after the next start.
 
 The UI listens on 127.0.0.1 only. A page needs the sign-in cookie that the one-time link sets. If you see "Not signed in to this aisdlc UI", run `aisdlc-ui` again for a fresh link.
 
-**UI screens:** the **Features** list (start a feature), and for each feature: **Timeline**, **Live**, **Q&A**, **Progress**, **PR**, **Review clarifications**, **Review plan** and **Usage**. The top bar shows the engine status: the SDK, the CLI version, the protocol and the sign-in.
+**The UI's pages:**
+- **Features** lists every feature with where it is and what it needs from you. A new feature starts here.
+- Each feature has five tabs: **Workflow**, **Audit trail**, **Documents**, **Pull requests** and **Usage and cost**.
+- **Workflow** has one page for each stage. The list on the left shows the 12 stages and what each one came to. The middle shows what to do now ("Your turn"), then the work. The right side shows the stage's record: what it read, what happened, what it made, its checks, the decisions people made and its AI use, with links to the proof.
+- You can open a finished stage at any time. A blue line says so, and says what you can still do there.
+- **Needs you** in the top bar counts what waits for you. Its link leads to the first of them.
+- **Settings** holds the versions, **Terminal sessions**, **How a feature moves** and **Stop the UI**.
+
+Every form and link works without JavaScript. With it, the page also updates by itself while an agent works.
 
 **Which one to use:**
 - Choose the terminal if you like the keyboard. One skill's session runs all its agents, so a feature uses fewer sessions (section 9).
-- Choose the UI if you want every question, decision, approval and live agent on one screen. It also gives block comments on documents and the usage page.
-- Use both if you like. For example, run the build in the terminal. Read the usage page in the UI.
+- Choose the UI if you want every question, decision, approval and proof in one place. It also gives comments on single lines of a document, and the cost of each run.
+- Use both if you like. For example, run the build in the terminal, and read the audit trail in the UI.
+
+**Old words and new ones.** The screens use plain words for some terms of the tool. The terminal's answers still use the terms on the left.
+
+| In the terminal and in older notes | In the UI |
+|---|---|
+| ingest, inputs | Gather inputs |
+| grill, the Q&A screen | Questions |
+| clarify | Clarifications record |
+| precheck | the full check |
+| exit check | the check before you move on |
+| Next (the button) | **Continue to stage ...** |
+| Retry | **Run the step again** |
+| Abandon | **Give up this step** |
+| Abandon it (a run a terminal holds) | **End the terminal's run** |
+| Watch it | **Watch the terminal session** |
+| restack | **Move the phase onto ...** |
+| The retarget is done | **I changed the target** |
+| Check merges | **Check for merges** |
+| the timeline, the Live, Progress and Retro screens | the stage's own page |
 
 ## 5. Your first feature, step by step
 
@@ -260,22 +290,22 @@ The UI listens on 127.0.0.1 only. A page needs the sign-in cookie that the one-t
 
 ### The stages at a glance
 
-| # | Stage | Who works | What you do | Exit check (warns by default) |
+| # | Stage | Who works | What you do | The check before you move on (it warns by default) |
 |---|---|---|---|---|
-| 0 | start | the tool | Name the feature and pick a mode | The folder and the branch exist |
-| 1 | ingest | the tool | Give the design `.docx` | Every heading and table is accounted for; images are listed |
-| 2 | pin | the tool | Give the contract file | The file parses as OpenAPI |
-| 3 | contract | the tool | Read the findings | The check ran |
-| 4 | grill | griller | Answer your questions; send out the rest | No blocking question is open |
-| 5 | clarify | griller | Review `clarifications.md`; accept or reject each contract patch | Findings resolved; deviations have owners; patches accepted |
-| 6 | plan | planner | Review `plan.md` | `aisdlc check plan` passes |
-| 7 | plan-pr | the tool | Open the PR in ADO; record its number | The PR number is recorded |
-| 8 | build | builder | Approve requests; answer decisions | Every task of the phase is done |
-| 9 | review | reviewer, builder | Watch; decide on stops | At least one review round ran; no blocking finding is open |
-| 10 | phase-pr | the tool | Open the PR in ADO; record its number | The PR number is recorded |
-| 11 | finish | the tool | Read the audit summary | Every phase has a PR |
+| 1 | Gather inputs | you, with the tool | Add the design, other documents and your notes, then say they are complete | There is an input, and you said they are complete |
+| 2 | Pin the API contract | the tool | Give the contract file | The pinned file reads as OpenAPI and is unchanged |
+| 3 | Check design against contract | the tool | Read the differences | The comparison ran on the contract that is pinned now |
+| 4 | Questions | griller, then you | Answer your questions; send out the rest | No blocking question is open |
+| 5 | Clarifications record | griller | Review `clarifications.md`; accept or reject each contract patch | Differences resolved; deviations have owners; patches accepted |
+| 6 | Plan | planner | Review `plan.md` | `aisdlc check plan` passes |
+| 7 | Plan pull request | the tool | Open the PR in ADO; record its number | The PR number is recorded |
+| 8 | Build | builder | Approve requests; answer decisions | Every task of the phase is done |
+| 9 | Code review | reviewer, builder | Read the findings; decide on stops | At least one review round ran; no blocking finding is open |
+| 10 | Phase pull request | the tool | Open the PR in ADO; record its number | The PR number is recorded |
+| 11 | Finish and report | the tool | Read the measures | Every phase has a PR |
+| 12 | Retro | retro agent, only with a reason | Read its suggestions for the team's knowledge | Nothing |
 
-Stages 8, 9 and 10 run once for each phase of the plan. After the last phase, stage 11 follows.
+Starting the feature comes before stage 1 (the tool calls it stage 0). Stages 8, 9 and 10 run once for each phase of the plan. After the last phase, stage 11 follows.
 
 ### How you move from stage to stage
 
@@ -283,7 +313,7 @@ Inside a stage, the tool decides each next step. It never crosses a stage bounda
 
 **In the terminal:** type `/aisdlc:next`. It shows the status and runs `aisdlc state advance`. Approve that command at the Copilot prompt. The skill then starts the next stage.
 
-**In the UI:** press **Next** on the timeline, then confirm. The next stage's run starts at once.
+**In the UI:** press **Continue to stage ...** on the stage's page, then confirm. The next stage's run starts at once.
 
 **When an exit check fails,** the move stops and lists the failures. Exit checks warn by default. You can fix the cause, or go on with a reason. The reason is recorded in the state and in the audit report.
 
@@ -297,7 +327,9 @@ To go on anyway, a human runs: aisdlc state advance --override "<reason>"
 aisdlc state advance --override "BA confirmed FR-08 is out of scope; written answer follows"
 ```
 
-In the UI, the timeline shows "The exit checks fail". Type your reason in "Why go on anyway?" and press **Go on anyway**.
+In the UI, the page shows "These checks failed". Type your reason in "Why go on anyway?" and press **Go on anyway**.
+
+**A warning never stops a move.** For example, leaving stage 4 before the questioning agent has run warns that nobody has looked for open questions. Both front ends say so, and both go on.
 
 A team can make a check blocking. Then the message says `The team made this check blocking (checks.<stage>.blocking), so --override does not apply`. Fix the failures first.
 
@@ -307,9 +339,9 @@ A team can make a check blocking. Then the message says `The team made this chec
 aisdlc state skip 1 --reason "No design document; planning from the ticket"
 ```
 
-In the UI, open **Skip** on the stage's row. For stages 8 to 10 a skip covers the current phase only.
+In the UI, open **Skip this stage** on the stage's page. For stages 8 to 10 a skip covers the current phase only.
 
-### Stage 0: start
+### Start the feature
 
 **Terminal:** start the Copilot CLI in the repo folder and type `/aisdlc:start`. The skill asks for the name and the mode. You can also run the tool yourself:
 
@@ -317,7 +349,7 @@ In the UI, open **Skip** on the stage's row. For stages 8 to 10 a skip covers th
 aisdlc start order-status
 ```
 
-**UI:** on the **Features** list, open **Start a feature**. Enter the name, pick the mode and press **Start**. Then open the feature's timeline.
+**UI:** on **Features**, choose **Full workflow**, **Understand only** or **Quick change**, enter the name and press **Start**. The feature's first stage opens.
 
 The name uses lower case letters, digits and hyphens. It has 2 to 40 characters and starts with a letter.
 
@@ -329,17 +361,35 @@ The tool creates:
 
 The guards act only while an aisdlc run is open. Outside a run, normal Copilot work in the repo is not affected.
 
-### Stage 1: ingest the design
+### Stage 1: gather the inputs
 
-**Terminal:** type `/aisdlc:ingest`, and give the path of the `.docx` when asked. Or run `aisdlc ingest C:\designs\order-status.docx`.
+An input is anything the agents should read: the design document, other documents, web pages on the allow list, and your own notes.
 
-**UI:** enter the path in "Path of the design (.docx) on this machine" and press **Ingest**.
+**Terminal:** type `/aisdlc:ingest`, and give the path of the `.docx` when asked. Or run the commands yourself:
 
-The tool turns the Word file into Markdown chunks under `docs/aisdlc/order-status/design/`. It saves the images and lists the ones that need a human description. Agents cannot read images.
+```powershell
+aisdlc ingest C:\designs\order-status.docx
+aisdlc input add C:\designs\error-codes.xlsx
+aisdlc input list
+aisdlc input done
+```
 
-The tool accepts only a real `.docx` file. Export the design as `.docx` if it lives elsewhere.
+**UI:** on stage 1, enter the path in "The design document (.docx)" and press **Read the design in**. Add other files, a folder or a web page above it, and your notes below it. Then press **Inputs are complete**.
 
-If the design changes later, ingest the new export again. Unchanged chunks keep their IDs. Questions and findings that point at a changed chunk become "stale", and the next grilling round covers what changed.
+The tool turns each document into sections under `docs/aisdlc/order-status/`. It saves the images and lists the ones that need a human description. Agents cannot read images.
+
+The design must be a real `.docx` file. Other documents may be `.docx`, `.xlsx`, `.pptx`, `.md`, `.txt` or `.html`.
+
+**A note is your direction**, in your own words: "Use the shared date library", for example. It ranks like your answer to a question. In the terminal, write the note to a file inside the feature folder first:
+
+```powershell
+Set-Content docs\aisdlc\order-status\my-note.txt 'Use the shared date library'
+aisdlc note add --from docs\aisdlc\order-status\my-note.txt
+```
+
+You can add an input later too. It counts as a late input, and the workflow asks you whether it changes what is built. A wrong document can be removed, and a wrong note withdrawn with a reason.
+
+If the design changes later, ingest the new export again. Unchanged sections keep their IDs. Questions and differences that point at a changed section become "stale", and the next round of questions covers what changed.
 
 ### Stages 2 and 3: pin and check the contract
 
@@ -349,23 +399,23 @@ If the design changes later, ingest the new export again. Unchanged chunks keep 
 aisdlc contract pin C:\contracts\orders-api.yaml
 ```
 
-**UI:** enter the path in "Path of the contract (.yaml) on this machine", and an optional name. Press **Pin**.
+**UI:** on stage 2, enter the path in "Path of the contract (.yaml) on this machine", and an optional name. Press **Pin the contract**.
 
-The tool copies the contract to `docs/aisdlc/contract/`. This folder belongs to the service and is shared by all its features. In stage 3 the tool compares the design's final API mapping table with the contract. It writes the differences to `findings.md`: missing fields, types, formats, required flags and enum values.
+The tool copies the contract to `docs/aisdlc/contract/`. This folder belongs to the service and is shared by all its features. In stage 3 the tool compares the design's final API mapping table with the contract. It writes the differences to `findings.md`: missing fields, types, formats, required flags and enum values. In the UI, stage 3 shows each difference with both sides quoted.
 
-Findings are not a pass or a fail. They feed the grilling.
+The differences are not a pass or a fail. They feed the questions.
 
-### Stage 4: grill the design
+### Stage 4: answer the questions
 
 The griller reads every design chunk and the findings. It writes questions in rounds, up to 3 rounds by default. Each question has:
 - the question and why it matters;
 - a recommended answer;
-- who should answer: you, a BA or an API designer;
+- who should answer: you, a BA, an API designer or a tech lead;
 - whether it blocks, and its stakes: high, medium or low.
 
 **Terminal:** type `/aisdlc:grill`. The chat asks you each of your questions, one at a time. Reply in your own words, or say that you accept the recommendation. The skill records your words exactly as you typed them.
 
-**UI:** open **Q&A**. Your questions are under **For you**. The one the workflow waits for is first. Type your answer and press **Record my answer**, or press **Accept the recommended answer**.
+**UI:** press **Run** on stage 4. The agent's questions appear on the page. Your own are under **For you**, and the one the workflow waits for is first. Type your answer and press **Record my answer**, or press **Accept the recommended answer**.
 
 Questions for a BA or an API designer go out in a file. Section 6 shows how.
 
@@ -388,10 +438,10 @@ Each deviation from the contract names an owner and a side:
 
 For a `design` deviation, the griller writes a patch for the contract, unless contract tests are `off`. The tool shows you the difference and asks "Accept the contract patch for deviation D-001?". Pick **Accept**, or **Reject, and say why**. Accepted patches build the **effective contract**: the pinned contract with the agreed changes. The contract tests validate against it.
 
-**Terminal:** type `/aisdlc:clarify`. **UI:** press **Run** or **Continue** on the timeline.
+**Terminal:** type `/aisdlc:clarify`. **UI:** press **Run** on stage 5.
 
 **To ask for changes:**
-- **UI:** open **Review clarifications**. Comment on any block, then press **Send back**. The griller revises the record with your comments.
+- **UI:** press **Comment** beside any line, write it and press **Add comment**. Then press **Send the comments back**. The griller revises the record with your comments, and **See what the last run changed** shows the difference.
 - **Terminal:** write your comments in `docs/aisdlc/order-status/reviews/clarifications.md`, then type `/aisdlc:clarify` again.
 
 **Exit check:** every finding is resolved or carried as an assumption, and every deviation has an owner and a side. With contract tests on, every `design` deviation has a patch, and every patch applies cleanly and is accepted.
@@ -409,19 +459,19 @@ The planner writes `plan.md`. It holds two approaches and the chosen one, the ph
 
 When contract tests are on and the service has none yet, the first task (`P1-T1`) generates the contract-test setup. The tool does that task itself, without an agent.
 
-**Terminal:** type `/aisdlc:plan`. **UI:** press **Run** or **Continue**.
+**Terminal:** type `/aisdlc:plan`. **UI:** press **Run** on stage 6.
 
 The tool runs `aisdlc check plan` after each planner run. It gives the planner a second try with the failures. After that it stops and shows them to you.
 
 **To ask for changes before the plan PR:**
-- **UI:** open **Review plan**, comment on blocks, and press **Send back**.
+- **UI:** press **Comment** beside a line of the plan, then **Send the comments back**.
 - **Terminal:** write your comments in `docs/aisdlc/order-status/reviews/plan.md`, then type `/aisdlc:plan` again.
 
 **Exit check:** `aisdlc check plan` passes. It checks the structure, that every requirement and every operation is covered, and that every code task names its tests. It warns when a phase has more than 8 tasks.
 
 ### Stage 7: the plan PR
 
-**Terminal:** type `/aisdlc:open-pr`. **UI:** press **Run** or **Continue**, then open the **PR** panel.
+**Terminal:** type `/aisdlc:open-pr`. **UI:** press **Run** on stage 7. The page then shows the three steps.
 
 The tool does the mechanical work:
 1. It commits the feature's documents.
@@ -435,7 +485,7 @@ You open the PR by hand. Section 8 lists the four steps. Then record the number:
 aisdlc pr record 101
 ```
 
-In the UI, enter the number in "The number ADO gave the pull request" and press **Record the number**. In the terminal, type `/aisdlc:open-pr` again after you record it. The stage then reports `done`.
+In the UI, enter the number in "Number Azure DevOps gave it" and press **Record the number**, then **Continue**. In the terminal, type `/aisdlc:open-pr` again after you record it. The stage then reports `done`.
 
 `plan.md` is **locked** from the moment the plan branch is pushed. Later changes go through a plan revision (section 8).
 
@@ -459,7 +509,7 @@ aisdlc watch
 
 Use `aisdlc watch --agent builder` for the builder alone. `watch` only reads. Press Ctrl+C to stop it.
 
-**UI:** press **Run** or **Continue**. Open **Live** to see each agent, its tool calls and the build lines. Click an agent to follow only its work, with a shell command's output as it arrives. **Progress** shows each task's attempts and results.
+**UI:** press **Run** on stage 8. **Agent activity** shows each step of the agent as it happens. **The whole run** opens every agent with its tool calls and the build lines. The task table shows each task's attempts, its last full check and its commit. Open a check to read its output, or an attempt to see what it changed.
 
 **Exit check:** every task of the phase is ticked, or replaced by a split. The precheck also reports contract coverage: each operation and documented response code that no test called. Coverage warns by default.
 
@@ -469,9 +519,9 @@ A reviewer agent with a fresh context reads the phase's diff, the plan's tasks a
 
 When a blocking finding is open, the builder fixes it and the tool runs the precheck and commits. Then a new review round runs. At most 3 rounds run per phase.
 
-**Terminal:** type `/aisdlc:review`. Use `aisdlc watch --agent reviewer` to follow it. **UI:** press **Run** or **Continue**.
+**Terminal:** type `/aisdlc:review`. Use `aisdlc watch --agent reviewer` to follow it. **UI:** press **Run** on stage 9.
 
-The findings are in `docs/aisdlc/order-status/reviews/p1.md`.
+The findings are in `docs/aisdlc/order-status/reviews/p1.md`. In the UI, stage 9 shows each one with its proof, and what the reviewer was given to read.
 
 **Exit check:** at least one review round ran on the phase, and no blocking finding is open. To go on without a review, say so:
 
@@ -483,9 +533,9 @@ aisdlc state skip 9 --reason "Hotfix reviewed in pairing; no agent review"
 
 This works like stage 7, on the phase branch. The PR targets the branch below: the plan branch for P1, P1's branch for P2, and so on. Open it in ADO. Record its number.
 
-After stage 10, **Next** goes to stage 8 of the next phase. After the last phase it goes to stage 11.
+After stage 10 you continue to stage 8 of the next phase. After the last phase you continue to stage 11.
 
-### Stage 11: finish
+### Stage 11: finish and report
 
 The tool prints an audit summary of every branch.
 
@@ -494,17 +544,25 @@ aisdlc report
 aisdlc report --measures
 ```
 
-`--measures` gives the lead time, the PR outcomes and the counts. It works at any time, also after the merges. Use `--export measures.json` to keep them in a file.
+`--measures` gives the lead time, the PR outcomes and the counts. It works at any time, also after the merges. Use `--export measures.json` to keep them in a file. In the UI, stage 11 shows them, and **Export the measures** downloads the same file.
 
-**Exit check:** every phase has a PR number, and the plan too in full mode. **Next** then marks the feature complete. The repo's guards are removed when no open feature is left.
+**Exit check:** every phase has a PR number, and the plan too in full mode.
+
+### Stage 12: retro
+
+The tool looks in the feature's records for reasons to change the team's shared knowledge: a rule that was waived, knowledge that was missing, a search that found nothing. Without such a reason the stage ends at once and costs nothing. With one, the retro agent writes suggestions. The owner of each piece of knowledge decides; nothing changes by itself.
+
+**Terminal:** type `/aisdlc:retro`. **UI:** press **Run** on stage 12, and read the suggestions there.
+
+The last move then completes the feature. In the UI the button is **Complete the feature**. The repo's guards are removed when no open feature is left. You can run the retro again later, for example after the reviewers' comments came in.
 
 ### Modes: full, quick and understand
 
 | Mode | Stages | Use it for |
 |---|---|---|
-| `full` (the default) | 0 to 11 | A new API, or a large change from a design document |
-| `quick` | 0, 2, 5, 6, 8, 9, 10, 11 when the API changes; 0, 6, 8, 9, 10, 11 when it does not | A small change: a bug fix, a new field, a mapping change |
-| `understand` | 0 to 5 | Grilling a design and writing the clarifications, with no code |
+| `full` (the default) | 1 to 12 | A new API, or a large change from a design document |
+| `quick` | 2, 5, 6 and 8 to 12 when the API changes; 6 and 8 to 12 when it does not | A small change: a bug fix, a new field, a mapping change |
+| `understand` | 1 to 5 | Questioning a design and writing the clarifications, with no code |
 
 **Quick mode** asks two things: a one-line description, and "Does this change the API?".
 - With "no", it skips the contract stages and the grilling.
@@ -512,7 +570,7 @@ aisdlc report --measures
 - The plan has one phase. One branch, the plan branch, holds the plan and the code.
 - Stage 10 opens the one PR into the base branch, `main` by default.
 
-Start quick mode with `/aisdlc:start` in the terminal, or with the **Start a feature** form in the UI. To start it from PowerShell instead, write the description to a file in the feature folder first:
+Start quick mode with `/aisdlc:start` in the terminal, or with **Quick change** on the UI's **Features** page. To start it from PowerShell instead, write the description to a file in the feature folder first:
 
 ```powershell
 New-Item -ItemType Directory docs\aisdlc\fix-status-404
@@ -526,14 +584,14 @@ aisdlc start fix-status-404 --mode quick --description-file docs\aisdlc\fix-stat
 aisdlc mode full
 ```
 
-In the UI, press **Continue into full**.
+In the UI, press **Continue into the full workflow**.
 
 ## 6. Questions and decisions
 
 ### How agents ask
 
 Agents cannot ask you anything while they work. An agent that needs an answer records a question with `aisdlc questions add` and goes on with its recommended answer. The workflow then asks the question:
-- your questions come to you one at a time, in the chat or on the **Q&A** screen;
+- your questions come to you one at a time, in the chat or on stage 4's page;
 - questions for a BA or an API designer end the run with a human step, `export-questions`. Export them as shown below. Then type the skill again, or press **Continue**.
 
 Builders and planners may raise questions too, after stage 5. Those reach you the same way, at the next step.
@@ -549,7 +607,7 @@ aisdlc questions answer GQ-004 --accept-recommended
 
 Use single quotes in PowerShell. Double quotes would let PowerShell change any `$` in your text.
 
-**UI:** on **Q&A**, type in "Your answer" and press **Record my answer**. Or press **Accept the recommended answer**.
+**UI:** on stage 4, type in "Your answer" and press **Record my answer**. Or press **Accept the recommended answer**.
 
 Accepting the recommendation records an **assumption**. The build goes on with it. Each PR lists the assumptions its code relies on.
 
@@ -561,7 +619,7 @@ Accepting the recommendation records an **assumption**. The build goes on with i
 aisdlc questions export --format md --to questions-order-status.md
 ```
 
-**UI:** on **Q&A**, under **For a BA or an API designer**, press **Export the open questions**. The browser downloads `questions-order-status.md`.
+**UI:** on stage 4, open **For a BA, an API designer or a tech lead** and press **Export the open questions**. The browser downloads `questions-order-status.md`.
 
 Send the file by your usual channel. Section 12 is a one-page guide you can send with it.
 
@@ -571,9 +629,9 @@ Do not wait for the answers. Accept the recommended answer as an assumption, and
 aisdlc questions import questions-order-status.md
 ```
 
-In the UI, use **Import the answers**. Pick the returned file (at most 1 MB). The import reports what it recorded, what was already recorded, what is still unanswered, and what it skipped.
+In the UI, pick the returned file there (at most 1 MB) and press **Import the answers**. The import reports what it recorded, what was already recorded, what is still unanswered, and what it skipped.
 
-If a BA answers by mail or in a call, use **Record their answer** on the **Q&A** screen. Enter "Their answer, as they gave it" and "Who gave the answer (their name)". The answer is recorded in their words, with their name.
+If a BA answers by mail or in a call, open their question on stage 4. Enter who gave the answer and "Their answer, as they gave it", and press **Record their answer**. The answer is recorded in their words, with their name.
 
 ### Late answers
 
@@ -591,7 +649,7 @@ If the contract changes in the middle of a build, the tool commits the new effec
 
 ### Decisions the tool asks you for
 
-Some steps need a choice from you. The tool shows the prompt, the detail and the choices. In the terminal they appear in the chat. In the UI they appear in the decision panel on the timeline. Agents cannot choose for you.
+Some steps need a choice from you. The tool shows the prompt, the detail and the choices. In the terminal they appear in the chat. In the UI they appear under "Your turn" on the stage's page. Agents cannot choose for you.
 
 | Decision | When | Choices |
 |---|---|---|
@@ -631,12 +689,14 @@ Agents ask for your approval before most tool calls. No permission rule approves
 
 **In the terminal** you answer the Copilot CLI's own permission prompt. For a human-only command, the guard asks: "`aisdlc state advance` is a command only the developer may run. Confirm to run it."
 
-**In the UI** a waiting request shows on every page as "An agent is waiting for your approval", and the page title gets a `(!)`. The **Live** panel lists it under **Waiting approvals**, with three buttons:
+**In the UI** a waiting request shows on every page as "An agent is waiting for your approval", and the page title gets a `(!)`. The request itself stands under "Your turn" on the stage's page, with the agent's reason and three kinds of button:
 - **Allow once**: this call only.
-- **Allow for the rest of this run**: the scope is written on the button. The run ends at the next human step, stop or done.
-- **Deny**: optionally with "A reason the agent will see".
+- **Allow for this run: ...**: what it covers is written on the button. The run ends at the next human step, stop or done.
+- **Deny**: optionally with a reason the agent will see.
 
-| Request | Scope offered by "Allow for the rest of this run" |
+Each request and your choice are kept in the **Audit trail**, under **Approvals**. Approvals you give in a terminal are not there: Copilot asks there itself, and the tool cannot see it.
+
+| Request | What "Allow for this run" offers |
 |---|---|
 | One plain `aisdlc` command | "all `aisdlc test` calls", and so on, for that command |
 | Any other single shell command | "the command ..., exactly" |
@@ -648,7 +708,7 @@ An `aisdlc` scope covers one plain command only. It never covers a second comman
 
 Requests never time out. A request waits until you answer, the run ends, or the UI stops.
 
-The UI asks for reads inside the repo too. The terminal does not. Do you trust the run? Then answer the first read with **Allow for the rest of this run: every path inside the repo**. This cuts the prompts a lot.
+The UI asks for reads inside the repo too. The terminal does not. Do you trust the run? Then answer the first read with **Allow for this run: every path inside the repo**. This cuts the prompts a lot.
 
 Human-only commands never reach the approval list. The UI refuses them from agents and tells the agent to use the button.
 
@@ -658,7 +718,7 @@ Human-only commands never reach the approval list. The UI refuses them from agen
 
 For each PR the tool gives you a link, a title and a description. The description is in `.aisdlc/local/pr-<feature>-<branch>.md`, for example `pr-order-status-p1.md`. Then:
 1. Open the link. It opens ADO's "create pull request" page with both branches filled in. When your remote is not an ADO URL there is no link, and the tool names both branches instead.
-2. Paste the title and the description. The UI's **PR** panel has a copy button for each.
+2. Paste the title and the description. The UI has a copy button for each.
 3. Create the pull request. Its target is the branch below.
 4. Record its number: `aisdlc pr record 102`, or **Record the number** in the UI.
 
@@ -687,7 +747,7 @@ Reviewers can review the PRs in any order. Merge them from the bottom:
 
 **Never complete a PR whose target is another phase branch.** Phase branches have no branch policy, so no reviewer would be required. `aisdlc pr status` warns when that happened.
 
-In the UI, the **PR** panel shows the retarget steps after a merge below, with **Restack onto main** and **The retarget is done**.
+In the UI, the **Pull requests** tab shows what a merge below asks for, with **Move the phase onto main** and **I changed the target**. It also shows how the branches sit on each other.
 
 ### Record merges and verdicts
 
@@ -696,7 +756,7 @@ aisdlc pr status
 aisdlc pr merged 102 --outcome minor
 ```
 
-`pr status` fetches the target branches and finds merges by ADO's default message, "Merged PR 102: ...". Record a merge yourself when the message differs. The outcome is the reviewers' verdict: `as-is`, `minor`, `major` or `abandoned`. It feeds the team's measures. In the UI, the **PR** panel has **Check merges** and **Record the merge**.
+`pr status` fetches the target branches and finds merges by ADO's default message, "Merged PR 102: ...". Record a merge yourself when the message differs. The outcome is the reviewers' verdict: `as-is`, `minor`, `major` or `abandoned`. It feeds the team's measures. In the UI, the **Pull requests** tab has **Check for merges** and **Record the merge**.
 
 ### Fix a phase after PR comments
 
@@ -725,7 +785,7 @@ After the plan PR, ask for a revision instead of editing `plan.md`:
 aisdlc plan revise --reason "Reviewer asks to split the mapper work"
 ```
 
-Put the review comments in `reviews/plan.md` first. After `plan revise`, type `/aisdlc:plan`. In the UI, comment on **Review plan** and press **Send back** instead.
+Put the review comments in `reviews/plan.md` first. After `plan revise`, type `/aisdlc:plan`. In the UI, comment on stage 6's page and press **Send the comments back** instead.
 
 The planner changes only open tasks. The tool checks the revision and logs it at the end of `plan.md`.
 
@@ -790,18 +850,24 @@ These shares are rounded, from the month's token totals. Every model call sends 
 
 - **Give the agents what they need up front.** A clear design, full answers and repo conventions in `.github/copilot-instructions.md` mean less reading file by file. Narrow `Files` lists in the plan help too. Ask for them in your plan comments.
 - **Keep features small.** Use quick mode for small changes. Ask for small phases and thin tasks.
-- **Answer promptly.** A session that waits for your answer or approval loses its cache after about 5 minutes. The cache is then written again. In the UI, use **Allow for the rest of this run** for requests you trust.
-- **Do not rerun whole stages without need.** Collect all your review comments, then send them back once. After a UI restart, press **Resume** rather than **Abandon** and **Run**.
+- **Answer promptly.** A session that waits for your answer or approval loses its cache after about 5 minutes. The cache is then written again. In the UI, use **Allow for this run** for requests you trust.
+- **Do not rerun whole stages without need.** Collect all your review comments, then send them back once. After a UI restart, press **Resume** rather than **Give up this step** and **Run**.
 - **Watch the usage page.** Check it after each stage.
 
 ### Read the usage page
 
-Open **Usage** in the UI. It shows each agent step of the UI's runs, grouped by stage, with totals for each stage and the feature. The columns are: input, output, cache read, cache write and reasoning tokens; **Premium requests**; **AI credits**; and time taken.
-- **AI credits** are what Copilot reports for the step's tokens. This is what you pay for. "n/a" means the engine reported none.
-- **Premium requests** count the calls you started: one per agent session in the UI.
-- **Terminal runs** lists the repo's Copilot sessions that the UI did not run, from the CLI's session log. It is best effort. Start the UI to read it, even if you work in the terminal.
+Open the **Usage and cost** tab of a feature in the UI. It shows:
+- the feature's agent runs, agent time, **AI credits** with their price, and tokens;
+- the same for each stage, and for each phase of the build, with the largest brief an agent was given;
+- the five most expensive runs, and why each one ran;
+- every run, with its cache and reasoning tokens, when you open **Every run**;
+- what made runs repeat: failed attempts, documents you sent back, review rounds.
 
-`aisdlc doctor --probe --allow-model-calls` prints its own cost in premium requests before it starts.
+**AI credits** are what Copilot reports for a run's tokens. This is what you pay for: one credit is USD 0.01. "Not reported" means the engine gave no figure.
+
+**Runs started from a terminal** lists the repo's Copilot sessions that the UI did not run, from the CLI's session log. It is best effort. Start the UI to read it, even if you work in the terminal.
+
+`aisdlc doctor --probe --allow-model-calls` prints its own cost before it starts.
 
 ## 10. Troubleshooting
 
@@ -824,21 +890,21 @@ Every `aisdlc` command exits with one of these codes.
 - `COPILOT_AUTO_UPDATE=false in the user environment: not set`. Run `aisdlc setup --team YOUR-TEAM` again.
 - `The stable jar is present: ... is missing`. Run `aisdlc setup --team YOUR-TEAM` again.
 
-**The UI says "The agent step did not finish."** The timeline shows the engine's message under it. Fix the cause. Then press **Retry**. The step stays open meanwhile.
+**The UI says "The griller agent stopped before it finished its step"** (or another agent). The page shows what the engine reported. Fix the cause. Then press **Run the step again**. The step stays open meanwhile.
 
 | Message | What to do |
 |---|---|
 | `this UI uses the legacy SDK (com.github:copilot-sdk-java), which accepts protocols X to Y; the CLI reports N. Run aisdlc doctor --probe.` | Your CLI speaks another protocol. Run `aisdlc doctor --probe`. Check 1 writes `ui.sdk`. Restart the UI. If it still fails, check that the CLI is the tested version and that `COPILOT_AUTO_UPDATE=false` is set. |
-| `the Copilot CLI is not signed in: run copilot login once in a terminal, then try again.` | Run `copilot login`, then press **Retry**. |
+| `the Copilot CLI is not signed in: run copilot login once in a terminal, then try again.` | Run `copilot login`, then press **Run the step again**. |
 | `the Copilot CLI was not found (ui.runtime.cliPath, install.json, PATH): install the Copilot CLI or set ui.runtime.cliPath.` | Install the CLI, or set `ui.runtime.cliPath` in `%LOCALAPPDATA%\aisdlc\platform.local.yaml`. |
 | `the agent aisdlc:griller was not found; run aisdlc setup or check agents.grill` | The agent did not load. Run `aisdlc doctor` and check the plugins line. Run `aisdlc doctor --probe`: check 9 finds a clash and fixes the setting. If your team kit points a stage at its own agent, check that the name in `team.yaml` exists. |
-| `the Copilot CLI did not answer within N seconds. Run aisdlc doctor --probe.` | Run the probe. Then press **Retry**. |
+| `the Copilot CLI did not answer within N seconds. Run aisdlc doctor --probe.` | Run the probe. Then press **Run the step again**. |
 
 **"Not signed in to this aisdlc UI".** The link was used or is old. Run `aisdlc-ui` again. It opens a fresh link, also when the UI is already running.
 
 **"The browser could not be opened."** Run `aisdlc-ui --no-browser` in another window. It prints the address to open.
 
-**"aisdlc is not set up on this machine (no install.json); run `aisdlc setup`".** The UI refuses **Start** until you run `setup`.
+**"aisdlc is not set up on this machine".** The UI offers no **Start** until you run `aisdlc setup`. Then reload the page.
 
 **The CLI asks you to switch models.** If an agent does not run on its own model, the skill says: "Please switch with `/model <model>` now, and tell me when you are ready." Switch, and say so. Switch back when the agent finishes.
 
@@ -847,15 +913,15 @@ Every `aisdlc` command exits with one of these codes.
 **"a step is running elsewhere: agent step S-... on the cli front end since ... If it is dead, a human can run: aisdlc step --abandon".** The other front end holds the step.
 - Finish the step where it runs.
 - If that session is gone, abandon the step: `aisdlc step --abandon`. Add `--adopt` to keep the agent's work. The tool then checks it as if the agent had finished.
-- In the UI the timeline says "A terminal holds this run." Use **Watch it** to follow it, or **Abandon it** once that terminal session has ended. Tick **Keep its work** to adopt it.
+- In the UI the page says "A terminal session is running this feature." Use **Watch the terminal session** to follow it, or **End the terminal's run** once that session has ended. Tick **Keep the work it did so far** to adopt it.
 
 **The terminal shows an open step with no token.** The skill lost the step's token. Run `aisdlc step --abandon` in PowerShell. Then type the skill again.
 
 **The CLI cut off a long `aisdlc step` call.** Type the skill again. The tool runs the pending check again where it stopped.
 
-**"the lease of step S-... ran out; Run starts afresh".** A step stays leased to its front end for `steps.leaseMinutes` (240 by default). The UI renews the lease while its agent works. This message appears when a step stayed open past its lease with nobody working on it, for example after the UI stopped. The step counts as abandoned. Press **Run**.
+**"the lease of step S-... ran out; Run starts afresh".** A step stays leased to its front end for `steps.leaseMinutes` (240 by default). The UI renews the lease while its agent works. This message appears when a step stayed open past its lease with nobody working on it, for example after the UI stopped. The step counts as abandoned. In the UI the page says "The last agent run did not finish its step." Press **Run**.
 
-**"An open step waits to be resumed."** The UI restarted during an agent step. Press **Resume**. The UI picks up the same session, or opens a new one on the same brief. Press **Abandon** only if you want to drop the step.
+**"This step was cut off when the UI closed."** The UI restarted during an agent step. Press **Resume**. The UI picks up the same session, or opens a new one on the same brief. Use **Give up this step** only if you want to drop it.
 
 **"Another feature's run is open in this repo".** One repo runs one feature at a time. Finish or abandon the other run first.
 
@@ -895,13 +961,13 @@ To drop the attempt instead, run `aisdlc task reset P1-T2`.
 aisdlc contract effective
 ```
 
-**A flaky test turned the precheck red.** Run the build again on the same tree: `aisdlc precheck --force`. In the UI, use **Run the check again** on **Progress**. The new result replaces the old one.
+**A flaky test turned the precheck red.** Run the build again on the same tree: `aisdlc precheck --force`. In the UI, press **Run the full check again** on stage 8. The new result replaces the old one.
 
 **"The review of P1 needs the developer: 3 rounds ran and blocking findings are still open (...)".** Read the findings in `reviews/p1.md`. Pick one option:
 - Fix them by hand. Run `aisdlc precheck` until it is green. Then run `aisdlc commit`.
 - Go on with an override and a reason. The findings stay on record.
 
-**"hand-edit".** A locked document changed outside a run the tool opened. Revert the file, or keep it with `aisdlc state accept-edit FILE --reason "WHY"`. In the UI, use **Accept the edit of ...**.
+**"hand-edit".** A locked document changed outside a run the tool opened. Revert the file, or keep it with `aisdlc state accept-edit FILE --reason "WHY"`. In the UI, type why you keep it and press **Accept the edit**.
 
 ### State and features
 
@@ -1286,7 +1352,7 @@ aisdlc knowledge find endpoint security
 
 **Is Copilot telemetry turned off?** The CLI's own client telemetry stays on. The UI turns off SDK session telemetry for the CLI it starts.
 
-**Where do I see what an agent is doing right now?** Run `aisdlc watch` in a second terminal, or open **Live** in the UI.
+**Where do I see what an agent is doing right now?** Run `aisdlc watch` in a second terminal, or open **The whole run** in the UI.
 
 **How do I see the tool's version?** Run `aisdlc --version`.
 
@@ -1296,6 +1362,7 @@ aisdlc knowledge find endpoint security
 |---|---|
 | Assumption | A recommended answer you accepted while the real answer is awaited |
 | Attempt | One agent run on a task or a fix. A red precheck after it counts as a failed attempt. |
+| Audit trail | Everything that happened on a feature, in order, with the proof. A tab in the UI; it exports to a Markdown file. |
 | Audit report | `reports/<branch>.md`, committed with each PR |
 | Brief | The file the tool writes for an agent: the work, its inputs and its rules |
 | Clarifications record | `clarifications.md`: the working spec the build follows |
@@ -1307,14 +1374,17 @@ aisdlc knowledge find endpoint security
 | Finding | A difference the contract check found (`F-001`), or a reviewer's proven problem (`RF-001`) |
 | Guard | A rule that refuses unsafe agent actions during a run |
 | Human-only command | A command only you may run (section 2) |
+| Input | What the agents read: the design, other documents, pages on the allow list, and your notes |
 | Late answer | An answer recorded after stage 5 |
 | Lease | How long a step stays held by one front end (`steps.leaseMinutes`, 240 by default) |
 | Lock | A document that only a run with a recorded reason may change |
+| Note | Your own direction in your own words (`DN-001`). It ranks like an answer. |
 | Override | Going on past a failing exit check, with a recorded reason |
 | Phase | A group of tasks that becomes one PR, on its own stacked branch |
-| Precheck | The full Maven build the tool runs and records after each attempt |
+| Precheck | The full Maven build the tool runs and records after each attempt. The UI calls it the full check. |
 | Restack | Rebasing the phases above a changed phase, then pushing them with a lease |
 | Retarget | Changing a PR's target branch in ADO after the PR below merged |
+| Retro | Stage 12: suggestions for the team's knowledge, from what this feature showed |
 | Revise run | A planner run that changes a locked plan for a recorded reason |
 | Stale | A question or finding whose design chunk changed in a new ingest |
 | Step | One unit of work the tool hands out: agent, ask, human, stop or done |
