@@ -563,3 +563,27 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - `FrontEndParityTest` treated stage 12 as complete and passed only by accident; it now goes through stage 12 to 13 on both front ends.
 - **Tests at the end of step 5:** the full build on the step's branch (`mvn -B -o clean verify`, all 26 reactor modules) ran **3,992 tests, 0 failures, 0 errors, 1 skipped** (`RealDistTest`, as before). New: `RetroTest` 15, `StateSchema3Test` 8, `RetroScreenTest` 10, and stage 12 in the end-to-end flows. The guards did not change (C-1 had built the `retro` role), so the PowerShell suite was not run again (936 of 936 at step 1).
 - **Deferred model checks:** unchanged (step 1's entry). Item 6 (the retro agent on a feature with signals) and item 8 (the UI run with the Retro screen) cover this step.
+
+### Slice 2, step 6: linked features (DD-30)
+- **Built, in one package (WP65 and WP66 together):**
+  - **`aisdlc start <feature> --linked-to <home repo path>#<home feature>`:** records the link in the state and builds the input source `linked-<home feature>` (kind `technical`) from the home feature: its TRs whose `Repo` names this repo, its active notes, and its knowledge applied. The home is only read; a test checks every file in it is unchanged.
+  - **Plan keys:** `Kind: scaffold` (the first task in a new repo) and `Needs: <linked feature>#P<n>` or `#released` on a home task. `check plan` warns on a `Needs` it cannot read or that names no known linked feature.
+  - **The home finds its linked features** through `repos.json` and the listed repos' states, read only.
+  - **`step` on a task whose need is not met** answers `human`, action `needs` ("build linked feature util-x, phase 1, first", or "release util-x, then confirm with aisdlc needs done <task>"). **`aisdlc needs done <task> [--reason]`** is human-only and records `needs.confirmed`.
+  - **The install step:** in a linked feature, after a phase's tasks are done and its last precheck is green, `step` runs `mvnw -B -q install -DskipTests` once, as a mechanical step (`install.ran`; a failure is infrastructure and warns). A test seam keeps Maven out of the tests.
+  - **The planner's brief** for a home feature lists its linked features, explains `Needs`, and asks for a last-phase task "Move to the released version of <linked feature>". **A home's phase PRs** list the linked PRs to merge and release first.
+  - **The agents' text:** the planner learns `Kind: scaffold` and `Needs`; the plan template has both; `drive.md` tells the developer about a `needs` answer.
+  - **UI (minimal):** the features list shows "linked to <home feature> in <home repo>"; a `needs` answer on the timeline shows its message and **Confirm** (`POST .../human/needs-done`, confirmed on the server).
+- **Commits on `main`:** `fc28e99` (WP65, WP66), `384e1fb` (the schema-3 test with `link` and `needs`), and this entry (with spec section 20, C-10, and spec 13.3's items 11 and 12).
+- **Decisions for review** (the lead's calls on the builder's choices; the details are in spec section 20, C-10):
+  - A need is asked only before a task's first attempt, so a task under way is never stopped by a link.
+  - A `P<n>` need counts as met once the linked feature's phase has left stage 8 (it is at stage 9 or later, or at a later phase); `#released` is met only by the developer's confirmation.
+  - The install step is not retried after a failure; the message says to run it by hand. It warns and the workflow goes on.
+  - The planner gets the linked section whenever the home has linked features, because no plan exists yet at the planner's first run to show a `#released` need.
+  - The linked source is not refreshed when the home feature changes; the Inputs screen shows it as "changed since it was added".
+  - Not built, since the spec does not list them: a link line on the timeline, and a status line for links. `EndToEndSlice2Test` was not extended; `LinkedFeaturesTest` covers the linked story in two temporary repos.
+- **Found on the way:** step 5's schema-3 test proves migration keeps every slice 2 field; the lead added `link` and `needs` to its old state, and it passes.
+- **Tests at the end of step 6:** the full build on the step's branch (`mvn -B -o clean verify`, all 26 reactor modules) ran **4,013 tests, 0 failures, 0 errors, 1 skipped** (`RealDistTest`, as before). New: `LinkedFeaturesTest` 15, `NeedsKeysTest` 3, `LinkedCommandsTest` 1, and UI cases for the link line and **Confirm**. The guards did not change (C-1 had made `needs done` human-only), so the PowerShell suite was not run for this step; it runs once more on the final clone.
+- **Deferred model checks:** step 1's items 1 to 10, plus two the build showed (also in spec 13.3):
+  11. the planner on a home feature with a linked feature: `Needs` on the right tasks, and the released-version task (DD-30);
+  12. the griller's check 5 (TRs against the dependency map) in a workspace with a POM and `deps.internalGroups`; the grill eval has neither, so item 1 does not cover it.

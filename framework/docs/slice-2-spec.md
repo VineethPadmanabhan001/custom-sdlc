@@ -501,6 +501,8 @@ Recorded in the build journal, and repeated in each step's entry:
 8. The laptop UI run with the Inputs and Retro screens (1c section 17's run, finished).
 9. `doctor --probe` check 9 with `--allow-model-calls`.
 10. Whether SDK 1.0.34's `assistant.usage` events carry `cacheTtlSeconds`, `cachePolicyTtlSeconds` and `cacheExpiresAt` on CLI 1.0.96 (its session log does; section 7).
+11. The planner on a home feature with a linked feature: `Needs` on the right tasks, and the last task "Move to the released version" (DD-30).
+12. The griller's check 5 (TRs against the dependency map) in a workspace with a POM and `deps.internalGroups`. The grill eval has neither, so item 1 does not cover it.
 
 ## 14. Packaging
 
@@ -647,3 +649,13 @@ What the lead found or decided while building. A later package follows these whe
   - The griller's flags are read after every griller run of stage 4 and after quick mode's technical run, so a stray file never reaches the documents commit; the file is always deleted.
   - The UI's **Run again** is the runner's **Run** at stage 12. On a complete feature, an `agent` answer goes to the runner's existing `resume` (so the history shows `step.issued`, then `step.reissued`); there is no second runner path.
   - The build eval at stage 12 runs `retro --evidence --json`, and the model only when there is a new signal.
+- **C-10, linked features (WP65, WP66; lead's calls on the builder's choices).**
+  - `link` and `needs` are optional state fields, absent from the file when empty, so `SCHEMA` stays 3; the schema-3 test's full state carries them.
+  - The source `linked-<home feature>` is `md`, kind `technical`, with the home's `clarifications.md` as its origin, so "changed since it was added" shows a changed home record; no command refreshes it. It has three sections (the TRs as written, the active notes, the knowledge applied); a note line starting `#` is escaped; an empty section says `None.`.
+  - "A TR's `Repo` names this repo": compared without case and without a trailing `.git`, against the whole value, its first word, or the last part of a path or URL; this repo's names are its folder and the repo name in the remote's URL (`branches.remote`, default `origin`).
+  - The home finds its linked features by path, or by repo ID when the path differs. An engine with no user home finds none, so tests never read the developer's real `repos.json`; it is read only when something needs it (a task or plan with `Needs`, the planner's brief, a PR description).
+  - A `P<n>` need is met when the linked feature is at a later phase, at stage 9 or 10 of that phase, or past stage 10. A need is asked only before a task's first attempt, so a task under way is never stopped. A `Needs` entry that cannot be read is not met until confirmed. `needs done` confirms every need of the task not yet confirmed, keyed by task and need, so a revised `Needs` needs a new confirmation.
+  - `check plan` warns `needs-form` and `needs-unknown` (its own codes, apart from the knowledge warnings); the plan module's own `check plan`, without the engine, checks only `needs-form`. `Kind: scaffold` tasks are built like code tasks and may have `Tests: none`.
+  - The install step runs once per phase, after the phase's last green precheck (on the current tree, else the newest precheck record, else the phase's newest attempt that ran one), with the repo's wrapper or `mvn` and `build.javaHome`; a failure is not retried (the message says to run it by hand); a review fix does not install again.
+  - The planner's linked section goes to any home feature with linked features, since no plan exists at the first planner run; the plan-revise brief is unchanged. The PR section "Merge and release first" goes on phase PRs only, after "What this PR covers".
+  - `start --mode quick --make-folder --linked-to` is refused: the link goes on the `start` that follows.
