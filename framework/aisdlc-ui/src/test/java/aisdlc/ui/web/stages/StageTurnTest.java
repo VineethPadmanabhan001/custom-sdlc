@@ -25,7 +25,7 @@ class StageTurnTest {
     private static StageTurn turn(int stage, RunView.Status status, Answer a, String agent) {
         FeatureState s = state(stage);
         RunView v = new RunView(s.feature, status, a, agent, null, null, Instant.now(), null);
-        return StageTurn.of(stage, TimelineModel.box(s, v), null, false);
+        return StageTurn.of(stage, TimelineModel.box(s, v), null, StageTurn.Done.NOTHING);
     }
 
     private static Answer answer(String kind) {
@@ -81,7 +81,7 @@ class StageTurnTest {
     @Test
     void theEnginesMessageIsShownWithoutTheTerminalsHint() {
         assertThat(StageTurn.said("Stage 5 (clarify) is done: clarifications.md passes its check. Run /aisdlc:next (aisdlc state "
-                + "advance) to move on to stage 6.")).isEqualTo("Clarifications.md passes its check.");
+                + "advance) to move on to stage 6.")).isEqualTo("clarifications.md passes its check.");
         assertThat(StageTurn.said("Stage 10 (phase-pr) is done: #102 is recorded. Run /aisdlc:next (aisdlc state advance) to move "
                 + "on to the next phase, or to stage 11 after the last one.")).isEqualTo("#102 is recorded.");
         assertThat(StageTurn.said("Stage 11 is over. Run /aisdlc:next (aisdlc state advance) to move on to stage 12, the retro."))
@@ -113,5 +113,34 @@ class StageTurnTest {
         assertThat(StageTurn.said("1 question(s), 0 blocking, 0 open.")).isEqualTo("1 question, 0 blocking, 0 open.");
         assertThat(StageTurn.said("the check ran now: 8 open finding(s).")).isEqualTo("The check ran now: 8 open findings.");
         assertThat(StageTurn.said("no blocking finding is open after 2 round(s).")).endsWith("after 2 rounds.");
+    }
+
+    @Test
+    void aFailedCheckLeavesOutTheCommandsForATerminal() {
+        assertThat(StageTexts.check("the feature has no input: add the design (aisdlc ingest <docx>), a document (aisdlc input "
+                + "add <file>) or a note (aisdlc note add --from <file>)"))
+                .isEqualTo("The feature has no input: add the design, a document or a note");
+        assertThat(StageTexts.check("the plan PR is not prepared (aisdlc/x/plan); run aisdlc step, or aisdlc pr open --kind plan"))
+                .isEqualTo("The plan pull request is not prepared (aisdlc/x/plan)");
+        assertThat(StageTexts.check("the plan PR's number is not recorded; open it in ADO, then: aisdlc pr record <number>"))
+                .isEqualTo("The plan pull request's number is not recorded; open it in Azure DevOps, then record its number here");
+        assertThat(StageTexts.check("plan.md is missing")).as("a file's name is spelled as it is").isEqualTo("plan.md is missing");
+        assertThat(StageTexts.check("2 differences")).isEqualTo("2 differences");
+    }
+
+    @Test
+    void whatTheDeveloperDidSinceTheLastStepIsNotAskedForAgain() {
+        StageTurn.Done all = new StageTurn.Done(true, true, true);
+        assertThat(turn("open-pr", null, StageTurn.Done.NOTHING).ask()).startsWith("Open the pull request in Azure DevOps");
+        assertThat(turn("open-pr", null, all).ask()).isEqualTo("The pull request's number is recorded. Continue to end this "
+                + "stage.");
+    }
+
+    private static StageTurn turn(String action, String command, StageTurn.Done done) {
+        aisdlc.engine.Answer a = aisdlc.ui.web.timeline.TimelineViews.human(action, command);
+        FeatureState s = new FeatureState();
+        s.feature = "order-status";
+        s.stage = 10;
+        return StageTurn.of(10, TimelineModel.box(s, aisdlc.ui.web.timeline.TimelineViews.idle("order-status", a)), null, done);
     }
 }

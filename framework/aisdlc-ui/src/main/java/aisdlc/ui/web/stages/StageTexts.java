@@ -165,4 +165,24 @@ public final class StageTexts {
         }
         return mode == null ? "" : mode;
     }
+
+    /** The text as a sentence: a capital first, except for a file's name, which is spelled as it is. */
+    static String sentence(String s) {
+        return s.isEmpty() || s.matches("(?s)[\\w/-]+\\.[a-z]{2,5}\\b.*") ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /**
+     * A failed check as a page shows it. The engine writes one text for both front ends, with the command that helps; the
+     * page has a button or a form for each of them, so the commands are left out.
+     */
+    public static String check(String failure) {
+        return sentence(plain(failure));
+    }
+
+    /** As {@link #check}, inside a sentence: no capital. */
+    public static String plain(String failure) {
+        return failure.replaceAll("\\s*\\(aisdlc [^()]*\\)", "")
+                .replaceAll(";? ?[Oo]pen it in ADO, then: aisdlc pr record .*$", "; open it in Azure DevOps, then record its number here")
+                .replaceAll("; run `?aisdlc .*$", "").replaceAll("\\bPR\\b", "pull request").strip();
+    }
 }

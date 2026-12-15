@@ -284,8 +284,8 @@ class TimelineTest {
         env.setStage(1); // no input, and the inputs not said to be complete: the exit checks fail
         String html = PAGES.keep("POST " + base + "/next", mvc.perform(post(base + "/next").param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString());
-        assertThat(html).contains("id=\"next-failures\"", "These checks failed", "the feature has no input: ",
-                "the developer has not said the inputs are complete (aisdlc input done)", "Go on anyway",
+        assertThat(html).contains("id=\"next-failures\"", "These checks failed", "The feature has no input: ",
+                "The developer has not said the inputs are complete", "Go on anyway",
                 "name=\"override\" value=\"yes\"", "The checks of stage 1 (Gather inputs) failed.");
         assertThat(env.state().stage).isEqualTo(1);
 
@@ -316,7 +316,7 @@ class TimelineTest {
                         .param("confirm", "yes"))
                 .andExpect(status().is(422)).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("A check that blocks has failed", "your team made a blocking one",
-                "the feature has no input: ", "the developer has not said the inputs are complete (aisdlc input done)");
+                "The feature has no input: ", "The developer has not said the inputs are complete");
         assertThat(html).doesNotContain("class=\"override-form\"");
         assertThat(env.state().stage).isEqualTo(1);
         assertThat(env.state().overrides).isEmpty();
@@ -363,8 +363,8 @@ class TimelineTest {
     @Test
     void withoutJavaScriptAHumanOnlyButtonAsksForConfirmationFirst() throws Exception {
         env.setStage(1);
-        String html = mvc.perform(post(base + "/next").param("override", "yes").param("reason", "later"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String html = PAGES.keep(base + "/next", mvc.perform(post(base + "/next").param("override", "yes")
+                .param("reason", "later")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(html).contains("Please confirm", "action=\"" + base + "/next\"", "name=\"confirm\" value=\"yes\"",
                 "name=\"override\" value=\"yes\"", "name=\"reason\" value=\"later\"");
         assertThat(env.state().stage).isEqualTo(1);
@@ -426,7 +426,11 @@ class TimelineTest {
             for (String key : keys) {
                 String[] parts = key.split("\\|", 2);
                 String html = shown(TimelineViews.idle(F, TimelineViews.human(parts[0], parts.length > 1 ? parts[1] : null)));
-                assertThat(html).as(key).contains("data-action=\"" + parts[0] + "\"", "Do this: " + parts[0]);
+                assertThat(html).as(key).contains("data-action=\"" + parts[0] + "\"");
+                // where the card has its own words and forms, the engine's text for a terminal is left out
+                boolean own = List.of("advance", "gather-inputs", "export-questions", "open-pr").contains(parts[0])
+                        || key.contains("aisdlc ingest") || key.contains("aisdlc contract pin");
+                assertThat(html.contains("Do this: " + parts[0])).as(key).isEqualTo(!own);
                 assertThat(html).as(key).contains(expected.get(key).toArray(new String[0]));
             }
         }

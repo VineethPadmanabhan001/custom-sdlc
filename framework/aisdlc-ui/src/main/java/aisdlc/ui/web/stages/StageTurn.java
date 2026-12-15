@@ -18,6 +18,18 @@ import java.util.regex.Pattern;
  */
 public record StageTurn(String caps, boolean yours, String ask, String text) {
 
+    /**
+     * What the developer did since the engine asked for it: the engine looks again only at the next step.
+     *
+     * @param inputs      the inputs are said to be complete
+     * @param contract    the contract is pinned
+     * @param pullRequest the pull request of the stage has its number
+     */
+    public record Done(boolean inputs, boolean contract, boolean pullRequest) {
+
+        static final Done NOTHING = new Done(false, false, false);
+    }
+
     static final String YOURS = "Your turn";
     static final String NOT_YOURS = "Nothing is needed from you";
 
@@ -29,8 +41,9 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
      * @param stage     the feature's stage (0 to 13)
      * @param box       the run as the timeline reads it
      * @param questions the questions, when the run waits for an answer; else null
+     * @param done      what the stage has already, since the last step was answered before it was done
      */
-    public static StageTurn of(int stage, TimelineModel.Box box, QuestionsPage questions, boolean inputsDone) {
+    public static StageTurn of(int stage, TimelineModel.Box box, QuestionsPage questions, Done done) {
         if (box.complete()) {
             return new StageTurn("Done", false, "This feature is complete.", box.continueIntoFull()
                     ? "You can continue it into the full workflow. Its plan comes next."
@@ -59,13 +72,13 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
                             + "with the same brief.");
             case NEEDS_RESUME -> yours("This step was cut off when the UI closed.",
                     "Resume picks it up where the agent's session left off.");
-            case IDLE -> idle(stage, box, inputsDone);
+            case IDLE -> idle(stage, box, done);
         };
     }
 
-    private static StageTurn idle(int stage, TimelineModel.Box box, boolean inputsDone) {
+    private static StageTurn idle(int stage, TimelineModel.Box box, Done done) {
         if (box.human() != null) {
-            return human(box.human(), inputsDone);
+            return human(box.human(), done);
         }
         if (box.stopKind() != null || !box.stopOptions().isEmpty()) {
             return new StageTurn("Your turn: the work stopped", true, box.stopWork() == null
@@ -82,7 +95,7 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
                 default -> new StageTurn(NOT_YOURS, false, "This stage is done.", null);
             };
         }
-        if (stage == 1 && !inputsDone) {
+        if (stage == 1 && !done.inputs()) {
             return gather();
         }
         if (box.reason() != null && LEASE.matcher(box.reason()).find()) {
@@ -99,13 +112,14 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
                 + "A late one can cost an extra agent run, so it is cheaper to add it now.");
     }
 
-    private static StageTurn human(TimelineModel.HumanControl h, boolean inputsDone) {
+    private static StageTurn human(TimelineModel.HumanControl h, Done done) {
         return switch (h.kind()) {
             case NEXT -> yours("This stage is done. Continue to the next one.", null);
-            case GATHER_INPUTS -> inputsDone
+            case GATHER_INPUTS -> done.inputs()
                     ? yours("The inputs are complete. Continue to end this stage.", null) : gather();
             case INGEST -> yours("Point to the design document.", null);
-            case PIN -> yours("Point to the contract file.", null);
+            case PIN -> yours(done.contract() ? "The contract is pinned. Continue to end this stage."
+                    : "Point to the contract file.", null);
             case EXPORT -> yours("Send the questions to the people who can answer them.",
                     "Export them as a file. Import the file when it comes back.");
             case CHECK_AGAIN -> yours(switch (h.action()) {
@@ -115,7 +129,8 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
                 default -> "Run this in a terminal, then check again.";
             }, null);
             case PR -> yours("retarget".equals(h.action())
-                    ? "Change the pull request's target in Azure DevOps, then record it here."
+                    ? "Change the pull request's target in Azure DevOps, then record it here." : done.pullRequest()
+                    ? "The pull request's number is recorded. Continue to end this stage."
                     : "Open the pull request in Azure DevOps, then record its number here.", null);
             case RESTACK -> yours("Move the phases onto their new base.", "The tool rebases the open phase branches and "
                     + "pushes them. It refuses when someone else pushed to them in the meantime.");
@@ -154,6 +169,29 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
      * The engine's message as the page shows it. The engine writes one message for both front ends, so the hint for a
      * terminal ("Run /aisdlc:next ...") and the stage's number are left out here: the page has a button and a heading.
      */
+    static String message(TimelineModel.Box box) {
+        if (box.question() != null) {
+            return null; // "Ask the developer ...": the question stands on the page
+        }
+        if (box.human() != null) {
+            switch (box.human().kind()) {
+                // the card says what to do, and its forms do it: the engine's text names the commands for a terminal
+                case NEXT, GATHER_INPUTS, INGEST, PIN, EXPORT -> {
+                    return null;
+                }
+                case PR -> {
+                    if (!"retarget".equals(box.human().action())) {
+                        return null;
+                    }
+                }
+                default -> {
+                    // the others tell what the card cannot: which branch, which files, why
+                }
+            }
+        }
+        return said(box.message());
+    }
+
     static String said(String message) {
         if (message == null) {
             return null;
@@ -161,7 +199,7 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
         String s = DONE.matcher(HINT.matcher(message).replaceAll("").strip()).replaceFirst("").strip();
         s = ONE.matcher(s).replaceAll("$1");
         s = MANY.matcher(s).replaceAll("$1s");
-        return s.isEmpty() ? null : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        return s.isEmpty() ? null : StageTexts.sentence(s);
     }
 
     private static final Pattern LEASE = Pattern.compile("^the lease of step \\S+ ran out");

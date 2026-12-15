@@ -49,6 +49,10 @@ class KnowledgeWaiveTest {
 
     private static final String F = KnowledgeEnv.F;
 
+    /** The preview of the confirmation (UI redesign; the "waive a team rule" mock-up). */
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final aisdlc.ui.PageCollector PAGES = new aisdlc.ui.PageCollector();
+
     @Autowired
     MockMvc mvc;
     @Autowired
@@ -108,7 +112,7 @@ class KnowledgeWaiveTest {
         MvcResult r = send(waive("resilience.timeouts", "no back-end call here").param("task", "P1-T2")
                 .param("back", "plan"));
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
-        String html = body(r);
+        String html = PAGES.keep(w.base() + "/knowledge/waive", body(r));
         assertThat(html).contains("Please confirm", "Waive resilience.timeouts for task P1-T2?",
                 "action=\"" + w.base() + "/knowledge/waive\"", "name=\"id\" value=\"resilience.timeouts\"",
                 "name=\"task\" value=\"P1-T2\"", "name=\"back\" value=\"plan\"", "name=\"confirm\" value=\"yes\"",

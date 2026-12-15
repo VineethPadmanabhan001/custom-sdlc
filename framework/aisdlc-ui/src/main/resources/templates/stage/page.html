@@ -22,7 +22,7 @@
     <div class="card warn next-failures" id="next-failures" th:if="${moved != null}">
       <h3 th:text="${moved.status() == 'blocked' ? 'A check that blocks has failed' : 'These checks failed'}">These checks failed</h3>
       <ul>
-        <li class="failure" th:each="f : ${moved.failures()}" th:text="${f}">failure</li>
+        <li class="failure" th:each="f : ${movedFailures}" th:text="${f}">failure</li>
       </ul>
       <th:block th:if="${not #lists.isEmpty(moved.warnings())}">
         <p>They also warn:</p>

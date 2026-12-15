@@ -401,7 +401,7 @@ public final class Trail {
             String failed = o == null || o.check == null ? null : o.check.replaceFirst("^exit check of stage \\d+ \\([^)]*\\): ",
                     "");
             add(h, Who.YOU, "You", "Went on from " + StageTexts.name(from) + " past a failed check"
-                    + (failed == null ? "." : ": " + sentence(failed)), o == null ? null : "Your reason: " + o.reason, List.of(),
+                    + (failed == null ? "." : ": " + sentence(StageTexts.plain(failed))), o == null ? null : "Your reason: " + o.reason, List.of(),
                     Kind.DECISION, "Override", false);
             return;
         }

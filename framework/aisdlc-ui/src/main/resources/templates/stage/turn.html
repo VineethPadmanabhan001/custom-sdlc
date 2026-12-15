@@ -115,7 +115,7 @@
     </form>
     <a class="button primary qa-link" href="#for-others" th:if="${k == 'EXPORT' and stagePage.stage == 4}">Go to the questions for others</a>
     <a class="button primary qa-link" href="#" th:if="${k == 'EXPORT' and stagePage.stage != 4}" th:href="@{${base + '/stages/4'}}">Go to the questions for others</a>
-    <a class="button primary pr-link" href="#" th:if="${k == 'PR'}" th:href="${prs != null ? '#handoff' : base + '/pr'}">Go to the pull request</a>
+    <a class="button primary pr-link" href="#" th:if="${k == 'PR' and !numbered}" th:href="${prs != null ? '#handoff' : base + '/pr'}">Go to the pull request</a>
     <form method="post" action="#" th:if="${k == 'RESTACK'}" th:action="@{${base + '/human/restack'}}"
           class="human-restack" data-confirm="Move the phases onto their new base? The tool rebases the branches and pushes them.">
       <input type="hidden" name="confirm" value="">

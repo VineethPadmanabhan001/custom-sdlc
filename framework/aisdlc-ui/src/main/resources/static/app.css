@@ -314,6 +314,7 @@ button, a.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   min-height: 32px;
   padding: 5px var(--space-l);
   border: 1px solid var(--stroke-control);

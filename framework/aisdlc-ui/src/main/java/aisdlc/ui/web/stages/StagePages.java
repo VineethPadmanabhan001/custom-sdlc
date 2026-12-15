@@ -117,14 +117,16 @@ public class StagePages {
         m.put("resultText", r.resultText != null ? r.resultText : StageResults.sentence(stage, r.resultCode));
         m.put("refusal", r.refusal);
         m.put("moved", r.moved);
+        m.put("movedFailures", r.moved == null ? List.of() : r.moved.failures().stream().map(StageTexts::check).toList());
         m.put("overrideReason", r.overrideReason == null ? "" : r.overrideReason);
         m.put("advanceWarnings", r.resultCode != null && ADVANCE_RESULTS.contains(r.resultCode)
                 ? TimelineModel.advanceWarnings(s) : List.of());
         // the run's box is on the current stage's page only: a page of another stage offers no button of the run
         if (current || complete && stage == now) {
             m.put("box", box);
-            m.put("turn", StageTurn.of(s.stage, box, questions, s.inputs != null && s.inputs.doneAt != null));
-            m.put("said", StageTurn.said(box.message()));
+            m.put("turn", StageTurn.of(s.stage, box, questions, done(s)));
+            m.put("numbered", done(s).pullRequest());
+            m.put("said", StageTurn.message(box));
             m.put("reason", StageTurn.reason(box.reason()));
             m.put("inputsDoneAt", s.inputs == null ? null : s.inputs.doneAt);
             m.put("leaseUntil", s.openStep == null ? null : s.openStep.leaseUntil);
@@ -140,6 +142,13 @@ public class StagePages {
         work(m, t, s, stage, phase, view, questions, r);
         m.putAll(r.parts);
         return m;
+    }
+
+    private static StageTurn.Done done(FeatureState s) {
+        String phase = s.stage == 7 ? null : "P" + Math.max(1, s.phase);
+        boolean numbered = s.prs.stream().anyMatch(p -> p.number != null && java.util.Objects.equals(p.phase, phase));
+        return new StageTurn.Done(s.inputs != null && s.inputs.doneAt != null, s.contract != null && s.contract.pinnedSha256 != null,
+                numbered);
     }
 
     // ---- the work area ----
@@ -386,7 +395,7 @@ public class StagePages {
             default -> "You can go on once this step ends.";
         };
         return new StagePage.Next(title, text, box.showNext() ? button : null, blocked,
-                s.stage == QUESTIONS && !GrillStage.ran(s) && view.settled() ? NOT_ASKED : null, box.nextHighlighted(),
+                s.stage == QUESTIONS && !GrillStage.ran(s) && s.openStep == null && view.settled() ? NOT_ASKED : null, box.nextHighlighted(),
                 box.nextHighlighted() && box.showNext() && (s.stage == 5 || s.stage == 6));
     }
 

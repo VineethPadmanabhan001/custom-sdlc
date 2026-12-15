@@ -36,7 +36,7 @@ public class TimelineViews {
     }
 
     /** An idle view whose last answer is {@code a}. */
-    static RunView idle(String feature, Answer a) {
+    public static RunView idle(String feature, Answer a) {
         return new RunView(feature, RunView.Status.IDLE, a, null, null, null, Instant.now(), null);
     }
 
@@ -44,7 +44,7 @@ public class TimelineViews {
         return new RunView(feature, status, a, agent, null, reason, Instant.now(), null);
     }
 
-    static Answer human(String action, String command) {
+    public static Answer human(String action, String command) {
         Answer a = new Answer();
         a.kind = Answer.HUMAN;
         a.id = "S-9";

@@ -243,7 +243,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
         if (failures.isEmpty()) {
             return List.of(new Check(true, met(stage)));
         }
-        return failures.stream().map(x -> new Check(false, capital(x))).toList();
+        return failures.stream().map(x -> new Check(false, StageTexts.check(x))).toList();
     }
 
     /** What the checks said when the stage was left: what an override was for, or that they passed. */
@@ -261,7 +261,7 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
             boolean inside = o.at != null && (v.openedAt() == null || o.at.compareTo(v.openedAt()) >= 0)
                     && (v.closedAt() == null || o.at.compareTo(v.closedAt()) <= 0);
             if (o.stage == stage && inside && o.check != null) {
-                out.add(new Check(false, capital(o.check.replaceFirst("^exit check of stage \\d+ \\([^)]*\\): ", ""))));
+                out.add(new Check(false, StageTexts.check(o.check.replaceFirst("^exit check of stage \\d+ \\([^)]*\\): ", ""))));
             }
         }
         return out;
@@ -313,9 +313,5 @@ public record StageRecord(List<Row> read, List<Trail.Entry> happened, int earlie
 
     private static String lower(String phase) {
         return phase == null ? "" : phase.toLowerCase(java.util.Locale.ROOT);
-    }
-
-    private static String capital(String x) {
-        return x.isEmpty() ? x : Character.toUpperCase(x.charAt(0)) + x.substring(1);
     }
 }
