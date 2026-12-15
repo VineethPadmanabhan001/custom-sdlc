@@ -649,3 +649,30 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Checked:** stages 1, 3, 4, 5, 6, 8, 9, 10, 11 and 12, the terminal-held run, the stopped build, an approval, the stage 4 warning and the linked feature, in headless Edge next to their mock-ups. The laptop UI run script's own functions read the new pages correctly (status, stage, questions, decisions, Next, Run, approvals); the script and the markup contract were updated in the same commit.
 - **Full build:** 4,057 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as on a fresh tree), all 26 modules, in 44 minutes. From this step on the full build runs on a throwaway clone of the commit (`D:\aisdlc-wt\tmp\verify`), so work goes on in the worktree meanwhile and the build sees only what is committed.
 - **Not tested, since it needs a model call:** a whole UI run on the new pages (`Invoke-UiRun.ps1` with a real agent).
+
+### UI redesign, step 4: the stage record (2026-12-15)
+- **The user** looked at the preview of the stage pages (`D:\aisdlc-wt\ui-preview\step3\index.html`) and said to test and go on to the end. The user also topped up the Copilot credits, so model tests are allowed again; merging still waits for the user, and nothing is pushed.
+- **Commits:** `4928e54`, and `b58c742` with what the preview showed.
+- **The record** stands beside every stage the feature has reached: what it read, what happened, what it produced, its checks, the decisions people made with their reasons, and its AI use. `Trail` turns each history event into one plain sentence (who did it from a fixed table, gap G2), joined with the usage lines, the answers and the review comments; an event it does not know is shown by its name, never dropped. Documents lead to the page that shows them.
+- **The proofs** are five read-only pages: an agent's brief, its run step by step (from Copilot's own log), a full check, a test run, and what an attempt changed. An address names an ID that must have the tool's form and stand in this feature's records. Each has a size cap, escapes its text, and is in `SecurityTest`.
+- **The stage list** says what each stage came to (gap G9). A task that took more than one attempt shows each of them.
+- **Decisions for review:**
+  - What an attempt changed is the difference between its saved commit and that commit's parent, not `startCommit`: with several review rounds the start moves. Only the last green attempt is the work's commit; an earlier green one says that a later commit holds it.
+  - A commit shows its short hash only; the sentence before it names the task, which is the commit's subject.
+  - The tool records a task's tick just before the green check it rests on, and a contract change just before its acceptance. The record shows the cause first.
+  - Fixes after a review are listed with the tasks but no longer counted in "5 of 5 done".
+  - Where a page has a button or form, the engine's commands for a terminal are left out of its text; a file's name is never capitalised.
+- **Checked with real data:** a throwaway copy of the earlier UI run (`build-4`, 259 events, stopped at stage 8 by the quota). It found what the fixtures had not: a run called "still running" after it ended, every phase's review runs counted on one phase, and the stage 4 warning while the agent was running in a terminal. All are fixed, with tests.
+- **Full build** of `4928e54`: 4,077 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as before).
+
+### UI redesign, steps 5 to 7: the records, the Audit trail, Documents, Pull requests and Usage (2026-12-15)
+- **Commits:** `07e85c7` (step 5), `dbf0609` (step 6), `0c5290f` (step 7). **One full build covers the three:** the screen tests run after step 7 showed that one test still said an answer leaves the state untouched, which step 5 changed on purpose, so a build of step 5 or 6 alone would have been red. The fix is in step 7's commit.
+- **Step 5, the records:**
+  - Each permission request of a run from the UI, and how it was decided, goes to `.aisdlc/local/approvals/<feature>.jsonl` (gap G1): `ApprovalLog` in the runner, one line when it waits and one when it is decided. The texts are masked as everywhere else. A record that cannot be written is logged and never stops the agent.
+  - Each recorded answer is a `question.answered` event (gap G4), for both front ends, written under the same lock as the answer itself. The parity test stays green.
+- **Step 6, the Audit trail tab:** one list of everything, with filters in the address and an export to Markdown in which no text can break the table. The tool's own housekeeping is left out, counted, and one click away. Approvals have their own filter, which the mock-up did not have: they would have drowned the decisions.
+- **Step 7, the tabs:**
+  - **Documents:** every document with the stage that made it, its writer, its state and fingerprint; the records on this machine; one selected, with its history and who reads it. A document's ID comes from the list, never from the address.
+  - **Pull requests:** what a merge asks for comes first, then one line for each pull request with the commits made after it opened, and how the branches sit. The number is not a link: the tool knows the address that prepares a pull request, not the one it has afterwards.
+  - **Usage and cost:** AI credits and tokens only (the user, 2026-12-15); one row for each phase; the five most expensive runs and why each ran, from the records; what made runs repeat. Without any credits the runs are ranked by tokens, and the page says so. `UsageTable` and `BriefSizes` are gone; `cost` stays in the file.
+- **AI credits:** the `build-4` run has none in its usage file because it ran before B-21 was fixed. Its session logs say 439 credits for 29 runs, 273 of them the builder's.
