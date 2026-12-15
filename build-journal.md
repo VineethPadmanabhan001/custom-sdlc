@@ -709,3 +709,17 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The guides** in `presentation\` (user guide, admin guide, PowerPoint) follow the new screens, and `aisdlc-vdi-checklist.html` is new: what must be true before the code goes to the VDI, what to do there, and how to start the first developer. Its first line is the one that is furthest from true: `spike/vdi-notes.md` has no answers yet.
 - **Final full build** of `6c2dff5`: 4,127 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, which needs the built files beside it; run on its own with them: green), in 41 minutes.
 - **Still open:** merging `ui-redesign` into `main` waits for the user. Nothing was pushed.
+
+### Reads inside the repo without asking, and the merge (2026-12-15)
+- **The user's decisions:** yes to Q-044, with the question whether Copilot can block files (D-082); and yes to the screens and the merge.
+- **The rule** (`e001b82`): `ReadRule` in the runner, asked by `PermissionPolicy` after the guards and before the choices of the run. It fails closed: settings that cannot be read, a path that cannot be resolved, a folder that git cannot list, all ask. Links are resolved first, so a junction out of the repo is outside.
+- **Decisions for review:**
+  - Files that look like secrets still ask, also after "every path inside the repo". The list is `approvals.askFirst` in `platform.yaml`; names, not contents, so a secret in a file with another name is not noticed.
+  - A folder with such a file asks too, since a search could print it. Files that git ignores do not count: in 293 searches of recorded runs, only the 10 that named an ignored file showed one.
+  - A team or a repo can only make it stricter: `allow` there is ignored with a warning, and the lists are added up.
+  - The built-in fallback without a platform is `ask`.
+  - The SDK route of the evals logs these reads as `read-rule`; its other decisions are unchanged.
+- **Copilot's content exclusion:** GitHub documents it for Copilot CLI since 2026-09-02, and CLI 1.0.96 is of 2026-10-12, but no source says that 1.0.96 follows it. The laptop's plan does not have it, so it is a check for the VDI. Without it, the pinned CLI printed a test `.pem` file in the terminal without asking.
+- **Tried with real agents:** a second quick change, complete in under 8 minutes for 64.5 credits. 73 requests: 42 reads by the rule, 13 writes covered by "Allow for this run", 18 answered by the developer.
+- **Full build** of `711131e`: 4,138 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 39 minutes. The guards did not change.
+- **Merged** into `main` as a fast-forward, on this laptop only. No remote exists, and nothing was pushed.
