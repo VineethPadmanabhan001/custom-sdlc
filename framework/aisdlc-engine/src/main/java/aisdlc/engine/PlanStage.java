@@ -159,6 +159,10 @@ public final class PlanStage implements StageHandler {
      * both), one griller run writes the technical requirements before the planner, and again after a technical source
      * changed; it asks nothing. Its section is checked; a failure gives one more run, then {@code stop}. Without a
      * technical source, nothing happens, so quick mode runs as before.
+     *
+     * <p>{@code clarifications.md} is locked from stage 6 on, also in quick mode, which passes stage 5. So the run opens it
+     * for itself, as a late answer does: the guard lets this run write it, what the jar and the run write is the accepted
+     * text, and an abandoned run puts it back.
      */
     private Optional<Answer> quickTechnical(StepContext ctx, FeatureState s) {
         String feature = ctx.feature();
@@ -197,6 +201,7 @@ public final class PlanStage implements StageHandler {
             TextFiles.write(clar, "# Clarifications: " + feature + "\n\n## " + aisdlc.questions.ClarificationsDoc.TECHNICAL
                     + "\n\nNone.\n");
         }
+        new DocumentLocks(engine).accept(feature, DocumentLocks.CLARIFICATIONS);
         Map<String, String> v = new LinkedHashMap<>();
         v.put("description", s.quick == null || s.quick.description == null ? "" : s.quick.description);
         v.put("notes", ctx.briefs().notes(feature));
@@ -212,6 +217,7 @@ public final class PlanStage implements StageHandler {
         StepContext.AgentCall call = new StepContext.AgentCall(agent, "griller", brief, "Run the " + agent + " agent on the "
                 + "brief: write the technical requirements of the quick change in " + engine.paths().rel(clar) + ".")
                 .hideRole()
+                .unlocked(List.of(DocumentLocks.CLARIFICATIONS))
                 .onIssue((st, a) -> {
                     FeatureState.Track x = st.grill.tracks.computeIfAbsent(Tracks.TECHNICAL, k -> new FeatureState.Track());
                     x.issuedAt = engine.clock().iso();
@@ -229,6 +235,10 @@ public final class PlanStage implements StageHandler {
      */
     @Override
     public void onAbandon(StepContext ctx, OpenStepView step, boolean adopt) {
+        if (!adopt && step.isAgent() && "true".equals(step.dataString(D_QUICK_TECHNICAL))) {
+            new DocumentLocks(engine).restore(ctx.feature(), DocumentLocks.CLARIFICATIONS);
+            return;
+        }
         if (adopt || !step.isAgent() || !"true".equals(step.dataString(D_COMMENTS))) {
             return;
         }
@@ -248,8 +258,11 @@ public final class PlanStage implements StageHandler {
             new KnowledgeFlags(engine).collect(ctx.feature(), step.id()); // slice 2, spec 10.4: never left behind
             ctx.update(st -> st.grill.tracks.computeIfAbsent(Tracks.TECHNICAL, k -> new FeatureState.Track()).reportedAt =
                     engine.clock().iso());
-            return Files.isRegularFile(engine.paths().clarificationsMd(ctx.feature())) ? null
-                    : "clarifications.md is missing after the technical run";
+            if (!Files.isRegularFile(engine.paths().clarificationsMd(ctx.feature()))) {
+                return "clarifications.md is missing after the technical run";
+            }
+            new DocumentLocks(engine).accept(ctx.feature(), DocumentLocks.CLARIFICATIONS);
+            return null;
         }
         if (!Files.isRegularFile(engine.paths().planMd(ctx.feature()))) {
             return "plan.md is missing after the planner run";
