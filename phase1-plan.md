@@ -1,7 +1,7 @@
 # Plan: Kickoff, Phase 1 (clone and analyse) and Phase 2 (grilling)
 
 ## Context
-`d:\Projects\aisdlc\kickoff-prompt.md` asks for an enterprise AI software factory: workflows and skills for Spring Boot/Maven APIs, ADO repos and pipelines, Flux CD, GitHub Copilot CLI, and a Spring MVC UI on the Copilot SDK. Developer machines have only Java and PowerShell. Before any design work, we clone 19 reference repos, analyse them in the background and grill the user until the context is agreed. This plan covers setup, cloning, launching the analysis and running the grilling loop. Phases 3–5 wait for explicit sign-off.
+`kickoff-prompt.md` asks for an enterprise AI software factory: workflows and skills for Spring Boot/Maven APIs, ADO repos and pipelines, Flux CD, GitHub Copilot CLI, and a Spring MVC UI on the Copilot SDK. Developer machines have only Java and PowerShell. Before any design work, we clone 19 reference repos, analyse them in the background and grill the user until the context is agreed. This plan covers setup, cloning, launching the analysis and running the grilling loop. Phases 3–5 wait for explicit sign-off.
 
 "Lead" below means the main session model (the kickoff calls it Opus). It keeps the grilling, the verification and all decisions.
 
@@ -11,7 +11,7 @@
 3. Step 5 (grilling) starts immediately and does not wait for the agents.
 4. Step 4 (verification) runs as each agent finishes, and its results feed the next grilling round.
 
-## Folder layout (d:\Projects\aisdlc)
+## Folder layout (the project folder)
 - `refs/<name>/`: shallow clones. They are untrusted and never executed.
 - `refs/MANIFEST.md`: name, URL, commit SHA, licence, file count and status for each repo.
 - `analysis/_inventory.md`: count table for all repos.

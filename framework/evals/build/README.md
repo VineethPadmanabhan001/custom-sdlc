@@ -28,13 +28,13 @@ All scripts use Windows PowerShell 5.1 syntax. The laptop's 5.1 blocks script fi
 ## The smoke run (3 premium requests)
 
 ```text
-pwsh -File New-BuildEvalWorkspace.ps1 -Root C:\aisdlc-eval -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe
+pwsh -File New-BuildEvalWorkspace.ps1 -Root C:\aisdlc-eval -CliPath <copilot.exe>
 ```
 
 It prints the run folder as its last line (for example `C:\aisdlc-eval\build-1`). Then:
 
 ```text
-pwsh -File Invoke-BuildEval.ps1 -RunDir C:\aisdlc-eval\build-1 -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Jdk25Home D:\Install\Java\25 -MaxPhases 1 -MaxCredits 100
+pwsh -File Invoke-BuildEval.ps1 -RunDir C:\aisdlc-eval\build-1 -CliPath <copilot.exe> -Jdk25Home <jdk25 home> -MaxPhases 1 -MaxCredits 100
 ```
 
 It runs the planner, then the builder and the reviewer for phase 1 only, records the stub PRs 101 and 102, runs `aisdlc precheck --force` on `p1`, and grades only the plan branch and `p1`. Add `-DryRun` first to see the exact command lines without starting anything.

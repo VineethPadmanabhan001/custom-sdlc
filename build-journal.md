@@ -6,8 +6,15 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 *(Updated as the work goes; the full entries are below.)*
 
+**Latest (2026-12-26): the work of 24 to 26 December is committed, with folders a developer can move off a full drive, and every guide brought up to date.**
+- **Committed, nothing pushed, not merged into `main`:** the work of D-085 to D-089, as it was found in the working tree; then D-090; then the documents. Merging into `main` waits for your word, as before.
+- **Decisions to review:** D-090 (the lead's calls: one setting for the whole aisdlc folder and none for the cache alone; `install.json` and not a variable for the clone folder; setup never deletes the earlier folder) and D-091 (no knowledge graph; libraries are read at the version the service uses).
+- **New:** `presentation/aisdlc-simple-guide.html`, one page with a list of actions and what to type.
+- **Tests:** the final full build was still running when this was written; its result is at the end of the last entry.
+- **Not tried for real:** `aisdlc setup --user-home` and `--clone-dir` on a real machine. A real setup installs plugins into your Copilot profile and writes your user variables, so they ran in the test sandbox only. `aisdlc doctor`'s folder lines and the command files' new line were tried for real.
+
 **Latest (2026-12-14, afternoon): the adversarial review is done; its findings are fixed, a few parts left on purpose with the reason recorded.**
-- Two Fable reviewers found 41 findings (2 blockers), plus smaller points. Six fix builders fixed them; all is merged on main. Agreements A-30 to A-33 (1b spec) and B-21 to B-24 (1c spec). Reports: `D:\aisdlc-tmp\review-a\REPORT.md` and `review-b\REPORT.md`.
+- Two Fable reviewers found 41 findings (2 blockers), plus smaller points. Six fix builders fixed them; all is merged on main. Agreements A-30 to A-33 (1b spec) and B-21 to B-24 (1c spec). The two reviewers' reports are kept outside the repo.
 - **Final checks:** full build on a fresh Windows (CRLF) clone, 3,440 tests, 0 failures; PowerShell guard suite 856 of 856.
 - **Decisions to review:** D-068 (the lead's calls in the fixes: `.mvn` changes red until accepted; build commands stay per repo but checked and guarded; the builder and reviewer keep flag forms; stricter plan revise runs; the recommended text typed word for word counts as an assumption; a re-ingest reruns the griller); D-069 (usage in AI credits).
 - **New, needs you:** Q-047, the AI-credit budget per seat. The laptop's month used all 1,500 credits; one small feature through the UI cost about 439 before the run stopped early in phase 5.
@@ -21,7 +28,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - D-064: the slice 1b build spec, with its 52 open points as proposed, and five design corrections.
 - D-065: on the laptop nothing is installed into your real Copilot profile; `setup` is checked against a sandbox profile.
 - Q-042 (open): `copilot plugin install <local path>` warns that local installs are deprecated in a future CLI.
-- **The Copilot account's monthly quota ran out** during the laptop UI run (the CLI answered "You have exceeded your monthly quota"). No more model runs are possible on this account until it resets. The UI run stopped in phase 5 of 5; its workspace (`D:\aisdlc-eval\build-4`) can be finished later with **Resume** in the UI.
+- **The Copilot account's monthly quota ran out** during the laptop UI run (the CLI answered "You have exceeded your monthly quota"). No more model runs are possible on this account until it resets. The UI run stopped in phase 5 of 5; its workspace, outside the project, can be finished later with **Resume** in the UI.
 - **Q-044 (new, open, needs you):** in the UI, allow reads inside the repo and the plugin folders without asking, as the CLI does by default? The UI run showed 420 approvals in 29 sessions, 220 of them such reads. Recommended: yes; writes and shell commands stay on screen.
 - **Q-045 (new, open, needs you):** grade the UI run's `effective-contract` and `patches` checks against its own deviations, not the CLI eval's fixture answers, which a real grilling cannot match. Recommended: yes.
 - **Q-046 (new, open):** the grilling grader matches on key terms only, while the design also names chunk IDs. Recommended: keep it and measure both rules on past outputs before any change.
@@ -35,8 +42,8 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **D-067 / A-29, your request:** instructions to the models follow plain, controlled English, at least 80% of sentences per file. The rules are our own, after ASD-STE100's published principles, since the ASD dictionary is copyrighted. `lint-kit` enforces them on the plugin at every build and on team kits at `setup`; a build test covers the brief templates and instruction files. Every file already passed (plugin 88.9%), so no prompt was rewritten.
 - Smaller calls made during the build:
   - in the specs: agreements A-21 to A-28 (1b spec, section 22) and B-1 to B-10 (1c spec, section 20);
-  - the reviewer's instruction fix (`1bdb712`);
-  - the patch question showing each patch's own change (`f91a38c`).
+  - the reviewer's instruction fix;
+  - the patch question showing each patch's own change.
 
 **Where things stand:**
 - Slice 1a: done. Batch grilling recall 90% on sample 1 and 95% on the held-out sample 2, with almost no false alarms. `aisdlc watch` built.
@@ -45,30 +52,30 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - the smoke run is green (11 of 11 checks);
   - **the full run is GREEN: 11 of 11 checks** (fourth run, 2026-12-14). All 3 phases and 9 tasks were done; the final precheck passed with 44 tests and 0 contract violations; 9 premium requests. The third run had found the A-28 gap, fixed before this one.
 - Slice 1c: built and merged (all waves, WP40's end-to-end and parity tests, the laptop UI run kit). The laptop UI run went through 4 of 5 phases before the credits ran out; the parity gate failed narrowly (Q-043). The adversarial review's fixes are merged.
-- Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in `C:\ProgramData\McAfee\wps\log`. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to `D:\aisdlc-eval` (your permission).
+- Drive C: was full. McAfee keeps a rolling diagnostic trace of about 14.5 GB in its own log folder. It does not grow past that, but it took the last free space. Builds now put their temp files on D:, and new eval workspaces go to drive D: (your permission).
 ## How the work runs
 
 - The lead (Opus) writes each slice's build spec, splits it into work packages, hands them to builder agents (Sonnet, as the kickoff asks), reviews what comes back, runs the full build and commits locally. Nothing is pushed.
-- Everything Copilot touches runs outside the project: `C:\aisdlc-eval\` (jars, a copy of the platform, eval workspaces) and `C:\spike\`. Copilot never runs with its working folder inside `d:\Projects\aisdlc`.
+- Everything Copilot touches runs outside the project, in folders of its own (jars, a copy of the platform, eval workspaces, the spike). Copilot never runs with its working folder inside the project.
 - Model runs use the laptop's Copilot licence (Pro, Sonnet 5.5). Each eval run so far cost one premium request.
 - No traffic beyond Copilot and Maven; no execution-policy bypass; no change to the user's settings.
 
 ## 2026-12-13
 
-### Slice 1a: step engine and wiring (WP5) — commit `faf9773`
+### Slice 1a: step engine and wiring (WP5)
 - `aisdlc-engine`: the step engine for stages 0–5, start, status, state show/advance/skip, mode, close, plugin render. All commands registered in `Main`; `--help` added to every subcommand. Full build: 604 tests.
 - The builder's notes on unclear points, accepted by the lead: the clean-tree check allows the contract folder; `--abandon` only closes the run in 1a (tree restore comes with attempts in 1b); a finished `understand` feature is stored as stage 6; `close` archives the state under `.aisdlc/local/closed/`; `state skip` may name a later stage; abandoned grill rounds do not count against `maxRounds`.
 
-### Answers recorded through a file — commit `9a6da99`
+### Answers recorded through a file
 - **Lead's call, for review.** The driver now writes the developer's answer to `docs/aisdlc/<feature>/answer-<id>.txt` with its file tool, and the jar reads and deletes it (`questions answer --text-file`). Reason: on a command line PowerShell expands `$` and the `aisdlc.cmd` shim expands `%...%`, so an answer could be changed before it is recorded. `--text` stays for people typing in a terminal.
 
-### Watching agents (D-060) — commit `9fdd54b`
+### Watching agents (D-060)
 - The user asked for a way to see what a subagent is doing. Checked on the laptop: the CLI writes a live event log per session, and each subagent's tool calls carry the ID of the call that started it. Design: `aisdlc watch` in a terminal (slice 1a), an agent list with click-through in the UI's live run panel (slice 1c), Maven output to a log file during builds (slice 1b). Fallback: a feed from our own hooks. VDI note C5 added.
 - Found while designing it: the `subagentStart` and `subagentStop` hook input carries `transcriptPath`, the session log's full path, so `watch` does not have to guess where Copilot keeps its files.
 - WP8 (the `watch` command) is being built.
 
 ### First grilling eval
-- Run 1: the eval script typed `/aisdlc:grill --batch` in `-p` mode, which the CLI does not treat as a skill (the laptop checks had already shown this). Nothing ran. **Fix (lead's call, for review):** the eval allows model invocation in its own rendered copy of the grill skill and asks the model to run it; the skill body, `drive.md`, the agents, the jar and the guards are unchanged. Commit `fb0647a`.
+- Run 1: the eval script typed `/aisdlc:grill --batch` in `-p` mode, which the CLI does not treat as a skill (the laptop checks had already shown this). Nothing ran. **Fix (lead's call, for review):** the eval allows model invocation in its own rendered copy of the grill skill and asks the model to run it; the skill body, `drive.md`, the agents, the jar and the guards are unchanged.
 - Run 2: **11 of 16 seeded issues (69%)**, 13 questions, 1 premium request, 68 s. The 3 questions that matched no issue are about contract deviations C1 and C2: real points, which the grader should credit. Missed: status C mapped to DELIVERED without the carrier, `createdAt` time zone, no partial-data signal, audit written after the response, `lastScan.ts` format.
 - Found in run 2: no hook ran, so the guards were off. The eval set `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1`; only `true` was ever proved. Fixed in the eval script, its README and the spec.
 - Narrow `--allow-tool` works in `-p` (a call outside it is refused). With `--plugin-dir`, the skill's name is `grill`, not `aisdlc:grill`.
@@ -106,33 +113,33 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - v2 is still to be checked on the held-out sample 2.
 
 ### Slice 1a finished
-- **WP8 `aisdlc watch`** (commit `9a5f06e`): new module `aisdlc-watch`; the guard installs `subagentStart`/`subagentStop` hooks that record the session log's path; a tool feed from the guard as the fallback. Checked read-only on three real test sessions. Found: a subagent's brief arrives as a `user.message` marked `source: agent-<id>`, which watch skips.
-- **Held-out sample 2** (commit `f17d2df`): a Return Request API (POST), 14 seeded issues, 4 contract deviations, written by a separate agent that reported only counts to the lead. Found: 1a's `check contract` reads only GET operations; the sample's contract therefore also has a GET. POST support is for slice 1b.
-- **Griller v2 on sample 2:** v1 93/93/93%, v2 93/93/100%; no question matched neither an issue nor a deviation. v2 kept (commit `cae6bc5`). Pass mark met on both samples (D-063).
-- **Grader** (commit `6b17363`): questions about contract deviations are credited.
+- **WP8 `aisdlc watch`**: new module `aisdlc-watch`; the guard installs `subagentStart`/`subagentStop` hooks that record the session log's path; a tool feed from the guard as the fallback. Checked read-only on three real test sessions. Found: a subagent's brief arrives as a `user.message` marked `source: agent-<id>`, which watch skips.
+- **Held-out sample 2**: a Return Request API (POST), 14 seeded issues, 4 contract deviations, written by a separate agent that reported only counts to the lead. Found: 1a's `check contract` reads only GET operations; the sample's contract therefore also has a GET. POST support is for slice 1b.
+- **Griller v2 on sample 2:** v1 93/93/93%, v2 93/93/100%; no question matched neither an issue nor a deviation. v2 kept. Pass mark met on both samples (D-063).
+- **Grader**: questions about contract deviations are credited.
 
 ### Slice 1b spec
-- Drafted by an Opus agent from the approved design (1,500 lines, 18 work packages WP9–WP26, 52 open points), reviewed by the lead and accepted (D-064). It found ten places where the design disagreed with itself or with later decisions; five were corrected in `design.md` (commit `f2a01cd`).
+- Drafted by an Opus agent from the approved design (1,500 lines, 18 work packages WP9–WP26, 52 open points), reviewed by the lead and accepted (D-064). It found ten places where the design disagreed with itself or with later decisions; five were corrected in `design.md`.
 - Checked for the "clean profile" requirement: `COPILOT_HOME` is a documented variable; a fresh one has no sign-in, so a model run fails there, but `copilot plugin install` works. Hence D-065. The CLI warned that local-path plugin installs are deprecated in a future release: Q-042.
 
 ### Slice 1c spec and slice 1b wave 1
-- **Slice 1c spec** drafted by an Opus agent (WP27–WP40, open points O-53 to O-95), accepted (D-066, commit `0f3970f`). It read the real SDK 1.0.34 API with `javap` and found that the design named 2.x calls: 1.0.34 uses `RuntimeConnection.forStdio` and `setEnableSessionTelemetry(false)`, and its `setEnvironment` replaces the whole child environment. The `mirror` fallback needs the 2.x adapter, so both adapters are built. The design was corrected.
-- **WP9 foundation** committed (`481303a`): ten new module skeletons, state schema 2, tree hashing, trailers, process runner. Full build 756 tests.
+- **Slice 1c spec** drafted by an Opus agent (WP27–WP40, open points O-53 to O-95), accepted (D-066). It read the real SDK 1.0.34 API with `javap` and found that the design named 2.x calls: 1.0.34 uses `RuntimeConnection.forStdio` and `setEnableSessionTelemetry(false)`, and its `setEnvironment` replaces the whole child environment. The `mirror` fallback needs the 2.x adapter, so both adapters are built. The design was corrected.
+- **WP9 foundation** committed: ten new module skeletons, state schema 2, tree hashing, trailers, process runner. Full build 756 tests.
 - **Wave 1 started**, nine builders in parallel, each owning separate files and building only its own module offline: WP10 plan library, WP11 precheck and build logs, WP12 effective contract and contract-test setup, WP13 branches and PRs, WP15 docs commands, WP16 guards, WP17 engine foundation (Opus, critical path), WP22 agents and skills, WP23 lint-kit and packaging.
 
 ### Slice 1b wave 1 results (each committed separately; tests per module)
-| WP | What | Tests | Commit |
-|---|---|---|---|
-| WP22 | Agents planner, builder, builder-opus, reviewer; skills plan, build, review, open-pr, fix; eight briefs; instructions; NOTICE.md | placeholder self-check | `1de7c38` |
-| WP10 | `plan.md` model and writer, `check plan` (15 codes), revise checks | 56 | `bd712ef` |
-| WP15 | `docs api`, `docs web`: allow-list checked at every redirect hop, stricter than the spec on URLs | 126 | `b20187e` |
-| WP23 | `lint-kit` (14 codes), the three artefacts, UI placeholder | 79 | `3385089` |
-| WP13 | Branches, push (feature branches only), ADO stub, PR commands, restack | 48 | `0936aaf` |
-| WP12 | JSON Patch, deviations, effective contract, contract-test setup; the generated setup compiled and ran on JDK 25 + Boot 4.0.7 | 127 + IT | `0d39511` |
-| WP11 | `precheck`, `test`, build logs in `watch`; a real Maven-wrapper run (green, reuse, compile and test failures) | 127 + IT | `0225277` |
-| WP16 | Guard rules for 1b: 455 new vectors (672 total) pass in Java and in PowerShell (the lead ran the full PowerShell suite: 32 minutes) | 672 vectors | `5ffaf56` |
-| WP24 | `setup`, `doctor`, `update`; real `copilot plugin install` checked in a sandbox `COPILOT_HOME` | 105 | `1e819f4` |
-| WP14 | Audit reports, PR descriptions, measures | 71 | `5324e04` |
+| WP | What | Tests |
+|---|---|--- |
+| WP22 | Agents planner, builder, builder-opus, reviewer; skills plan, build, review, open-pr, fix; eight briefs; instructions; NOTICE.md | placeholder self-check |
+| WP10 | `plan.md` model and writer, `check plan` (15 codes), revise checks | 56 |
+| WP15 | `docs api`, `docs web`: allow-list checked at every redirect hop, stricter than the spec on URLs | 126 |
+| WP23 | `lint-kit` (14 codes), the three artefacts, UI placeholder | 79 |
+| WP13 | Branches, push (feature branches only), ADO stub, PR commands, restack | 48 |
+| WP12 | JSON Patch, deviations, effective contract, contract-test setup; the generated setup compiled and ran on JDK 25 + Boot 4.0.7 | 127 + IT |
+| WP11 | `precheck`, `test`, build logs in `watch`; a real Maven-wrapper run (green, reuse, compile and test failures) | 127 + IT |
+| WP16 | Guard rules for 1b: 455 new vectors (672 total) pass in Java and in PowerShell (the lead ran the full PowerShell suite: 32 minutes) | 672 vectors |
+| WP24 | `setup`, `doctor`, `update`; real `copilot plugin install` checked in a sandbox `COPILOT_HOME` | 105 |
+| WP14 | Audit reports, PR descriptions, measures | 71 |
 
 - Every builder's notes for packages after it are recorded as agreements A-1 to A-18 in section 22 of the 1b spec.
 - Two new VDI notes: C6 (the PowerShell route of `docs web`, only if the network team agrees) and C7 (Constrained Language mode, which may block `setup`'s two user-variable writes).
@@ -140,14 +147,14 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Running: WP17 (engine foundation, Opus), WP25 (`doctor --probe`). Next: WP18, WP19, WP20 after WP17; then WP21 (wiring and the end-to-end test); then WP26 (the 1b eval).
 
 ### Slice 1b wave 2
-| WP | What | Tests | Commit |
-|---|---|---|---|
-| WP25 | `doctor --probe`: 18 checks (auto, model-call only with a flag, manual), settings to `platform.local.yaml`, every result redacted (no host or user names) | 142 | `f69f917` |
-| WP26 | Build eval scripts and `grade-build` grader (11 checks); no model run yet | 28 | `c6a15ab` |
-| WP17 | Engine foundation (Opus): stage dispatcher, attempt loop, choice asks, phases, quick start | 61 new (147) | `1aaaf27` |
-| WP19 | Build loop and task commands (Opus, own worktree) | 18 new | merged `ae14999` |
-| WP20 | Review loop, `review record`, `commit` (own worktree) | 46 new | merged |
-| WP18 | Plan stage, document locks, revise runs, late answers, stage-5 patches (own worktree) | 59 new | merged |
+| WP | What | Tests |
+|---|---|--- |
+| WP25 | `doctor --probe`: 18 checks (auto, model-call only with a flag, manual), settings to `platform.local.yaml`, every result redacted (no host or user names) | 142 |
+| WP26 | Build eval scripts and `grade-build` grader (11 checks); no model run yet | 28 |
+| WP17 | Engine foundation (Opus): stage dispatcher, attempt loop, choice asks, phases, quick start | 61 new (147) |
+| WP19 | Build loop and task commands (Opus, own worktree) | 18 new |
+| WP20 | Review loop, `review record`, `commit` (own worktree) | 46 new |
+| WP18 | Plan stage, document locks, revise runs, late answers, stage-5 patches (own worktree) | 59 new |
 
 - WP18–WP20 ran in separate git worktrees because all three write the engine module; the lead merged them. The only conflicts were the stub-stage lines of one test, now a shared set of finished stages.
 - Engine after the WP19 and WP20 merges: 211 tests, 0 failed (13 minutes; git is slow on this machine, so tests that use real repos are slow).
@@ -155,7 +162,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Found by WP17: `TreeState.restore` in core could delete an untracked parent folder of the feature folder; the engine restores file by file instead, and core gets the same fix in WP21's integration pass.
 - Next: WP21 (PR stages, finish, fix path, wiring of every command, the full end-to-end test with fake agents, and the integration items A-20, A-21, A-23), then the 1b eval with real agents.
 
-### Slice 1b finished (WP21) — commits `7bfcc87`, `6768ff7`, `d5f125a`, `bd41623`
+### Slice 1b finished (WP21)
 - **PR stages** (stage 7 for the plan, stage 10 for each phase, and `aisdlc pr open`) share one set of steps:
   1. commit the pending documents and the audit report;
   2. push the branch (a plain push, never forced);
@@ -174,7 +181,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - pushes are plain `git push -u`;
   - force-push (with lease) is only in `restack`, which only a person runs;
   - the ADO adapter has no merge method.
-  - I fixed one loose end (`pr --help` did not name `open`, commit `3f384a2`).
+  - I fixed one loose end (`pr --help` did not name `open`).
 - **Lead's calls, for review** (spec A-26):
   - in quick mode the one PR is reported as P1's PR;
   - the fix commit also holds the reviewers' comments file;
@@ -183,7 +190,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - `restack` stays a command people run: no stage runs it, so a conflict during a restack is the developer's to resolve, as DD-10 says.
 
 ### Slice 1b eval with real agents
-**Smoke run** (`C:\aisdlc-eval\build-1`, phase 1 of 2): **GREEN, 11 of 11 checks.**
+**Smoke run** (phase 1 of 2): **GREEN, 11 of 11 checks.**
 - The planner chose to build the thin path first, with contract tests from the start. It made 2 phases and handled every deviation.
 - The builder did P1 in one attempt. The final precheck against the effective contract was green: 19 tests, 4 contract calls, 0 violations.
 - Cost: 3 premium requests, about 8 minutes.
@@ -191,11 +198,11 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **The reviewer kept two real gaps as observations instead of findings:**
     - the contract's `maxLength: 12` on the order ID is not enforced;
     - an unexpected OMS status gives a 500.
-    One line of its instructions ("only raise what the requirements ask for") contradicted the rule for non-blocking findings. Fixed (`1bdb712`, lead's call, for review).
+    One line of its instructions ("only raise what the requirements ask for") contradicted the rule for non-blocking findings. Fixed (lead's call, for review).
   - **The grader counted tokens twice and could not read premium requests.** The CLI's field is `totalPremiumRequestCost`. Fixed in `CostReader`.
-  - **A patch question showed every change at its location**, so D-005's question also showed D-001's rename. It now shows the contract just before and just after that one patch (`f91a38c`).
+  - **A patch question showed every change at its location**, so D-005's question also showed D-001's rename. It now shows the contract just before and just after that one patch.
 
-**Full run** (`C:\aisdlc-eval\build-2`; the planner made 3 phases): **stopped in phase 1.**
+**Full run** (the planner made 3 phases): **stopped in phase 1.**
 - **The cause was the eval's own cost cap.**
   - The script capped each Copilot run at 30 AI credits. The build run used 35.
   - After the cap, every new builder subagent ended at once, so the jar counted 3 more failed attempts and stopped task P1-T3.
@@ -216,18 +223,18 @@ What was built, what the lead decided on the user's behalf, and what is still op
   2. `aisdlc mkdir`, with its guard rule and instruction lines;
   3. an abandoned review-comments run clears its stored hash (a 1c finding).
 - The full run is repeated after WP41.
-- The grader fix is committed (`bfb79dd`). Re-grading the smoke run gives 3 premium requests and 987,105 input tokens, the true figures.
+- The grader fix is committed. Re-grading the smoke run gives 3 premium requests and 987,105 input tokens, the true figures.
 
 ### Slice 1c: foundation and wave A
-| WP | What | Tests | Commit |
-|---|---|---|---|
-| WP27 | New modules, Jackson 2.23.0, SDK and Boot versions, the UI jar (`PropertiesLauncher`), `ui.*` settings platform-only, `InstallInfo` moved to core, `HandOff` (the CLI and UI hand agents the same sentence) | full build 2,298 | `4ca2647`, `4ff1ee6`, `dba92af` |
-| WP31 | Live activity: output and usage items, token totals, `RunActivity` (ring, replay, one sequence), terminal and build feeds | watch 64, runner 25 | `91ae33c`, `a5a0190` |
-| WP29 | Copilot engine interface, locator, child environment, fake engine, shared adapter contract | 99 | `b9799b8` |
-| WP39 | Adapter for SDK 2.0.12 (the `mirror` fallback) | 48 | `cd72da5` |
-| WP33 | UI shell and security: launch token, cookie, Host and Origin checks, headers, second launch, shutdown, no secret in any log | 87 + 3 on the jar | `21036a3`, `c613943`, `2630354` |
-| WP30 | Adapter for SDK 1.0.34 (the default route) | 61 | `e31cbd9` |
-| WP28 | Re-issue and attach session, human actions, review comments and document blocks, UI answer sources, the guard's `reviews/` rule, public engine test helpers | core 170, questions 53, guard 748, engine 326 | `df13bff` to `1115374` |
+| WP | What | Tests |
+|---|---|--- |
+| WP27 | New modules, Jackson 2.23.0, SDK and Boot versions, the UI jar (`PropertiesLauncher`), `ui.*` settings platform-only, `InstallInfo` moved to core, `HandOff` (the CLI and UI hand agents the same sentence) | full build 2,298 |
+| WP31 | Live activity: output and usage items, token totals, `RunActivity` (ring, replay, one sequence), terminal and build feeds | watch 64, runner 25 |
+| WP29 | Copilot engine interface, locator, child environment, fake engine, shared adapter contract | 99 |
+| WP39 | Adapter for SDK 2.0.12 (the `mirror` fallback) | 48 |
+| WP33 | UI shell and security: launch token, cookie, Host and Origin checks, headers, second launch, shutdown, no secret in any log | 87 + 3 on the jar |
+| WP30 | Adapter for SDK 1.0.34 (the default route) | 61 |
+| WP28 | Re-issue and attach session, human actions, review comments and document blocks, UI answer sources, the guard's `reviews/` rule, public engine test helpers | core 170, questions 53, guard 748, engine 326 |
 
 - **The UI's engine route works on this laptop.**
   - WP30's live check started CLI 1.0.96 through SDK 1.0.34, from a temp folder outside the project, with no prompt.
@@ -247,21 +254,21 @@ What was built, what the lead decided on the user's behalf, and what is still op
 ## 2026-12-14
 
 ### Slice 1b fixes from the eval (WP41) and `tests-name`
-- WP41's three fixes are committed: a task is not done until the tests it names have run (`c374e68`), `aisdlc mkdir` (`b400633`), and an abandoned review-comments run clears its hash (`e893c66`). Engine 354 tests, guard 757 (699 vectors), CLI 21.
-- `check plan` gains the code `tests-name`: a `Tests` entry like "OmsClientTest (new)" could never match a test, and the task would use up its attempts. The planner's instructions say the same (`8d4099c`). Recorded as A-27.
+- WP41's three fixes are committed: a task is not done until the tests it names have run, `aisdlc mkdir`, and an abandoned review-comments run clears its hash. Engine 354 tests, guard 757 (699 vectors), CLI 21.
+- `check plan` gains the code `tests-name`: a `Tests` entry like "OmsClientTest (new)" could never match a test, and the task would use up its attempts. The planner's instructions say the same. Recorded as A-27.
 
 ### Disk
-- C: filled up during the builds. The cause is McAfee's web protection service, which writes a diagnostic trace to `C:\ProgramData\McAfee\wps\log`. It keeps a rolling set of about 114 files (14.5 GB), so it does not grow past that. McAfee's self-protection refuses to delete them, even to an administrator. That is left to you, and I did not try to get around it.
-- From now on, Maven and the tests put their temp files on D: (`D:\aisdlc-tmp`, set per command only), and new eval workspaces go to `D:\aisdlc-eval`, with your permission.
+- C: filled up during the builds. The cause is McAfee's web protection service, which writes a diagnostic trace to its own log folder. It keeps a rolling set of about 114 files (14.5 GB), so it does not grow past that. McAfee's self-protection refuses to delete them, even to an administrator. That is left to you, and I did not try to get around it.
+- From now on, Maven and the tests put their temp files on D: (set per command only), and new eval workspaces go to D: too, with your permission.
 
-### Wave C seam (`84c5f18`)
+### Wave C seam
 - Before the three screen packages start, the lead added the shared seam:
   - `UiCopilot`: the process's one Copilot engine, made at the first agent step;
   - `UiRunners`: one stage runner per repo;
   - `ScreenAskBroker`;
   - the screens' permission broker and run events, which WP34 completes.
 
-### The third full 1b eval run (`C:\aisdlc-eval\build-3`)
+### The third full 1b eval run
 - **Phase 1 was built cleanly:** P1-T1 (contract-test setup, no AI trailer) and P1-T2 to P1-T4, each with its trailers. P1-T3, where the second run failed, passed. The WP41 fixes work with real agents.
 - A builder raised a real question for the API designer (GQ-011): the contract gives the 404 no body, but the standards ask for RFC 9457 problem details. It built an empty 404 meanwhile, as the contract says. The question was non-blocking.
 - **This found a product gap (fixed, A-28, lead's call, for review):**
@@ -274,7 +281,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 ### Interruptions
 - The Claude Code process restarted twice tonight. Each restart stopped the five wave C builders, before they had changed anything. They were resumed from their saved transcripts, so no work was lost.
 
-### Plain English for instructions to the models (D-067, A-29) — commit `c034bc7`
+### Plain English for instructions to the models (D-067, A-29)
 - **You asked** to enforce 80% "aviation English", mainly for the instructions given to the LLM. I read it as ASD-STE100, Simplified Technical English.
 - **The rules are our own**, after STE's published principles, because the ASD dictionary of approved words is copyrighted:
   - an instruction has at most 20 words, and any other sentence at most 25;
@@ -291,20 +298,20 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - An accident while recording it: a PowerShell write emptied `slice-1b-spec.md` for a moment. It was restored from git at once, and my two edits made again. Nothing was lost.
 
 ### Slice 1c: wave C
-| WP | What | Tests | Commit on main |
-|---|---|---|---|
-| seam | `UiCopilot` (the one engine, made at the first agent step), `UiRunners` (a runner per repo), the screens' ask broker, permission broker and run events | UI module | `84c5f18` |
-| WP36 | Review pages (block comments, Send back, Raise as a question) and the usage page | 20 new; UI 114 | `e3d0caf` |
-| WP35 | Q&A, decisions, progress, PR panel | 78 new | `13f09e2`, `8d84350` |
-| WP37 | Setup and update for the UI, four doctor checks, probe check 9, `aisdlc-ui --probe` and `--check-loader-path`, the dist | install 122, probe 155, dist 12 | `071735a` |
-| WP34 | Features list, timeline, live run panel, approvals, terminal sessions | 35 new; UI 129 | `ea5daf3` |
-| WP38 | The SDK route for evals (`sdk-run`, eval brokers), parity, `grade-build` accepting `AI-Model-Reported`, eval scripts | evals 155 | `211ca1a` |
+| WP | What | Tests |
+|---|---|--- |
+| seam | `UiCopilot` (the one engine, made at the first agent step), `UiRunners` (a runner per repo), the screens' ask broker, permission broker and run events | UI module |
+| WP36 | Review pages (block comments, Send back, Raise as a question) and the usage page | 20 new; UI 114 |
+| WP35 | Q&A, decisions, progress, PR panel | 78 new |
+| WP37 | Setup and update for the UI, four doctor checks, probe check 9, `aisdlc-ui --probe` and `--check-loader-path`, the dist | install 122, probe 155, dist 12 |
+| WP34 | Features list, timeline, live run panel, approvals, terminal sessions | 35 new; UI 129 |
+| WP38 | The SDK route for evals (`sdk-run`, eval brokers), parity, `grade-build` accepting `AI-Model-Reported`, eval scripts | evals 155 |
 
 - **Reviewed before merging:** each package touched only its own files. No `th:utext`, no `innerHTML` and no inline script. `live.js` and `review.js` write text only through `textContent`, and build their one link from a server-rendered base.
 - **L14 is settled:** the real UI jar honours `-Dloader.path`, so the fallback in 14.2 is not needed.
 - **Fixed by the lead:**
-  - An accept in the UI was recorded as "developer, in chat". It now says "developer, in the UI", as typed answers already did (`85fc25f`).
-  - The cherry-picks interleaved two packages' CSS blocks; they were rebuilt whole (`b3f9b71`).
+  - An accept in the UI was recorded as "developer, in chat". It now says "developer, in the UI", as typed answers already did.
+  - The cherry-picks interleaved two packages' CSS blocks; they were rebuilt whole.
 - **Follow-ups closed with no change (lead's calls, for review):**
   - WP34 suggested the runners honour `watch.copilotHome`. They should not: the UI's own Copilot child writes its session logs where its environment says, which is what the runners read. The repo setting is for terminal sessions elsewhere.
   - WP34 suggested a `StartService` overload taking the quick description as text. Not done: the UI writes the same `quick-description.txt` the CLI's start skill writes, so both front ends leave the same files, which the parity test compares.
@@ -312,7 +319,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - The full PowerShell guard suite was green after WP28 and WP41: 698 of 698 cases (24.7 minutes).
 - Two builders kept re-sending their final report while their harness counted a background task they no longer had. Both were stopped after merging.
 
-### The full 1b eval is green (`D:\aisdlc-eval\build-1`)
+### The full 1b eval is green
 - **Build eval GREEN: 11 of 11 checks**, 3 of 3 phases graded:
   - branches plan to p3, stacked and pushed;
   - 9 tasks, all ticked;
@@ -332,14 +339,14 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - Slice 1b's done-when for the build eval is met.
 
 ### Full build after wave C
-- `mvn -B -o verify` on main (`85207cb` and the WP42 kit): **24 modules, 3,081 tests, 0 failures, 0 errors, 0 skipped**, in 45 minutes. The engine alone takes 21 minutes (git calls in its tests).
-- WP42 (the laptop UI run kit) is merged as `d40cbcf`, after an audit of the driver: HTTP only to `127.0.0.1` with the proxy off, read-only jar calls apart from the final `precheck --force`, and only its own process stopped. Its notes are B-17.
+- `mvn -B -o verify` on main (with the WP42 kit): **24 modules, 3,081 tests, 0 failures, 0 errors, 0 skipped**, in 45 minutes. The engine alone takes 21 minutes (git calls in its tests).
+- WP42 (the laptop UI run kit) is merged, after an audit of the driver: HTTP only to `127.0.0.1` with the proxy off, read-only jar calls apart from the final `precheck --force`, and only its own process stopped. Its notes are B-17.
 
 ### The first real SDK run found a blocker, now fixed (B-18)
 - **The parity smoke** (sample 1, 1 run per route, 2 premium requests) passed on the CLI route: recall 93.8% (15 of 16). **The SDK route could not start a session:** CLI 1.0.96 answered "Custom agent 'aisdlc:griller' not found".
 - **Why it was not caught before:** the spike never ran this path in isolation. In check 4b the plain name failed and the qualified name was not retried; in 9a the plugin was also installed user-wide. WP37's `--probe` and every UI test use the fake engine.
-- **Probed on the laptop**, with no prompt and so no premium request, six ways (`D:\aisdlc-tmp\lead\agent-probe`): an agent named in the session's options is looked up before the session's plugin folders load. With the folders and no agent, the session lists `aisdlc:griller`, and `selectAgent` then works.
-- **Fixed in the 1.0.34 adapter (`a114631`):** with plugin folders, the agent is selected right after the session opens or resumes, then checked as before; a failed select is `AGENT_NOT_FOUND`, never the default agent. A new live test opens a real session on a temporary plugin folder and passes.
+- **Probed on the laptop**, with no prompt and so no premium request, six ways: an agent named in the session's options is looked up before the session's plugin folders load. With the folders and no agent, the session lists `aisdlc:griller`, and `selectAgent` then works.
+- **Fixed in the 1.0.34 adapter:** with plugin folders, the agent is selected right after the session opens or resumes, then checked as before; a failed select is `AGENT_NOT_FOUND`, never the default agent. A new live test opens a real session on a temporary plugin folder and passes.
 - **The 2.0.12 route needed nothing:** its bundled engine (1.0.125, protocol 4) loads the agent from the folders at creation (probed the same way).
 - This was the blocker for the laptop UI run and for `doctor --probe` check 9 on the VDI. Both go through the same adapter.
 
@@ -349,22 +356,22 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - on a shape rule that could only ever fail the SDK route. It is now report-only (B-19).
 - **L4 is settled (B-19):** one batch grilling session through the SDK costs one premium request; the CLI's own session log says so. The usage figures had summed every model call's multiplier (8 for that session); now only calls the user started count.
 - **The laptop UI run's driver needed two fixes from its first real runs**, neither of them a product bug:
-  - Start answered 302 (Spring's redirect) and the driver expected 303 (`ac9bcdb`);
-  - at stage 4 the exit check rightly refused Next while blocking questions for the BA and the API designer were open. The driver now records their replies with **Answer for** on the Q&A screen, with the recommended answer and a stand-in name, as the CLI eval's fixtures do (`cbddc98`, `07b9aaa`).
+  - Start answered 302 (Spring's redirect) and the driver expected 303;
+  - at stage 4 the exit check rightly refused Next while blocking questions for the BA and the API designer were open. The driver now records their replies with **Answer for** on the Q&A screen, with the recommended answer and a stand-in name, as the CLI eval's fixtures do.
 - The second attempt got through stages 0 to 3 and four grilling rounds through the screens: the features list, the timeline's ingest and pin fields, Run, the live panel's approvals, the Q&A screen's Accept and Export.
 
 ### The parity gate (section 17 item 2): failed narrowly, the UI's route scoring higher
-- Run with the fixed jars (`450431d`), 8 premium requests, workspaces under `D:\aisdlc-eval\parity`.
+- Run with the fixed jars, 8 premium requests, workspaces outside the project.
 - **Sample 1, 3 runs per route:** CLI mean recall 87.5%, at most 1 question matching neither per run; SDK 97.9%, none. Both meet D-063's pass mark. **Margin 10.4 points: FAIL** (limit 10). Shape: all 6 runs pass. Each SDK session cost 1 premium request.
 - **Sample 2, 1 run per route:** CLI 78.6% (11 of 14): **FAIL** on its own pass mark; SDK 85.7%; margin 7.1, shape pass.
 - **Reading:** both failures come from the CLI route scoring lower than the UI's SDK route. The SDK route runs the griller as the selected agent; the CLI route runs it as a subagent of a `-p` session. Parity exists to catch the UI route doing worse, and it does not. Sample 2's single CLI run under 80% is the kind of noise D-063 averages over 3 runs for.
 - **Not changed:** the gate stays as defined. Open question **Q-043** asks you whether the margin should be one-sided and sample 2 averaged over 3 runs (recommended: yes to both).
 
 ### Full build after WP40, B-18 and B-19
-- `mvn -B -o verify` on main (`46c153a`): **24 modules, 3,091 tests, 0 failures, 0 errors, 0 skipped**, in 40 minutes (while the UI run was running).
+- `mvn -B -o verify` on main: **24 modules, 3,091 tests, 0 failures, 0 errors, 0 skipped**, in 40 minutes (while the UI run was running).
 
 ### The laptop UI run (section 17 item 1): 4 of 5 phases through the screens, then the account's quota ran out
-- **Workspace** `D:\aisdlc-eval\build-4` (sandbox setup with `-NoFeature`), run by `Invoke-UiRun.ps1` through the UI only: 29 agent sessions in 72 minutes, **29 premium requests** (1 per session, as B-19 says).
+- **Workspace** outside the project (sandbox setup with `-NoFeature`), run by `Invoke-UiRun.ps1` through the UI only: 29 agent sessions in 72 minutes, **29 premium requests** (1 per session, as B-19 says).
 - **What it did through the screens:**
   - stage 0 to 3: Start on the features list, Run, ingest and pin through the path fields, Next;
   - stage 4: four grilling rounds (24 questions): developer questions accepted on the Q&A screen, the BA's and API designer's exported, then answered for them;
@@ -390,8 +397,8 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **How:** two reviewers on the Fable model, read-only, each with a scope:
   - **A:** the control: engine, guards, git and PRs, questions, contract, plan, install, lint and the agents' instructions;
   - **B:** the UI, the runner, the SDK adapters, delivery and evals.
-  - Both read `design.md`, `decisions.md` and the three specs with their agreements. They proved findings with probes against the built jars, under `D:\aisdlc-tmp\review-a\` and `review-b\`, and changed nothing in the project.
-  - Briefs: `D:\aisdlc-tmp\briefs\REVIEW-*.md`. Condensed reports: `D:\aisdlc-tmp\review-a\REPORT.md` and `review-b\REPORT.md`.
+  - Both read `design.md`, `decisions.md` and the three specs with their agreements. They proved findings with probes against the built jars, in folders outside the repo, and changed nothing in the project.
+  - Their briefs and their condensed reports are kept outside the repo.
 - **Reviewer A:** 25 findings (18 major, 7 minor), plus smaller points. Most serious:
   - the guard missed an `aisdlc` command that was not the first word (`$r = aisdlc state advance` went through);
   - another feature's `state advance` switched the guards off for a running agent step;
@@ -401,7 +408,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - a title in quotes made a task impossible to commit on Windows;
   - a team kit's plugin name could point setup at a folder outside its own and delete it.
 - **Reviewer B:** 16 findings (2 blockers, 7 major, 7 minor):
-  - **blocker:** "Allow for the rest of this run: all `aisdlc test` calls" also covered `aisdlc test` followed by a second line, `$( )`, or another program named aisdlc. **Fixed by the lead** (B-20, `11a691f`).
+  - **blocker:** "Allow for the rest of this run: all `aisdlc test` calls" also covered `aisdlc test` followed by a second line, `$( )`, or another program named aisdlc. **Fixed by the lead** (B-20).
   - **blocker:** a UI agent step that outlived its lease ran with the guards off;
   - `aisdlc update` cannot replace the jar it runs from on Windows;
   - the eval allow list could be fooled the same way as the first blocker;
@@ -418,21 +425,21 @@ What was built, what the lead decided on the user's behalf, and what is still op
 
 ### The review's fixes, merged (2026-12-14, afternoon)
 - **All six fix builders finished and are merged on main**, each checked to stay inside its own modules, then cherry-picked so the history stays linear:
-  - FP6 evals (`169cde1`..`3d87167`), FP5 install, lint and probe (`9d520ce`..`f4cb0c9`), FP3 runner, UI and adapters (`4785d19`..`1549e88`), FP4 build, contract and git (`98c85f4`..`51843a3`), FP1 guards (`c6ebdac`..`325b3b1`), FP2 engine, questions and plan (`62e0786`..`4082342`).
+  - FP6 evals, FP5 install, lint and probe, FP3 runner, UI and adapters, FP4 build, contract and git, FP1 guards, FP2 engine, questions and plan.
   - Every hostile case was first proven by a test that failed on the old code. Agreements: A-30 to A-33 (1b spec) and B-21 to B-24 (1c spec). Lead's calls: D-068.
 - **Not fixed, on purpose or out of reach (in the agreements):**
   - the builder and the reviewer keep the flag forms for findings and questions (a file form would need write access the read-only reviewer must not have); the guard now cuts commands only outside quoted text;
   - text matching cannot see a command built in a variable and run with `iex`, nor every way to move a branch (`git branch -f`, `update-ref`); the jar's own branch and HEAD check (A-33) is the real defence (DD-15);
   - a question parked in the UI still expires after `steps.leaseMinutes`; a denied MCP call may be reported twice.
 - **Follow-ups the lead made after the merges:**
-  - probe check 9 writes the key the UI reads, `ui.runtime.pluginFolders` (FP5 and FP3 had named it differently) (`802107b`);
+  - probe check 9 writes the key the UI reads, `ui.runtime.pluginFolders` (FP5 and FP3 had named it differently);
   - the griller's example patch broke the outside-locations rule; fixed, and the griller asks for the finest location (`3820542`);
-  - quick mode's patch review got the same `location-too-broad` rule and diff as full mode; `questions add --from` deletes its file, so it never reaches the documents commit (`fdf89cc`);
-  - `setup` and `update` refresh the PowerShell guard's stable copy (`80ae1c4`).
+  - quick mode's patch review got the same `location-too-broad` rule and diff as full mode; `questions add --from` deletes its file, so it never reaches the documents commit;
+  - `setup` and `update` refresh the PowerShell guard's stable copy.
 - **Checked live, no prompt, no credits:** the 1.0.34 adapter's sessions with the fail-closed agent check, on the pinned CLI 1.0.96: green.
 - **Found on the way:**
-  - **The laptop's `copilot` on the PATH updated itself to 1.0.125** on 2026-12-12. The pinned copy in `D:\Install\copilot-1.0.96` is what the evals and live tests use. Against 1.0.125 the 1.0.34 adapter refuses with PROTOCOL and points to `doctor --probe`, as designed (B-24).
-  - **A fresh Windows clone failed the build:** Git for Windows checks out CRLF (`core.autocrlf=true`), and one contract test edited the text by lines. Fixed (`4753da5`). Since the code reaches the VDI once, the final build runs on such a clone.
+  - **The laptop's `copilot` on the PATH updated itself to 1.0.125** on 2026-12-12. A pinned copy of 1.0.96 is what the evals and live tests use. Against 1.0.125 the 1.0.34 adapter refuses with PROTOCOL and points to `doctor --probe`, as designed (B-24).
+  - **A fresh Windows clone failed the build:** Git for Windows checks out CRLF (`core.autocrlf=true`), and one contract test edited the text by lines. Fixed. Since the code reaches the VDI once, the final build runs on such a clone.
   - **The terminal-runs table showed zero tokens:** CLI 1.0.96 nests a usage record's figures under `data.usage`. Fixed with B-21.
   - My own `mvn install` while builders ran rewrote jars in the shared Maven repository and broke two builders' cross-checks once. They re-ran green; no installs while builders run.
 
@@ -440,27 +447,27 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Copilot bills AI credits since 2026-06-01**, by tokens (one credit is USD 0.01). The laptop's Pro plan has 1,500 a month; a Business seat 1,900.
 - **The CLI's own logs account for all 1,500:** the UI run 439 (29 sessions, 248 model calls), five full build evals 518, fourteen grilling evals 207, five parity runs 206, the spikes 129. By token type: cache writes about 54%, output 32%, cache reads 13%, fresh input under 1%.
 - **The UI run's 439 is exact for the work done** (each call's own record adds up to the session totals; the call the quota refused was not billed), but the run stopped early in phase 5 of 5, so a whole feature costs more.
-- **B-21:** the runner, the usage page and the evals now record AI credits beside premium requests (`f682967`). D-069; Q-047 asks what budget a seat needs.
+- **B-21:** the runner, the usage page and the evals now record AI credits beside premium requests. D-069; Q-047 asks what budget a seat needs.
 
 ### The usage guide
-- `framework/docs/usage-guide.md` (`3a70732`, `f70a3c4`): for developers first, with sections for team leads (a rollout playbook with no dates), BAs and API designers, and kit authors. Commands, flags, messages and screen names were checked against the code; `lint-writing` scores it 100%.
+- `framework/docs/usage-guide.md`: for developers first, with sections for team leads (a rollout playbook with no dates), BAs and API designers, and kit authors. Commands, flags, messages and screen names were checked against the code; `lint-writing` scores it 100%.
 - Left out because the code does not show it yet: describing an ingested image, fixing a phase after PR comments from the UI (terminal only), `update --version`.
 - Where the sources disagree (for a later tidy-up): `design.md` gives the strong tier `claude-opus-5.5`, `platform.yaml` uses `claude-sonnet-5.5` for both tiers (the laptop has no Opus); `design.md` 4.5 says `start` writes permission rules, D-059 says it does not; probe check 9 runs (code and 1c), while the 1b spec says it only prints.
 
 ### Final checks
-- **Full build** (`mvn -B -o clean verify`) on a fresh clone of main at `70f2304`, checked out with Git for Windows defaults (CRLF), as the VDI will get it: **25 modules, 3,440 tests, 0 failures, 0 errors, 0 skipped**, in 35 minutes. An earlier run on such a clone, before the last two merges, gave 3,243 tests, 0 failures.
+- **Full build** (`mvn -B -o clean verify`) on a fresh clone of main, checked out with Git for Windows defaults (CRLF), as the VDI will get it: **25 modules, 3,440 tests, 0 failures, 0 errors, 0 skipped**, in 35 minutes. An earlier run on such a clone, before the last two merges, gave 3,243 tests, 0 failures.
 - **PowerShell guard suite** (`Test-Guard.ps1`, pwsh 7) on the final guards: **856 of 856** cases passed.
 - **Live SDK check** (`-Psdk`, no prompt) on the pinned CLI 1.0.96: green.
-- Nothing was pushed. The review reports stay outside the repo, in `D:\aisdlc-tmp\review-a\REPORT.md` and `D:\aisdlc-tmp\review-b\REPORT.md`.
+- Nothing was pushed. The review reports stay outside the repo.
 
 ### Slice 2: the spec, then step 1 (inputs and the two requirement tracks)
-- **The spec:** `framework/docs/slice-2-spec.md` (`0d2e7d2`), in the 1c spec's form: work packages WP43 to WP66, open points O-96 to O-117, all decided by the lead (spec section 18). Before writing it, the lead checked the design's claims against the code; seven disagreed, and design section 14 was corrected in each case (spec section 19, design T-36). D-079 records the spec and its five design-changing calls.
+- **The spec:** `framework/docs/slice-2-spec.md`, in the 1c spec's form: work packages WP43 to WP66, open points O-96 to O-117, all decided by the lead (spec section 18). Before writing it, the lead checked the design's claims against the code; seven disagreed, and design section 14 was corrected in each case (spec section 19, design T-36). D-079 records the spec and its five design-changing calls.
 - **Built and committed, in order:**
-  - WP43 foundation (`9f2e47f`): paths, user-home folders, the state's `inputs` and grilling tracks, configuration keys for all six steps; `knowledge.*` not settable by a repo.
-  - WP48 guards for all six steps at once (`7e16a81`, C-1): `notes.md` and `inputs/` jar-owned; the reads per role; the retro role; `knowledge waive` and `needs done` human-only. 80 new vectors.
-  - WP44 readers and input sources (`d5ff9bf`): `.md`, `.txt`, `.html`, `.xlsx`, `.pptx` to the design's chunking; `InputService`; the design's manifest unchanged byte for byte.
-  - WP45, WP46, WP47, WP49 (`ff12544`): `input add|remove|list|done`, `note add --from|withdraw|list`; stage 1 "Gather inputs" ended by `input done`; `notes.md` and `inputs/` watched as locked documents (T-35); late inputs raise a developer question; the technical griller run beside the functional one; TRs in the record and in `check plan`; quick mode's technical run; the `tech-lead` answerer; the platform text.
-  - WP50 UI (`0bdc45f`): the Inputs screen (`/r/{repo}/f/{feature}/inputs`: the design, each extra source and each note; add a file or folder, a URL or a note; remove; withdraw; every action confirmed on the server and refused while a step runs); the timeline's stage 1 box "Gather inputs" with the inputs so far and **Inputs complete**; the badge "no design mapping table" at stage 3; each grilling round's tracks; the Q&A track filter (plain links), each question's track and notes, and `tech-lead` in **Answer for**; the UI run script presses **Inputs complete**. The first UI builder was cut off by the power loss; a second one kept its work and finished it.
+  - WP43 foundation: paths, user-home folders, the state's `inputs` and grilling tracks, configuration keys for all six steps; `knowledge.*` not settable by a repo.
+  - WP48 guards for all six steps at once (C-1): `notes.md` and `inputs/` jar-owned; the reads per role; the retro role; `knowledge waive` and `needs done` human-only. 80 new vectors.
+  - WP44 readers and input sources: `.md`, `.txt`, `.html`, `.xlsx`, `.pptx` to the design's chunking; `InputService`; the design's manifest unchanged byte for byte.
+  - WP45, WP46, WP47, WP49: `input add|remove|list|done`, `note add --from|withdraw|list`; stage 1 "Gather inputs" ended by `input done`; `notes.md` and `inputs/` watched as locked documents (T-35); late inputs raise a developer question; the technical griller run beside the functional one; TRs in the record and in `check plan`; quick mode's technical run; the `tech-lead` answerer; the platform text.
+  - WP50 UI: the Inputs screen (`/r/{repo}/f/{feature}/inputs`: the design, each extra source and each note; add a file or folder, a URL or a note; remove; withdraw; every action confirmed on the server and refused while a step runs); the timeline's stage 1 box "Gather inputs" with the inputs so far and **Inputs complete**; the badge "no design mapping table" at stage 3; each grilling round's tracks; the Q&A track filter (plain links), each question's track and notes, and `tech-lead` in **Answer for**; the UI run script presses **Inputs complete**. The first UI builder was cut off by the power loss; a second one kept its work and finished it.
   - WP51 tests and the last fixes (this step's last commit): `NoNewInputTest` (a feature with no new input renders the 1c briefs byte for byte, apart from the `tech-lead` line); the slice 2 story; `input done` in the older stories and the CLI's command list; TR items anchored by their ID on the review page (`DocBlocks`); `gather-inputs` in the engine's list of human actions.
 - **Decisions for review** (the lead's calls; the user asked for the quickest useful option at each):
   - O-96 to O-117 (spec section 18) and C-1 to C-4 (spec section 20).
@@ -469,7 +476,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - The slice 2 story (`EndToEndSlice2Test`) runs stages 0 to 6: a note, an extra technical document, a functional and a technical run, a `tech-lead` question answered outside, TRs traced to the note and the document, and a plan that must cover TR-01 while TR-02 (`Repo: util-x`) is not this plan's. Stages 7 to 11 are unchanged by step 1 and stay covered by the 1b story.
 - **Found on the way:**
   - **The cache lifetime fields (T-26), from the laptop's own session logs, no model call:** CLI 1.0.96 writes `cacheTtlSeconds` (always 300) and `cacheExpiresAt` in every `session.usage_record` event, under `data.usage` (114 of 114 sessions with usage); it never writes `cachePolicyTtlSeconds`. CLI 1.0.112 writes all three. Whether the SDK's own `assistant.usage` events carry them is a model check, deferred (item 10 below).
-  - **Tests wrote the real user's `repos.json`** (from slice 1c): three `SmokeTest` cases ran `aisdlc start` with a test platform home but no test user home, so `%LOCALAPPDATA%\aisdlc\repos.json` gathered 30 temp repos over the builds. Fixed in its own commit (`9e2043d`): the test sets `AISDLC_USER_HOME` to its own folder and checks the file lands there. The 30 entries were removed from the real file (a backup beside it, `repos.json.bak-2026-12-14`); the 14 eval workspaces stay listed.
+  - **Tests wrote the real user's `repos.json`** (from slice 1c): three `SmokeTest` cases ran `aisdlc start` with a test platform home but no test user home, so `%LOCALAPPDATA%\aisdlc\repos.json` gathered 30 temp repos over the builds. Fixed in its own commit: the test sets `AISDLC_USER_HOME` to its own folder and checks the file lands there. The 30 entries were removed from the real file (a backup beside it, `repos.json.bak-2026-12-14`); the 14 eval workspaces stay listed.
   - **The user saw the UI for the first time** and judged it not enterprise grade; the HTML mock-ups promised on 2026-12-12 were never made. The user runs the UX redesign in a separate session; this build keeps UI changes functional and minimal (decisions.md, slice 2 build log).
 - **Tests at the end of step 1:** the full build (`mvn -B -o clean verify`, all 24 reactor modules) ran **3,639 tests, 0 failures, 0 errors, 0 skipped** (the slice's baseline was 3,440). The PowerShell guard suite (`Test-Guard.ps1`, pwsh 7) passed **936 of 936** cases (856 before slice 2, plus 80).
 - **Interruption:** the laptop's battery ran out during the step 1 test run (sleep at 20:07, an unclean shutdown after 20:26, back at 22:11). The test runs and the UI builder stopped. The builder's unfinished work stayed in its worktree, and a second builder finished it.
@@ -511,7 +518,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **WP57, the samples, the template and the guide:** five sample microskills in `platform/samples/team-kit/knowledge/` (carrier gateway, token service, timeouts, endpoint security, parallel calls), the microskill template, and section 13 of the usage guide, "Write a microskill". All score 100% on the plain-English check.
   - **WP59, the eval material:** a technical answer key and seeded inputs for both grill samples (sample 2 held out), the grader's technical block beside the functional one (unchanged byte for byte), and the `-TechnicalSeeds`, `-WithKnowledge` switches of the grill and build evals. No eval was run.
   - **WP58, the UI (minimal):** **Waive** on three screens, through one confirmed route (`POST /r/{repo}/f/{feature}/knowledge/waive`, which calls the human-only `knowledgeWaive`): on the clarifications record, each matched skill beside its `## Knowledge applied` line (how it matched, its source, any version drift), with **Waive** for the feature; on the plan, each task's skills and where each came from, with **Waive for this task**, and `check plan`'s warnings; on Progress, each phase's skills, gaps and waivers, the "changed since the build" mark, and each open finding that cites a `Must` rule, with **Waive this rule**. The timeline shows the badge "new knowledge since the clarifications" and, after **Next**, the exit checks' warnings. A feature without knowledge shows none of it. Plain sections, lists and forms in today's style; no stylesheet or script changed.
-- **Commits on `main`:** `47e26fc` (WP53, WP54), `ed7f2a3` (WP57), `1f8abbd` (WP59), `39a910b` (WP56), `d2c4d4a` (C-5, C-6), `dd8b131` and `1e3636c` (WP55), `8e2b4ea` (the samples test reads the platform's folder only; the copy WP57 left in the lint module's test resources is gone), `c5d2897` (C-7), `3291708` (WP58), and this entry.
+- **Committed on `main`, in this order:** WP53 and WP54; WP57; WP59; WP56; C-5 and C-6; WP55; the samples test, which now reads the platform's folder only (the copy WP57 left in the lint module's test resources is gone); C-7; WP58; and this entry.
 - **Decisions for review** (the lead's calls; the details are in spec section 20, C-5 to C-7):
   - **Where a knowledge source may come from (C-5).** The configuration has no `network.ado.organisation` key, which the spec first named. A source must be an Azure DevOps URL of the team kit's own organisation, or a local path. Everything else is refused for that source, with a warning.
   - **Knowledge lint (C-6):** `## References` is optional; a skill left out for its structure keeps its ID, so a team kit cannot take over a broken shared skill; the everyday-word list for `knowledge-alias` has about 70 generic nouns.
@@ -532,7 +539,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **WP61, `doctor --probe` check 19:** with `deps.internalGroups` and a service POM, it asks the mirror for one internal POM, looks for one internal library's sources jar, and checks that `javap` is in the JDK Maven runs on. It writes `deps.api: sources` or `signatures` to `platform.local.yaml`. Its evidence holds counts and fixed phrases only: no coordinates, hosts or user names.
   - **WP62, the map in the workflow:** the map is built as a mechanical step at the end of stage 1 (after `input done`) and before quick mode's plan, and rebuilt before a feature match when the POM changed. Skills match against the map's artifacts (with their major versions) and the service's POM. The technical run's brief names the map and the two read commands, for the griller's check 5. `status` and the timeline say "dependency map not built". The `/aisdlc:deps` skill builds and summarises the map. A failure records `deps.failed` as infrastructure and warns; the workflow goes on.
 - **Both paths are built; the VDI picks (design section 9, item 19).** The laptop cannot tell whether the VDI's mirror serves internal POMs and sources jars, or whether its JDK has `javap`. Both the sources path and the signatures path are built and tested, and check 19 writes which one works on the machine it runs on. With no internal POM on the mirror, check 19 fails with its reason and the map lists what is missing; the workflow goes on.
-- **Commits on `main`:** `1f4753f` (WP60, WP61), `3e86d90` (WP62), and this entry (with spec section 20, C-8).
+- **Committed on `main`, in this order:** WP60 and WP61; WP62; and this entry (with spec section 20, C-8).
 - **Decisions for review** (the lead's calls on the builders' choices; the details are in spec section 20, C-8):
   - A release POM or jar already in the local Maven repository is read in place; SNAPSHOTs are always fetched; check 19 always asks the mirror.
   - The map is due again when the POM or `deps.internalGroups` changes; a failed map from the current POM is not built again, so a broken mirror costs one Maven run per POM change, not one per step.
@@ -549,7 +556,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Built, in two packages:**
   - **WP63, the retro in the engine:** stage 12 is now **Retro**, and a feature completes at **13** (state schema 3; an old state at stage 12 reads as 13). `RetroEvidence` gathers the signals in code (knowledge gaps, waivers, reads of a skill the brief did not carry, empty searches, findings that cite a rule, fixes from review comments, version drift, the griller's flags) and the context (failed attempts, repeated findings). With no signal the stage is done and no model is called. With a new signal it runs the `aisdlc:retro` agent (brief `retro`), which writes `retro-suggestions.json`; `aisdlc retro suggest` checks it, adds each skill's source and owner, and writes `.aisdlc/local/retro/<feature>.md` and `.json`, with suggestions that rest only on the model's memory last and marked. `aisdlc retro` runs it again at any time after stage 12, and calls the model only on a new signal. The griller's flags (`knowledge-flags.json`) are read after each technical run. The measures count the retro's runs and suggestions; `status` has a retro line. Mode `understand` keeps its stages; its retro runs on request (`/aisdlc:retro`).
   - **WP64, the Retro screen:** `/r/{repo}/f/{feature}/retro` shows the evidence (signals, new ones marked, and context), each suggestion with its skill, source, owner, kind, evidence, proposed text (with a copy button) and confidence, memory-only ones last, and the runs so far. **Run again** is confirmed on the server; at stage 12 it is the timeline's **Run**, and on a complete feature an agent answer goes to the runner's existing resume path. The timeline has stage 12's row, linked to the screen; the screen menu has "Retro". The UI run script passes stage 12 and records its answer; it never presses **Run again**.
-- **Commits on `main`:** `bc9c01e`, `cd66580`, `983e07c` (WP63), `1981037` (the lead's merge fix below), `40674ee` (WP64), and this entry (with spec section 20, C-9).
+- **Committed on `main`, in this order:** WP63; the lead's merge fix below; WP64; and this entry (with spec section 20, C-9).
 - **Decisions for review** (the lead's calls on the builders' choices; the details are in spec section 20, C-9):
   - `Stages.LAST` is now 12 (the retro), with a new `FINISH` (11); `COMPLETE` is 13. The UI already used these names, so only the timeline's tests and the end-to-end flows changed.
   - A run's signals count as seen only once the run is reported; an abandoned or expired run leaves them new. A run that records nothing ends as an invalid result, so every run leaves a record.
@@ -574,7 +581,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - **The planner's brief** for a home feature lists its linked features, explains `Needs`, and asks for a last-phase task "Move to the released version of <linked feature>". **A home's phase PRs** list the linked PRs to merge and release first.
   - **The agents' text:** the planner learns `Kind: scaffold` and `Needs`; the plan template has both; `drive.md` tells the developer about a `needs` answer.
   - **UI (minimal):** the features list shows "linked to <home feature> in <home repo>"; a `needs` answer on the timeline shows its message and **Confirm** (`POST .../human/needs-done`, confirmed on the server).
-- **Commits on `main`:** `fc28e99` (WP65, WP66), `384e1fb` (the schema-3 test with `link` and `needs`), and this entry (with spec section 20, C-10, and spec 13.3's items 11 and 12).
+- **Committed on `main`, in this order:** WP65 and WP66; the schema-3 test with `link` and `needs`; and this entry (with spec section 20, C-10, and spec 13.3's items 11 and 12).
 - **Decisions for review** (the lead's calls on the builder's choices; the details are in spec section 20, C-10):
   - A need is asked only before a task's first attempt, so a task under way is never stopped by a link.
   - A `P<n>` need counts as met once the linked feature's phase has left stage 8 (it is at stage 9 or later, or at a later phase); `#released` is met only by the developer's confirmation.
@@ -589,15 +596,15 @@ What was built, what the lead decided on the user's behalf, and what is still op
   12. the griller's check 5 (TRs against the dependency map) in a workspace with a POM and `deps.internalGroups`; the grill eval has neither, so item 1 does not cover it.
 
 ### Slice 2: final checks (2026-12-15)
-- **A fresh clone of `main`** (`fd478ed`, checked out with CRLF line ends, as on the VDI): the full build (`mvn -B -o clean verify`, all 26 reactor modules) ran **4,013 tests, 0 failures, 0 errors, 1 skipped**. The skipped one, `RealDistTest`, needs the dist folder, which a fresh tree builds after the install module; run again in the same clone once the dist existed, it passed (1 run, 0 failures).
+- **A fresh clone of `main`** (checked out with CRLF line ends, as on the VDI): the full build (`mvn -B -o clean verify`, all 26 reactor modules) ran **4,013 tests, 0 failures, 0 errors, 1 skipped**. The skipped one, `RealDistTest`, needs the dist folder, which a fresh tree builds after the install module; run again in the same clone once the dist existed, it passed (1 run, 0 failures).
 - **The PowerShell guard suite** (`Test-Guard.ps1`, pwsh 7) on the same clone: **936 of 936** cases passed. The guards did not change after step 1.
 - **Slice 2's tests:** 3,440 before slice 2, 4,013 after it.
 - **Not run, by the rules of this build:** every eval, the parity gate, the UI run and `doctor --probe --allow-model-calls`, since they call models (spec 13.3 lists the 12 deferred checks; the credits return on 2027-01-01). Nothing was pushed or merged.
-- **For the UI redesign session:** `handover-slice2-build.md` in the repo root (not committed) lists every screen and route slice 2 added or changed, the markup the tests and the UI run script use, and the engine calls behind them.
+- **For the UI redesign session:** `handover-slice2-build.md` in the repo root lists every screen and route slice 2 added or changed, the markup the tests and the UI run script use, and the engine calls behind them.
 
 ### UI redesign, step 0: the base, the markup contract and the preview (2026-12-15)
-- **The plan, reviewed** against the code before slice 2 ended (`ui-redesign-plan.md` in the repo root, not committed). Its section 8 lists the calls, for review; → D-080.
-- **The base:** slice 2's last commit, `52a8adf`, tagged `ui-redesign-base`. The redesign builds in the worktree `D:\aisdlc-wt\ui-redesign`, branch `ui-redesign`. Nothing is merged into `main` or pushed.
+- **The plan, reviewed** against the code before slice 2 ended (`ui-redesign-plan.md` in the repo root). Its section 8 lists the calls, for review; → D-080.
+- **The base:** slice 2's last commit, marked with a tag. The redesign builds on a branch of its own, in a separate working folder. Nothing is merged into `main` or pushed.
 - **The markup contract** (`framework/aisdlc-ui/src/test/resources/markup-contract.txt`, 127 entries): each hook the browser scripts and the laptop UI run (`Invoke-UiRun.ps1`) read, with the page they read it from.
   - `MarkupContractTest` keeps the file in step with the scripts both ways, and checks that a test watches every page in it.
   - `PageCollector`, a JUnit extension in ten screen tests, checks each screen's entries against the pages its tests already render. A deliberately missing hook failed `TimelineTest` with the entry and its reader, as it should.
@@ -613,7 +620,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The preview now covers every screen:** Progress, Usage, Inputs, the knowledge screens and the shell pages feed it too (preview only, no contract of their own). 232 pages after the build.
 - `EscapingScanTest` scans `static/*.svg` (no script, handler, style or foreign content), before the first icon file.
 - **Full build:** 4,023 tests, 0 failures, 0 errors, 0 skipped (`RealDistTest` ran and passed this time), in 41 minutes.
-- **For the user:** open `D:\aisdlc-wt\ui-redesign\framework\aisdlc-ui\target\ui-preview\index.html` in Edge to see every screen in the new look. Step 2 waits for you to see mock-ups 22 (error page) and 26 (Settings menu).
+- **For the user:** open `framework\aisdlc-ui\target\ui-preview\index.html` of the redesign's working folder in Edge to see every screen in the new look. Step 2 waits for you to see mock-ups 22 (error page) and 26 (Settings menu).
 
 ### UI redesign, step 2: the shell (2026-12-15)
 - **The gates, from the user through the design session** (ui-redesign.md sections 10 and 11): 22 and 26 approved ("Yes they look alright"), then the stage pages ("Dont want a dummy feature in any screen without reason"), then 10 to 13, 27 and 28. All 29 mock-ups are approved; the rule is that every element is wired to something real.
@@ -629,7 +636,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **Placed in the plan from the design session:** a check's output and an attempt's diff (step 4), the measures export and the waive page's rule text (step 3), a read-only page for the other documents (step 7); and, from the user, AI credits only on the Usage screen (step 7).
 
 ### UI redesign, step 3: the stage pages (2026-12-15)
-- **Two commits:** `98826b5` (the stage 4 warning) and `afbf52d` (the stage pages).
+- **Two commits:** the stage 4 warning, and the stage pages.
 - **The addition to the plan, from the user:** leaving stage 4 (Questions) before the questioning agent ever ran now warns, in the CLI and in the UI, and never blocks. `GrillStage.exitWarnings` says it through the mechanism `state advance` and the UI's Next share (O-109); the stage page also shows it before the button is pressed. It stays silent when the agent ran and had no question, when the workflow has no stage 4 (quick change), and for a state rebuilt from its files, which cannot know.
 - **One page for each stage**, `/r/{repo}/f/{feature}/stages/{n}`, with the phase and the question track as parameters. The feature's own address shows the current stage. A page has the stage's header (what it is for, who does it, when it opened and closed, the terminal command), "Your turn" with the one next action, the work area, and the agent activity.
   - The old screens (Inputs, Q&A, the two reviews, Progress, Retro) are now work areas of their stages. Their addresses still work: each redirects to its stage, with its query kept.
@@ -647,12 +654,12 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - The history has no event for a stage that opens or closes, so `StageVisits` replays `state.advance`, `state.skip` and `stage.skipped` (the plan's gap G3). A rebuilt state shows no times, rather than wrong ones.
 - **Differences from the mock-ups, on purpose:** the right-hand stage record comes with step 4, and the document version card with step 8. The mock-ups say the tool records the contract's commit; it records the path and the fingerprint, so the pages say that.
 - **Checked:** stages 1, 3, 4, 5, 6, 8, 9, 10, 11 and 12, the terminal-held run, the stopped build, an approval, the stage 4 warning and the linked feature, in headless Edge next to their mock-ups. The laptop UI run script's own functions read the new pages correctly (status, stage, questions, decisions, Next, Run, approvals); the script and the markup contract were updated in the same commit.
-- **Full build:** 4,057 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as on a fresh tree), all 26 modules, in 44 minutes. From this step on the full build runs on a throwaway clone of the commit (`D:\aisdlc-wt\tmp\verify`), so work goes on in the worktree meanwhile and the build sees only what is committed.
+- **Full build:** 4,057 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as on a fresh tree), all 26 modules, in 44 minutes. From this step on the full build runs on a throwaway clone of the commit, so work goes on in the worktree meanwhile and the build sees only what is committed.
 - **Not tested, since it needs a model call:** a whole UI run on the new pages (`Invoke-UiRun.ps1` with a real agent).
 
 ### UI redesign, step 4: the stage record (2026-12-15)
-- **The user** looked at the preview of the stage pages (`D:\aisdlc-wt\ui-preview\step3\index.html`) and said to test and go on to the end. The user also topped up the Copilot credits, so model tests are allowed again; merging still waits for the user, and nothing is pushed.
-- **Commits:** `4928e54`, and `b58c742` with what the preview showed.
+- **The user** looked at the preview of the stage pages and said to test and go on to the end. The user also topped up the Copilot credits, so model tests are allowed again; merging still waits for the user, and nothing is pushed.
+- **Two commits:** the stage record, and what the preview showed.
 - **The record** stands beside every stage the feature has reached: what it read, what happened, what it produced, its checks, the decisions people made with their reasons, and its AI use. `Trail` turns each history event into one plain sentence (who did it from a fixed table, gap G2), joined with the usage lines, the answers and the review comments; an event it does not know is shown by its name, never dropped. Documents lead to the page that shows them.
 - **The proofs** are five read-only pages: an agent's brief, its run step by step (from Copilot's own log), a full check, a test run, and what an attempt changed. An address names an ID that must have the tool's form and stand in this feature's records. Each has a size cap, escapes its text, and is in `SecurityTest`.
 - **The stage list** says what each stage came to (gap G9). A task that took more than one attempt shows each of them.
@@ -663,10 +670,10 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - Fixes after a review are listed with the tasks but no longer counted in "5 of 5 done".
   - Where a page has a button or form, the engine's commands for a terminal are left out of its text; a file's name is never capitalised.
 - **Checked with real data:** a throwaway copy of the earlier UI run (`build-4`, 259 events, stopped at stage 8 by the quota). It found what the fixtures had not: a run called "still running" after it ended, every phase's review runs counted on one phase, and the stage 4 warning while the agent was running in a terminal. All are fixed, with tests.
-- **Full build** of `4928e54`: 4,077 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as before).
+- **Full build**: 4,077 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, as before).
 
 ### UI redesign, steps 5 to 7: the records, the Audit trail, Documents, Pull requests and Usage (2026-12-15)
-- **Commits:** `07e85c7` (step 5), `dbf0609` (step 6), `0c5290f` (step 7). **One full build covers the three:** the screen tests run after step 7 showed that one test still said an answer leaves the state untouched, which step 5 changed on purpose, so a build of step 5 or 6 alone would have been red. The fix is in step 7's commit.
+- **Three commits:** step 5, step 6 and step 7. **One full build covers the three:** the screen tests run after step 7 showed that one test still said an answer leaves the state untouched, which step 5 changed on purpose, so a build of step 5 or 6 alone would have been red. The fix is in step 7's commit.
 - **Step 5, the records:**
   - Each permission request of a run from the UI, and how it was decided, goes to `.aisdlc/local/approvals/<feature>.jsonl` (gap G1): `ApprovalLog` in the runner, one line when it waits and one when it is decided. The texts are masked as everywhere else. A record that cannot be written is logged and never stops the agent.
   - Each recorded answer is a `question.answered` event (gap G4), for both front ends, written under the same lock as the answer itself. The parity test stays green.
@@ -678,11 +685,11 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **AI credits:** the `build-4` run has none in its usage file because it ran before B-21 was fixed. Its session logs say 439 credits for 29 runs, 273 of them the builder's.
 
 ### UI redesign, steps 8 to 11: versions, the features list, the help page, the guides (2026-12-15)
-- **Steps 5 to 7's full build** (`0c5290f`): 4,100 tests, 0 failures, 0 errors, 1 skipped, in 54 minutes.
-- **Step 8, document versions** (`e93741b`): when a griller or planner step is reported, the step engine stores the text of `clarifications.md` and `plan.md` in git's object store under `refs/aisdlc/docs/<feature>/<document>/<n>`, and records `document.written` (gap G6). The text is read before the stage looks at the result, since a refused result may put the file back. The tool's own ticks are no new version. When git cannot keep one, the step goes on without it. The refs stay on this machine.
+- **Steps 5 to 7's full build**: 4,100 tests, 0 failures, 0 errors, 1 skipped, in 54 minutes.
+- **Step 8, document versions**: when a griller or planner step is reported, the step engine stores the text of `clarifications.md` and `plan.md` in git's object store under `refs/aisdlc/docs/<feature>/<document>/<n>`, and records `document.written` (gap G6). The text is read before the stage looks at the result, since a refused result may put the file back. The tool's own ticks are no new version. When git cannot keep one, the step goes on without it. The refs stay on this machine.
 - **Step 9:** empty, as step 0 found.
-- **Step 10** (`69bae8e`): the features list in the words of each feature's stage page, what waits for the developer first; the first run; "not set up"; the quick change's two questions shown by CSS alone (a hidden radio button and a sibling rule, since an older Edge has no `:has()`); `/how-it-works`. A start opens the new feature's first stage instead of the list.
-- **Step 11** (`e2e9b66`): the usage guide with the 12 stages, inputs, notes and the retro, and a table of old and new words; the 1c spec's screen section; the UI run's README; the VDI guide. Two unused methods and one unused style are gone; a search found no other class, template or style without a user.
+- **Step 10**: the features list in the words of each feature's stage page, what waits for the developer first; the first run; "not set up"; the quick change's two questions shown by CSS alone (a hidden radio button and a sibling rule, since an older Edge has no `:has()`); `/how-it-works`. A start opens the new feature's first stage instead of the list.
+- **Step 11**: the usage guide with the 12 stages, inputs, notes and the retro, and a table of old and new words; the 1c spec's screen section; the UI run's README; the VDI guide. Two unused methods and one unused style are gone; a search found no other class, template or style without a user.
 - **Decisions for review:**
   - The help page names no model, unlike its mock-up: which model an agent uses is the team's setting.
   - The features list has no "how long ago"; it shows the time itself.
@@ -692,27 +699,27 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - `commitsAfterOpen` in the measures has an extra field, `problem`, only when the commits could not be counted.
   - The features list reads the state's history only, so an approval or a comment is never its "last activity".
   - `ExitChecks.look` is for pages: what Next would say, without writing.
-- **Full build** of `573c942`: 4,110 tests, 0 failures, 0 errors, 1 skipped.
+- **Full build**: 4,110 tests, 0 failures, 0 errors, 1 skipped.
 
 ### UI redesign: ready for developers (2026-12-15)
-- **The release files** (built from the branch) were installed into a throwaway sandbox (`D:\aisdlc-wt\sandbox`): `setup` and `doctor` ended with 0 failures and 3 expected warnings. The package of the VDI checklist was made, unpacked and built in another folder, and installed from there. The practice sequences of the user guide and of the VDI guide were typed as printed; the VDI guide's list stopped one stage early and is corrected. Leaving stage 4 before the agent ran warned in the terminal and went on. The installed UI started, showed the practice feature and stopped through its own button.
+- **The release files** (built from the branch) were installed into a throwaway sandbox: `setup` and `doctor` ended with 0 failures and 3 expected warnings. The package of the VDI checklist was made, unpacked and built in another folder, and installed from there. The practice sequences of the user guide and of the VDI guide were typed as printed; the VDI guide's list stopped one stage early and is corrected. Leaving stage 4 before the agent ran warned in the terminal and went on. The installed UI started, showed the practice feature and stopped through its own button.
 - **A whole feature through the new UI with real agents** (`Invoke-UiRun.ps1`, Copilot CLI 1.0.96, run by the user's permission after the credits were topped up): the feature is complete at stage 13, the first time through the UI. 3 phases, 9 tasks, 19 agent runs, no failed attempt, 355 requests allowed one by one, 133 tests green at the end, 376 AI credits in 74 minutes. The grader passes 8 of 11 checks. `effective-contract`, `patches` and `last-pr-deviations` fail against the key, which holds another run's answers (Q-045). Checked by hand instead: the five deviations that need a patch have one, merged, and no other; the last pull request lists all nine with the side and the owner of the record.
 - **A quick change with real agents**, with a note, through the installed UI (one line of log for slow carrier calls): the first try stopped, see below; the second is complete in under 7 minutes: 2 tasks, one pull request, 5 agent runs, 40 requests with "Allow for this run", 47 AI credits.
 - **Found by running it for real, and fixed:**
-  - **A quick change with a note could not work** (`13a4148`). Passing stage 5 locks `clarifications.md`, and stage 6 asks the griller to write its technical requirements there: the guard refused the edit, and the next step called the jar's own placeholder a hand edit. The run now opens the document for itself, as a late answer does. `QuickTechnicalTest` walks the path from the start.
-  - **The self-test turned the build off inside a step for a missing permission** (`cf6f71e`). Check 13 allowed only the first of its two commands; CLI 1.0.96 refused the call after two seconds, and the check wrote `precheck.inStep: false`, which makes a developer run the full check by hand after every task. With both allowed, the four minute call finishes inside a subagent.
-  - **The approval banner led to the old live panel** (`a273fcd`). It leads to the current stage's page now, and the whole run, one agent and the terminal sessions have the new layout.
-  - Small untruths on the build page, in the record and on a quick change's Documents tab (`a273fcd`, `6c2dff5`).
+  - **A quick change with a note could not work**. Passing stage 5 locks `clarifications.md`, and stage 6 asks the griller to write its technical requirements there: the guard refused the edit, and the next step called the jar's own placeholder a hand edit. The run now opens the document for itself, as a late answer does. `QuickTechnicalTest` walks the path from the start.
+  - **The self-test turned the build off inside a step for a missing permission**. Check 13 allowed only the first of its two commands; CLI 1.0.96 refused the call after two seconds, and the check wrote `precheck.inStep: false`, which makes a developer run the full check by hand after every task. With both allowed, the four minute call finishes inside a subagent.
+  - **The approval banner led to the old live panel**. It leads to the current stage's page now, and the whole run, one agent and the terminal sessions have the new layout.
+  - Small untruths on the build page, in the record and on a quick change's Documents tab.
 - **What the run settles of the deferred model checks** (slice 2, step 1's list): item 4 (a quick change with a note: works after the fix above); item 8 (the UI run with the Inputs and Retro screens; the retro had nothing to review); item 9 (`doctor --probe` check 9 with model calls: passes on CLI 1.0.96); item 10 (the `assistant.usage` events of SDK 1.0.34 carry `cacheTtlSeconds`, 300, and `cacheExpiresAt`). Still open: items 1 to 3 and 5 to 7 of that list, and items 11 and 12 of step 6's.
-- **An independent review** of the new code by a fresh agent: 15 findings, each checked in the code; all 15 were right and are fixed (`e87003a`). The two that mattered: opening the Plan page ran the exit check that takes the plan's phases into the state, so a page view could write, and a draft's phases could stay; and the saved code of a failed attempt had no feature in its ref, so a second feature's first failed attempt was not saved and the page would have shown the first feature's.
+- **An independent review** of the new code by a fresh agent: 15 findings, each checked in the code; all 15 were right and are fixed. The two that mattered: opening the Plan page ran the exit check that takes the plan's phases into the state, so a page view could write, and a draft's phases could stay; and the saved code of a failed attempt had no feature in its ref, so a second feature's first failed attempt was not saved and the page would have shown the first feature's.
 - **The guard suite** (`Test-Guard.ps1`, pwsh 7): 936 of 936. The guards did not change.
 - **The guides** in `presentation\` (user guide, admin guide, PowerPoint) follow the new screens, and `aisdlc-vdi-checklist.html` is new: what must be true before the code goes to the VDI, what to do there, and how to start the first developer. Its first line is the one that is furthest from true: `spike/vdi-notes.md` has no answers yet.
-- **Final full build** of `6c2dff5`: 4,127 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, which needs the built files beside it; run on its own with them: green), in 41 minutes.
-- **Still open:** merging `ui-redesign` into `main` waits for the user. Nothing was pushed.
+- **Final full build**: 4,127 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`, which needs the built files beside it; run on its own with them: green), in 41 minutes.
+- **Still open:** merging the redesign's branch into `main` waits for the user. Nothing was pushed.
 
 ### Reads inside the repo without asking, and the merge (2026-12-15)
 - **The user's decisions:** yes to Q-044, with the question whether Copilot can block files (D-082); and yes to the screens and the merge.
-- **The rule** (`e001b82`): `ReadRule` in the runner, asked by `PermissionPolicy` after the guards and before the choices of the run. It fails closed: settings that cannot be read, a path that cannot be resolved, a folder that git cannot list, all ask. Links are resolved first, so a junction out of the repo is outside.
+- **The rule**: `ReadRule` in the runner, asked by `PermissionPolicy` after the guards and before the choices of the run. It fails closed: settings that cannot be read, a path that cannot be resolved, a folder that git cannot list, all ask. Links are resolved first, so a junction out of the repo is outside.
 - **Decisions for review:**
   - Files that look like secrets still ask, also after "every path inside the repo". The list is `approvals.askFirst` in `platform.yaml`; names, not contents, so a secret in a file with another name is not noticed.
   - A folder with such a file asks too, since a search could print it. Files that git ignores do not count: in 293 searches of recorded runs, only the 10 that named an ignored file showed one.
@@ -721,16 +728,16 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - The SDK route of the evals logs these reads as `read-rule`; its other decisions are unchanged.
 - **Copilot's content exclusion:** GitHub documents it for Copilot CLI since 2026-09-02, and CLI 1.0.96 is of 2026-10-12, but no source says that 1.0.96 follows it. The laptop's plan does not have it, so it is a check for the VDI. Without it, the pinned CLI printed a test `.pem` file in the terminal without asking.
 - **Tried with real agents:** a second quick change, complete in under 8 minutes for 64.5 credits. 73 requests: 42 reads by the rule, 13 writes covered by "Allow for this run", 18 answered by the developer.
-- **Full build** of `711131e`: 4,138 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 39 minutes. The guards did not change.
+- **Full build**: 4,138 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 39 minutes. The guards did not change.
 - **Merged** into `main` as a fast-forward, on this laptop only. No remote exists, and nothing was pushed.
 
 ### A presentation in HTML, and documentation of the Java projects (2026-12-15)
-- **The user asked** why the presentation is a PowerPoint, and for documentation of each Java project: its goal, and how to maintain and extend it (D-083). Branch `java-docs`.
-- **The presentation** is one HTML file, `presentation/aisdlc-part-by-part.html`: 30 slides, arrow keys, notes, an overview, printing, no network. The PowerPoint is removed; `git restore --source f229948 presentation/aisdlc-part-by-part.pptx` brings it back. The older developers' deck still said "first slice being built"; its status is corrected.
+- **The user asked** why the presentation is a PowerPoint, and for documentation of each Java project: its goal, and how to maintain and extend it (D-083). Built on a branch of its own.
+- **The presentation** is one HTML file, `presentation/aisdlc-part-by-part.html`: 30 slides, arrow keys, notes, an overview, printing, no network. The PowerPoint is removed; the git history of the repo it was built in still holds it. The older developers' deck still said "first slice being built"; its status is corrected.
 - **Each of the 25 Java projects has a `README.md`** with the same parts: what it does, where it sits, where to start reading, how to look after it, how to extend it step by step, and what not to break. `ModuleReadmesTest` fails when one names a project, class or file that is gone, or leaves out a dependency.
 - **The Java guide**, `presentation/aisdlc-java-guide.html`, is made from the READMEs by `java presentation/JavaGuide.java`: a map of the projects, a list "I want to change something", and every README. The same test fails when the guide is older than the READMEs.
 - **`framework/NewVersion.java`** raises the version in all 28 files. The release steps of the admin guide had a Maven plugin that needs the network, and left out `clean`, without which the build of a new version fails.
-- **Found while the code was read for the READMEs, and fixed** (`8038ecb`, `8989c1f`):
+- **Found while the code was read for the READMEs, and fixed**:
   - A repo's hooks named the jar of one version when the terminal started the feature. After `aisdlc update` the repo kept the old guard. They name the stable copy now, as in the UI.
   - Two fields that use one shared schema (a billing and a shipping address) counted as one difference between design and contract, so the second was lost.
   - A file pattern with braces in a microskill was cut at its comma.
@@ -740,7 +747,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - Several tests had the version number in them, so the first release would have failed.
 - **The usage guide** left out two commands that only a person may run, check 19 of the self-test, the knowledge lines of `setup` and `doctor`, and the map of your own libraries. All are in it now.
 - **Left open then, found in the same reading:** the smaller faults. They are fixed in the next entry.
-- **Full build** of `7a38dab`: 4,150 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green). The guard suite: 936 of 936; the guards did not change.
+- **Full build**: 4,150 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green). The guard suite: 936 of 936; the guards did not change.
 - **A release tried for real** in a clone of its own: `java NewVersion.java 0.2.0`, then the full build: 4,150 tests, 0 failures, 0 errors, 1 skipped (the same one; green on its own), and the three files carry the new version. Not tried: `aisdlc update` from an installed 0.1.0 to these files, since it refuses while a Copilot program runs, and the user had some open. `UpdateServiceTest` covers it with a fake process list.
 
 ### The smaller faults, fixed (2026-12-15)
@@ -755,6 +762,34 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **The self-test's manual checks** name no files of `spike/` any more.
 - **The Maven build notices an untested PowerShell guard:** `Test-Guard.ps1` notes a green run of all cases in `tested.txt`, and `GuardVectorsTest` compares it with the script and the cases.
 - **Also:** the message for an agent that is not found names the setting `agents.retro` at stage 12; the unused answer `resolve-conflict`, 13 methods that nothing called, and two unneeded dependencies between projects are gone.
-- **Full build** of `8796fe1`: 1 failure. `EndToEndKnowledgeTest` still expected exit code 1 from `check clarifications`; it now expects the pass and the warning (`128ce0c`).
-- **Full build** of `128ce0c`, on 2026-12-16: 4,157 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 44 minutes. The guard suite: 936 of 936.
-- **Merged** `java-docs` into `main` with the user's word, as a fast-forward, on this laptop only. Nothing was pushed.
+- **Full build** after these fixes: 1 failure. `EndToEndKnowledgeTest` still expected exit code 1 from `check clarifications`; it now expects the pass and the warning.
+- **Full build** after that correction, on 2026-12-16: 4,157 tests, 0 failures, 0 errors, 1 skipped (`RealDistTest`; run on its own with the built files: green), in 44 minutes. The guard suite: 936 of 936.
+- **Merged** that branch into `main` with the user's word, as a fast-forward, on this laptop only. Nothing was pushed.
+
+### Merge help and the API library committed; folders a developer can move; the guides (2026-12-26)
+- **The user asked** whether the workflow needs a knowledge base or graph of other projects (security, event logging, the adapter to a provider system), and how stale information is avoided. Then: "These will be maven dependancies or libraries. Also we should also have ability to change clone or refrence folder as some developers will not have enough space in c: drive." Then: "Yes please commit and build the features. Please make sure all documentation are updated at the end. And a simple usage guide with list of actions exists."
+- **The answer to the first question is D-091: nothing is added.** The dependency map reads each library at the version the service's POM names, so the cache cannot go stale, and the workflow goes on without it. No model-written summary or graph of other repos. Design section 19.1 has the table.
+- **The working tree held the work of 24 to 26 December, uncommitted** (D-085 to D-089: 83 files). It is committed as found, on a new branch, because the session's rule is not to commit on `main` directly. The review notes and the handover in the repo root were committed later the same day, at the user's word.
+- **D-090, built:**
+  - `aisdlc setup --user-home <folder>` puts the aisdlc folder there and stores `AISDLC_USER_HOME` in the user environment. Before, the variable could be set by hand, but the next terminal looked in `%LOCALAPPDATA%\aisdlc` again. The two command files now name their own folder when the variable is not set.
+  - `aisdlc setup --clone-dir <folder>` puts the clones of other repos in `<folder>\<repo>`: `aisdlc clone`, and the API library's clone. It is kept in `install.json`.
+  - `aisdlc doctor` shows four folders with the room left on each drive, and warns under 1 GB.
+- **A fault of the first build, found while the guides were written and fixed the same day:** a move without `--from` left the installed version in the earlier folder, and the new command files pointed back at it. Setup now copies the version along (`VersionSource.copiedInto`; `FoldersTest`).
+- **The lead's calls, for review (D-090):** one setting moves the whole aisdlc folder, and the cache of library sources has none of its own; the clone folder is in `install.json`, not in a variable, so it holds at once and no test can read a developer's own choice; setup never deletes or moves the earlier folder, because the guards of repos with an open feature name the jar in it.
+- **The documents.** None of the guides named `sync`, `clone`, `conflict`, `cleanup` or the API library before today. Now they do, with the folder options: the user guide, the usage guide, the developers' deck, the admin guide, the slides (33, three new), the VDI checklist (three new items) and the first-run notes. The READMEs of eight Java projects, and the Java guide made from them. New: the simple guide. Three helper agents wrote the guides in parallel, each on its own files; the lead checked the HTML of all seven pages (no duplicate IDs, no Copy button without a target, no dead link).
+- **Also corrected:** the design said the cache is in `%USERPROFILE%\.aisdlc\cache\`; the code has always used `<user home>\cache\deps`. The usage guide said a restack conflict undoes the rebase; since D-085 it pauses. The developers' deck showed no stage 12.
+- **Tried for real:** `aisdlc doctor` on this laptop shows the four folder lines, and warns for Maven's local repository and the temporary files, both on drive C: with 0.4 GB left. A batch file with the new line takes its own folder when the variable is not set, and the variable's value when it is.
+- **Not tried for real:** `setup` with the two options on a real machine (see the top of this journal).
+- **The PowerShell guard suite:** 951 of 951 (936 before; D-085 to D-089 added 15 cases). `tested.txt` is committed.
+- **First full build, on a fresh clone with Windows line ends:** it stopped in the UI project after 3,982 tests with 1 failure. `TimelineTest` lists a control for every action the engine can ask of a person, and the merge-help work of 24 December had added the action `resolve-conflict` without a line in that list. The screen itself was right (it shows the command and **Check again**). The line is added, and the test passes.
+- **The UI, looked at** (the user: "double check UI looks enterprise grade"). Twelve pages were rendered in Edge from the pages the tests save, at desktop width and one at phone width, and read as pictures: the features list with the new cleanup card, the pull requests page with a paused restack, a stage page with a decision, a phase page, the questions, the audit trail, usage and cost. They hold together as one design: one type scale, one set of card, table and button styles, a clear "Your turn", and nothing that looks unfinished. Four blemishes were found and fixed, the lead's calls, for review:
+  - the cleanup card said "1 files", and the usage page "without 1 runs";
+  - in a narrow window the stage list and the stage record kept their desktop width beside full-width cards; they now take the whole width;
+  - on a decision card, the box for the reason was too small to write a sentence in; it is 440 px wide now, with its label above it.
+  - Not seen as a picture: the one-tier or two-tier question, because no test saves that page.
+- **Final full build:** still running when this was written.
+- **The leak check before a push to GitHub** (the user asked): all tracked files, the history of all 23 branches and the 7 review and handover notes in the repo root, which were not committed until then. No key, token or password; no real host, organisation, machine or user folder; the Word files' author is "Sample fixture". What a public repo would show: the author's email address in every commit, and the description of the company's setup (no name). `.claude/settings.local.json` and `.claude/worktrees/` are now in `.gitignore`; before, only this machine's own git settings kept them out. A 2-byte file named `of` in the repo root is removed.
+- **D-092: the documents name no commit, no branch and no folder of the laptop,** because the organisation's repo will hold the files without this history. 165 commit IDs were taken out, 149 of them in this journal; then the branch names and the laptop's folder names, here and in the decisions, the UI redesign plan, the handover, the reviews, the spike's results and two specs. Three scripts that named the laptop's project folder now find their own. The review notes and the handover in the repo root are committed, at the user's word.
+- **D-092, the route to the VDI:** the laptop pushes `main` to a GitHub repo; on the VDI, where GitHub opens in the browser, a person fetches the source with git or as a ZIP, builds it and copies the files, without the git history, into the organisation's repo. The guides do not describe that transport, at the user's word: "Guide need not mention how I am moving or how I will download. What I want is once the code is in VDI what all needs to be done." So the VDI checklist, the admin guide and the first-run notes start when the source is in a folder on the VDI: build the three files, set up, check, run the self-test, and put the source into the Azure DevOps repo the user creates by hand. The steps that packed a zip on the laptop and carried built files are gone.
+- **D-093: aisdlc's own files come through no Maven feed** (the user: "our code should not download via maven"). Install and update with `--from`. `aisdlc update --version` stays in the tool, unused; the lead's call, for review.
+- **Open:** whether the planner has a clean way to move work into another repo when it finds the need only at planning, after the grilling (not checked). `deps clone` stays "later" (D-091).

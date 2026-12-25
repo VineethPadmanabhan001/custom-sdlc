@@ -118,7 +118,7 @@ design (.docx) and contract (OpenAPI)
 - GitHub Copilot CLI 1.0.96. Sign in once with `copilot login`.
 - Maven settings in `%USERPROFILE%\.m2\settings.xml` with a mirror whose `mirrorOf` is `*`.
 - Your team's name and the address of your team kit's ADO repo. Ask your team lead.
-- The three release files of one version, in one folder. Ask your platform team.
+- The three release files of one version, in one folder. Ask your platform team. They are built from the aisdlc source and handed on as files; they are never fetched through Maven.
   - `aisdlc-VERSION.jar`: the tool.
   - `aisdlc-ui-VERSION.jar`: the web UI.
   - `aisdlc-platform-VERSION.zip`: the plugin, agents, skills, guards and templates.
@@ -252,6 +252,8 @@ aisdlc update --from C:\aisdlc\dist-NEW
 ```
 
 `update` unpacks the new version and moves your state files to its format. It installs the plugins again, and moves the team kit to its newest release tag. A kit that fails `lint-kit` stays on its old tag, with a warning. `update` keeps the folder for clones you chose at `setup`. It runs `doctor` at the end.
+
+Always give `--from`, with the folder that holds the three new files. The tool also knows `aisdlc update --version`, which would fetch them from an internal Maven feed. That route is not used: the tool's own files never come through Maven.
 
 ## 4. Terminal or UI
 

@@ -20,7 +20,7 @@ Each step builds its own part of the UI (design section 14.9.1), and ends with t
 
 All 1a, 1b and 1c rules hold. Added for slice 2:
 - **No model calls, at all.** The laptop's Copilot credits are used up until 2027-01-01. Nothing in this slice runs an eval, the parity gate, `doctor --probe --allow-model-calls`, the UI run or any other model call. Every new mechanism is tested with the fake engine, fake agents (`StoryAgents`, `Fakes`) and plain unit tests. The model checks are listed in section 13.3, and wait.
-- **The Copilot CLI:** if a check needs the CLI itself (with no prompt), use the pinned `D:\Install\copilot-1.0.96`, never the `copilot` on the PATH (B-24).
+- **The Copilot CLI:** if a check needs the CLI itself (with no prompt), use the laptop's pinned copy of CLI 1.0.96, never the `copilot` on the PATH (B-24).
 - **No new library.** Every reader uses what the build already has: Apache POI 5.4.0 (`poi-ooxml` holds XSSF and XSLF), `aisdlc.docs.HtmlText`, Jackson and SnakeYAML. PDF (Apache PDFBox) is not in this slice (D-076).
 - **Warn, never block.** Every new check warns (an exit check that `advance` reports and an override passes; a `check plan` warning; a line in a step answer). Only the cases design section 14 names may refuse: `input done` with no source; a format that is not accepted; a URL off the allow list; a safety rule in a team kit at a first `setup`; and the human-only commands' usual rules.
 - **The two hard limits stay** (D-015, D-036): no agent merges or deploys; no network traffic beyond the allowed hosts. `input add <url>` fetches only through `docs web`'s allow list. Knowledge sources and linked repos are cloned only from the configured ADO organisation. `deps map` talks only to Maven (the mirror).
@@ -29,7 +29,7 @@ All 1a, 1b and 1c rules hold. Added for slice 2:
 - **A feature with no new input runs as it does today** (design section 14.1, T-20). With no notes, no extra documents, no microskill and no `deps.internalGroups`, the briefs of the griller, the planner, the builder and the reviewer render byte for byte as before slice 2, apart from the new `tech-lead` answerer line. A test renders each brief for such a feature and compares it with the text the 1c templates gave (section 13.2).
 - **Files are written only through the jar's classes.** New writers: `InputService`, `NoteService`, `KnowledgeWaivers`, `RetroService`, `DepsMap`. Controllers never write files themselves (1c rule).
 - **No estimates and no timelines** in this file, the journal or a report.
-- **Builds put their temp files on D:.** Set `TMP` and `TEMP` to `D:\aisdlc-tmp\<package>` for every Maven run (drive C: is nearly full). Never `mvn install` while another builder runs: use `-pl <module> -am verify`.
+- **Builds put their temp files on D:.** Set `TMP` and `TEMP` to a folder on drive D:, one per package, for every Maven run (drive C: is nearly full). Never `mvn install` while another builder runs: use `-pl <module> -am verify`.
 
 ## 2. Layout and ownership
 

@@ -16,9 +16,9 @@ Slice 1c, spec section 12.3 (D-053, O-83). It answers one question: **does the U
 Build the jars in `framework/` (`mvn -B -q install -DskipTests` gives `aisdlc-cli/target/aisdlc.jar` and `aisdlc-evals/target/aisdlc-evals.jar`). The scripts use Windows PowerShell 5.1 syntax; run them with `pwsh -File` (never `-ExecutionPolicy Bypass`). `-Root` must be outside the project folder: Copilot never runs with its working folder inside the project, and the scripts refuse a folder inside it.
 
 ```text
-pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 1 -Runs 3 -Root D:\evals -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -DryRun
-pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 1 -Runs 3 -Root D:\evals -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe [-MaxCredits <x>]
-pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 2 -Runs 1 -Root D:\evals -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe [-MaxCredits <x>]
+pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 1 -Runs 3 -Root D:\evals -CliPath <copilot.exe> -DryRun
+pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 1 -Runs 3 -Root D:\evals -CliPath <copilot.exe> [-MaxCredits <x>]
+pwsh -File framework\evals\parity\Invoke-ParityEval.ps1 -Sample 2 -Runs 1 -Root D:\evals -CliPath <copilot.exe> [-MaxCredits <x>]
 ```
 
 The release gate (spec 17 item 2) is sample 1 with 3 runs per route and sample 2 with 1 run per route: **8 premium requests**. A smoke run after a change to platform content is `-Sample 1 -Runs 1`: 2 premium requests. `-Runs` defaults to 3 for sample 1 and 1 for sample 2. `-MaxCredits` caps each run (`--max-ai-credits` for the CLI route, `--max-cost` for the SDK route). No run is repeated after a failure: it is graded as failed.

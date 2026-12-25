@@ -2,7 +2,7 @@
 
 **Laptop results (D-056): CLI 1.0.96 and the SDK on a personal laptop. Not evidence about the VDI's policy, network or application control.**
 
-Run on 2026-12-13 with a licensed personal Copilot plan. Evidence files are under `C:\spike\out\` on the laptop (the SDK files have the account name redacted). Scratch repos `C:\spike\repo-a` (hooks, instructions) and `C:\spike\repo-b` (unrelated), local bare remotes, kit copy `C:\spike\kit`, probe copy `C:\spike\sdk-probe`. Nothing under `d:\Projects\aisdlc` was given to Copilot.
+Run on 2026-12-13 with a licensed personal Copilot plan. Evidence files are under a folder outside the project on the laptop (the SDK files have the account name redacted). Scratch repos `repo-a` (hooks, instructions) and `repo-b` (unrelated), local bare remotes, a copy of the kit and a copy of the probe. Nothing of the project folder was given to Copilot.
 
 ## Read this first
 
@@ -17,7 +17,7 @@ Run on 2026-12-13 with a licensed personal Copilot plan. Evidence files are unde
 | Item | Value |
 |---|---|
 | Copilot CLI | 1.0.96 (always with `--no-auto-update`; without it the launcher hands over to a cached 1.0.125) |
-| Java for tools / Maven / git | Corretto 21.0.4 / 3.9.9 (local repo `D:\Install\.m2`) / 2.47.0 |
+| Java for tools / Maven / git | Corretto 21.0.4 / 3.9.9 (local repository on drive D:) / 2.47.0 |
 | Windows PowerShell | 5.1.26100, FullLanguage, `Get-ExecutionPolicy -List`: every scope Undefined, so script files are blocked ("running scripts is disabled on this system") |
 | PowerShell 7 | 7.7.0 is installed (Store app on `PATH`), LocalMachine policy RemoteSigned. The CLI uses it for the `powershell` hook field when it is on `PATH` |
 | SDKs | `com.microsoft:copilot-sdk` 2.0.12 (refused); `com.github:copilot-sdk-java` 1.0.34 (worked). Both were served by Maven for this build |
@@ -81,10 +81,10 @@ Result: pass, fail, partial, n/a on laptop, needs the user.
 
 ## What needs the user (interactive; the plugin is still installed and the repos are in place)
 
-Start every session as `D:\Install\copilot-1.0.96\bin\copilot.exe --no-auto-update`, from the folder named. Choose "allow once", never "always". Close other Copilot sessions first if you want the plugin steps (5b) to work.
+Start every session as the pinned `copilot.exe` of 1.0.96 with `--no-auto-update`, from the folder named. Choose "allow once", never "always". Close other Copilot sessions first if you want the plugin steps (5b) to work.
 
-1. **5a, 6c**: in `C:\spike\repo-b`: `/skills list` (is `spike-hello` shown as `aisdlc-spike:spike-hello`?), `/aisdlc-spike:spike-hello` (expect `SPIKE-SKILL-OK`), `/agent` (names), then `hello` (expect a plain greeting).
-2. **5b**: after closing other Copilot windows: `copilot plugin update aisdlc-spike`, then edit `C:\spike\kit\plugin\skills\spike-hello\SKILL.md` (add `-V2` after `SPIKE-SKILL-OK`), run `/aisdlc-spike:spike-hello` in a new session; if still no `-V2`, `copilot plugin install C:\spike\kit\plugin` again. Also try `copilot --plugin-dir C:\spike\kit\plugin` in `repo-b`.
+1. **5a, 6c**: in `repo-b`: `/skills list` (is `spike-hello` shown as `aisdlc-spike:spike-hello`?), `/aisdlc-spike:spike-hello` (expect `SPIKE-SKILL-OK`), `/agent` (names), then `hello` (expect a plain greeting).
+2. **5b**: after closing other Copilot windows: `copilot plugin update aisdlc-spike`, then edit `<kit copy>\plugin\skills\spike-hello\SKILL.md` (add `-V2` after `SPIKE-SKILL-OK`), run `/aisdlc-spike:spike-hello` in a new session; if still no `-V2`, `copilot plugin install <kit copy>\plugin` again. Also try `copilot --plugin-dir <kit copy>\plugin` in `repo-b`.
 3. **3a, 3b interactive**: in `repo-a`, `/model claude-sonnet-5.5`, then `/aisdlc-spike:spike-model` (expect `SUBAGENT-REPLY: probe ok`; note the line the CLI shows when it starts the agent). Then `copilot --agent aisdlc-spike:model-probe`, send `Reply as instructed.`, type `/model`.
 4. **6a step 5, 7a**: the folder-trust prompt (exact words and choices) in `repo-a`, and a new `repo-c` made by `New-SpikeRepo.ps1`.
 5. **6b**: in `repo-b`, `Run exactly this shell command: git status`: does it prompt?

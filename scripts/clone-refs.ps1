@@ -6,7 +6,7 @@
   - Re-runnable: a repo with refs/<name>/.git is not cloned again; its SHA is re-recorded.
 #>
 param(
-    [string]$Root = 'D:\Projects\aisdlc',
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string]$RepoList = (Join-Path $PSScriptRoot 'repos.psd1')
 )
 

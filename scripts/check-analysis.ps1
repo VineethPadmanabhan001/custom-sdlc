@@ -5,7 +5,7 @@
   Usage: check-analysis.ps1 [-Only name1,name2]
 #>
 param(
-    [string]$Root = 'D:\Projects\aisdlc',
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string[]]$Only
 )
 

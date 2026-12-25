@@ -4,7 +4,7 @@ Status: direction approved by the user on 2026-12-14 ("this looks like something
 
 Mock-ups (29 screens, numbered 0 to 28, sample data): https://claude.ai/artifact/4aJUHnXK9aZKSFxoZt325s
 
-Code references are to the tree at commit 9e2043d, except stage 1's row in section 3, which was corrected at 0bdc45f. Slice 2 is finished on `main` (52a8adf), so check each reference again before relying on it. Stage numbers are the engine's: retro is stage 12 and a feature is complete at 13 (`Stages.LAST`, `Stages.COMPLETE`).
+Code references are to the code as it stood on 2026-12-14, before slice 2 was finished, except stage 1's row in section 3, which was corrected after WP50. Slice 2 is finished on `main`, so check each reference again before relying on it. Stage numbers are the engine's: retro is stage 12 and a feature is complete at 13 (`Stages.LAST`, `Stages.COMPLETE`).
 
 How to build it, step by step: [ui-redesign-plan.md](ui-redesign-plan.md).
 
@@ -72,7 +72,7 @@ Work area per stage:
 
 | Stage | Work area | Existing code to reuse |
 |---|---|---|
-| 1 | Documents table with remove, add a file or folder, add a web page, the design's own form, notes list with add and withdraw, "Inputs are complete" | `InputsController` and `inputs/` templates (WP50, since 0bdc45f): `GET F/inputs`, `POST F/inputs/design`, `/add`, `/url`, `/note`, `/remove`, `/withdraw` |
+| 1 | Documents table with remove, add a file or folder, add a web page, the design's own form, notes list with add and withdraw, "Inputs are complete" | `InputsController` and `inputs/` templates (since WP50): `GET F/inputs`, `POST F/inputs/design`, `/add`, `/url`, `/note`, `/remove`, `/withdraw` |
 | 2 | Contract path form; skip with a reason | `TimelineController` `human/pin`, `skip` |
 | 3 | Differences table, both sides quoted | `findings.json` |
 | 4 | Questions, filtered by answerer; export and import | `QuestionsController`, `questions/` templates |
@@ -193,7 +193,7 @@ The quick-change fields (27) show only when Quick change is chosen. Without Java
 
 ## 11. No dummy features: what each control is wired to
 
-The user's rule, 2026-12-15: "we have plumbing functionality to each UI element. Dont want a dummy feature in any screen without reason". All 29 mock-ups were checked against the code at 52a8adf. What had nothing behind it was removed or reworded.
+The user's rule, 2026-12-15: "we have plumbing functionality to each UI element. Dont want a dummy feature in any screen without reason". All 29 mock-ups were checked against the code at the end of slice 2. What had nothing behind it was removed or reworded.
 
 **The rule for the build.**
 - A control is drawn only when its route exists and its action would be accepted now. A link whose target comes in a later step appears in that step, not before.
@@ -202,7 +202,7 @@ The user's rule, 2026-12-15: "we have plumbing functionality to each UI element.
 
 `F` is `/r/{repo}/f/{feature}`.
 
-**Wired today** (the route or the data exists at 52a8adf)
+**Wired today** (the route or the data exists at the end of slice 2)
 
 | Control | Wired to |
 |---|---|

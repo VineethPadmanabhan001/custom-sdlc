@@ -4,9 +4,9 @@ Companion to [ui-redesign.md](ui-redesign.md), which says what to build and wher
 
 Mock-ups: https://claude.ai/artifact/4aJUHnXK9aZKSFxoZt325s
 
-Written against the tree at commit 9e2043d, read-only, while slice 2 was being built in another session. Reviewed against 0bdc45f on 2026-12-14, after WP50 (the Inputs screen) had landed in the old layout. Section 8 lists the calls that review made.
+Written against the code as it stood while slice 2 was being built in another session, read-only. Reviewed on 2026-12-14, after WP50 (the Inputs screen) had landed in the old layout. Section 8 lists the calls that review made.
 
-**Status, 2026-12-15: built.** Steps 0 to 11 are committed on the branch `ui-redesign`, in the worktree `D:\aisdlc-wt\ui-redesign`, from slice 2's end (52a8adf, tagged `ui-redesign-base`). The user approved the 29 mock-ups before step 3 and saw the stage pages after it. What each step did, and every call made on the way, is in the "UI redesign" entries at the end of `build-journal.md` on that branch, and in D-081. The finished screens to look at: `D:\aisdlc-wt\ui-preview\final\index.html`. The user approved them on 2026-12-15, and the branch is merged into `main`, on this laptop only. The approval came with one rule: "Dont want a dummy feature in any screen without reason". Every element is wired to something real, and a test checks every link and form (section 5).
+**Status, 2026-12-15: built.** Steps 0 to 11 were built on a branch of their own, in a separate working folder, from slice 2's end. The user approved the 29 mock-ups before step 3 and saw the stage pages after it. What each step did, and every call made on the way, is in the "UI redesign" entries at the end of `build-journal.md`, and in D-081. The user saw the finished screens in a preview and approved them on 2026-12-15, and the branch is merged into `main`, on this laptop only. The approval came with one rule: "Dont want a dummy feature in any screen without reason". Every element is wired to something real, and a test checks every link and form (section 5).
 
 ## 1. Decisions this plan rests on (the user, 2026-12-14)
 
@@ -57,7 +57,7 @@ No step starts before the user has seen the mock-ups of the screens it builds. A
 
 ### Step 0. Baseline (done 2026-12-15)
 
-- **The base.** `main` at 52a8adf, tagged `ui-redesign-base`. The build session's final handover (`handover-slice2-build.md`) reports it green: 4,013 tests on a fresh CRLF clone, the guard suite 936 of 936. The redesign works in the worktree `D:\aisdlc-wt\ui-redesign`, branch `ui-redesign`, never in `D:\Projects\aisdlc` itself.
+- **The base.** `main` at the end of slice 2. The build session's final handover (`handover-slice2-build.md`) reports it green: 4,013 tests on a fresh CRLF clone, the guard suite 936 of 936. The redesign works on a branch of its own, in a separate working folder, never in the main checkout.
 - **Stage numbers.** Retro is stage 12, `Stages.COMPLETE` is 13, state schema 3 (WP63 landed).
 - **Slice 2's UI parts.** All six landed in the old layout (the handover's "At a glance" table):
   - WP50: Inputs;
@@ -240,7 +240,7 @@ The only step outside `aisdlc-ui` before step 8.
 
 - Remove the old navigation, the CSS aliases, `timeline/timeline.html` once nothing includes it, and any other fragment nothing includes. The redirects stay.
 - Update the usage guide, the 1c spec's screen section and `evals/ui/README.md` to the new layout.
-- Update `presentation/aisdlc-user-guide.html` (made 2026-12-15, not committed). Its section `id="ui"` maps each chat command to today's UI label (Inputs, Inputs complete, Run, Continue, Next, Q&A, Live, PR, Abandon). Section `id="approve"` quotes "Allow for the rest of this run". Both follow the wording of step 3c.
+- Update `presentation/aisdlc-user-guide.html` (made 2026-12-15). Its section `id="ui"` maps each chat command to today's UI label (Inputs, Inputs complete, Run, Continue, Next, Q&A, Live, PR, Abandon). Section `id="approve"` quotes "Allow for the rest of this run". Both follow the wording of step 3c.
 
 ## 5. Checks at every step
 
@@ -281,7 +281,7 @@ The only step outside `aisdlc-ui` before step 8.
 
 ## 8. Calls made in the review, for the user (2026-12-14)
 
-The review against 0bdc45f made these calls. Each can be changed.
+The review of 2026-12-14 made these calls. Each can be changed.
 
 1. Inputs and Retro move in step 3, with the other screens, instead of in step 9. Inputs had already landed, and stage 1, every feature's first stage, would otherwise have had no work area through steps 3 to 8.
 2. The stage number in an address is the engine's. A feature at stage 0 shows stage 1's page.

@@ -1,6 +1,13 @@
 # First run on the company VDI
 
-The finished solution reaches the VDI once (D-054). This page lists what to do there, in order. Read `spike/vdi-notes.md` first: those hand-taken notes come before the build. Nothing here assumes the VDI behaves like the laptop (D-013, D-056).
+The finished solution reaches the VDI once (D-054). This page lists what to do once it is there, in order. Read `spike/vdi-notes.md` first: those hand-taken notes come before the build. Nothing here assumes the VDI behaves like the laptop (D-013, D-056).
+
+## Before step 1
+
+These notes start when the source of aisdlc is in a folder on the VDI. The examples use `C:\aisdlc\source`; use your own.
+
+- No built file comes with the source. The tool is built here, in step 1.
+- The first time, build with the tests: `mvn -B install` in step 1, without `-DskipTests`. It takes about an hour and must end without a failure.
 
 ## 1. Build the three artefacts
 
@@ -10,6 +17,7 @@ From `framework\`, with the company Maven mirror (`mirrorOf *`) in Maven's setti
 mvn -B install
 ```
 
+- The tool's own files never come through Maven. Maven fetches only the libraries the build needs, such as Spring Boot and the Copilot SDK, from the mirror. The three artefacts go from this folder to each machine with `--from`: `setup` in step 2, and `aisdlc update --from <folder>` for a newer version. `aisdlc update --version`, which would fetch them from an internal Maven feed, is not used.
 - The jar runs on Java 17 or later; the services need JDK 25 for their Maven wrapper.
 - The full build runs about 4,100 tests and takes about 45 to 60 minutes. `-DskipTests` makes the artefacts in a few minutes.
 - The tests write several hundred MB to the temp folder, which is on drive C: by default. If C: is nearly full, the build stops with "There is not enough space on the disk". Then set `TEMP` and `TMP` to a folder on another drive first: `$env:TEMP = 'D:\tmp'; $env:TMP = 'D:\tmp'`.
@@ -105,6 +113,22 @@ The laptop could not settle these; do them once on the VDI, by hand:
   - **Export the trail** on the Audit trail tab, which downloads a file.
 - **A clone with your sign-in** (design section 16.4): in a service repo, `aisdlc clone <another repo of the same Azure DevOps project>` must print `Cloned <repo> into <folder>`. The tool needs it when an application drives its API library (DD-34). If it fails, developers clone such a repo by hand into the folder the tool names, and the tool uses that clone. Delete the test clone afterwards.
 - **The AI credits:** after the first agent run, the **Usage and cost** tab shows a figure for it. "Not reported" would mean that the company's CLI gives none.
+
+## After step 5: put the files into the organisation's repo
+
+From then on aisdlc is changed in a repo of the organisation's Azure DevOps, created by hand (D-092). Copy the source into a clone of that empty repo, without the build output and without any earlier git history, and commit there:
+
+```
+cd C:\aisdlc
+git clone <address of the organisation's repo> org
+robocopy source org /E /XD .git target
+cd org
+git add .
+git commit -m "aisdlc, as delivered"
+git push -u origin HEAD
+```
+
+`robocopy` ends with a table of what it copied; its column `Failed` must show 0. From then on the organisation's repo is where aisdlc is changed.
 
 ## 6. What is new since this page was written
 

@@ -29,7 +29,7 @@ This harness measures how many of the seeded issues in the sample Order Status A
 3. Run the eval. This starts a model run and uses premium requests:
 
    ```text
-   pwsh -File Invoke-GrillEval.ps1 -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-001
+   pwsh -File Invoke-GrillEval.ps1 -Workspace <workspace> -CliPath <copilot.exe> -Key answer-key.yaml -Out D:\evals\out-001
    ```
 
    Defaults for the jars and the platform folder point into `framework/`; override them with `-Jar`, `-GraderJar` and `-PlatformHome`.
@@ -107,8 +107,8 @@ The griller runs on the tier model in `platform.yaml`: Sonnet 5.5 on the laptop 
 `-MaxCredits` is `--max-ai-credits` on the CLI route and `--max-cost` on the SDK route. `-MaxSessions` (SDK route) defaults to 2 for a batch run and 8 with `-Answers`. The script refuses a workspace or output folder inside the project: Copilot never runs with its working folder there.
 
 ```text
-pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-sdk-001 -DryRun
-pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-sdk-001
+pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath <copilot.exe> -Key answer-key.yaml -Out D:\evals\out-sdk-001 -DryRun
+pwsh -File Invoke-GrillEval.ps1 -Route sdk -Workspace <workspace> -CliPath <copilot.exe> -Key answer-key.yaml -Out D:\evals\out-sdk-001
 pwsh -File Invoke-GrillEval.ps1 -Route sdk -Answers answers-1.yaml -Workspace <workspace> -CliPath ... -Key answer-key.yaml -Out D:\evals\out-rounds-001
 ```
 
@@ -148,7 +148,7 @@ If the user home already has a knowledge catalogue (`<user home>\knowledge\catal
 ### Running it
 
 ```text
-pwsh -File Invoke-GrillEval.ps1 -Workspace <workspace> -CliPath D:\Install\copilot-1.0.96\bin\copilot.exe -Key answer-key.yaml -Out D:\evals\out-tech-001 -TechnicalSeeds [-WithKnowledge] -DryRun
+pwsh -File Invoke-GrillEval.ps1 -Workspace <workspace> -CliPath <copilot.exe> -Key answer-key.yaml -Out D:\evals\out-tech-001 -TechnicalSeeds [-WithKnowledge] -DryRun
 ```
 
 | Parameter | What it does |

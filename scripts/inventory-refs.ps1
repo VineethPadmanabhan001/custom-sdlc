@@ -5,7 +5,7 @@
   Reads files only; runs nothing from refs/.
 #>
 param(
-    [string]$Root = 'D:\Projects\aisdlc',
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
     [string]$RepoList = (Join-Path $PSScriptRoot 'repos.psd1')
 )
 

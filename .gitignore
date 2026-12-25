@@ -2,3 +2,7 @@
 # refs/MANIFEST.md records the exact commits.
 refs/*
 !refs/MANIFEST.md
+
+# Local settings of Claude Code and its worktrees: per machine, and may name local paths and permissions.
+.claude/settings.local.json
+.claude/worktrees/

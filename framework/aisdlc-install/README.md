@@ -42,7 +42,7 @@ Run only its tests, from the folder `framework`:
     mvn -B -pl aisdlc-install -am "-Dtest=aisdlc/install/**/*Test" "-Dsurefire.failIfNoSpecifiedTests=false" test
 
 - `platform/compatibility.yaml` lists the versions this release was tested with. Change it when you move to another Copilot CLI, SDK or Java. `doctor` compares the machine with it, and `CompatibilityYamlTest` in `aisdlc-dist` pins its values.
-- The Maven coordinates in `MavenFeed` are a guess until a pipeline publishes aisdlc. See below.
+- `aisdlc update --version` is not used: the owner decided that aisdlc's own files come through no Maven feed, so install and update with `--from` (decision D-093). The Maven coordinates in `MavenFeed` are a guess, and stay one unless that decision changes. See below.
 - The Copilot CLI says that installing a plugin from a folder is deprecated. `doctor` shows that as a warning. Check it before each CLI upgrade; `PluginPublisher` does the install.
 - `SourceUrl` decides where a knowledge source may come from: the team kit's own Azure DevOps organisation, or a local folder. It has its own copy of the address forms in `AdoLinks` of `aisdlc-vcs`.
 - `RealDistTest` installs the real package. It is skipped until `aisdlc-dist/target/dist` has been built.
@@ -74,6 +74,8 @@ A line about a folder or a drive goes into `FolderChecks` instead: add it in `ru
 7. Add a `doctor` check that shows the step worked, and a line to "`setup` makes these changes" in `docs/usage-guide.md`.
 
 ### Fetch new versions from your own Maven feed
+
+Not used today: the owner decided that aisdlc's own files come through no Maven feed (decision D-093). These steps apply only if that decision changes.
 
 1. `aisdlc update --version <v>` fetches three files with Maven. Nothing here publishes them, so somebody must put them into the feed for each release. Set their coordinates in the constants `PLATFORM`, `TOOL` and `UI` of `MavenFeed`.
 2. After the fetch, the folder must hold `aisdlc-platform-<v>.zip`, `aisdlc-<v>.jar` and `aisdlc-ui-<v>.jar`. `VersionSource` looks for those names. If your feed uses others, rename the files in `MavenFeed.fetch`.
