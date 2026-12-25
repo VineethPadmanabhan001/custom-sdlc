@@ -11,6 +11,7 @@ It holds what every other part of aisdlc shares: the settings, the record of how
 - Reads and writes JSON, YAML and text in one fixed form.
 - Finds and fills in text templates. The repo's version wins over the team kit's, and that one over the platform's.
 - Gives every command the same error type, with a fixed set of exit codes.
+- Tells how a repo's Spring Boot code is laid out: an application, or an API library whose only application class is in the test folder. The setting `project.layout` names it; the default reads the code.
 
 ## Where it sits
 
@@ -29,6 +30,7 @@ It holds what every other part of aisdlc shares: the settings, the record of how
 | `Paths` | Every path inside a service's repo. |
 | `Locations` | Where the platform home, the team kit and the user home are. |
 | `UserHome` | Every path in the developer's own aisdlc folder. |
+| `ProjectLayout` | Whether a repo is an application or an API library, from the setting or from the code. |
 | `ProcessRunner` | How a program is started. Tests pass a lambda in its place. |
 | `AisdlcException` | The error that ends a command, and what each exit code means. |
 
@@ -43,6 +45,10 @@ Run only its tests, from the folder `framework`:
 - The Jackson version is `jackson.version` in the parent `pom.xml`. It is the version that both Copilot SDKs ask for, so do not move it alone.
 - Other modules and tools read the files written here: the state file, `install.json` (`InstallInfo`) and the activity lines (`ActivityFiles`). Treat a renamed field as a change of the file form.
 - A test must not depend on the real clock or start a real Maven. Use `Clock.manual` and a fake `ProcessRunner`.
+- The user home is `%LOCALAPPDATA%\aisdlc`, or the folder that the variable `AISDLC_USER_HOME` names. A developer moves it with `aisdlc setup --user-home <folder>` (`aisdlc-install`). Take every path in it from `UserHome`, and never write the standard folder into code or a message.
+- `InstallInfo` holds one value that the developer chose, `cloneDir`: the folder for clones of other repos, from `aisdlc setup --clone-dir`. It is absent from `install.json` until it is set. `cloneDirPath` gives it only when it is a full path.
+- The field `conflict` of `FeatureState` holds a restack or sync that paused at a conflict, with the agent's questions. `Restack` in `aisdlc-vcs` writes it and `ConflictPath` in `aisdlc-engine` carries it on. It is absent from the file when null, so it needed no new schema number.
+- `Trailers` has one more line for commits, `AI-Conflict-Agent`: the agents that settled a conflict in a replayed commit. The counts of agent work do not read it.
 
 ## Extend it
 

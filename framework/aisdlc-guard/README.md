@@ -40,7 +40,9 @@ Run only its tests, from the folder `framework`:
 - A new Copilot CLI version may rename tools or fields. The accepted names are in `HookInput`, in `EDIT_TOOLS` of `GuardRules` and in `DEFAULT_WEB_TOOLS` of `GuardState`. Their twins in the script are `Read-HookInput`, `$EditTools` and `$DefaultWebTools`. Check 16 of `aisdlc doctor --probe` names web tools the guard does not know.
 - The rules match text. They catch mistakes, not a determined attacker. So test look-alikes too: harmless calls that must stay allowed.
 - When a call is refused for no clear reason, read `.aisdlc/local/guard-errors.log` in the repo.
-- The hook names the fixed copy of the jar in `%LOCALAPPDATA%\aisdlc\bin`, which `aisdlc update` replaces (`Engine.hooksJar`). A repo started with an older aisdlc may still name the jar of one version. The next `aisdlc start` there corrects it.
+- The hook names the fixed copy of the jar in the folder `bin` of the user home (`%LOCALAPPDATA%\aisdlc`, unless the developer moved it), which `aisdlc update` replaces (`Engine.hooksJar`). A repo started with an older aisdlc may still name the jar of one version. The next `aisdlc start` there corrects it. The same holds after `aisdlc setup --user-home <folder>`: repos started before it name the jar in the earlier folder, so that folder must stay until their features are finished.
+- These commands are human-only: the guard asks the developer each time. Among them are `restack`, `sync` and `conflict undo`, because they move or force-push branches, and `cleanup`, because it deletes files. `cleanup --dry-run` only lists, so it is not asked about. `HUMAN_ONLY_COMMANDS` in `GuardRules` is the full list.
+- The builder role may run `aisdlc conflict ask`. The agent that settles a merge conflict works with the builder's rules, and records with it what only the developer can decide.
 
 ## Extend it
 

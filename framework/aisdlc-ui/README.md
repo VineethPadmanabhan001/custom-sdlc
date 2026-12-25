@@ -7,6 +7,8 @@ The web UI: it lets a developer run the whole workflow in a browser, with button
 - Runs a small Spring Boot server on `127.0.0.1` only. `aisdlc-ui` starts it and opens the browser; a second start hands over to the one that runs.
 - Shows one page for each stage of a feature: what to do now, the work area, and the stage's record.
 - Shows four more tabs for a feature: Audit trail, Documents, Pull requests, Usage and cost.
+- Helps with merges on the Pull requests tab: **Bring in the latest** base branch, a card for a restack paused at a conflict, and **Give up the paused restack**. Run on the stage page goes on with a paused restack.
+- Offers **Clean up** on the features list: it removes the scratch files aisdlc left in a repo, after showing what would go.
 - Asks the developer for approval when an agent wants to change a file or run a command.
 - Streams what an agent does while it works.
 - Decides nothing by itself. A button calls the same engine code as a command of the CLI, so a feature can go back and forth between the two.
@@ -41,7 +43,9 @@ Run only its tests, from the folder `framework`:
 - **The browser scripts have no tests of their own.** `src/test/resources/markup-contract.txt` lists every ID, class and attribute that `app.js`, `live.js` and `review.js` read. `MarkupContractTest` and `PageCollector` compare it with the scripts and the pages. Change the three together.
 - **The UI run script reads the same pages.** `evals/ui/Invoke-UiRun.ps1` plays a developer with real agents. It matches texts and attributes as they are written.
 - **Spring Boot's version** is `spring-boot.version` in the parent `pom.xml`. `JacksonVersionTest` checks that both Copilot libraries still get the Jackson version they need.
-- **The log** of a running UI is `ui\ui.log` in the user home, `%LOCALAPPDATA%\aisdlc`.
+- **The log** of a running UI is `ui\ui.log` in the user home: `%LOCALAPPDATA%\aisdlc`, or the folder of `aisdlc setup --user-home`.
+- **Help with merges** is in `PrController` (`sync` and `conflictUndo`), `PrPage` and the fragment `merges` of `src/main/resources/templates/pr/work.html`. The sentence for a paused restack is in `StageTurn`, and the new events are in `Trail`. All of it calls `HumanActions`, as every button does.
+- **Clean up** is in `FeaturesController`. The card is built from `Cleanup.planAll` of `aisdlc-engine`, which writes nothing, so the page view stays free of writes.
 
 ## Extend it
 

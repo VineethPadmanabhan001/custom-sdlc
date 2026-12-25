@@ -10,12 +10,15 @@ Pushes a feature's branches, keeps its pull requests in order and records what h
 - Records PR numbers, merges and the reviewers' verdict in the feature's state.
 - Finds merges from the commits named `Merged PR <n>:` that ADO makes on the target branch.
 - Moves the upper phases after a fix in a lower one, or onto the main branch after a merge. This is called a restack.
+- Brings the latest base branch into a feature (`aisdlc sync`): it fetches the branch, moves the lowest open phase onto it, and the phases above follow.
+- Leaves a rebase paused when it meets a conflict, with the setting `conflicts.help` on (the default). The engine then lets an agent and the developer settle it. This module finishes the paused rebase, or undoes it.
+- Clones another repo of the same Azure DevOps project (`aisdlc clone`), for work that belongs in a library. The clone goes beside this repo, or into the folder the developer chose with `aisdlc setup --clone-dir`.
 
 ## Where it sits
 
 - **Uses:** `aisdlc-core`
 - **Used by:** `aisdlc-cli`, `aisdlc-engine`, `aisdlc-report`, `aisdlc-ui`
-- **Commands:** `aisdlc pr record`, `aisdlc pr merged`, `aisdlc pr status`, `aisdlc pr retarget`, `aisdlc restack`
+- **Commands:** `aisdlc pr record`, `aisdlc pr merged`, `aisdlc pr status`, `aisdlc pr retarget`, `aisdlc restack`, `aisdlc sync`, `aisdlc clone`
 - **Main outside library:** picocli
 
 ## Start reading here
@@ -26,8 +29,9 @@ Pushes a feature's branches, keeps its pull requests in order and records what h
 | `AdoAdapter` | The three things the tool may ask of Azure DevOps: push, link, find a merge |
 | `AdoStub` | Today's answer to those three, with git only and no server |
 | `AdoLinks` | Turns the address of a git remote into a "new pull request" link |
-| `GitRemote` | The only code that pushes and fetches; it refuses other branches |
-| `Restack` | Moves the phases onto a new base, in order |
+| `GitRemote` | The only code that pushes, and that fetches this repo's branches; it refuses other branches |
+| `Restack` | Moves the phases onto a new base, in order; pauses at a conflict, finishes a paused rebase, or undoes it |
+| `SiblingClone` | Finds or makes the clone of another repo of the same project, and says where it goes |
 | `Branches` | Creates a phase's branch and records where it started |
 | `VcsCommand` | The shared options of the commands, and the place where they make the stub |
 
@@ -42,6 +46,10 @@ Run only its tests, from the folder `framework`:
 - `aisdlc pr open` is not here. It needs the engine, so it is `PrOpenCommand` in `aisdlc-engine`. `Main` in `aisdlc-cli` adds it under `pr`.
 - `SourceUrl` in `aisdlc-install` has its own copy of the Azure DevOps address forms. Look at it when you change `AdoLinks`.
 - The tests run real git against a bare repo in a temp folder (`Fixture`). To check exact git command lines, use a fake runner as `GitRemoteTest` does.
+- A paused rebase is shared work with `aisdlc-engine`. `Restack` writes the field `conflict` of the feature's state (`FeatureState.Conflict` in `aisdlc-core`) and saves the branch's old tip under `refs/aisdlc/conflicts/`. `ConflictPath` in the engine settles the stops and runs the build, then calls `Restack.finishPaused`. The commands `aisdlc conflict ask`, `status` and `undo` are in the engine too. `RestackPauseTest` covers this module's part, `ConflictPathTest` the engine's.
+- `restack` and `sync` are human-only: the guard asks the developer before each one, because both force-push. The rule is in `GuardRules` of `aisdlc-guard`. In the commands, `VcsCommand.restackFor` builds the `Restack` with the setting `conflicts.help`.
+- Two more places run a git command that reaches the network: `SiblingClone` (the clone) and `LibraryWork` in `aisdlc-engine` (it fetches the base branch of a library's clone). Agents run none of them.
+- Where a clone goes is decided in one method, `SiblingClone.folderFor`. The developer's folder comes from `install.json` (`InstallInfo.cloneDirPath` in `aisdlc-core`), never from a repo's settings.
 
 ## Extend it
 
@@ -77,5 +85,7 @@ Run only its tests, from the folder `framework`:
 - Only branches under `<prefix>/<feature>/` are pushed. `GitRemote` checks this in code, not in the settings.
 - The only force-push is the one in `Restack`, and always with a lease. The lease makes git refuse when the remote has moved.
 - `Restack` refuses before it moves anything when the remote branch has commits the local one lacks. A force-push would delete them.
-- After a conflict, `Restack` undoes that rebase and pushes nothing of it. Phases it moved earlier keep their new base.
+- After a conflict, `Restack` pushes nothing of that rebase. With `conflicts.help` off it undoes the rebase at once. With it on, the rebase stays paused and the branch's old tip is saved, so `aisdlc conflict undo` can put the branch back. In both cases, phases it moved earlier keep their new base.
+- A paused rebase is pushed only by `Restack.finishPaused`, with the same lease, and the engine calls it only after a green build.
+- `SiblingClone` builds the address from this repo's own remote, with only the repo's name changed. So a clone can never come from another host, organisation or project. A failed clone leaves no folder behind.
 - The setting `branches.remote` is a plain name such as `origin`, never an address. Otherwise a repo's settings could send code elsewhere.

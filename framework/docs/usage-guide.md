@@ -2,6 +2,8 @@
 
 This guide shows you how to take a feature from a design to reviewed pull requests with aisdlc, the AI software factory. It is written for developers who build Spring Boot REST APIs with Maven. Team leads, BAs, API designers and kit authors have their own sections near the end.
 
+In a hurry? The simple guide, `presentation/aisdlc-simple-guide.html`, lists every action on one page: what you want to do, and what to type.
+
 **How to read the commands in this guide.**
 - Type the commands in the grey boxes in PowerShell, in the folder of your service repo, unless the text names another folder.
 - Replace the words in capitals, such as `YOUR-TEAM`, with your own values.
@@ -79,6 +81,7 @@ design (.docx) and contract (OpenAPI)
 | `aisdlc:builder` | 8, and fixes | Builds one task per run, test first where that makes sense. Fixes review findings and PR comments. |
 | `aisdlc:builder-opus` | 8, after two failed attempts | The stronger builder. It reads why the earlier attempts failed and changes the approach. |
 | `aisdlc:reviewer` | 9 | Reviews one phase with fresh eyes. It cannot edit anything. It records findings with proof. |
+| `aisdlc:resolver` | A restack or sync that paused at a conflict | Settles the files in conflict, so that what both sides meant still holds. When it cannot tell, it records a question for you (section 8). |
 
 **Models.** The platform maps each agent to a tier. The griller, planner and builder-opus use the strong tier. The builder and reviewer use the standard tier. Both tiers default to `claude-sonnet-5.5`. Your platform team may set the strong tier to `claude-opus-5.5` where your Copilot plan allows it.
 
@@ -100,6 +103,9 @@ design (.docx) and contract (OpenAPI)
 | `aisdlc pr record` and `aisdlc pr merged` | Record a PR's number, its merge and the reviewers' verdict |
 | `aisdlc knowledge waive` | Sets aside a piece of team knowledge, or one rule of it, for the feature or one task |
 | `aisdlc needs done` | Confirms that what a task waits for in a linked feature is there |
+| `aisdlc restack` and `aisdlc sync` | Rebase the feature's branches and force-push them with a lease (section 8) |
+| `aisdlc conflict undo` | Gives up a restack or sync that paused at a conflict |
+| `aisdlc cleanup` | Removes the scratch files the tool left on this machine. `--dry-run` only lists, and needs no confirmation |
 
 ## 3. Before you start
 
@@ -141,6 +147,31 @@ On CLI 1.0.96, expect one warning: "Direct plugin installs ... are deprecated". 
 
 Add `--standards` if you also want the Java engineering standards in your normal Copilot sessions. It writes them into your personal Copilot instructions, for Java and POM files only.
 
+### Choose the folders, when a drive is short of space
+
+Two options of `setup` say where aisdlc keeps its files. Give them at the first `setup`, or run `setup` again with them later. Both take a full path.
+
+```powershell
+java -jar C:\aisdlc\dist\aisdlc-VERSION.jar setup --team YOUR-TEAM --kit-url YOUR-KIT-URL --from C:\aisdlc\dist --user-home D:\aisdlc --clone-dir D:\aisdlc-clones
+```
+
+- `--user-home FOLDER` puts aisdlc's own folder there, in place of `%LOCALAPPDATA%\aisdlc`: the command files, the jars, the plugins, the knowledge sources and the cache of library sources. `setup` stores the folder as `AISDLC_USER_HOME` in your user environment. Open a new PowerShell window and start VS Code again afterwards, so that every program uses the new folder.
+- `--clone-dir FOLDER` puts the clones aisdlc makes of other repos in `FOLDER\REPO`, in place of beside each repo. That covers `aisdlc clone` and the clone of an API library (section 8). It holds at once, and `update` keeps it. Clones made before stay where they are. `--clone-dir beside` goes back to the folder beside each repo.
+
+**To move an install you already have,** run the same `setup` command as the first time, with `--user-home` added. Then `setup`:
+- installs into the new folder. With `--from` it unpacks the release files there; without it, it copies the installed version from the old folder;
+- copies `repos.json` (your list of repos) and `platform.local.yaml` (the self-test's findings) to the new folder, where it has none yet;
+- takes the old folder's `bin` off your user Path;
+- deletes nothing. Keep the old folder while a feature you started before the move is open: the guard of its repo names the jar in the old `bin`. Delete it after that, when no aisdlc program runs.
+
+To change only the folder for clones later, `aisdlc setup --team YOUR-TEAM --clone-dir D:\aisdlc-clones` is enough, with `--kit-url` when your first `setup` needed it.
+
+Two more folders are not aisdlc's own, and can be large:
+- **Maven's local repository,** usually the largest. Move it with `<localRepository>` in `%USERPROFILE%\.m2\settings.xml`. This is Maven's own setting.
+- **A build's temporary files.** Set `TEMP` and `TMP` to a folder on another drive, in the window you build from.
+
+`aisdlc doctor` shows all four folders with the room left on each drive (below).
+
 ### Check the install with `doctor`
 
 ```powershell
@@ -156,6 +187,7 @@ aisdlc doctor
 | Copilot CLI version, and its protocol | The installed CLI, through a raw ping with no model call |
 | Versions tested | Each version found, against the versions this release was tested with |
 | Paths | `aisdlc.cmd` on your Path, the platform files, the stable jar, the team kit folder |
+| Folders (`folder-home`, `folder-clones`, `folder-maven`, `folder-temp`) | aisdlc's own folder, the folder for clones, Maven's local repository and a build's temporary files, each with the free space on its drive. Under 1 GB the line is a `WARN` that says how to move the folder. It never fails |
 | Plugins are installed in the Copilot CLI | `aisdlc` and your team kit's plugin |
 | `COPILOT_AUTO_UPDATE=false` in the user environment | The variable `setup` sets |
 | Maven mirror with `mirrorOf *` | Your Maven settings |
@@ -219,7 +251,7 @@ Close every Copilot CLI window and the UI first. `update` refuses while either r
 aisdlc update --from C:\aisdlc\dist-NEW
 ```
 
-`update` unpacks the new version and moves your state files to its format. It installs the plugins again, and moves the team kit to its newest release tag. A kit that fails `lint-kit` stays on its old tag, with a warning. `update` runs `doctor` at the end.
+`update` unpacks the new version and moves your state files to its format. It installs the plugins again, and moves the team kit to its newest release tag. A kit that fails `lint-kit` stays on its old tag, with a warning. `update` keeps the folder for clones you chose at `setup`. It runs `doctor` at the end.
 
 ## 4. Terminal or UI
 
@@ -236,6 +268,9 @@ Both front ends use the same tool, the same agents, the same files and the same 
 | Approve agent requests | The CLI's own permission prompt | **Allow once**, **Allow for this run: ...** or **Deny** |
 | Review comments | Write them in `reviews/clarifications.md` or `reviews/plan.md` | **Comment** on a line of the document, then **Send the comments back** |
 | Pull requests | The `open-pr` skill shows the steps | Three steps on stages 7 and 10, with copy buttons, and the **Pull requests** tab |
+| Bring in the latest base branch | `aisdlc sync` in PowerShell | **Bring in the latest main** on the **Pull requests** tab |
+| A restack or sync paused at a conflict | `/aisdlc:merge` | **Run** on the stage's page; the **Pull requests** tab shows the files and the questions |
+| Clean up the scratch files | `/aisdlc:cleanup`, or `aisdlc cleanup` in PowerShell | **Clean up** on the **Features** page |
 | What happened, and why | `docs/aisdlc/<feature>/` and `aisdlc report` | The record beside each stage, and the **Audit trail** tab |
 | Cost | The UI's **Usage and cost** tab, under "Runs started from a terminal" | The **Usage and cost** tab |
 | Agent sessions | One skill's session runs its agents as subagents | Each agent step runs in its own session |
@@ -281,6 +316,9 @@ Every form and link works without JavaScript. With it, the page also updates by 
 | Abandon it (a run a terminal holds) | **End the terminal's run** |
 | Watch it | **Watch the terminal session** |
 | restack | **Move the phase onto ...** |
+| sync | **Bring in the latest main** |
+| conflict undo | **Give up the paused restack** |
+| cleanup | **Clean up** |
 | The retarget is done | **I changed the target** |
 | Check merges | **Check for merges** |
 | the timeline, the Live, Progress and Retro screens | the stage's own page |
@@ -417,6 +455,8 @@ The griller reads every design chunk and the findings. It writes questions in ro
 - a recommended answer;
 - who should answer: you, a BA, an API designer or a tech lead;
 - whether it blocks, and its stakes: high, medium or low.
+
+**The first question may be the tool's own:** "Where do the code and the tests of this feature's APIs go?" It is asked in an application whose code does not make that clear. Choose one tier (in this repo) or two tier (in an API library repo). Section 8 explains what follows.
 
 **Terminal:** type `/aisdlc:grill`. The chat asks you each of your questions, one at a time. Reply in your own words, or say that you accept the recommendation. The skill records your words exactly as you typed them.
 
@@ -561,6 +601,23 @@ The tool looks in the feature's records for reasons to change the team's shared 
 
 The last move then completes the feature. In the UI the button is **Complete the feature**. The repo's guards are removed when no open feature is left. You can run the retro again later, for example after the reviewers' comments came in.
 
+### When the feature is finished: clean up
+
+A feature is finished when it is complete and every PR it opened is merged or closed, or when you dropped it with `aisdlc close`. The next step then asks you for one cleanup of its scratch files:
+
+```powershell
+aisdlc cleanup order-status --dry-run
+aisdlc cleanup order-status
+```
+
+`--dry-run` lists what would go, by kind and with sizes, and removes nothing. The cleanup removes the build logs, the PR text drafts, the leftovers of ended steps and conflict resolvers, and Copilot's own logs of the feature's web UI runs.
+
+**At the end of a work session,** run it for the whole repo: `aisdlc cleanup` in PowerShell, `/aisdlc:cleanup` in the terminal, or **Clean up** in the box **Scratch files on this machine** on the UI's **Features** page. A feature in progress keeps its newest build log.
+
+**Always kept:** each feature's state and history, the agents' briefs, the check and test results, the approvals, the usage, the retro, every branch and stash, the clones of other repos, and everything in git. A feature with an open step or a running build is skipped, and the cleanup says so.
+
+`aisdlc cleanup` is human-only: when the chat runs it, the guard asks you to confirm.
+
 ### Modes: full, quick and understand
 
 | Mode | Stages | Use it for |
@@ -661,6 +718,8 @@ Some steps need a choice from you. The tool shows the prompt, the detail and the
 | `patch` | A contract patch for a `design` deviation | **Accept**, or **Reject, and say why** |
 | `files` | An attempt changed only files the task does not list | **Accept the changes and run the precheck**, or **Reject them**: the attempt fails (counted) and the tree is restored |
 | `tests` | The precheck is red only because of skipped tests, missing tests or test-setup changes | **Accept them, and say why (recorded)**, or **Reject**: the attempt counts as red and the tree is restored |
+| `structure` | Before the first questions of stage 4, in an application that is not clearly one tier | One tier, in this repo; two tier, in an API library the tool found; or two tier, in another library repo whose name you type |
+| `conflict` | A restack or sync paused at a conflict (section 8) | The recommended answer, an option the resolver named, or your own answer. For a file git cannot merge line by line: the new base's version or your branch's. For a file one side deleted: keep it or delete it |
 
 Accept a skipped test only when you know why it is skipped. The reason goes into the audit report.
 
@@ -670,7 +729,8 @@ Accept a skipped test only when you know why it is skipped. The reason goes into
 
 These limits are in the tool's code. No setting removes them.
 - No command exists to merge, approve or complete a PR, or to deploy.
-- Agents never push. The tool pushes only branches under `aisdlc/<feature>/`. Only `aisdlc restack` force-pushes, and always with a lease.
+- Agents never push. The tool pushes only branches under `aisdlc/<feature>/`. Only `aisdlc restack` and `aisdlc sync` force-push, always with a lease, and only when you start them.
+- Agents never clone, fetch or pull. The tool does, and it clones only from your repo's own Azure DevOps organisation and project.
 - `precheck` refuses a POM change that adds a Maven repository.
 
 While an aisdlc run is open, the guards also refuse:
@@ -792,7 +852,91 @@ The phase's PR must be prepared first, and the tree must be clean. These commits
 - while an agent step is open, or the tree is dirty;
 - when the remote branch has commits your local branch lacks. Bring them in first: `git switch BRANCH`, `git rebase origin/BRANCH`, then run `aisdlc restack` again.
 
-On a conflict, restack stops, undoes the rebase and pushes nothing. It names the branch and the files. Resolve them by hand.
+`restack` is human-only. The chat may start it when the workflow asks for one, and the guard then asks you to confirm.
+
+On a conflict, restack pauses and pushes nothing. It names the branch and the files. "A restack or sync paused at a conflict", below, says how to go on.
+
+### Bring in the latest base branch with `sync`
+
+When the base branch (`branches.base`, `main` by default) has moved on while your feature is open:
+
+```powershell
+aisdlc sync
+```
+
+The tool fetches the base branch, rebases the lowest open branch of the feature onto it, and lets the branches above follow. A rebase with no conflict is pushed at once, and the PR pipeline builds it.
+- While the plan PR is open, the plan branch moves, and phase 1 follows it. In quick mode the plan branch holds all the work.
+- `sync` is human-only, and the chat never runs it for you. Type it in PowerShell, or press **Bring in the latest main** on the UI's **Pull requests** tab.
+
+### A restack or sync paused at a conflict
+
+A conflict means that your branch and the branch it moves onto changed the same lines. The tool leaves the rebase paused. Go on with help:
+- **Terminal:** type `/aisdlc:merge`.
+- **UI:** press **Run** on the stage's page. The **Pull requests** tab shows the paused restack, the files in conflict and the agent's questions.
+
+A rebase replays your commits one by one, and may stop at several of them. At each stop the tool does the first of these that applies:
+1. **The files are settled:** they hold no conflict markers any more, because the agent or you settled them. The tool goes on with the rebase.
+2. **A question is open:** the tool asks you (a `conflict` decision, section 6).
+3. **A file the tool owns is in conflict:** the plan, the clarifications record, the reports or the contract folder. No agent may edit those. Settle them by hand, then go on as above.
+4. **Two agent runs left markers and asked nothing:** the tool stops. Settle the files by hand and go on, or give up.
+5. **Otherwise the resolver agent runs.** It removes the markers so that what both sides meant still holds. When it cannot tell, it records a question and ends. A later run carries your answer.
+
+After the last stop the tool runs the precheck on the new tip.
+- **Green:** it pushes with a lease, and the phases above follow. They may pause again.
+- **Red:** the builder fixes the build, as for a phase fix. After four failed attempts the tool stops. Fix the build by hand on the branch, commit it with git, and go on as above: the tool checks again.
+
+You can step in at any time:
+- Settle a file by hand at any stop: remove the lines that start with `<<<<<<<`, `=======` and `>>>>>>>`, keep the text that is right, and save. Then go on as above. The tool still runs the precheck and pushes.
+- See where it stands: `aisdlc conflict status` shows the stop, the files, the questions and the answers.
+- Give up: `aisdlc conflict undo` (human-only), or **Give up the paused restack** on the UI's **Pull requests** tab. The branch goes back to where it was, and nothing of it is pushed. The rebased work is kept under a git ref, and anything left in the files in a git stash. The command prints both. It is refused while an agent is still working.
+
+The questions of a conflict stay with the conflict. They are not grilling questions, so an answer starts no late-answer run. When an answer shows that a requirement changed, add a note (`aisdlc note add`).
+
+A team that wants the old behaviour sets `conflicts.help: off`. Restack and sync then undo the rebase at once and print the git commands to settle it by hand.
+
+### Work in another repo: `clone` and linked features
+
+When part of a feature belongs in another repo, that part is a feature of its own there, linked to yours. First get the other repo onto your machine:
+
+```powershell
+aisdlc clone YOUR-OTHER-REPO
+```
+
+- The tool builds the address from this repo's remote: the same Azure DevOps organisation and project, with the repo name you give. Many teams name a repo after its artifactId.
+- It clones next to this repo, into `PARENT-FOLDER\YOUR-OTHER-REPO`. After `aisdlc setup --clone-dir FOLDER` it clones into `FOLDER\YOUR-OTHER-REPO` (section 3). `--into FOLDER` names another folder for this one clone.
+- A folder that already holds a clone of that repo is used as it is. Any other folder there is refused. A clone that fails leaves no folder behind.
+- It prints your next two commands: `cd` into the clone, then `aisdlc start YOUR-FEATURE --linked-to PATH-OF-THIS-REPO#YOUR-FEATURE`.
+- With a remote that is not Azure DevOps it clones nothing, and gives the plain `git clone` command for you to run.
+
+A task of your feature that needs the other repo's work waits for it. When the tool can see on this machine that the other work is done, the wait ends by itself. Otherwise, for example for a release, confirm it with `aisdlc needs done TASK --reason "WHY"`.
+
+### An application and its API library
+
+Teams build an API in one of two ways:
+- **One tier.** The code and all its tests are in the application's own repo. This is the flow of section 5.
+- **Two tier.** The code and all its tests are in an API library repo, such as `api-servicing`. The application, such as `servicing`, only takes the library as a dependency.
+
+For two tier you work in the application, and the tool brings the library in:
+1. **The question.** The first question of stage 4 asks one tier or two tier, and which library (the `structure` decision, section 6). It is not asked when the application clearly holds its own APIs, for a quick change with no API change, in understand mode, or when `project.libraries` is set.
+2. **One grilling.** The questions of stage 4 cover both repos. The tool adds a note, so that each requirement that belongs in the library names it.
+3. **The clone and the start.** Before the planner runs, the tool finds the library's clone or clones it, as `aisdlc clone` does. A clone that is already there must have a clean tree. The tool fetches it, switches it to its base branch, moves that branch forward, and tells you what moved. Then it starts a feature of the same name and mode in the library, linked to yours, with the same contract.
+4. **The library's feature starts at its plan,** from your feature's record. Its stages 1 to 5 are recorded as skipped. You still approve its plan PR and its phase PRs there.
+5. **Where you work.** In the UI, the library's feature is a page of the same window, and the application's waiting task links to it under **Linked feature**. In a terminal, one session works in one folder: open a new Copilot CLI session in the library's clone and type `/aisdlc:next` there.
+6. **The snapshot.** After each green phase of the library, the tool installs a snapshot of it into your local Maven repository. The application's tasks wait for that, then build against it. Publishing to the shared feed stays with the library's pipeline, after its PR merges.
+7. **The release.** The application's last task moves to the released version. Confirm the release with `aisdlc needs done`.
+
+Know these limits:
+- Until the library is released, the application's PRs cannot build in the pipeline. They need the snapshot, which is on your machine only.
+- The library's record is copied once, at its start. An answer you change later in the application does not reach it by itself.
+
+**To settle the layout without the question,** set it in the application's `.aisdlc/config.yaml`:
+
+```yaml
+project:
+  libraries: [api-servicing]    # none: this application is one tier
+```
+
+A new, still empty library repo cannot be recognised from its code. Set `project.layout: library` in its own `.aisdlc/config.yaml`. In a library, every agent is told that the code and its tests belong there, and never to add an application class under `src/main/java`.
 
 ### Change the plan after it is locked
 
@@ -952,6 +1096,22 @@ Then type the skill again, or press **Check again** in the UI.
 
 **"You are on branch ...".** The tool expects another branch. Run the `git switch` command it shows. Then go on.
 
+### Conflicts, clones and disk space
+
+**"... is paused at a conflict. Finish it first: type /aisdlc:merge in Copilot CLI, or press Run ..."** A restack or sync paused earlier. Finish it as the message says, or give it up with `aisdlc conflict undo`. Section 8 has the steps.
+
+**A conflict is in a file only the tool writes** (the plan, the clarifications record, the reports or the contract folder). Settle the files the message names by hand. Then type `/aisdlc:merge`, or press **Run**.
+
+**The build stays red after a conflict.** After four failed attempts the tool stops. Fix the build by hand on the branch the message names, commit it with git, then type `/aisdlc:merge`. It checks again, then pushes.
+
+**"aisdlc could not clone it".** The API library, or the repo you named, did not clone. Check that the repo exists in Azure DevOps and that you can open it in the browser. The tool creates no repos. Then run `aisdlc clone REPO` yourself, and go on.
+
+**"... exists, and it is not a git clone".** Another folder has the name the clone needs. Move it away, or clone elsewhere with `aisdlc clone REPO --into FOLDER`.
+
+**"The clone of ... has changes".** The library's clone has uncommitted work. Commit or stash it there, with the command the message shows. Then go on.
+
+**"There is not enough space on the disk".** A drive is full. Run `aisdlc doctor` and read the four `folder-` lines: each shows a folder, the room left on its drive, and how to move it (section 3). `aisdlc cleanup` frees the tool's scratch files.
+
 ### Exit checks, skips and overrides
 
 **A move to the next stage fails its exit check.** Fix the failures and try again. Or go on with a reason: `aisdlc state advance --override "YOUR REASON"`, or **Go on anyway** in the UI. Avoid `$` and `%` in a reason you type on the command line.
@@ -1058,6 +1218,10 @@ Set these in the team kit's `team.yaml`. A repo can override them in `.aisdlc/co
 | `network.docsGroups` | `[core]` | Turns on more groups of documentation sites |
 | `deps.internalGroups` | `[]` | The Maven groups of your own libraries, such as `["com.acme."]`. See below |
 | `deps.maxDepth`, `deps.maxArtifacts` | 4, 40 | How far from the service the map of your libraries goes, and how many it holds |
+| `project.libraries` | `[]` | The API library repos an application keeps its API code in, such as `[api-servicing]`; `none` for one tier. Empty: the grilling asks (section 8) |
+| `project.layout` | `auto` | `library` or `application`, where the code cannot say it: set `library` in a new, empty library repo |
+| `conflicts.help` | `on` | `off`: restack and sync undo a conflict at once, and no agent helps |
+| `conflicts.idleRuns` | 2 | Resolver runs at one stop that leave markers and ask nothing, before the tool stops |
 
 The platform team sets the rest, such as `contract.tests` (`on`, `report` or `off`), the models and the documentation allow list.
 
@@ -1072,6 +1236,8 @@ aisdlc deps find OrderClient
 ```
 
 `map` builds it again, for example after you changed the settings. `show` prints it, with what could not be found. `find` searches the libraries for a text or a class name and prints single lines.
+
+**Reading a library needs no clone, and no knowledge base of its own** (D-091). The tool reads each library through Maven at the exact version your service uses, and keeps the sources in a cache in aisdlc's own folder (`cache\deps`, by group, artifact and version), shared by all your repos. A released version never changes, so what the agents read cannot be out of date, and the map is built again when the service's POM changes. The tool keeps no summary or graph of your libraries. A clone is needed only when a library itself must change (section 8).
 
 ### How to give feedback
 
@@ -1381,6 +1547,12 @@ aisdlc knowledge find endpoint security
 
 **Can agents read library documentation?** Yes, through the tool. `aisdlc docs api` reads sources or Javadoc from the Maven mirror. `aisdlc docs web` fetches pages from the allow list only. Every fetch is logged.
 
+**Can agents clone, fetch or pull?** No. The tool does it for them: `aisdlc clone`, `aisdlc sync` and `aisdlc restack`, inside your repo's own Azure DevOps project. You start or confirm each one.
+
+**Do I have to clone a library so that agents can read it?** No. They read it at the version your service uses, through the map of your own libraries (section 11). Clone a library only when it must change.
+
+**My C: drive is nearly full. What can I move?** aisdlc's own folder (`setup --user-home`), the clones of other repos (`setup --clone-dir`), Maven's local repository and a build's temporary files. `aisdlc doctor` shows each with the room left (section 3).
+
 **Which model runs each agent?** The agent file names it, from the platform's tiers (section 2).
 
 **Is Copilot telemetry turned off?** The CLI's own client telemetry stays on. The UI turns off SDK session telemetry for the CLI it starts.
@@ -1399,6 +1571,7 @@ aisdlc knowledge find endpoint security
 | Audit report | `reports/<branch>.md`, committed with each PR |
 | Brief | The file the tool writes for an agent: the work, its inputs and its rules |
 | Clarifications record | `clarifications.md`: the working spec the build follows |
+| Conflict | Two branches changed the same lines. A restack or sync pauses there, and the resolver agent helps |
 | Deviation | A difference between the design and the contract, with an owner and a side |
 | Driver run | From the first agent or ask step to the next human step, stop or done. The guards act during it. |
 | Effective contract | The pinned contract with the accepted deviation patches applied. The contract tests use it. |
@@ -1410,8 +1583,10 @@ aisdlc knowledge find endpoint security
 | Input | What the agents read: the design, other documents, pages on the allow list, and your notes |
 | Late answer | An answer recorded after stage 5 |
 | Lease | How long a step stays held by one front end (`steps.leaseMinutes`, 240 by default) |
+| Linked feature | A feature in another repo that belongs to yours, such as the work in an API library |
 | Lock | A document that only a run with a recorded reason may change |
 | Note | Your own direction in your own words (`DN-001`). It ranks like an answer. |
+| One tier, two tier | One tier: the API's code is in the application's repo. Two tier: it is in an API library repo the application depends on |
 | Override | Going on past a failing exit check, with a recorded reason |
 | Phase | A group of tasks that becomes one PR, on its own stacked branch |
 | Precheck | The full Maven build the tool runs and records after each attempt. The UI calls it the full check. |
@@ -1419,8 +1594,11 @@ aisdlc knowledge find endpoint security
 | Retarget | Changing a PR's target branch in ADO after the PR below merged |
 | Retro | Stage 12: suggestions for the team's knowledge, from what this feature showed |
 | Revise run | A planner run that changes a locked plan for a recorded reason |
+| Scratch files | Build logs and other leftovers the tool no longer needs. `aisdlc cleanup` removes them |
+| Snapshot | An unreleased build of a library in your local Maven repository, for the application to build against |
 | Stale | A question or finding whose design chunk changed in a new ingest |
 | Step | One unit of work the tool hands out: agent, ask, human, stop or done |
+| Sync | Bringing the latest base branch into the feature's branches (`aisdlc sync`) |
 | Team kit | Your team's settings, instructions, templates and plugin, in an ADO repo |
 | Token | A one-time code that only the front end that asked for a step holds. Agents never see it. |
 | Trailer | The `AI-...` lines at the end of an AI-assisted commit message |

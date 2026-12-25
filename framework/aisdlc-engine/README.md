@@ -12,12 +12,15 @@ This project decides what happens next in the workflow: it keeps the order of th
 - Saves and undoes a failed attempt, then tries again, and stops for the developer after a fixed number of failures.
 - Tells the guards who works now. The guards are the rules that refuse an agent's unsafe tool calls (module `aisdlc-guard`).
 - Records each event in the state's history. The web UI's audit trail is built from it.
+- Helps with merges. When a restack or a sync pauses at a conflict, an agent (the resolver) settles the files and asks the developer what it cannot decide. Then the full build runs, and only a green one is pushed.
+- Drives an API library from the application. Some teams keep an API's code and tests in a library repo that a small application takes as a dependency. The engine asks once which case it is, clones the library, and starts a linked feature there from the application's record.
+- Removes the scratch files it left on the machine (`aisdlc cleanup`): build logs, drafts and leftovers. The record, the branches and the clones stay.
 
 **How one step runs, from `aisdlc step` to the next answer**
 
 1. `StepCommand` (or the web UI, in its own process) calls `StepEngine.step`. The engine reads the state through `StateStore` of `aisdlc-core`: one JSON file per feature, `.aisdlc/local/<feature>.json`, with one writer at a time (the lock file `state.lock`), a revision number and a hash.
 2. The engine ends what is over. Each open step has a lease, a time limit (`steps.leaseMinutes`, 240 by default). When it has run out, the code the agent changed is saved under a git ref and undone, and the step is closed. A step that is still open is shown again, without its token. A step held by the other front end, or a live run of another feature, is refused (exit code 3).
-3. Eight checks that hold in every stage run first, in a fixed order. Each is a `StepInterceptor`: a precheck that still runs, a locked document changed by hand, a late answer to a question, and so on. The first one that answers or refuses wins.
+3. Nine checks that hold in every stage run first, in a fixed order. Each is a `StepInterceptor`: a precheck that still runs, a restack paused at a conflict, a locked document changed by hand, a late answer to a question, and so on. The first one that answers or refuses wins.
 4. Otherwise the `StageHandler` of the feature's stage decides. `StepRegistry.standard` says which class that is. The handler does the mechanical work, then answers through the `StepContext`.
 5. The `Answer` has one of five kinds. `done`, `human` (only the developer can do this) and `stop` (it cannot go on) end the run. `agent` and `ask` (a question or a choice for the developer) open a step: the engine gives it a one-time token and a lease, notes its owner, and writes `.aisdlc/local/guard.json`.
 6. For `agent`, `Briefs` has filled in a template and written `.aisdlc/local/briefs/<random>.md`. The front end gives the agent that path, with the one sentence in `HandOff`.
@@ -49,7 +52,7 @@ A phase is one part of the plan with its own branch and pull request, so stages 
 
 - **Uses:** `aisdlc-core`, `aisdlc-ingest`, `aisdlc-contract`, `aisdlc-questions`, `aisdlc-guard`, `aisdlc-plan`, `aisdlc-build`, `aisdlc-vcs`, `aisdlc-report`, `aisdlc-docs`, `aisdlc-knowledge`, `aisdlc-deps`
 - **Used by:** `aisdlc-cli`, `aisdlc-runner`, `aisdlc-ui`, `aisdlc-evals`
-- **Commands:** `aisdlc step`, `aisdlc start`, `aisdlc status`, `aisdlc state`, `aisdlc mode`, `aisdlc close`, `aisdlc ingest`, `aisdlc input`, `aisdlc note`, `aisdlc check`, `aisdlc knowledge`, `aisdlc needs`, `aisdlc plan`, `aisdlc task`, `aisdlc review`, `aisdlc commit`, `aisdlc mkdir`, `aisdlc fix`, `aisdlc retro`, `aisdlc plugin`, `aisdlc pr open`, `aisdlc questions answer`, `aisdlc questions import`
+- **Commands:** `aisdlc step`, `aisdlc start`, `aisdlc status`, `aisdlc state`, `aisdlc mode`, `aisdlc close`, `aisdlc ingest`, `aisdlc input`, `aisdlc note`, `aisdlc check`, `aisdlc knowledge`, `aisdlc needs`, `aisdlc plan`, `aisdlc task`, `aisdlc review`, `aisdlc commit`, `aisdlc mkdir`, `aisdlc fix`, `aisdlc conflict`, `aisdlc cleanup`, `aisdlc retro`, `aisdlc plugin`, `aisdlc pr open`, `aisdlc questions answer`, `aisdlc questions import`
 - **Main outside library:** picocli
 
 ## Start reading here
@@ -63,6 +66,8 @@ A phase is one part of the plan with its own branch and pull request, so stages 
 | `Answer` | The JSON that `aisdlc step` prints. |
 | `AttemptLoop` | Attempts: counting, checking, saving, undoing, escalating. |
 | `Lifecycle` | Moves between stages, skips, and the end of a feature. |
+| `ConflictPath` | A restack or sync paused at a conflict: the stops, the questions, the build after it, the push. |
+| `LibraryWork` | The API library of an application: the one-tier or two-tier question, the clone, the linked feature. |
 | `HumanActions` | One method for each button of the web UI that runs a command. |
 
 ## Look after it
@@ -77,6 +82,10 @@ Run only its tests, from the folder `framework`:
 - The web UI also reads some texts. `StageTexts` and `StageTurn` cut terminal hints out of the engine's messages by pattern, so keep to the present wording of those hints. `Trail` turns each history event into a sentence by its name; one that it does not know shows as `Recorded "<name>"`.
 - The state's fields live in `FeatureState` of `aisdlc-core`. A field whose meaning changes needs a new schema number and a step in its `migrate` method.
 - The full rules of the steps are in `docs/slice-1b-spec.md`, section 8.
+- Help with merges is in two modules. `Restack` in `aisdlc-vcs` pauses the rebase and writes the field `conflict` of the state. `ConflictPath` here handles every `aisdlc step` while that field is set, and `ConflictCommand` holds `aisdlc conflict ask`, `status` and `undo`. The resolver's questions stay in that field, never in `questions.json`: an answer there would start the griller again. The briefs are `platform/templates/briefs/conflict-resolve.md` and `platform/templates/briefs/merge-fix.md`, the agent is `platform/plugin/agents/resolver.agent.md`, and the skill `/aisdlc:merge` is `platform/plugin/skills/merge/SKILL.md`. Tests: `ConflictPathTest`.
+- The API library is found by `ProjectLibraries`: the setting `project.libraries`, else the developer's answer in the grilling, else the internal dependencies that hold controllers. `LibraryWork` is called from `GrillStage` (the question) and `PlanStage` (the clone and the linked feature). It is the one place where a step of one repo writes in another. A repo that is itself a library is found by `ProjectLayout` in `aisdlc-core` (the setting `project.layout`); its briefs then get one more paragraph, see `LibraryLayoutBriefTest`.
+- The library's clone goes beside the application, or into the folder of `aisdlc setup --clone-dir`. `Engine.cloneDir` reads that folder from `install.json` in the user home. An engine made without a user home, as in most tests, never reads it, so a developer's own choice cannot reach a test.
+- `Cleanup` decides what is a scratch file. `StepEngine` offers `aisdlc cleanup <feature>` once a feature is finished, and the web UI's features list has **Clean up** for the whole repo. When you add a file under `.aisdlc/local`, decide whether `Cleanup` may remove it, and add a case to `CleanupTest`. It must never remove what the audit trail links to.
 
 ## Extend it
 
@@ -130,4 +139,6 @@ This is the most expensive change in the project. Stage numbers are stored in ea
 - Never put a token in a brief, a message or the history. The state holds only its hash, so an agent cannot report its own step as done.
 - Never hold the state lock while something long runs, such as Maven. `StepContext.update` is for short changes. Long work sets the `mechanical` marker, and then a second `aisdlc step` is refused.
 - Keep the owner keys (`stage-8`, `FixPath`, `attempts`). They are stored in open steps and pending checks, and a newer version must still find the owner.
+- Push a branch that was rebased over a conflict only after a green precheck of its new tip. `ConflictPath` holds this order: the build first, then `Restack.finishPaused`.
+- Agents never clone, fetch or pull. The engine does, in `LibraryWork` and through `aisdlc-vcs`, before any agent of the other repo runs.
 - Commit code only when the last precheck of exactly that tree was green (or red only for items the developer has accepted), and undo a failed attempt only after it is saved. `CommitService`, `TaskCommits` and the `AttemptLoop` hold these rules, so go through them.

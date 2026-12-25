@@ -35,6 +35,8 @@ Run only its tests, from the folder `framework`:
     mvn -B -pl aisdlc-cli -am "-Dtest=aisdlc/cli/**/*Test" "-Dsurefire.failIfNoSpecifiedTests=false" test
 
 - `CommandsTest` holds the full list of commands and asks each one for its `--help`. It fails after every command that is added or taken away.
+- The commands for help with merges come from two modules: `aisdlc sync`, `aisdlc clone` and `aisdlc restack` from `aisdlc-vcs`, and `aisdlc conflict` and `aisdlc cleanup` from `aisdlc-engine`. `Main.commands()` lists them side by side.
+- `aisdlc.cmd` sets `AISDLC_HOME` and `AISDLC_TEAM_DIR`, and `AISDLC_USER_HOME` when it is not set. So a command started through it finds the developer's folder also after `aisdlc setup --user-home`. A jar started with `java -jar` gets only what the environment holds.
 - `SmokeTest` and `LinkedCommandsTest` run real commands in a temporary repo, with a copy of the real `platform` folder. They set `AISDLC_HOME` and `AISDLC_USER_HOME` to temporary folders. Do the same in a new test, or it writes to your own `repos.json`.
 - `MainTest` expects the version as a fixed text, so it needs a change with each new version. `aisdlc-dist` has the list of all such places.
 - The tests run on the classes, not on the packed jar. When you change the shade plugin in `aisdlc-cli/pom.xml`, also run the tests of `aisdlc-dist`, which open the jar.

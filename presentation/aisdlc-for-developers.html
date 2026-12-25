@@ -102,7 +102,7 @@
   <div class="kicker">For developers · pilot preview</div>
   <h1>aisdlc: from design document<br>to reviewed pull requests</h1>
   <p class="lead">An AI software factory for Spring Boot APIs. It runs on the GitHub Copilot you already have, it never merges anything, and you stay in charge of every step that matters.</p>
-  <div class="footer"><span>Use ← → or click to move · P to print</span><span>Status: built and tested on a laptop; the company VDI comes next</span></div>
+  <div class="footer"><span>Use ← → or click to move · P to print · In a hurry? The <a href="aisdlc-simple-guide.html" style="color:inherit">simple guide</a> lists every action on one page</span><span>Status: built and tested on a laptop; the company VDI comes next</span></div>
 </section>
 
 <!-- 2 -->
@@ -254,7 +254,7 @@
         <div class="branch">aisdlc/order-status/p1 · phase 1 PR → plan</div>
         <div class="branch">aisdlc/order-status/p2 · phase 2 PR → p1</div>
       </div>
-      <p class="small muted" style="margin-top:12px"><code>aisdlc restack</code> rebases the stack after a fix lower down, and moves each PR onto <code>main</code> before it is completed.</p>
+      <p class="small muted" style="margin-top:12px"><code>aisdlc restack</code> rebases the stack after a fix lower down, and moves each PR onto <code>main</code> before it is completed. <code>aisdlc sync</code> brings in the latest <code>main</code>. Both are yours to start, and a conflict pauses them for help.</p>
     </div>
   </div>
 </section>
@@ -354,6 +354,19 @@ move  /properties/orderNumber
 
 <!-- 14 -->
 <section class="slide">
+  <div class="kicker">Every day</div>
+  <h2>Merges, a second repo, and a tidy machine</h2>
+  <div class="grid g2">
+    <div class="card accent"><h3>Conflicts, with help</h3><p>When <code>restack</code> or <code>sync</code> meets a conflict, it pauses. Type <code>/aisdlc:merge</code>, or press <b>Run</b> in the UI: an agent settles the files and asks you what it cannot decide. The jar pushes only after a green build.</p></div>
+    <div class="card jar"><h3>An application and its API library</h3><p>The grilling first asks: one tier, or two tier with an API library? For two tier you stay in the application. The jar clones the library, starts its feature at the plan, and installs a snapshot to build against.</p></div>
+    <div class="card you"><h3>Clean up</h3><p><code>aisdlc cleanup</code>, <code>/aisdlc:cleanup</code> or <b>Clean up</b> on the features list removes build logs and other scratch files at the end of the day. The record, the branches and the clones stay.</p></div>
+    <div class="card"><h3>Short of disk space</h3><p><code>aisdlc doctor</code> shows each folder and the room left on its drive. <code>aisdlc setup --user-home</code> and <code>--clone-dir</code> move them. Libraries are read at the version in use, with no clone.</p></div>
+  </div>
+  <p class="small muted" style="margin-top:16px">Agents still never clone, fetch, pull or push. The jar does, inside your own Azure DevOps project, and you confirm every restack, sync and cleanup.</p>
+</section>
+
+<!-- 15 -->
+<section class="slide">
   <div class="kicker">Safety</div>
   <h2>The hard limits, in layers</h2>
   <div class="grid g2">
@@ -379,7 +392,7 @@ move  /properties/orderNumber
   <p class="small" style="margin-top:16px"><span class="tag jar">guards</span>Installed per repo when you start a feature, active only during a run, removed when no feature is left. A dead run never blocks you: <code>aisdlc step --abandon</code>. Design text, contracts and fetched pages are treated as <b>evidence, never instructions</b>.</p>
 </section>
 
-<!-- 15 -->
+<!-- 16 -->
 <section class="slide">
   <div class="kicker">Models and the audit trail</div>
   <h2>The right model for each job, and a record of who did what</h2>
@@ -392,6 +405,7 @@ move  /properties/orderNumber
         <tr><td>builder</td><td>Sonnet</td><td>One task per run</td></tr>
         <tr><td>builder-opus</td><td>Opus</td><td>After two failed attempts</td></tr>
         <tr><td>reviewer</td><td>Sonnet</td><td>Fresh-context review</td></tr>
+        <tr><td>resolver</td><td>Sonnet</td><td>Settles a merge conflict; asks you when unsure</td></tr>
       </table>
       <p class="small muted" style="margin-top:10px">Haiku only where a test checks the output, and only once the evals show it matches Sonnet.</p>
     </div>
@@ -408,7 +422,7 @@ AI-Framework: aisdlc 0.1.0</pre>
   </div>
 </section>
 
-<!-- 16 -->
+<!-- 17 -->
 <section class="slide">
   <div class="kicker">Inspirations</div>
   <h2>Built on what 19 public projects got right</h2>
@@ -426,7 +440,7 @@ AI-Framework: aisdlc 0.1.0</pre>
   <p class="small muted" style="margin-top:12px">Every reuse was licence-checked. Where a licence did not allow enterprise use, or there was none, we kept only the idea and wrote our own text.</p>
 </section>
 
-<!-- 17 -->
+<!-- 18 -->
 <section class="slide">
   <div class="kicker">Major design decisions</div>
   <h2>Why it is built this way</h2>
@@ -442,7 +456,7 @@ AI-Framework: aisdlc 0.1.0</pre>
   </table>
 </section>
 
-<!-- 18 -->
+<!-- 19 -->
 <section class="slide">
   <div class="kicker">A day with it</div>
   <h2>What using it feels like</h2>
@@ -464,7 +478,7 @@ AI-Framework: aisdlc 0.1.0</pre>
   <p class="small muted" style="margin-top:12px">An illustration of the flow, not a promise of timings.</p>
 </section>
 
-<!-- 19 -->
+<!-- 20 -->
 <section class="slide">
   <div class="kicker">Where we are</div>
   <h2>Status, and how you can help</h2>

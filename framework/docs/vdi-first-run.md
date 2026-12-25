@@ -32,6 +32,18 @@ What it changes (design section 6, DD-23):
 
 Expect one warning on CLI 1.0.96: "Direct plugin installs ... are deprecated" (Q-042).
 
+**If drive C: is small** (D-090), add two options to the same command, each with a full path on the drive that has room:
+
+```
+java -jar aisdlc-dist\target\dist\aisdlc-<v>.jar setup --team <team> --kit-url <the team kit's ADO repo URL> --from aisdlc-dist\target\dist --user-home D:\aisdlc --clone-dir D:\aisdlc-clones
+```
+
+- `--user-home <folder>` puts the tool's own folder there instead of `%LOCALAPPDATA%\aisdlc`: the commands, the unpacked platform, the plugins, the knowledge sources and the cache of library sources. Setup then stores `AISDLC_USER_HOME` for the user, a third user setting, written the same way as the other two. Everywhere below, read `%LOCALAPPDATA%\aisdlc` as that folder.
+- `--clone-dir <folder>` puts the clones the tool makes of other repos in `<folder>\<repo>` instead of beside each service repo. It is kept in `install.json`; `aisdlc update` keeps it, and `--clone-dir beside` goes back.
+- Open a new terminal afterwards, and start VS Code again.
+
+`doctor` shows four lines that start with `folder-`: the tool's folder, the clones, Maven's local repository and the temporary files of a build, each with the room left on its drive. Less than 1 GB is a warning that says how to move the folder; it never fails doctor. Maven's local repository moves with `<localRepository>` in `%USERPROFILE%\.m2\settings.xml`, and a build's temporary files with `TEMP` and `TMP`. The team kit stays in `%USERPROFILE%\.aisdlc\teams`.
+
 ## 3. Run the self-test before any real work
 
 ```
@@ -91,9 +103,18 @@ The laptop could not settle these; do them once on the VDI, by hand:
   - the copy buttons;
   - the stage page updating by itself while an agent works, and reconnecting after the machine sleeps;
   - **Export the trail** on the Audit trail tab, which downloads a file.
+- **A clone with your sign-in** (design section 16.4): in a service repo, `aisdlc clone <another repo of the same Azure DevOps project>` must print `Cloned <repo> into <folder>`. The tool needs it when an application drives its API library (DD-34). If it fails, developers clone such a repo by hand into the folder the tool names, and the tool uses that clone. Delete the test clone afterwards.
 - **The AI credits:** after the first agent run, the **Usage and cost** tab shows a figure for it. "Not reported" would mean that the company's CLI gives none.
 
-## 6. Open points to decide
+## 6. What is new since this page was written
+
+Built from 24 to 26 December 2026, and tested with real git and with stand-ins for the agents, not yet with real agents (D-085 to D-090):
+- **Help with merges** (DD-33). `aisdlc sync` brings the latest base branch into a feature, and `aisdlc restack` moves the phases after a merge or a fix. At a conflict the tool pauses, and the agent `aisdlc:resolver` settles the files or asks the developer. The developer goes on with `/aisdlc:merge` in Copilot CLI or **Run** in the UI, sees the pause with `aisdlc conflict status`, and gives up with `aisdlc conflict undo`. `conflicts.help: "off"` in `team.yaml` or `.aisdlc\config.yaml` switches the help off.
+- **An application drives its API library** (DD-34). The first question of the grilling asks one tier or two tier, and which library. `project.libraries` in the application's `.aisdlc\config.yaml` settles it without the question, and a new, empty library repo sets `project.layout: library`.
+- **The cleanup** (D-089). `aisdlc cleanup --dry-run` lists the scratch files, `aisdlc cleanup` removes them, and **Clean up** on the UI's features list does the same. The record, the branches, the stashes and the clones stay.
+- **No knowledge graph** (D-091). Internal libraries are read through the dependency map (`deps.internalGroups`), at the version the service uses, from the Maven mirror, into the cache in the tool's folder. The written knowledge stays the microskills of the team kit.
+
+## 7. Open points to decide
 
 All are in `decisions.md`.
 - **Q-031:** the ADO stub. PRs are recorded by hand until the PAT step is built.

@@ -42,6 +42,7 @@ Run only its tests, from the folder `framework`:
 - The generated tests write one line for each call to `contract-calls.jsonl`. `ContractCalls` in `aisdlc-build` reads those lines, so change the writer and the reader together.
 - The user runs the engine's `check contract`, which also opens stale findings again. Run the engine's tests after a change to `CheckContractCommand`. `StaleSyncTest` there counts the findings of the sample.
 - The comparison covers one GET operation: the one the design names, else the first. Request bodies, other methods and error responses are not compared.
+- `ContractSetup` needs the service's `@SpringBootApplication` class for the generated test. It looks under `src/main/java` first. An API library has its only application class under `src/test/java`, so the setup looks there next. The search itself is `ProjectLayout.applicationClasses` in `aisdlc-core`.
 
 ## Extend it
 

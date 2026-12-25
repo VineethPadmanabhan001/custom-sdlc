@@ -584,7 +584,7 @@ Every agent file sets `model` and `include-custom-instructions: true`. Without t
 ### 4.5 The jar, `aisdlc` (Java 17, Picocli, one fat jar; run as the `aisdlc` command)
 | Command group | Commands |
 |---|---|
-| Setup | `setup --team <name>`; `doctor` (the Java that runs the jar is 17 or later, and the JDK the Maven wrapper uses is 25 (R-25); CLI and SDK engine versions; paths; plugins loaded; settings; Maven's `mirrorOf *`); `doctor --probe` (runs the checks of section 9 that only the VDI can settle, and writes the platform settings that pick each path; DD-25); `update`; `lint-kit` |
+| Setup | `setup --team <name> [--user-home <folder>] [--clone-dir <folder>]` (the two folders: section 19, D-090); `doctor` (the folders with the room left on each drive; the Java that runs the jar is 17 or later, and the JDK the Maven wrapper uses is 25 (R-25); CLI and SDK engine versions; paths; plugins loaded; settings; Maven's `mirrorOf *`); `doctor --probe` (runs the checks of section 9 that only the VDI can settle, and writes the platform settings that pick each path; DD-25); `update`; `lint-kit` |
 | Feature | `start [--mode full|understand|quick]` (also installs the repo's guards and permission rules, DD-23, DD-24); `mode full` (human-only, N-17); `status`; `report --measures [--export]` (N-3); `close <feature>` (ends a dropped feature, N-12); `watch [--agent <name>] [--list] [--session <id>]` (follows what the agents of the repo's live Copilot session are doing; read-only, D-060). The guards are removed when the repo has no open feature left |
 | Ingest | `ingest <docx>`. Uses Apache POI: headings, lists and tables become Markdown; images are saved out; comments are kept; chunk IDs are stable and re-ingest marks stale items (DD-12) |
 | Contract | `contract pin` (the ADO stub reads a local path; applies the deviation patches again); `contract effective` (writes the effective contract from the pinned file and the patches), all in `docs/aisdlc/contract/` (DD-22, N-11) |
@@ -698,6 +698,7 @@ They are published to the internal Maven feed, which the VDI can reach (D-015). 
 **Distribution.**
 - **Image:** the managed image installs a pinned version under `C:\ProgramData\aisdlc\<v>\`, which users cannot write to (D-014).
 - **One-time setup:** each developer runs `aisdlc setup --team <name>` once. It:
+  - with `--user-home <folder>` or `--clone-dir <folder>`, keeps aisdlc's own folder or the clones of other repos on a drive the developer names (section 19, D-090);
   - puts the `aisdlc` command on the user's PATH: a small `aisdlc.cmd` in `%LOCALAPPDATA%\aisdlc\bin` points at the current version, and `aisdlc-ui.cmd` beside it starts the UI. So skills never name a versioned path;
   - registers the platform plugin with `copilot plugin install <local path>`. The plugin holds skills and agents only, and they run only when invoked (fallback: directory settings);
   - clones the team kit from its ADO repo with git, using the developer's existing git sign-in, into `%USERPROFILE%\.aisdlc\teams\<name>`, and registers it as a second local plugin. It takes the kit's latest release tag, not its branch tip, and `lint-kit` must pass first: no plugin hooks, no model-invoked skills, and agents limited to aisdlc briefs (N-16). The audit reports record the kit's commit, and a branch policy on the kit repo is recommended;
@@ -1462,7 +1463,7 @@ Maven's resolved tree already holds every transitive dependency, at the version 
    - The host must be the configured ADO organisation, which keeps it inside D-015. Git's existing sign-in is used, as the jar already does to push.
    - The clone is shallow and read-only. It is taken at the tag that matches the version in use. If there is no such tag, it takes the default branch and marks it "not the version in use".
 
-**Where it goes.** The jars stay where Maven puts them, in its local repository. Only what the jar derives goes into one shared cache outside every repo, `%USERPROFILE%\.aisdlc\cache\`: the unpacked sources that `deps find` searches, the signature lists and, later, the clones. So nothing is in a service's tree or its tree hash, no jar is kept twice, and every feature and repo reuses the cache.
+**Where it goes.** The jars stay where Maven puts them, in its local repository. Only what the jar derives goes into one shared cache outside every repo, `<user home>\cache\deps\` (by default `%LOCALAPPDATA%\aisdlc\cache\deps\`; section 19 says how a developer moves it): the unpacked sources that `deps find` searches, the signature lists and, later, the clones. So nothing is in a service's tree or its tree hash, no jar is kept twice, and every feature and repo reuses the cache.
 
 **What agents see.** A map, `.aisdlc/local/deps.md`, with one line per artifact:
 - coordinates, version and scope;
@@ -2004,6 +2005,53 @@ The jar removes the scratch files it left on the machine, and nothing else (`Cle
 - The question is not asked in a repo with no application class yet. There the start's note says to set `project.layout`.
 - The library's record is copied once, at its start. The application's later answers do not reach it.
 - Copilot's logs of terminal sessions are Copilot's own, and the cleanup never touches them.
+
+## 19. D-090 and D-091. Other projects' code, and the folders on the developer's machine (the user, 2026-12-26)
+
+The user asked two things. First, whether the workflow needs a knowledge base or a knowledge graph of other projects: "security information will be in security repo", event logging and the adapter to a provider system are other projects, and an agent that needs to understand one "may need to clone those projects". A stored picture of them must not go stale, and the workflow must not depend on it. Second: "we should also have ability to change clone or reference folder as some developers will not have enough space in c: drive".
+
+### 19.1 D-091. No knowledge graph, and no clone for reading
+
+The user confirmed that these projects are Maven dependencies of the service. So the parts that exist already answer the first question, and nothing is added:
+
+| The concern | What answers it |
+|---|---|
+| Understanding a library the service uses | The dependency map (DD-29, section 14.5): each internal library's sources, from the Maven mirror, searched with `aisdlc deps find` |
+| Stale information | The map reads each library at the version the service's POM names. A released version never changes, so its cached sources cannot go stale. The map is built again when the POM's hash changes, and a `-SNAPSHOT` is fetched again every time |
+| Depending on the store | A map that cannot be built never stops the workflow (DD-29). The cache is derived, so deleting it loses nothing: the next `deps map` fills it again |
+| Which library to use, and how | The microskills (DD-28, section 14.4): written and owned by people, versioned in the team kit, and checked by the retro (DD-32) |
+| The other project must change | A linked feature in a real clone (DD-30, DD-34), with its own branch, plan and pull request. The copy that is read is never edited |
+
+**Why no graph or summary of other repos.** A summary a model wrote is a second copy of the truth. Nobody can tell that it is out of date without reading the source again, and that reading is the cost it was meant to save. Later runs would also take its mistakes for facts. The graph the workflow does need is exact already: Maven's dependency tree.
+
+**Left for later, as before:** `aisdlc deps clone` (section 14.5, step 3). It is needed only for a project that is not a Maven dependency, which is not the case today.
+
+### 19.2 D-090. The folders a developer can move
+
+What sits where, and how each moves:
+
+| What | Where by default | How it moves |
+|---|---|---|
+| The aisdlc folder (the user home): the jars, the plugins, the knowledge sources, the probe's results and the cache of library sources | `%LOCALAPPDATA%\aisdlc` | `aisdlc setup --team <name> --user-home <folder>` |
+| A clone aisdlc makes of another repo: `aisdlc clone`, and the API library's clone (DD-34) | Beside the repo it is made for | `aisdlc setup --team <name> --clone-dir <folder>`; one clone: `aisdlc clone <repo> --into <folder>` |
+| Maven's local repository, usually the largest | `%USERPROFILE%\.m2\repository` | Maven's own setting: `<localRepository>` in `%USERPROFILE%\.m2\settings.xml` |
+| A build's temporary files | `%TEMP%` | `TEMP` and `TMP` in the terminal the build runs from |
+| The team kit | `%USERPROFILE%\.aisdlc\teams\<name>` | It does not move. It is a small git clone |
+
+**`--user-home <folder>`.**
+- Setup writes everything into the named folder, and stores `AISDLC_USER_HOME` in the user environment. That is a third user variable, beside `Path` and `COPILOT_AUTO_UPDATE` (DD-23), written only when the developer asks for it.
+- **The fault this closes.** `AISDLC_USER_HOME` could be set before, but setup did not keep it. A developer who set it in one terminal got the files on the other drive, and the next terminal looked in `%LOCALAPPDATA%\aisdlc` again.
+- **The command files name their own folder.** `aisdlc.cmd` and `aisdlc-ui.cmd` hold the line `if not defined AISDLC_USER_HOME set "AISDLC_USER_HOME=%~dp0.."`. So a terminal that was open before setup uses the right folder too. A session that sets the variable itself keeps its own: the evals and a practice workspace do that.
+- **An install in an earlier folder** is left as it is. Setup copies its `repos.json` and its probe layer (`platform.local.yaml`) when the new folder has none, and takes its `bin` off the user `Path`. Without `--from`, the installed version lies in the earlier folder too, so setup copies it as well: the command files must not point back there. (A review of the first build found that they did.) The developer keeps the earlier folder while a feature that was started before the move is open, because the guard of that repo names the jar in the earlier `bin`. After that they delete it by hand.
+
+**`--clone-dir <folder>`.**
+- A clone goes to `<folder>\<repo>`. The choice is kept as `cloneDir` in `install.json`. So it needs no variable, it holds at once in the terminal and in the web UI, and `aisdlc update` keeps it. The word `beside` in place of a folder goes back to the default.
+- A clone made before stays where it is: each linked feature records the path of its clone.
+- An engine without a user-level folder never reads the choice. So a test never clones into a developer's own folder.
+
+**`aisdlc doctor` shows the folders.** One line each for the aisdlc folder, the clones, Maven's local repository and the temporary files, with the room left on the drive. Under 1 GB the line is a warning that says how to move that folder. It is never a failure (D-071's rule: a new check warns).
+
+**Not built:** a setting for the cache of library sources alone. It moves with the aisdlc folder, and one setting is easier to explain than two.
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 
