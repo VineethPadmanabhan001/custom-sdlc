@@ -63,6 +63,32 @@ class FoldersTest {
     }
 
     @Test
+    void theInstalledVersionOfTheEarlierFolderComesAlongWhenNoNewOneIsGiven(@TempDir Path tmp) throws IOException {
+        // found in review: without --from, the version stayed in the earlier folder and the command files pointed at it
+        Sandbox sb = new Sandbox(tmp);
+        Sandbox.Kit kit = sb.kit("v1.0.0");
+        UserHome earlier = UserHome.of(tmp.resolve("old"));
+        Path image = earlier.root().resolve("7.7.7");
+        Sandbox.copy(Sandbox.PLATFORM, image);
+        FakeRunner.touch(image.resolve("bin").resolve("aisdlc.jar"), "tool-jar-7.7.7");
+        FakeRunner.touch(earlier.installJson(), "{}\n");
+        sb.userEnv.set("AISDLC_USER_HOME", earlier.root().toString());
+        sb.envMap.put("AISDLC_HOME", image.toString());
+
+        new SetupService(sb.env()).run(new SetupService.Options("x", kit.url(), null, false, true, null));
+
+        Path moved = sb.userHomeDir.resolve("7.7.7");
+        assertThat(moved.resolve("platform.yaml")).isRegularFile();
+        assertThat(Files.readString(moved.resolve("bin").resolve("aisdlc.jar"))).isEqualTo("tool-jar-7.7.7");
+        assertThat(Files.readString(sb.userHomeDir.resolve("bin").resolve("aisdlc.cmd"))).contains("AISDLC_HOME=" + moved + "\"")
+                .doesNotContain(earlier.root().toString());
+        assertThat(InstallInfo.read(sb.userHome()).platformHomePath()).isEqualTo(moved);
+        assertThat(sb.said()).contains("version 7.7.7 copied from the earlier folder");
+        // the earlier folder still has its own
+        assertThat(image.resolve("platform.yaml")).isRegularFile();
+    }
+
+    @Test
     void aSecondSetupInTheSameNamedFolderChangesNothingMore(@TempDir Path tmp) {
         Sandbox sb = new Sandbox(tmp);
         Sandbox.Kit kit = sb.kit("v1.0.0");

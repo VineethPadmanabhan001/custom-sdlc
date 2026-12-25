@@ -19,8 +19,9 @@ import java.nio.file.Path;
  * <ul>
  *   <li>{@code --user-home <folder>}: the user home itself, with the jars, the plugins, the knowledge sources and the cache
  *       of library sources. Setup then also stores {@code AISDLC_USER_HOME} in the user environment, a third variable, and
- *       only on this request. An install in an earlier folder is left as it is: its {@code repos.json} and probe layer are
- *       copied over, and its {@code bin} is taken off the user {@code Path}.</li>
+ *       only on this request. An install in an earlier folder is left as it is: its {@code repos.json}, its probe layer
+ *       and, when it lies in that folder, the installed version are copied over, and its {@code bin} is taken off the user
+ *       {@code Path}.</li>
  *   <li>{@code --clone-dir <folder>}: where the clones aisdlc makes of other repos go, in place of beside each repo. It is
  *       kept in {@code install.json}, so it needs no variable and holds at once.</li>
  * </ul>
@@ -70,6 +71,11 @@ public final class SetupService {
         VersionSource src = o.from() != null
                 ? VersionSource.unpack(o.from(), env.userHome(), InstallInfo.SOURCE_FROM)
                 : VersionSource.fromImage(env.locations());
+        if (earlier != null && src.platformHome().toAbsolutePath().normalize().startsWith(earlier)) {
+            // the installed version lies in the earlier folder: it comes along, or the command files would point back there
+            src = src.copiedInto(env.userHome());
+            env.say("OK    version " + src.version() + " copied from the earlier folder " + earlier);
+        }
         env.say("OK    version " + src.version() + " (" + src.source() + "), platform home " + src.platformHome());
         Config config = Config.load(env.userHome().root(), new Locations(src.platformHome(), null, env.userHome().root()));
 

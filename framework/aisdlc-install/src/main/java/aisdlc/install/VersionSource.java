@@ -61,6 +61,40 @@ public record VersionSource(String version, Path platformHome, Path jar, Path ui
     }
 
     /**
+     * This version, copied whole into {@code <user home>\<version>\}: for a user home the developer moved (D-090), whose
+     * installed version would otherwise stay in the earlier folder with the command files pointing at it. An older copy
+     * there is replaced. The version that runs this command is the one copied from, so nothing in use is written.
+     */
+    VersionSource copiedInto(UserHome home) {
+        Path target = home.root().resolve(version);
+        if (target.equals(platformHome)) {
+            return this;
+        }
+        Dirs.deleteRecursively(target);
+        try (Stream<Path> files = Files.walk(platformHome)) {
+            for (Path from : (Iterable<Path>) files::iterator) {
+                Path to = target.resolve(platformHome.relativize(from).toString());
+                if (Files.isDirectory(from)) {
+                    Files.createDirectories(to);
+                } else {
+                    Files.createDirectories(to.getParent());
+                    Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (IOException e) {
+            throw AisdlcException.refused("cannot copy version " + version + " from " + platformHome + " to " + target + ": "
+                    + e.getMessage() + ". Give --from <dir> with the three artefacts instead.");
+        }
+        Path newJar = target.resolve("bin").resolve("aisdlc.jar");
+        if (!Files.isRegularFile(newJar)) {
+            // the earlier platform home had no jar of its own (the running jar stood in): keep naming that one
+            return new VersionSource(version, target, jar, uiJar, source);
+        }
+        Path newUi = target.resolve("bin").resolve("aisdlc-ui.jar");
+        return new VersionSource(version, target, newJar, Files.isRegularFile(newUi) ? newUi : null, source);
+    }
+
+    /**
      * Unpacks the artefacts of {@code dir} ({@code aisdlc-platform-<v>.zip}, {@code aisdlc-<v>.jar},
      * {@code aisdlc-ui-<v>.jar}) into {@code <user home>\<v>\}. An older unpack of the same version is replaced.
      */
