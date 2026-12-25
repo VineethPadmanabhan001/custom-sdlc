@@ -326,7 +326,7 @@ class UsagePageTest {
         String html = page();
         assertThat(row(html, "stage-8-P1")).endsWith("133");
         assertThat(row(html, "stage-9")).endsWith("not reported");
-        assertThat(html).contains("133 AI credits", "USD 1.33, without 1 runs that have no figure").doesNotContain("by tokens");
+        assertThat(html).contains("133 AI credits", "USD 1.33, without 1 run that has no figure").doesNotContain("by tokens");
         String top = section(html, "top-runs");
         assertThat(top.indexOf(">113<")).as("the dearest first").isPositive().isLessThan(top.indexOf(">20.2<"));
         // the line keeps its credits through the file

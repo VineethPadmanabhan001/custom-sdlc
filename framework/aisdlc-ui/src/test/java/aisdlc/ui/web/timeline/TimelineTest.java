@@ -404,6 +404,9 @@ class TimelineTest {
                 Map.entry("switch-branch|git switch aisdlc/order-status/plan", List.of("class=\"main-check-again\"",
                         "git switch aisdlc/order-status/plan")),
                 Map.entry("switch-back|git switch main", List.of("class=\"main-check-again\"")),
+                // DD-33: a paused restack with a conflict in a file only aisdlc writes; settle it by hand, then check again
+                Map.entry("resolve-conflict|aisdlc conflict status", List.of("class=\"main-check-again\"",
+                        "action=\"" + base + "/check-again\"", "aisdlc conflict status")),
                 Map.entry("open-pr", List.of("pr-link", "href=\"" + base + "/pr\"")),
                 Map.entry("retarget", List.of("pr-link")),
                 Map.entry("restack|aisdlc restack --onto main", List.of("class=\"human-restack\"",

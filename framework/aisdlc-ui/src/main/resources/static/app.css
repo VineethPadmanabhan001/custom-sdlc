@@ -207,6 +207,8 @@ nav.screens { padding: 0 var(--space-xl); background: var(--surface); border-bot
 .workflow > .stage-nav { flex: 1 1 264px; max-width: 280px; }
 .workflow > .stage-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-l); }
 .workflow > .stage-aside { flex: 1 1 320px; max-width: 380px; display: flex; flex-direction: column; gap: var(--space-l); }
+/* a narrow window: the three parts stack, and each takes the whole width like the cards between them */
+@media (max-width: 900px) { .workflow > .stage-nav, .workflow > .stage-aside { flex-basis: 100%; max-width: none; } }
 
 /* the stage list */
 .stage-nav { background: var(--surface); border: 1px solid var(--stroke); border-radius: var(--radius-card); padding: var(--space-l) var(--space-s); }
@@ -440,7 +442,10 @@ form.accept { display: none; }
 
 /* decisions, stops and the rest of "Your turn" */
 .decision .choices { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-m); }
-.decision form.choice { margin: 0; }
+.decision form.choice { margin: 0; max-width: 100%; }
+/* a choice that asks for words: the label above a box wide enough to write a sentence in, the button under it */
+.decision form.choice label { display: block; margin-bottom: var(--space-xs); }
+.decision form.choice textarea { width: 440px; max-width: 100%; margin-bottom: var(--space-s); }
 .prompt { font-weight: 600; }
 .stop ul.options { list-style: none; margin: var(--space-s) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-s); }
 .stop ul.options > li, .aside-choice { padding: var(--space-m) var(--space-l); border: 1px solid var(--stroke); border-radius: var(--radius-control); background: var(--surface); }

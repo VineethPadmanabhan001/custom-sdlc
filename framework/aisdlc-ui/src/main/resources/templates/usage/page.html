@@ -20,7 +20,7 @@
       <div class="card tile"><div class="figure" th:text="${t.steps() + (t.steps() == 1 ? ' agent run' : ' agent runs')}">12 agent runs</div><div class="muted" th:text="${usage.models()}">all on claude-sonnet-5.5</div></div>
       <div class="card tile"><div class="figure" th:text="${usage.took(t.durationMs())}">57 min 45 s</div><div class="muted">of agent time</div></div>
       <div class="card tile"><div class="figure" th:text="${t.credits() == null ? 'AI credits not reported' : usage.credits(t.credits()) + ' AI credits'}">375 AI credits</div>
-        <div class="muted" th:text="${t.credits() == null ? 'Copilot gave no figure for these runs' : usage.usd(t.credits()) + (usage.silent() == 0 ? '' : ', without ' + usage.silent() + ' runs that have no figure')}">USD 3.75</div></div>
+        <div class="muted" th:text="${t.credits() == null ? 'Copilot gave no figure for these runs' : usage.usd(t.credits()) + (usage.silent() == 0 ? '' : (usage.silent() == 1 ? ', without 1 run that has no figure' : ', without ' + usage.silent() + ' runs that have no figure'))}">USD 3.75</div></div>
       <div class="card tile"><div class="figure" th:text="${usage.n(t.input() + t.output()) + ' tokens'}">853,330 tokens</div><div class="muted" th:text="${usage.n(t.input()) + ' in, ' + usage.n(t.output()) + ' out'}">771,700 in, 81,630 out</div></div>
     </div>
 

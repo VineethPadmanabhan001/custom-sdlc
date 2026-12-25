@@ -55,7 +55,7 @@ final class Parity {
             // the same in the audit report's attempts: the runner's row adds the reported model when it equals the tier
             // model (another reported model still differs)
             new Rule(Pattern.compile("([\\w.:/-]+) \\(reported; configured \\1\\)"), "$1"),
-            // an answer's source: "developer, in chat" from the CLI, "developer, in the UI" from the UI (O-76; commit 85fc25f)
+            // an answer's source: "developer, in chat" from the CLI, "developer, in the UI" from the UI (O-76)
             new Rule(Pattern.compile("developer, in (chat|the UI)"), "developer, <in chat or in the UI>"));
 
     /** A run of hex that may be a commit ID or an abbreviation of one. */
