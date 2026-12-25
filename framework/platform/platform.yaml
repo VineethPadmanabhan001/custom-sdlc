@@ -37,6 +37,7 @@ agents:
   review: "aisdlc:reviewer"
   late-answer: "aisdlc:griller"
   retro: "aisdlc:retro"         # slice 2, DD-32
+  conflict: "aisdlc:resolver"   # DD-33: settles a paused rebase
 
 grill:
   maxRounds: 3
@@ -65,6 +66,13 @@ test:
 
 review:
   maxRounds: 3
+project:
+  layout: auto                  # auto | library | application. library: an API library whose only @SpringBootApplication
+                                # is in src/test/java; auto reads the code. Set library in an empty (greenfield) library repo
+  libraries: []                 # DD-34: the library repos this application keeps its API code in; empty: inferred
+conflicts:                      # DD-33, design section 16.1
+  help: "on"                    # on: restack and sync pause at a conflict and an agent helps; off: undo it, as before
+  idleRuns: 2                   # resolver runs at one stop that leave markers and ask nothing, before the jar stops
 inputs:                         # slice 2, DD-26
   maxFileMb: 20                 # a larger file is refused
   txtSplitLines: 200            # a .txt longer than this is split at blank lines

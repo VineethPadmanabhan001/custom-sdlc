@@ -37,7 +37,6 @@ public final class ContractSetup {
     private static final Set<String> SKIP_DIRS = Set.of("target", ".git", "node_modules", ".aisdlc", "build", ".idea", ".mvn");
     private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
     private static final Pattern MODE_LINE = Pattern.compile("(?m)^contract\\.mode=.*$");
-    private static final Pattern BOOT_APP = Pattern.compile("(?m)^\\s*@SpringBootApplication\\b");
 
     private final Paths paths;
     private final Clock clock;
@@ -236,30 +235,14 @@ public final class ContractSetup {
         return p == null ? appFile.getParent() : p.getParent();
     }
 
+    /**
+     * The {@code @SpringBootApplication} classes under {@code src/main/java}; when there are none, those under
+     * {@code src/test/java}. An API library, embedded in a lightweight application, keeps its only application class in
+     * the test folder, for its own tests ({@link aisdlc.core.ProjectLayout#LIBRARY}).
+     */
     private static List<Path> bootApplications(Path root) {
-        List<Path> out = new ArrayList<>();
-        try {
-            Files.walkFileTree(root, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                    return !dir.equals(root) && SKIP_DIRS.contains(dir.getFileName().toString())
-                            ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    String n = file.toString().replace('\\', '/');
-                    if (n.endsWith(".java") && n.contains("/src/main/java/") && attrs.size() < 1_000_000
-                            && BOOT_APP.matcher(TextFiles.read(file)).find()) {
-                        out.add(file);
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (IOException e) {
-            throw AisdlcException.internal("cannot search " + root + ": " + e.getMessage(), e);
-        }
-        return out;
+        List<Path> main = aisdlc.core.ProjectLayout.applicationClasses(root, "/src/main/java/");
+        return main.isEmpty() ? aisdlc.core.ProjectLayout.applicationClasses(root, "/src/test/java/") : main;
     }
 
     private String testPackage(Path moduleDir) {

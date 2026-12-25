@@ -21,6 +21,7 @@
   <p id="refusal" class="refusal" role="alert" th:if="${page.error}" th:text="${page.error}">Refused.</p>
   <p class="refusal" role="alert" th:each="w : ${page.warnings}" th:text="${w}">A warning.</p>
   <th:block th:replace="~{pr/work :: reports(${page})}"></th:block>
+  <th:block th:replace="~{pr/work :: merges(${page}, 'tab', ${base})}"></th:block>
 
   <!--/* what a merge asks for comes first */-->
   <p class="muted" id="after-merge" th:if="${tab.todo()}">Each phase's branch sits on the branch below it, so reviewers see one phase at a time. When the branch below is merged, the one above is moved onto the target and its pull request is pointed there.</p>

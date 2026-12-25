@@ -486,6 +486,10 @@ function Test-HumanOnly($A) {
     # slice 2: a waiver of a knowledge rule (DD-28), and a linked feature's need confirmed (DD-30)
     if (($c0 -eq 'knowledge') -and ($c1 -eq 'waive')) { return $true }
     if (($c0 -eq 'needs') -and ($c1 -eq 'done')) { return $true }
+    if (($c0 -eq 'conflict') -and ($c1 -eq 'undo')) { return $true }
+    # D-089: the developer confirms every restack and sync, and the cleanup (not its dry run)
+    if (($c0 -eq 'restack') -or ($c0 -eq 'sync')) { return $true }
+    if (($c0 -eq 'cleanup') -and -not ($A -contains '--dry-run')) { return $true }
     return $false
 }
 
@@ -523,7 +527,7 @@ function Test-RoleMayRun([string]$Role, $A) {
     if ($Role -eq 'griller') { return ($questionsAdd -or (($c0 -eq 'questions') -and ($c1 -eq 'set-status')) -or $status -or $configGet -or $docs -or $reads) }
     if ($Role -eq 'planner') { return ($questionsAdd -or $status -or $configGet -or $docs -or (($c0 -eq 'check') -and ($c1 -eq 'plan')) -or $reads) }
     # mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
-    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or ($c0 -eq 'mkdir') -or $docs -or $questionsAdd -or $status -or $configGet -or $reads) }
+    if ($Role -eq 'builder') { return (($c0 -eq 'test') -or ($c0 -eq 'mkdir') -or $docs -or $questionsAdd -or (($c0 -eq 'conflict') -and ($c1 -eq 'ask')) -or $status -or $configGet -or $reads) }
     if ($Role -eq 'reviewer') { return (($c0 -eq 'test') -or $docs -or (($c0 -eq 'review') -and ($c1 -eq 'record')) -or $status -or $configGet -or $reads) }
     # slice 2 (10.3): its suggestions, and the knowledge base and the map; not the sources or the notes
     if ($Role -eq 'retro') { return ((($c0 -eq 'retro') -and ($c1 -eq 'suggest')) -or $knowledgeRead -or $depsRead -or $docs -or $status -or $configGet) }
@@ -536,7 +540,7 @@ $ReadsText = '`input list`, `note list`, `knowledge find`, `knowledge show`, `de
 function Get-MayRunText([string]$Role) {
     if ($Role -eq 'griller') { return ($ReadsText + '`questions add`, `questions set-status`, `status`, `config get`, `docs` and `step`') }
     if ($Role -eq 'planner') { return ($ReadsText + '`questions add`, `status`, `config get`, `docs`, `check plan` and `step`') }
-    if ($Role -eq 'builder') { return ($ReadsText + '`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`') }
+    if ($Role -eq 'builder') { return ($ReadsText + '`test`, `mkdir`, `docs`, `questions add`, `conflict ask`, `status`, `config get` and `step`') }
     if ($Role -eq 'reviewer') { return ($ReadsText + '`test`, `docs`, `review record`, `status`, `config get` and `step`') }
     if ($Role -eq 'retro') { return '`retro suggest`, `knowledge find`, `knowledge show`, `deps show`, `deps find`, `docs`, `status`, `config get` and `step`' }
     return '`questions add`, `questions set-status`, `status`, `config get`, `docs`, `test`, `review record` and `step`'

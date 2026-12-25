@@ -44,6 +44,7 @@ public final class Main implements Runnable {
                 new aisdlc.engine.cli.StateCommand(),
                 new aisdlc.engine.cli.ModeCommand(),
                 new aisdlc.engine.cli.CloseCommand(),
+                new aisdlc.engine.cli.CleanupCommand(), // D-089: the scratch files, at the end of a session or a feature
                 new aisdlc.engine.cli.PluginCommand(),
                 new aisdlc.watch.cli.WatchCommand(),
                 // slice 1b: plan, build, review (A-18, A-24, A-25; DD-20)
@@ -59,6 +60,10 @@ public final class Main implements Runnable {
                 new aisdlc.vcs.cli.PrCommand(),
                 new aisdlc.vcs.cli.RestackCommand(),
                 new aisdlc.engine.cli.FixCommand(),
+                // DD-33: help with merges (a conflict paused for help, the base branch brought in, a linked repo cloned)
+                new aisdlc.engine.cli.ConflictCommand(),
+                new aisdlc.vcs.cli.SyncCommand(),
+                new aisdlc.vcs.cli.CloneCommand(),
                 new aisdlc.report.cli.ReportCommand(),
                 // slice 2, DD-32: the retro (stage 12, and again after it)
                 new aisdlc.engine.cli.RetroCommand(),

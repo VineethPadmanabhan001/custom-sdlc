@@ -50,6 +50,7 @@ public final class IngestStage implements StageHandler {
         if (s.inputs != null && s.inputs.doneAt != null) {
             // step 4 (spec 5.5, 9.4; DD-29): the dependency map when it is due, as a mechanical step; it never blocks
             DepsSteps.Built map = new DepsSteps(engine).buildIfDue(ctx.feature(), DepsSteps.MOMENT_GATHER_INPUTS);
+            // DD-34's note on the API library now comes with the grilling's first question (D-089, stage 4)
             return ctx.done("Stage 1 (gather inputs) is done: " + inputs.sourceCount(ctx.feature()) + " source(s). "
                     + ctx.nextHint() + (map == null ? "" : "\n" + map.line()));
         }

@@ -90,9 +90,11 @@ public final class NeedsCheck {
             String first = "Build linked feature " + n.feature() + ", phase " + n.phase() + ", first";
             unmet.add(found.isPresent()
                     ? first + " (in " + found.get().root() + "; it is at " + Links.where(found.get().state()) + " now). "
-                    + "Then run aisdlc step again."
+                    + "In the web UI, open it from this feature's page. In a terminal: cd " + found.get().root()
+                    + ", then type /aisdlc:next there. Then run aisdlc step again here."
                     : first + ". The jar finds no linked feature " + n.feature() + " of this feature in the repos of "
-                    + "repos.json. Start it in its own repo: aisdlc start " + n.feature() + " --linked-to "
+                    + "repos.json. If its repo has no clone on this machine yet, clone it first: aisdlc clone <repo> "
+                    + "(DD-33). Start it in its own repo: aisdlc start " + n.feature() + " --linked-to "
                     + engine.root() + "#" + ctx.feature() + ". If its clone is on another machine, confirm with aisdlc "
                     + "needs done " + task.id() + " when the phase is built.");
         }

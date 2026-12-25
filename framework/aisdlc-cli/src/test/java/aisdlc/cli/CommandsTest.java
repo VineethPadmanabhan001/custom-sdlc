@@ -24,8 +24,8 @@ class CommandsTest {
      * {@code knowledge}, {@code needs}, {@code deps}).
      */
     static final List<String> COMMANDS = List.of("config", "ingest", "input", "note", "knowledge", "needs", "contract", "questions", "guard", "check", "start", "step",
-            "status", "state", "mode", "close", "plugin", "watch", "plan", "task", "review", "commit", "precheck", "test",
-            "mkdir", "pr", "restack", "fix", "report", "retro", "docs", "deps", "lint-kit", "lint-writing", "setup", "doctor", "update");
+            "status", "state", "mode", "close", "cleanup", "plugin", "watch", "plan", "task", "review", "commit", "precheck", "test",
+            "mkdir", "pr", "restack", "fix", "conflict", "sync", "clone", "report", "retro", "docs", "deps", "lint-kit", "lint-writing", "setup", "doctor", "update");
 
     private record Result(int code, String out, String err) {
     }

@@ -37,6 +37,7 @@ public class PrOpenCommand extends EngineCommand {
     protected int run() {
         String f = resolveFeature();
         Engine engine = engine();
+        aisdlc.engine.ConflictPath.refuseMidRebase(engine, "pr open");
         FeatureState s = engine.store().read(f);
         if (s.openStep != null && !engine.clock().isExpired(s.openStep.leaseUntil)) {
             throw AisdlcException.refused("a step is open (" + s.openStep.kind + " " + s.openStep.id + "); report it with "

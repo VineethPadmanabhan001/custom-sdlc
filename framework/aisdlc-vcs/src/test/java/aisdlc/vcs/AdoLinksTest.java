@@ -65,6 +65,41 @@ class AdoLinksTest {
     }
 
     @Test
+    void aSiblingCloneAddressKeepsTheRemotesFormAndChangesOnlyTheRepo() {
+        // DD-33, design section 16.3
+        assertThat(AdoLinks.siblingCloneUrl("https://dev.azure.com/acme/Shop/_git/orders-app", "orders-api"))
+                .contains("https://dev.azure.com/acme/Shop/_git/orders-api");
+        assertThat(AdoLinks.siblingCloneUrl("https://acme@dev.azure.com/acme/Shop/_git/orders-app/", "orders-api"))
+                .contains("https://acme@dev.azure.com/acme/Shop/_git/orders-api");
+        assertThat(AdoLinks.siblingCloneUrl("git@ssh.dev.azure.com:v3/acme/Shop/orders-app", "orders-api"))
+                .contains("git@ssh.dev.azure.com:v3/acme/Shop/orders-api");
+        assertThat(AdoLinks.siblingCloneUrl("https://acme.visualstudio.com/DefaultCollection/Shop/_git/orders-app", "orders-api"))
+                .contains("https://acme.visualstudio.com/DefaultCollection/Shop/_git/orders-api");
+    }
+
+    @Test
+    void anAzureDevOpsServerAddressOnTheCompanysHostKeepsItsHost() {
+        // review, design concerns: Azure DevOps Server on the company's own host; only the repo segment changes
+        assertThat(AdoLinks.siblingCloneUrl("https://tfs.acme.local/tfs/DefaultCollection/Shop/_git/orders-app", "orders-api"))
+                .contains("https://tfs.acme.local/tfs/DefaultCollection/Shop/_git/orders-api");
+        assertThat(AdoLinks.siblingCloneUrl("ssh://tfs.acme.local:22/tfs/DefaultCollection/Shop/_git/orders-app", "orders-api"))
+                .contains("ssh://tfs.acme.local:22/tfs/DefaultCollection/Shop/_git/orders-api");
+        assertThat(AdoLinks.siblingCloneUrl("https://tfs.acme.local/tfs/DefaultCollection/Shop/_git/orders-app", "../x")).isEmpty();
+    }
+
+    @Test
+    void noSiblingCloneAddressForOtherRemotesOrUnsafeNames() {
+        assertThat(AdoLinks.siblingCloneUrl("https://example.invalid/team/repo.git", "orders-api")).isEmpty();
+        assertThat(AdoLinks.siblingCloneUrl("C:\\remote.git", "orders-api")).isEmpty();
+        assertThat(AdoLinks.siblingCloneUrl(null, "orders-api")).isEmpty();
+        String origin = "https://dev.azure.com/acme/Shop/_git/orders-app";
+        for (String bad : new String[] {"", "../other", "a/b", "a b", "x.git", "-rf", "a;b", "..", "https://evil/x"}) {
+            assertThat(AdoLinks.siblingCloneUrl(origin, bad)).as(bad).isEmpty();
+        }
+        assertThat(AdoLinks.validRepoName("orders-api_2.v1")).isTrue();
+    }
+
+    @Test
     void theHandTextNamesBothBranches() {
         assertThat(AdoLinks.byHandText("aisdlc/order-status/p1", "aisdlc/order-status/plan"))
                 .contains("aisdlc/order-status/p1").contains("aisdlc/order-status/plan").contains("by hand");

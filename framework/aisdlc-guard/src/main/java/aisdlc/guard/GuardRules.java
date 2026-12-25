@@ -133,7 +133,15 @@ public final class GuardRules {
             "pr merged <n> --outcome <outcome>",
             // slice 2: a waiver of a knowledge rule (DD-28), and a linked feature's need confirmed (DD-30)
             "knowledge waive <id> --reason <reason>",
-            "needs done <task>");
+            "needs done <task>",
+            // DD-33: giving up a restack paused at a conflict
+            "conflict undo",
+            // D-089 (the user, 2026-12-26): a merge is the developer's and the agent's work together, so the developer
+            // confirms every restack and sync (both force-push with a lease); and the cleanup deletes files
+            "restack",
+            "sync",
+            "cleanup",
+            "cleanup <feature>");
 
     private GuardRules() {
     }
@@ -489,7 +497,10 @@ public final class GuardRules {
                 || (c0.equals("plan") && c1.equals("revise"))
                 || (c0.equals("pr") && (c1.equals("record") || c1.equals("merged")))
                 || (c0.equals("knowledge") && c1.equals("waive"))
-                || (c0.equals("needs") && c1.equals("done"));
+                || (c0.equals("needs") && c1.equals("done"))
+                || (c0.equals("conflict") && c1.equals("undo"))
+                || c0.equals("restack") || c0.equals("sync")
+                || (c0.equals("cleanup") && !a.contains("--dry-run"));
     }
 
     /** The commands an agent of a 1a step (no role field) may run while its step is open, and the token-gated step. */
@@ -535,8 +546,9 @@ public final class GuardRules {
                         || (c0.equals("check") && c1.equals("plan")) || reads;
             case "builder":
                 // mkdir (WP41): the file tools do not create folders; the jar checks each folder itself
+                // conflict ask (DD-33): the resolver runs with the builder's rules and records its questions so
                 return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || c0.equals("mkdir") || docs || questionsAdd
-                        || status || configGet || reads;
+                        || (c0.equals("conflict") && c1.equals("ask")) || status || configGet || reads;
             case "reviewer":
                 return a.isEmpty() || isHelpOrStep(c0) || c0.equals("test") || docs
                         || (c0.equals("review") && c1.equals("record")) || status || configGet || reads;
@@ -564,7 +576,7 @@ public final class GuardRules {
             case "planner":
                 return READS_TEXT + "`questions add`, `status`, `config get`, `docs`, `check plan` and `step`";
             case "builder":
-                return READS_TEXT + "`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`";
+                return READS_TEXT + "`test`, `mkdir`, `docs`, `questions add`, `conflict ask`, `status`, `config get` and `step`";
             case "reviewer":
                 return READS_TEXT + "`test`, `docs`, `review record`, `status`, `config get` and `step`";
             case "retro":

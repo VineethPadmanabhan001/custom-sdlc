@@ -38,7 +38,8 @@ public class PrController {
     static final Map<String, String> RESULTS = Map.of(
             "recorded", "The pull request's number is recorded.",
             "retargeted", "The new target is recorded.",
-            "merged", "The merge is recorded.");
+            "merged", "The merge is recorded.",
+            "undone", "The paused restack is undone. Nothing of it was pushed.");
 
     /** The value of {@code from} on a form of a stage's page; any other value is the Pull requests tab. */
     static final String STAGE = "stage";
@@ -174,6 +175,59 @@ public class PrController {
             }
             PrPage.RestackReport report = PrPage.RestackReport.of(actions.human(t.engine()).restack(t.feature(), onto));
             return show(t, from, model, null, report, null, null);
+        } catch (AisdlcException e) {
+            return refuse(t, from, model, response, e);
+        }
+    }
+
+    /**
+     * {@code sync} (DD-33): <b>Bring in the latest base branch</b>. The lowest open phase is rebased onto the fetched base
+     * branch and the phases above follow; a conflict pauses for help.
+     */
+    @PostMapping("/r/{repo}/f/{feature}/pr/sync")
+    public String sync(@PathVariable String repo, @PathVariable String feature,
+                       @RequestParam(name = "from", required = false) String fromPage,
+                       @RequestParam(name = "confirm", required = false) String confirm, Model model,
+                       HttpServletResponse response) {
+        FeatureTargets.Target t = targets.require(repo, feature);
+        String base = t.engine().config().getString("branches.base", "main");
+        From from = from(t, fromPage, pr -> pr.phase != null);
+        try {
+            if (!"yes".equals(confirm)) {
+                return confirmation(t, from, model, "Bring the latest " + base + " into this feature?", "The tool fetches "
+                        + base + ", rebases the lowest open phase onto it, and the phases above follow. It pushes each branch "
+                        + "it moved. When a conflict stops it, it pauses, and an agent settles it when the workflow runs. "
+                        + "Commit or stash your own changes first.", "/pr/sync", "Bring it in", Map.of());
+            }
+            PrPage.RestackReport report = PrPage.RestackReport.of(actions.human(t.engine()).sync(t.feature()));
+            return show(t, from, model, null, report, null, null);
+        } catch (AisdlcException e) {
+            return refuse(t, from, model, response, e);
+        }
+    }
+
+    /** {@code conflict undo} (DD-33; human-only): give up the paused restack. */
+    @PostMapping("/r/{repo}/f/{feature}/pr/conflict-undo")
+    public String conflictUndo(@PathVariable String repo, @PathVariable String feature,
+                               @RequestParam(name = "from", required = false) String fromPage,
+                               @RequestParam(name = "confirm", required = false) String confirm, Model model,
+                               HttpServletResponse response) {
+        FeatureTargets.Target t = targets.require(repo, feature);
+        FeatureState before = t.engine().store().read(t.feature());
+        From from = from(t, fromPage, pr -> before.conflict != null && before.conflict.branch.equals(pr.branch));
+        try {
+            if (before.conflict == null) {
+                throw AisdlcException.usage("No restack is paused at a conflict.");
+            }
+            if (!"yes".equals(confirm)) {
+                return confirmation(t, from, model, "Give up the paused restack of " + before.conflict.branch + "?",
+                        "The tool aborts the rebase, or puts the branch back where it was, and pushes nothing of it. Phases "
+                        + "it moved earlier keep their new base. An open question of the conflict is ended. The rebased "
+                        + "commits are kept under a git ref, and anything left in the files in a git stash; the result "
+                        + "names both.", "/pr/conflict-undo", "Give it up", Map.of());
+            }
+            var undone = actions.human(t.engine()).conflictUndo(t.feature());
+            return show(t, from, model, null, null, undone.text(), null);
         } catch (AisdlcException e) {
             return refuse(t, from, model, response, e);
         }

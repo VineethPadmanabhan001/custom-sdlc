@@ -44,7 +44,7 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
      * @param done      what the stage has already, since the last step was answered before it was done
      */
     public static StageTurn of(int stage, TimelineModel.Box box, QuestionsPage questions, Done done) {
-        if (box.complete()) {
+        if (box.complete() && !box.paused()) {
             return new StageTurn("Done", false, "This feature is complete.", box.continueIntoFull()
                     ? "You can continue it into the full workflow. Its plan comes next."
                     : "Nothing is left to do here. Its record stays.");
@@ -79,6 +79,11 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
     private static StageTurn idle(int stage, TimelineModel.Box box, Done done) {
         if (box.human() != null) {
             return human(box.human(), done);
+        }
+        if (box.paused() && box.stopKind() == null && box.stopOptions().isEmpty()) {
+            return yours("A restack is paused at a conflict. Run to settle it.", "An agent settles the files and asks you "
+                    + "what it cannot decide. Then the full build runs, which can take many minutes, and the branch is "
+                    + "pushed. To give up instead, use the pull requests card of this feature.");
         }
         if (box.stopKind() != null || !box.stopOptions().isEmpty()) {
             return new StageTurn("Your turn: the work stopped", true, box.stopWork() == null
@@ -125,6 +130,7 @@ public record StageTurn(String caps, boolean yours, String ask, String text) {
             case CHECK_AGAIN -> yours(switch (h.action()) {
                 case "commit-or-stash" -> "Commit or stash your own changes, then check again.";
                 case "switch-branch", "switch-back" -> "Switch to the right branch, then check again.";
+                case "resolve-conflict" -> "Settle the conflict in the files named, then check again.";
                 default -> "Run this in a terminal, then check again.";
             }, null);
             case PR -> yours("retarget".equals(h.action())

@@ -315,7 +315,7 @@ public final class StepContext {
      */
     public Answer agent(AgentCall call) {
         String branch = call.branch != null ? call.branch : expectedBranch();
-        if (checkedBranch[0] == null || !checkedBranch[0].equals(branch == null ? "" : branch)) {
+        if (!call.midRebase && (checkedBranch[0] == null || !checkedBranch[0].equals(branch == null ? "" : branch))) {
             Optional<Answer> pre = checkBeforeAgent(branch);
             if (pre.isPresent()) {
                 return pre.get();
@@ -411,6 +411,7 @@ public final class StepContext {
         List<String> unlocked = List.of();
         String branch;
         BiConsumer<FeatureState, Answer> onIssue;
+        boolean midRebase;
 
         /**
          * @param agent   the agent's qualified name ({@code aisdlc:planner}), from configuration
@@ -476,6 +477,16 @@ public final class StepContext {
         /** The branch the agent must work on; default {@link StepContext#expectedBranch()}. */
         public AgentCall branch(String b) {
             this.branch = b;
+            return this;
+        }
+
+        /**
+         * The run settles a paused rebase (DD-33, {@link ConflictPath}): the N-10 checks are skipped, because in the middle
+         * of a rebase HEAD is detached and the conflicted files are changed on purpose. {@link ConflictPath} checks the
+         * rebase itself. Nothing else may use it.
+         */
+        AgentCall midRebase() {
+            this.midRebase = true;
             return this;
         }
 

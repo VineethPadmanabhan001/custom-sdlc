@@ -203,6 +203,59 @@ class RestackTest {
     }
 
     @Test
+    void syncBeforeThePlanMergesMovesThePlanBranchAndThePhasesFollowIt() throws Exception {
+        // review W3: P1 sits on the plan branch, whose PR is open; main moves on
+        var other = f.otherClone("other", "main");
+        Files.writeString(other.root().resolve("base.txt"), "someone else's work\n");
+        other.add("base.txt");
+        String newMain = other.commit("Someone else's work");
+        other.run("push", "-q", "origin", "main");
+        f.git.checkout(f.branch(3));
+
+        Restack.Result r = restack.sync(Fixture.FEATURE, "main");
+
+        assertThat(r.moved()).extracting(Restack.Moved::phase).containsExactly(Restack.PLAN_ID, "P1", "P2", "P3");
+        String plan = f.tip(Fixture.PLAN);
+        String p1 = f.tip(f.branch(1));
+        assertThat(f.cli.isAncestor(newMain, plan)).isTrue();
+        assertThat(f.cli.isAncestor(plan, p1)).as("P1 keeps the plan's commits").isTrue();
+        assertThat(f.cli.out("ls-tree", "-r", "--name-only", f.branch(3)))
+                .contains("docs/aisdlc/order-status/plan.md", "base.txt", "src/p1.txt", "src/p2.txt", "src/p3.txt");
+        assertThat(f.remoteTip(Fixture.PLAN)).isEqualTo(plan);
+        assertThat(f.remoteTip(f.branch(1))).isEqualTo(p1);
+        FeatureState s = f.state();
+        assertThat(s.phaseById("P1").base).as("P1 still follows the plan").isEqualTo(Fixture.PLAN);
+        assertThat(s.phaseById("P1").baseCommit).isEqualTo(plan);
+        assertThat(r.retargets()).as("no PR changes its target").isEmpty();
+        assertThat(f.git.currentBranch()).isEqualTo(f.branch(3));
+
+        // a second sync has nothing to do
+        Restack.Result again = restack.sync(Fixture.FEATURE, "main");
+        assertThat(again.moved()).isEmpty();
+        assertThat(again.notes()).anyMatch(n -> n.contains("on the latest main already"));
+    }
+
+    @Test
+    void syncInQuickModeMovesThePlanBranchThatHoldsTheWork() throws Exception {
+        java.nio.file.Path dir = tmp.resolve("quick");
+        Files.createDirectories(dir);
+        Fixture q = Fixture.of(dir, 0);
+        q.commit("src/Quick.java", "class Quick {}\n", "quick change");
+        q.remote.push(Fixture.PLAN);
+        var other = q.otherClone("other", "main");
+        Files.writeString(other.root().resolve("base.txt"), "b\n");
+        other.add("base.txt");
+        String newMain = other.commit("Someone else's work");
+        other.run("push", "-q", "origin", "main");
+
+        Restack.Result r = new Restack(q.store, q.cli, q.git, q.remote).sync(Fixture.FEATURE, "main");
+
+        assertThat(r.moved()).extracting(Restack.Moved::phase).containsExactly(Restack.PLAN_ID);
+        assertThat(q.cli.isAncestor(newMain, q.tip(Fixture.PLAN))).isTrue();
+        assertThat(q.cli.out("ls-tree", "-r", "--name-only", Fixture.PLAN)).contains("src/Quick.java", "base.txt");
+    }
+
+    @Test
     void aConflictAbortsTheRebaseAndPushesNothing() throws Exception {
         // P2 changes a line that P1 wrote; then P1 is fixed on that same line.
         f.git.checkout(f.branch(2));

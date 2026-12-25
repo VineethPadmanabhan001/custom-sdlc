@@ -82,6 +82,37 @@ abstract class VcsCommand implements Callable<Integer> {
                 c.getString("branches.prefix", "aisdlc"), featureName);
     }
 
+    /** A restack of this repo, pausing at a conflict when {@code conflicts.help} is on (DD-33). */
+    protected aisdlc.vcs.Restack restackFor(String featureName) {
+        return new aisdlc.vcs.Restack(new aisdlc.core.StateStore(repoRoot()), new GitCli(repoRoot(), runner()),
+                new aisdlc.core.Git(repoRoot()), remote(featureName))
+                .pauseOnConflict(aisdlc.vcs.Restack.helpOn(config().getString("conflicts.help", "on")));
+    }
+
+    /** Prints what a restack or a sync did, and the pause with its two ways on. */
+    protected void printRestack(String featureName, aisdlc.vcs.Restack.Result result) {
+        if (json) {
+            java.util.Map<String, Object> o = new java.util.LinkedHashMap<>();
+            o.put("feature", featureName);
+            o.put("moved", result.moved());
+            o.put("retargets", result.retargets());
+            o.put("notes", result.notes());
+            if (result.paused() != null) {
+                o.put("paused", result.paused());
+            }
+            printJson(o);
+            return;
+        }
+        for (aisdlc.vcs.Restack.Moved m : result.moved()) {
+            println("Restacked " + m.phase() + " (" + m.branch() + ") onto " + m.onto() + (m.pushed() ? "; pushed with lease." : "; not on the remote yet, not pushed."));
+        }
+        result.retargets().forEach(n -> println(n.text()));
+        result.notes().forEach(this::println);
+        if (result.paused() != null) {
+            println(result.paused().text());
+        }
+    }
+
     protected PrintWriter out() {
         return spec.commandLine().getOut();
     }

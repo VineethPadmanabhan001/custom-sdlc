@@ -4,7 +4,9 @@ import aisdlc.core.AisdlcException;
 import aisdlc.core.Feature;
 import aisdlc.core.FeatureState;
 import aisdlc.core.TextFiles;
+import aisdlc.engine.Cleanup;
 import aisdlc.engine.Engine;
+import aisdlc.engine.HumanActions;
 import aisdlc.engine.Links;
 import aisdlc.engine.StartService;
 import aisdlc.engine.Stages;
@@ -88,8 +90,12 @@ public class FeaturesController {
                              boolean yours, String href, String last, String lastAt, String problem) {
     }
 
-    /** One repo with its features. */
-    public record RepoRow(String id, String path, boolean launch, List<FeatureRow> features) {
+    /** One repo with its features, and what the cleanup would remove (null when nothing; D-089). */
+    public record RepoRow(String id, String path, boolean launch, List<FeatureRow> features, CleanupRow cleanup) {
+    }
+
+    /** The scratch files aisdlc left in a repo (D-089): how many, their size, one line per kind, and what is skipped. */
+    public record CleanupRow(int files, String size, List<String> lines, List<String> notes) {
     }
 
     /** The start form's values, kept when a start is refused. */
@@ -170,10 +176,38 @@ public class FeaturesController {
         }
     }
 
+    /**
+     * <b>Clean up</b> (D-089; the user, 2026-12-26: no hanging files at the end of a session): {@code aisdlc cleanup} for
+     * every feature of the repo, through {@link HumanActions#cleanup}. The card above the button lists what goes; the
+     * record, the branches and the clones stay. A feature with an open step is skipped, and said.
+     */
+    @PostMapping("/r/{repo}/cleanup")
+    public String cleanup(@PathVariable("repo") String repoId, Model model, HttpServletResponse response) {
+        RepoRegistry.Repo repo = repos.require(repoId);
+        try {
+            Cleanup.Result r = new HumanActions(engines.forRepo(repo.root())).cleanup(null);
+            model.addAttribute("cleaned", r.text());
+        } catch (AisdlcException | IllegalArgumentException e) {
+            response.setStatus(REFUSED);
+            return page(model, StartForm.empty(), oneLine(e.getMessage()));
+        }
+        return page(model, StartForm.empty(), null);
+    }
+
+    /** What the cleanup would remove in the repo, or null when nothing (nothing is written). */
+    private CleanupRow cleanup(RepoRegistry.Repo repo) {
+        try {
+            Cleanup.Plan p = new Cleanup(engines.forRepo(repo.root())).planAll();
+            return p.isEmpty() ? null : new CleanupRow(p.items().size(), Cleanup.size(p.bytes()), p.lines(), p.notes());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private String page(Model model, StartForm form, String refusal) {
         List<RepoRow> rows = new ArrayList<>();
         for (RepoRegistry.Repo r : repos.repos()) {
-            rows.add(new RepoRow(r.id(), r.path(), r.launch(), features(r)));
+            rows.add(new RepoRow(r.id(), r.path(), r.launch(), features(r), cleanup(r)));
         }
         model.addAttribute("repos", rows);
         model.addAttribute("form", form);
@@ -182,6 +216,9 @@ public class FeaturesController {
         model.addAttribute("none", rows.stream().allMatch(r -> r.features().isEmpty()));
         if (!model.containsAttribute("result")) {
             model.addAttribute("result", null);
+        }
+        if (!model.containsAttribute("cleaned")) {
+            model.addAttribute("cleaned", null);
         }
         return "features/list";
     }

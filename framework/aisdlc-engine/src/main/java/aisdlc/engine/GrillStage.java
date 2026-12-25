@@ -54,6 +54,13 @@ public final class GrillStage implements StageHandler {
         if (!st.grill.due.isEmpty()) {
             return agentRun(ctx, st.grill.due.get(0), isBatch, null, st.grill.round, null); // the round's next run
         }
+        if (completedRounds(st) == 0) {
+            // D-089: the first question is the jar's, one tier or two, so the griller's first round knows where the APIs go
+            Optional<Answer> structure = new LibraryWork(engine).structure(ctx);
+            if (structure.isPresent()) {
+                return structure.get();
+            }
+        }
         Tracks tracks = Tracks.withKnowledge(engine, feature);
         KnowledgeLayers knowledge = new KnowledgeLayers(engine);
         if (completedRounds(st) == 0) {
@@ -282,8 +289,19 @@ public final class GrillStage implements StageHandler {
      * its round reported ends the round's bookkeeping, so the next step opens a new round, as before slice 2; one
      * abandoned after a run of the round reported is issued again within the round.
      */
+    /** The structure question's answer (D-089), the one choice this stage asks. */
+    @Override
+    public void afterChoice(StepContext ctx, OpenStepView step, AfterReport report) {
+        if (LibraryWork.isStructureAsk(step)) {
+            new LibraryWork(engine).afterStructure(ctx, step, report);
+        }
+    }
+
     @Override
     public void onAbandon(StepContext ctx, OpenStepView step, boolean adopt) {
+        if (LibraryWork.isStructureAsk(step)) {
+            return; // nothing was recorded: the question is asked again
+        }
         if (step.isAsk() && step.answer().ask != null && step.answer().ask.questionId != null) {
             String qid = step.answer().ask.questionId;
             ctx.update(st -> st.grill.asked.remove(qid));

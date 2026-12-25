@@ -53,7 +53,7 @@ class DispatcherTest {
         assertThat(r.handler(13)).as("complete has no handler").isNull();
         assertThat(r.owner("stage-12")).isInstanceOf(RetroStage.class);
         assertThat(r.interceptors()).extracting(StepInterceptor::key).containsExactly("MechanicalStep", "PendingChecks",
-                "DocumentLocks", "InputWatch", "FixPath", "LateAnswers", "ReviseRuns", "RaisedQuestions");
+                "ConflictPath", "DocumentLocks", "InputWatch", "FixPath", "LateAnswers", "ReviseRuns", "RaisedQuestions");
         assertThat(r.owner(AttemptLoop.KEY)).isSameAs(r.attempts());
         assertThat(r.owner("stage-4")).isInstanceOf(GrillStage.class);
         assertThat(r.owner("FixPath")).isInstanceOf(FixPath.class);
@@ -137,8 +137,8 @@ class DispatcherTest {
         // the same key replaces an interceptor in place
         StepRegistry r = StepRegistry.standard(env.engine).withInterceptor(new Fakes.Interceptor("FixPath"));
         assertThat(r.interceptors()).extracting(StepInterceptor::key).containsExactly("MechanicalStep", "PendingChecks",
-                "DocumentLocks", "InputWatch", "FixPath", "LateAnswers", "ReviseRuns", "RaisedQuestions");
-        assertThat(r.interceptors().get(4)).isInstanceOf(Fakes.Interceptor.class);
+                "ConflictPath", "DocumentLocks", "InputWatch", "FixPath", "LateAnswers", "ReviseRuns", "RaisedQuestions");
+        assertThat(r.interceptors().get(5)).isInstanceOf(Fakes.Interceptor.class);
     }
 
     @Test

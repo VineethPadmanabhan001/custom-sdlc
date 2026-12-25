@@ -937,6 +937,8 @@ Every check whose answer is still open at delivery has both paths built, and the
 | DD-30 | Work in another repo is a linked feature in that repo. A home task waits on it with `Needs`, and the developer can confirm by hand (`needs done`). The library reaches the home service through a local `install`, and a last task moves to the released version |
 | DD-31 | The context budget, in eight rules: an index in the brief and the full text on demand; the jar chooses each step's slice; sources are distilled once; budgets and brief sizes are measured in code; large material stays on disk; a conditional standard is a microskill, not an instruction; subagents stay context firewalls; caching is measured, and the briefs keep their order |
 | DD-32 | The retro, stage 12. The jar gathers the evidence of how the knowledge served the feature. One agent run suggests changes to the microskills, only when there is a signal, and again on a new signal. It changes nothing: the owner of each skill's source decides, through a pull request. During grilling the griller writes flags, not questions |
+| DD-33 | Help with merges (section 16). A conflict in `restack` or `sync` pauses the rebase. A resolver agent settles each stop, or records questions that the developer answers, and a later run uses the answers. A precheck follows, and a red build gets a fix through the attempt loop; the jar pushes only after green. `aisdlc sync` brings in the base branch, and `aisdlc clone` clones a repo of the same ADO project. Agents still run no git command that reaches the network |
+| DD-34 | The application drives its API library (section 17). `project.libraries`, or the internal dependencies that hold controllers, name the library. A note tells the griller to put API work in it. Before the planner runs, the jar clones the library next to the application, starts the linked feature there with the same contract and the whole record, and the library's green phases install a snapshot the application's tasks wait for |
 
 ## 11. Decisions at approval (2026-12-12)
 
@@ -1776,6 +1778,232 @@ Section 14 was first written as a proposal, `design-change-technical-inputs.md`,
 | T-36 | • No platform sample team kit exists, and no sample team instructions: the only sample kit is the build eval's, with one skill.<br>• The answerers are also written out in the griller's agent file and in `questions-export.md`.<br>• `lint-kit` has no `--strict`, and every lint failure stops `setup`; nothing warns as a group yet.<br>• `check plan` has failures only, no warnings.<br>• The measures read no usage data, and usage lines exist for UI runs only.<br>• `docs api` unpacks nothing: it reads a jar in place from the local Maven repository | The samples go to `platform/samples/team-kit/knowledge/` (section 14.4.7). The griller's file and the export template are in the Agents and Templates rows (section 14.9). `--strict`, the lint groups, the `check plan` warnings and the measures' usage block are new code in slice 2, as the design already says. The dependency cache's unpacked sources are new in the deps code |
 
 **Checked and found right:** the stage numbers (5 is the clarifications record, 11 is Finish); the three answerers of today; every brief inlining every instruction file; the task ID in each brief's first line; `guard-shell` refusing git's remote commands; `setup` taking the kit at its latest release tag; the cache prices and the 54% share (1c B-21); D-061, D-063 and D-067 as cited.
+
+## 16. DD-33. Help with merges: conflicts, sync and clone (the user's request, 2026-12-24)
+
+**Why.** A feature's branches must take in other work: after its lower PR merged, after a fix in a lower phase, and when main moves on. Today `aisdlc restack` stops at the first conflict, undoes the rebase and prints git commands to type by hand. No agent helps. The user asked for help to merge, and asked that agents may clone, fetch and pull. A team keeps each API in its own repo, named after its artifactId, so work in a linked repo starts with a clone.
+
+**What stays.** Agents still run no git command that reaches the network or moves a branch: `clone`, `fetch`, `pull`, `push`, `merge`, `rebase`, `commit` (`guard-shell`, unchanged). The jar runs them, as it already fetches and pushes.
+1. A pull in the middle of a task would put other people's commits into the task's change. The reviewer would review them as AI work, and the task's start commit, tree hash and POM checks would be wrong.
+2. The guard cannot check where a git address points. The egress limit is fixed in the tooling (D-015, D-036).
+3. Fetching settles nothing. The help needed is editing the conflicted files, and agents can already edit files.
+
+Merging a pull request stays a human step in ADO (D-002).
+
+### 16.1 Conflict help, in restack and sync
+
+**The pause.** When a rebase of `restack` or `sync` stops at a conflict, the jar leaves it paused instead of undoing it. It records `conflict` in the feature's state:
+- the phase and its branch, what the branch is rebased onto, and the old base;
+- the branch's tip before the rebase, saved under `refs/aisdlc/conflicts/<feature>/<n>`;
+- the lease for the push, and the branch to switch back to.
+
+The command says what comes next: `/aisdlc:merge` in Copilot CLI, or Run in the web UI, resolves it with help, and `aisdlc conflict undo` gives up. `conflicts.help: off` keeps today's behaviour: undo and print the commands. The default is `on`.
+
+**Every step goes to the conflict first.** A new check that holds in every stage, `ConflictPath`, runs after the running-precheck and pending-check ones. It runs before the locked-document checks, because in the middle of a rebase the feature's files on disk are an older commit's.
+
+**One stop at a time.** A rebase replays the phase's commits one by one, and may stop at several. At each stop the jar does the first of these that applies:
+1. **Resolved.** The conflicted files hold no conflict markers any more, because the agent or the developer settled them. The jar stages them and continues the rebase (section 16.6 says how).
+2. **A question is open.** The jar asks the next one: an `ask` of type `conflict`. It shows the question, why it matters and the file, with these choices: the recommended answer, each option the agent named, and "my own answer" with a text.
+3. **A file the jar owns** is in conflict: the plan, the clarifications record, the reports, the contract folder. No agent may edit those, so the answer is `human` `resolve-conflict`, naming the files: settle them by hand, then `aisdlc step`.
+4. **Two runs left markers and asked nothing.** `stop`, with two options: settle the files by hand and run `aisdlc step`, or `aisdlc conflict undo`.
+5. **Otherwise the resolver runs** (agent `aisdlc:resolver`, with the builder's guard rules). Its brief holds:
+   - the conflicted files;
+   - the commit being replayed: its message and its task, from the `AI-Task` trailer;
+   - the commits on the new base that touched those files, as subject lines;
+   - the feature folder, so it can read the plan and the clarifications record;
+   - the questions asked at this conflict, with the developer's answers.
+
+   The agent removes the markers so that what both sides meant still holds. When it cannot tell, it records a question with `aisdlc conflict ask` and ends, leaving that file as it is. A later run carries the answer.
+
+**After the last stop** the rebase is complete, and the jar runs the precheck on the new tip. It is not counted, and its POM checks compare with the new base.
+- **Green:** the jar records the new base, pushes with the lease, and prepares the PR's retarget when the base branch changed, as `restack --onto` does today. Then the phases above follow, and they may stop again.
+- **Red:** a fix through the attempt loop, as a phase fix does (DD-10): work `P<n>-merge-<k>`, brief `merge-fix` with the failures, the builder and then the escalation agent. A green fix is committed as `P<n>: fix the build after taking in <onto>`, with the AI trailer. Then the push. After four failures the answer is `stop`: the developer fixes it by hand, commits it with git, and runs `aisdlc step`, which checks again.
+
+**The developer can always step in.**
+- Settle the files by hand at any stop, then run `aisdlc step`.
+- `aisdlc conflict undo` (human-only) aborts the rebase. After the rebase is complete, and before the push, it puts the branch back on its saved tip. Phases moved earlier in the run keep their new base, as today.
+- `aisdlc conflict status` shows the stop, the files, the questions and the answers.
+
+**The questions stay with the conflict.** They live in the state's `conflict`, and each one asked and answered is an event in the history. They do not go into `questions.json`. An answer recorded there after stage 5 is a late answer, and it would start the griller and a plan revision. When an answer shows that a requirement changed, the developer adds a note, as today.
+
+**Audit.** Each stop, agent run, question, answer and push is an event in the history, so the Audit trail shows it. The task commits keep their trailers through the rebase. The fix commit has its own trailer.
+
+### 16.2 `aisdlc sync`
+
+`aisdlc sync` brings the latest base branch (`branches.base`) into the feature. The jar fetches it, rebases the lowest open branch onto it, and the branches above follow, with the conflict help. While the plan PR is open, the lowest open branch is the plan branch, and phase 1 follows it. In quick mode the plan branch holds all the work. Once the plan PR is merged, it is `restack --onto <base>`. A retarget is prepared only when a PR's target changes.
+
+A rebase without a conflict is pushed at once, as a restack is today, and the PR pipeline builds it. A precheck after a clean rebase is left for later, if teams ask for it.
+
+### 16.3 `aisdlc clone <repo>`
+
+This is for linked features (DD-30). The jar builds the address from this repo's remote: the same Azure DevOps organisation and project, with the repo name given. For a team that names repos after the artifactId, that is the artifactId. The jar:
+1. clones next to this repo, into `<parent folder>\<repo>`. A folder that already holds a clone of that repo is used. Any other folder there is refused. A clone that fails leaves no folder behind;
+2. prints the next commands: `cd <folder>`, then `aisdlc start <feature> --linked-to <this repo>#<feature>`.
+
+Only an Azure DevOps remote works: the cloud forms, and Azure DevOps Server on a company's own host (`/_git/` in the address). For any other remote it says so, and gives the plain `git clone` command for the developer to run. The command is not human-only, so the chat may run it when the developer asks, but no agent role has it on its list. The `needs` answer names it when the linked repo has no clone on this machine.
+
+### 16.4 What changes in what is built
+
+| Part | Change |
+|---|---|
+| `aisdlc-core` | `FeatureState.conflict` (no schema change: absent when null); `conflicts.help` in the defaults and in `platform.yaml` |
+| `aisdlc-vcs` | `Restack` pauses at a conflict, finishes a paused phase, and undoes; `sync` and `clone` commands; `AdoLinks` builds a clone address |
+| `aisdlc-engine` | `ConflictPath`: the stops, the questions, the resolver, the precheck, the merge fix and the push; the `conflict` commands; the `needs` answer names `clone` |
+| `aisdlc-guard` | the builder role may run `conflict ask`; `conflict undo` is human-only, in both guard forms and the test vectors |
+| Agents and briefs | new agent `resolver`; briefs `conflict-resolve` and `merge-fix`; `drive.md` learns the `conflict` ask and the `resolve-conflict` action |
+| `aisdlc-ui` | the `conflict` ask shows as a decision; the restack button reports a paused restack; a `Sync with main` button; `conflict undo` behind a confirmation |
+| Guides | the user guide, the admin guide, the developer guide and the VDI checklist |
+| `aisdlc-core`, `aisdlc-contract`, `aisdlc-engine` (section 16.5) | `ProjectLayout` and `project.layout`; contract setup finds a test-folder application class; the library paragraph in every brief |
+
+**Tested before delivery** with real git in temporary repos, where two commits change the same lines, with a fake Maven and fake agents. `AdoLinks` tests cover every Azure DevOps address form. A clone runs against a fake git runner.
+
+**Only the VDI can settle** whether `git clone` over HTTPS works with the developer's existing sign-in. It is added to the VDI checklist, next to item 12's push question.
+
+### 16.5 The two layouts of an API (the user, 2026-12-24)
+
+Teams build an API in one of two ways:
+1. **All in the application.** The code and all its tests are in the Spring Boot application, whose `@SpringBootApplication` class is under `src/main/java`. This is the flow the design always assumed.
+2. **An API library and a lightweight application.** The code and all its tests are in a library repo, such as `api-servicing`. Its only `@SpringBootApplication` class is under `src/test/java`, to run its tests. The application only takes the library as a dependency. So each design is a feature of the library repo, and the application gets a one-line dependency change, by hand or as a quick feature. No linked feature is needed.
+
+**`project.layout`** says which one a repo is: `library`, `application`, or `auto` (the default), which reads the code. A value the repo sets wins. An empty repo (greenfield) shows nothing, so a new library repo sets `library` in its `.aisdlc/config.yaml`.
+
+**What changes for a library:**
+- Every brief carries a short paragraph: the code and its tests belong here; never add an application class to `src/main/java`; the tests start from the one in `src/test/java`, which the scaffold task creates in a new repo.
+- Contract setup looks for the application class under `src/test/java` when `src/main/java` has none.
+
+An application's briefs do not change.
+
+### 16.6 After the review (2026-12-24)
+
+An independent review of the first build found faults that could damage or lose work. Here is what changed (D-088).
+
+**Continuing a stop.** Git refuses to continue a rebase while any other file has unstaged changes, and a file the resolver created would be left out. So when every conflicted file is settled, the jar:
+1. stages the whole tree;
+2. commits the stop itself, with the replayed commit's author and message. Git would drop a commit that came out empty, and its task trailer with it, so the jar keeps it, empty;
+3. names each agent that settled files there, in a trailer `AI-Conflict-Agent: <agent> (<model>)`;
+4. continues the rebase. When git cannot continue, the answer is `stop`, never a loop.
+
+**What counts as settled.**
+- A marker line counts only when neither side's version of the file has the same line. A file that really holds such a line is no longer stuck.
+- The diff3 marker (seven `|`) counts too.
+- A divider line (seven `=`) that neither side had is warned about, never blocked: a Markdown heading looks the same.
+- A file of the stop that was staged with its markers still counts as in conflict.
+
+**A file git cannot merge line by line** (binary, or `-merge` in the repo's attributes) has no markers, and git leaves the new base's version. So the developer picks: the new base's version, or the branch's. This is an `ask` of type `conflict`.
+
+**An abandoned resolver.** Its conflicted files go back as git left them, with the markers. Its other changes go back to what the rebase staged, and are kept in a patch under `.aisdlc/local/conflicts/`.
+
+**The push.** Before the push, the jar fetches the branch. When someone pushed to it during the pause, the push is refused and nothing is recorded, so `conflict undo` finds the state as the pause left it. The base is recorded only after a push that worked.
+
+**Giving up.**
+- An open conflict question is ended first.
+- Anything left in the tree, such as a failed merge fix or a hand fix, goes into a git stash, named after the conflict.
+- The result says how to see the rebased work kept under the saved ref, and how to bring the stash back.
+- While an agent is still working, giving up is refused, with the way to stop the agent in each front end.
+
+**Other fixes.**
+- The guards are installed for every agent of a paused restack, also on a complete feature.
+- A merge fix may ask a question with `conflict ask`. It is asked before the next attempt.
+- A resolver gets at most three times `conflicts.idleRuns` runs at one stop.
+- A hand fix that is still red says so, instead of "4 attempts failed".
+
+**Going on, in both front ends.** A new skill, `/aisdlc:merge`, runs the driver loop for a paused restack. Every message names it, and Run in the web UI. The web UI offers Run, and not Next, while a restack is paused, also on a complete feature. The pull requests card says whether a restack or a sync paused. A pause also says that `conflicts.help: off` makes restack and sync undo at once instead.
+
+**The audit trail** shows each question and its answer in words, the agent of each resolver run, the commit of each stop, and the library's note and start.
+
+## 17. DD-34. The application drives its API library (the user, 2026-12-24)
+
+**Why.** In the two-tier layout (section 16.5) the developer wants to work in the application only, for example `servicing`. The workflow decides whether the library, for example `api-servicing`, must change. If it must, the workflow clones the library, makes a branch, makes the changes, installs a snapshot, and uses it in the application.
+
+**How the workflow knows the library**, the first that gives any:
+1. `project.libraries` in the application's `.aisdlc/config.yaml`: a list of repo names. It works in a new repo too.
+2. Inferred from the dependency map (DD-29): the direct internal dependencies whose cached sources hold a `@RestController` or `@Controller`.
+
+**What happens, all from the application's feature:**
+1. **The note.** At the end of stage 1, after the dependency map, the jar adds one note: the API's code and tests belong in the library, and each requirement that changes them gets `Repo: <library>`. In quick mode it adds the note before the technical run. The griller traces the note to technical requirements, as for any note. Every brief of the application also says that its APIs belong in the library.
+2. **The clone and the start.** Before the planner's first run, for each library that a requirement names and that has no linked feature yet:
+   - the jar finds the library's clone next to the application (`<parent folder>\<library>`), or clones it from the same Azure DevOps project (section 16.3);
+   - it checks that the clone's tree is clean, and switches the clone to `branches.base`;
+   - it starts the feature of the same name there, linked to this one (DD-30). That gives it its own branches, guards and checks;
+   - it pins the contract this feature left: the effective one, with the accepted deviations, when there is one;
+   - it says the inputs are complete.
+
+   The linked feature's input holds the application's whole clarifications record, because the library builds the whole API. Its briefs say it is an API library, also while its repo is still empty.
+3. **The work.** The library's feature runs its own stages in its own folder. In the web UI it is a page of the same window, and the application's waiting task links to it. In a terminal, one session works in one folder, so the jar says: `cd <clone>`, then `/aisdlc:next`.
+4. **The snapshot.** After each green phase of the library, its `install` step puts the snapshot jar into the developer's local Maven repository (DD-30). Publishing to the shared feed stays with the library's pipeline after its PR merges (D-002).
+5. **The use.** The application's tasks (the dependency, the wiring, a smoke test) wait for the library's phases with `Needs`, and then build against the snapshot. The last task moves to the released version once the developer confirms the release.
+
+**What does not change.** Agents still never clone, fetch or pull: the jar does, and only within the application's own Azure DevOps project. One session never works in two repos (DD-30). An application without libraries, and a library on its own, behave as before.
+
+**Tested** with two real repos side by side and a test user home: the note, the clone found next to the application, the linked start with the contract and the inputs, the whole record, the library's briefs, and no second start.
+
+**After the review (2026-12-24, D-088).**
+- **Inference is narrower.** It works only for a lightweight application, one with no controller of its own in `src/main`. `project.libraries: none` turns the libraries off. The note says when the list was inferred, and how to turn it off.
+- **An existing clone is brought up to date.** The jar fetches it, switches it to its base branch, and moves the base branch with a fast-forward only. The developer is told what moved. A base branch that exists only on the remote is made from it.
+- **The name is never a dead end.** A feature in the library that is linked to this one under any name is found and used.
+- **The mode follows the application's.** A quick change starts a quick feature in the library, with the same description.
+- **A library whose CI skeleton has its application class in `src/main/java`** still gets the library paragraph when an application started it. The paragraph then says to leave that class where it is. An explicit `project.layout` still wins.
+- **A new repo with no application class** gets a note at `start`: set `project.layout`.
+- **The news reaches the terminal.** `drive.md` tells the chat to give the developer every notice line of an agent answer. The start notice says to open a new Copilot CLI session in the library's folder, and that the library runs its own stages, with its own questions and approvals.
+- **The exception to DD-30, stated.** This is the one place where a step of one repo writes in another. The jar clones the library, switches its base branch, and starts its linked feature, before any agent of the library runs.
+
+**Known limits, for later.**
+- The application's later answers do not reach the library's record. Its input is copied once, at the start.
+- ~~The library grills and approves again, from a record the developer already agreed.~~ Since D-089 the library's feature starts at its plan (section 18).
+- Until the library is released, the application's PRs cannot build in the pipeline: they need the local snapshot.
+
+## 18. D-089. The user's four decisions after the review (2026-12-26)
+
+The user answered the questions the review left open:
+1. "Merge has to be collaborative effort with developer."
+2. "For any feature would prefer one round of grilling session for everything."
+3. "Mostly will not be using these configs. I would prefer during the grilling session if the agent can ask and clarify if it is one tier or two tier structure and try to get dependencies and api projects and library."
+4. "Can we have a session clean up stage at the end so that we dont have hanging files in user machine at end of session."
+
+For the cleanup, the user chose both forms: a last step of a finished feature, and an end-of-day command with a web UI button. Both remove only scratch files. Branches, clones and the state always stay.
+
+### 18.1 `restack` and `sync` are human-only
+
+Both rebase the phases and force-push them with a lease, so the developer confirms each one. They join the human-only list in both guard forms (`GuardRules.humanOnly`, `guard.ps1`), and `GuardRules.HUMAN_ONLY_COMMANDS`. The guard answers `ask` for them, even with no run, and even while an agent step is open. The web UI's buttons were already the developer's (`HumanActions.restack`, `HumanActions.sync`).
+
+The chat may still start a restack after a `restack` answer. It says in one line what the restack does, then runs it. The guard then asks the developer. This is the same pattern as `state advance` in the `next` skill. The chat never runs `sync` for the developer.
+
+### 18.2 One grilling for both repos
+
+The library's feature (DD-34) no longer grills or clarifies again. When the jar starts it, before the application's planner:
+- it writes the library's `clarifications.md` from the application's record (`LibraryWork.libraryRecord`). This is the whole record, because the library builds the whole API, titled for the library's feature. A TR whose `Repo` names the library loses that line, so the library's plan covers it. A TR with no `Repo` is the application's own; it gets `Repo: <application>`, so the library's plan leaves it (PlanCheck counts a TR with a `Repo` as elsewhere);
+- it records stages 1 to 5 as skipped, with the reason "grilled in <feature> of <application>: one grilling for both repos", and the event `library.from-home`;
+- quick mode's technical run is skipped for such a feature.
+
+The library's plan, its plan PR and its phase PRs are still approved in the library. When the application has no record yet, the library's feature runs its own stages as before.
+
+### 18.3 The grilling asks one tier or two tier
+
+Most developers set no `project.libraries`, so the grilling asks. The first question of stage 4 (in quick mode, before the technical run) is the jar's own: a typed ask, `structure`, before the griller's first round.
+- **The question.** "Where do the code and the tests of this feature's APIs go?" Its detail says what the jar found: whether the application has controllers of its own, the internal dependencies whose sources hold controllers, and the libraries earlier features of this repo chose. The choices are:
+  - one tier, in this repo;
+  - two tier, in one of the libraries found;
+  - two tier, in another library repo. The developer types its name, which is the same as its artifactId; several names are separated by commas.
+- **When it is asked.** Only in an application: a class starts Spring Boot, or `project.layout: application` is set. It is not asked when the application is clearly one tier: it has controllers of its own, and no dependency or earlier feature points to a library. It is not asked either when `project.libraries` is set (a list, or `none`), for a linked feature, in mode understand, or for a quick change with no API change.
+- **The answer** is recorded as `library.structure` (tier, libraries, how). `ProjectLibraries` uses it after the setting and before the inference.
+- **In batch mode** nobody is asked. The jar's guess is recorded as an assumption and said. `project.libraries` corrects it.
+- **The note** then comes right after the answer, not at the end of stage 1. Besides the Repo rule, it asks the griller for the dependency facts: the library's groupId and artifactId, the SNAPSHOT version the application uses while both change, and the entry in the application's `pom.xml`. The griller asks the developer what the inputs do not say.
+
+### 18.4 The cleanup
+
+The jar removes the scratch files it left on the machine, and nothing else (`Cleanup`).
+
+- **The end of a work session.** `aisdlc cleanup` in a terminal, `/aisdlc:cleanup` in Copilot CLI, or **Clean up** on the web UI's features list, for every feature of the repo. A feature in progress loses its build logs except the newest, and the choice and answer files an ended step left. The repo loses a conflict's message file when no conflict is paused, and temporary files a crash left.
+- **The end of a feature.** A feature is finished when it is complete and every PR it opened is merged or closed (`pr merged`, any outcome), or when it was dropped with `aisdlc close`. For a finished feature, `aisdlc step` answers `human` with the action `cleanup` and the command `aisdlc cleanup <feature>`, and lists what goes. The cleanup then removes all of the feature's scratch files: every build log, the PR text drafts, the patches of ended conflict resolvers, the state's copies from schema upgrades, and Copilot's own logs of the feature's web UI runs (the session folders its history names, and no others).
+- **Always kept:** the state and its history, the agents' briefs, the check and test results, the approvals, the usage, the retro, the rejected plans, the failed attempts' refs, every branch and stash, the library clones, and everything in git. The audit trail links to the briefs and the check results, and the numbers of new check results count on the old ones.
+- **Skipped:** a feature with an open step or a running build, which the plan names.
+- **Human-only.** The guard asks the developer for `cleanup`. `--dry-run` only lists, and any role may run it. Each feature whose files went records `cleanup.done`.
+
+### 18.5 Known limits
+
+- The question is not asked in a repo with no application class yet. There the start's note says to set `project.layout`.
+- The library's record is copied once, at its start. The application's later answers do not reach it.
+- Copilot's logs of terminal sessions are Copilot's own, and the cleanup never touches them.
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 

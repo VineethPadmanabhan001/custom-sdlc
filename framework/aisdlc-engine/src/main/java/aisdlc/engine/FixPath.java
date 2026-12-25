@@ -68,6 +68,7 @@ public final class FixPath implements StepInterceptor, AttemptOwner {
      * complete feature installs the repo's guards again (O-20). The next {@code step} runs it.
      */
     public Started start(String feature, String phaseArg, Path comments) {
+        ConflictPath.refuseMidRebase(engine, "fix");
         FeatureState s = engine.store().read(feature);
         if (FeatureState.MODE_UNDERSTAND.equals(s.mode)) {
             throw AisdlcException.refused("feature " + feature + " is in mode understand: it has no phase to fix");

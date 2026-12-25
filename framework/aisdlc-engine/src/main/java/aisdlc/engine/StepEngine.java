@@ -380,7 +380,7 @@ public final class StepEngine {
             String event = "step.abandoned";
             if (view.isAgent()) {
                 boolean attempt = AttemptLoop.isAttemptStep(view);
-                if (!attempt) {
+                if (!attempt && !keepsTree(view)) {
                     String ref = saveOutside(feature, view);
                     if (ref != null) {
                         detail.put("ref", ref);
@@ -405,6 +405,9 @@ public final class StepEngine {
                     }
                 } else if (attempt) {
                     msg.append("The attempt is saved and the tree restored; it does not count.");
+                } else if (keepsTree(view)) {
+                    msg.append("The files of the paused conflict are back as git left them; any other change the agent "
+                            + "made is kept in a patch under .aisdlc/local/conflicts.");
                 }
             } else if (view.isAsk()) {
                 msg.append(view.isChoice() ? "The choice stays open." : "The question stays open.");
@@ -420,6 +423,15 @@ public final class StepEngine {
         }
         return ("Ended the open run of " + feature + ". " + msg.toString().trim() + " The next `aisdlc step` starts fresh.")
                 .replace("  ", " ");
+    }
+
+    /**
+     * DD-33: a resolver step of a paused rebase is not saved and restored here when it is abandoned or its lease runs
+     * out: restoring files to HEAD in the middle of a rebase would lose the stopped commit's changes.
+     * {@link ConflictPath#onAbandon} puts its files back instead.
+     */
+    private static boolean keepsTree(OpenStepView view) {
+        return ConflictPath.KEY.equals(view.owner());
     }
 
     /**
@@ -605,7 +617,7 @@ public final class StepEngine {
             detail.put("id", view.id());
             detail.put("kind", view.kind());
             detail.put("leaseUntil", view.leaseUntil());
-            if (view.isAgent() && !AttemptLoop.isAttemptStep(view)) {
+            if (view.isAgent() && !AttemptLoop.isAttemptStep(view) && !keepsTree(view)) {
                 String ref = saveOutside(feature, view);
                 if (ref != null) {
                     detail.put("ref", ref);
@@ -688,7 +700,18 @@ public final class StepEngine {
                     + "The retro runs on request: /aisdlc:retro."
                     : "The feature is complete. `aisdlc pr status` follows its PRs, and `aisdlc report --measures` builds "
                     + "the measures. `/aisdlc:retro` runs the retro again when new evidence comes.";
-            return base.done(msg);
+            // D-089: the last step of a finished feature is the cleanup of its scratch files, which the developer confirms
+            if (Cleanup.finished(s)) {
+                Cleanup.Plan plan = new Cleanup(engine).plan(feature);
+                if (!plan.isEmpty()) {
+                    return base.human(Cleanup.ACTION, "aisdlc cleanup " + feature, "The feature is finished: its PRs are "
+                            + "merged or closed. One last step, the cleanup of what aisdlc left on this machine. "
+                            + plan.text() + "\nRun aisdlc cleanup " + feature + " (in the web UI: Clean up on the features list).");
+                }
+                return base.done(msg + " Its scratch files are cleaned up.");
+            }
+            return base.done(msg + " When its PRs are merged or closed (aisdlc pr merged), the last step cleans up what "
+                    + "aisdlc left on this machine.");
         }
         StageHandler h = registry.handler(s.stage);
         if (h == null) {

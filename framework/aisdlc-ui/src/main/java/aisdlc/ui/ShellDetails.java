@@ -145,7 +145,7 @@ public final class ShellDetails {
         for (String f : features) {
             try {
                 FeatureState s = engine.store().read(f);
-                if (Engine.isComplete(s) || NOT_YOUR_TURN.contains(runner.view(f).status())) {
+                if (Engine.isComplete(s) && s.conflict == null || NOT_YOUR_TURN.contains(runner.view(f).status())) {
                     continue;
                 }
                 count++;

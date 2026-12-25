@@ -73,7 +73,12 @@ class HumanActionsTest {
             entry("pr record <n>", "prRecord"),
             entry("pr merged <n> --outcome <outcome>", "prMerged"),
             entry("knowledge waive <id> --reason <reason>", "knowledgeWaive"),  // slice 2, DD-28
-            entry("needs done <task>", "needsDone"));                         // slice 2, DD-30
+            entry("needs done <task>", "needsDone"),                          // slice 2, DD-30
+            entry("conflict undo", "conflictUndo"),                           // DD-33
+            entry("restack", "restack"),                                      // D-089
+            entry("sync", "sync"),                                            // D-089
+            entry("cleanup", "cleanup"),                                      // D-089
+            entry("cleanup <feature>", "cleanup"));                           // D-089
 
     @TempDir
     Path tmp;
@@ -106,13 +111,13 @@ class HumanActionsTest {
             assertThat(publicMethods(e.getValue())).as("HumanActions." + e.getValue() + " for " + e.getKey()).isNotEmpty()
                     .allSatisfy(m -> assertThat(m.getParameterTypes()[0]).as("the feature comes first").isEqualTo(String.class));
         }
-        // the other buttons that run a jar command (6.7): ingest and pin through a path field, restack
-        for (String other : List.of("ingest", "contractPin", "restack")) {
+        // the other buttons that run a jar command (6.7): ingest and pin through a path field
+        for (String other : List.of("ingest", "contractPin")) {
             assertThat(publicMethods(other)).as(other).isNotEmpty();
         }
         // and nothing else: every public method is a button (or the engine it works on)
         List<String> all = new ArrayList<>(BUTTONS.values());
-        all.addAll(List.of("ingest", "contractPin", "restack", "engine"));
+        all.addAll(List.of("ingest", "contractPin", "engine"));
         // slice 2's stage 1 buttons (DD-26): the developer's commands, not human-only
         all.addAll(List.of("inputAdd", "inputAddUrl", "inputRemove", "inputDone", "noteAdd", "noteWithdraw"));
         for (Method m : HumanActions.class.getDeclaredMethods()) {

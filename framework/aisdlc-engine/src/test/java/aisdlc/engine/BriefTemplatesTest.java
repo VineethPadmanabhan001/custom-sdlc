@@ -71,6 +71,9 @@ class BriefTemplatesTest {
         m.put("review-fix", union(KNOWLEDGE, Set.of("phase", "round", "findings", "attempt", "maxAttempts",
                 "previousAttempt")));
         m.put("phase-fix", Set.of("phase", "branch", "comments", "attempt", "maxAttempts", "previousAttempt"));
+        // DD-33: the resolver at a paused rebase, and a fix after a red precheck once the rebase is complete
+        m.put("conflict-resolve", Set.of("phase", "branch", "onto", "files", "commit", "baseCommits", "questions", "run"));
+        m.put("merge-fix", Set.of("phase", "branch", "onto", "failure", "attempt", "maxAttempts", "previousAttempt", "questions"));
         // slice 2, step 5 (DD-32): the retro's evidence, the skills it concerns, and the suggestions file
         m.put("retro", Set.of("signals", "context", "skills", "earlierSuggestions", "suggestionsFile", "knowledgeSources"));
         return m;

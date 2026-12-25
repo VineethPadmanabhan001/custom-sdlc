@@ -160,6 +160,7 @@ public final class StartService {
         if (engine.store().exists(feature)) {
             throw AisdlcException.refused("feature '" + feature + "' is already started (state: .aisdlc/local/" + feature + ".json)");
         }
+        ConflictPath.refuseMidRebase(engine, "start");
         Paths paths = engine.paths();
         Path description = quick ? descriptionIn(feature, descriptionFile) : null;
         String text = quick ? readDescription(description) : null;
@@ -223,6 +224,12 @@ public final class StartService {
             notes.add("linked to feature " + home.feature() + " in " + home.root() + "; its technical requirements for this "
                     + "repo, notes and knowledge are the input source " + added.name() + " (" + added.chunks()
                     + " chunk(s), kind " + added.kind() + ")");
+        }
+        // review X8: an empty repo shows no layout; a new library repo has to say it
+        if (aisdlc.core.ProjectLayout.of(root, config) == aisdlc.core.ProjectLayout.UNKNOWN && !links.linkedAsLibrary(feature)) {
+            notes.add("aisdlc found no class that starts a Spring Boot application in this repo. If it is an API library "
+                    + "(its code and tests here, the application elsewhere), set project.layout: library in "
+                    + ".aisdlc/config.yaml, so that every brief says so. For an application, set project.layout: application");
         }
         String listed = listRepo();
         if (listed != null) {

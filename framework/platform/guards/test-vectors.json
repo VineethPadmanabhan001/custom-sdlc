@@ -3293,7 +3293,9 @@
           "description": "test"
         }
       },
-      "expect": "allow"
+      "expect": "ask",
+      "reasonContains": "only the developer",
+      "note": "human-only since D-089"
     },
     {
       "id": "1b-cmd-builder-allow-1",
@@ -3533,7 +3535,7 @@
       "reasonContains": "aisdlc step --abandon"
     },
     {
-      "id": "1b-cmd-builder-deny-10",
+      "id": "1b-cmd-builder-ask-10",
       "guard": "b1-builder",
       "input": {
         "toolName": "powershell",
@@ -3542,8 +3544,9 @@
           "description": "test"
         }
       },
-      "expect": "deny",
-      "reasonContains": "aisdlc step --abandon"
+      "expect": "ask",
+      "reasonContains": "only the developer",
+      "note": "restack is human-only since D-089: ask comes before the command list"
     },
     {
       "id": "1b-cmd-builder-deny-11",
@@ -4406,7 +4409,7 @@
         }
       },
       "expect": "deny",
-      "reasonContains": "`test`, `mkdir`, `docs`, `questions add`, `status`, `config get` and `step`",
+      "reasonContains": "`test`, `mkdir`, `docs`, `questions add`, `conflict ask`, `status`, `config get` and `step`",
       "note": "the denial lists this role's commands (WP41 added mkdir)"
     },
     {
@@ -12240,6 +12243,203 @@
       },
       "expect": "allow",
       "note": "not human-only"
+    },
+    {
+      "id": "dd33-builder-allow-conflict-ask",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc conflict ask --question \"Keep the new status mapping or the old one?\" --why \"main renamed the enum\" --recommended \"Keep both values\" --option \"Keep main's value\" --about src/main/java/a/Status.java",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "the resolver runs with the builder's rules (DD-33)"
+    },
+    {
+      "id": "dd33-builder-ask-conflict-undo",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc conflict undo",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "dd33-idle-ask-conflict-undo",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc conflict undo",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "dd33-run-ask-conflict-undo-json",
+      "guard": "run",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc --json conflict undo",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "dd33-reviewer-deny-conflict-ask",
+      "guard": "b1-reviewer",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc conflict ask --question \"x\"",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "dd33-builder-ask-sync",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc sync",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer",
+      "note": "human-only since D-089"
+    },
+    {
+      "id": "dd33-builder-ask-restack",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc restack",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer",
+      "note": "human-only since D-089"
+    },
+    {
+      "id": "d089-idle-ask-restack",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc restack",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "d089-idle-ask-sync",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc sync",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "d089-nofile-restack",
+      "guard": null,
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc restack",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "no guard file: allow"
+    },
+    {
+      "id": "d089-idle-ask-cleanup",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc cleanup",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "d089-builder-ask-cleanup-feature",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc cleanup orders",
+          "description": "test"
+        }
+      },
+      "expect": "ask",
+      "reasonContains": "only the developer"
+    },
+    {
+      "id": "d089-idle-cleanup-dry-run",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc cleanup --dry-run",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "a dry run only lists the files"
+    },
+    {
+      "id": "dd33-builder-deny-clone",
+      "guard": "b1-builder",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc clone orders-api",
+          "description": "test"
+        }
+      },
+      "expect": "deny",
+      "reasonContains": "is not allowed while an agent step is open"
+    },
+    {
+      "id": "dd33-idle-allow-clone",
+      "guard": "idle",
+      "input": {
+        "toolName": "powershell",
+        "toolArgs": {
+          "command": "aisdlc clone orders-api",
+          "description": "test"
+        }
+      },
+      "expect": "allow",
+      "note": "not human-only: the chat may run it when the developer asks (DD-33)"
     }
   ]
 }

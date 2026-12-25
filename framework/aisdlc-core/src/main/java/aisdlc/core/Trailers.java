@@ -33,6 +33,11 @@ public final class Trailers {
     public static final String TASK = "AI-Task";
     public static final String FRAMEWORK = "AI-Framework";
     public static final String TOOL_NAME = "GitHub Copilot";
+    /**
+     * DD-33: an agent that settled a rebase conflict in this commit, as {@code <agent> (<model>)}, one line each. The jar
+     * adds it to the replayed commit's trailers ({@link #withConflictAgents}); the counts of agent work do not read it.
+     */
+    public static final String CONFLICT_AGENT = "AI-Conflict-Agent";
 
     private static final Pattern TRAILER_LINE = Pattern.compile("^([A-Za-z][A-Za-z0-9-]*):[ \\t]*(.*)$");
 
@@ -136,6 +141,27 @@ public final class Trailers {
             found.computeIfAbsent(m.group(1), k -> new ArrayList<>()).add(m.group(2).trim());
         }
         return found;
+    }
+
+    /**
+     * The message with one {@link #CONFLICT_AGENT} line for each agent not named yet: in the message's trailer block
+     * when it has one, else in a block of its own after a blank line.
+     */
+    public static String withConflictAgents(String message, List<String> agents) {
+        String text = message == null ? "" : message.replace("\r\n", "\n").stripTrailing();
+        List<String> named = parse(text).getOrDefault(CONFLICT_AGENT, List.of());
+        StringBuilder add = new StringBuilder();
+        for (String a : agents == null ? List.<String>of() : agents) {
+            String v = a == null ? "" : a.replaceAll("[\\r\\n]+", " ").strip();
+            if (!v.isEmpty() && !named.contains(v) && add.indexOf(CONFLICT_AGENT + ": " + v + "\n") < 0) {
+                add.append(CONFLICT_AGENT).append(": ").append(v).append('\n');
+            }
+        }
+        if (add.isEmpty()) {
+            return text + "\n";
+        }
+        boolean block = !parse(text).isEmpty();
+        return text + (block ? "\n" : "\n\n") + add;
     }
 
     /** True when the message carries an {@code AI-Assisted} trailer (yes or partial): it counts as agent work (N-3). */

@@ -361,6 +361,81 @@ public final class Trail {
             case "restack" -> tool(h, "Moved phase " + str(d, "phase").replaceFirst("^P", "") + " onto its new base.",
                     str(d, "branch"));
 
+            // ---- DD-33: a restack or sync paused at a conflict ----
+            case "conflict.paused" -> tool(h, "Paused the move of " + moved(d) + " onto " + str(d, "onto") + " at a conflict in "
+                    + list(d, "files") + ". Nothing of it was pushed.", str(d, "branch"));
+            case "conflict.stopped" -> tool(h, "The move stopped at the next conflict, in " + list(d, "files") + ".",
+                    cut(str(d, "commit")));
+            case "conflict.staged" -> tool(h, "Took the settled files and went on with the move.", list(d, "files"));
+            case "conflict.run" -> tool(h, "Read what " + (d.get("agent") == null ? "the resolver" : str(d, "agent"))
+                    + " did: " + num(d, "settled") + " file(s) settled, " + count(num(d, "asked"), "question") + " asked.",
+                    d.get("alsoChanged") instanceof List<?> l && !l.isEmpty() ? "also changed " + list(d, "alsoChanged") : null);
+            case "conflict.question" -> tool(h, "The agent recorded question " + str(d, "id") + " about the conflict"
+                    + (d.get("question") == null ? "." : ": " + str(d, "question")), null);
+            case "conflict.asked" -> tool(h, "Asked you " + str(d, "id") + " about the conflict"
+                    + (d.get("question") == null ? "." : ": " + str(d, "question")), d.get("recommended") == null ? null
+                    : "recommended: " + str(d, "recommended"));
+            case "conflict.answered" -> decision(h, "Answered " + str(d, "id") + " about the conflict"
+                    + (d.get("answer") == null ? "." : ": " + str(d, "answer")), d.get("question") == null ? null
+                    : str(d, "question"), null);
+            case "conflict.file-decided" -> decision(h, "binary".equals(str(d, "kind"))
+                    ? "Took " + ("base".equals(str(d, "choice")) ? "the version on " + str(d, "onto") : "this branch's version")
+                    + " of " + str(d, "file") + ", which git could not merge line by line."
+                    : ("delete".equals(str(d, "choice")) ? "Deleted " : "Kept ") + str(d, "file")
+                    + ", which one side of the conflict had deleted.", null, null);
+            case "conflict.committed" -> tool(h, Boolean.TRUE.equals(d.get("empty"))
+                    ? "Committed the settled commit. It came out empty: the new base had its change already."
+                    : "Committed the settled commit" + (d.get("agents") instanceof List<?> a && !a.isEmpty()
+                    ? ", naming " + list(d, "agents") + " in its trailers." : "."), cut(str(d, "commit")));
+            case "conflict.abandoned" -> minor(h, "Put the conflicted files back as git left them, after the agent's run "
+                    + "was ended." + (d.get("patch") == null ? "" : " Its other changes are kept in " + str(d, "patch") + "."));
+            case "conflict.rebased" -> {
+                String text = "The move of " + moved(d) + " is complete. The full check comes next.";
+                if ("developer".equals(str(d, "by"))) {
+                    you(h, text, cut(str(d, "commit")));
+                } else {
+                    tool(h, text, cut(str(d, "commit")));
+                }
+            }
+            case "conflict.checked" -> tool(h, "green".equals(str(d, "result")) ? "The full check after the move was green."
+                    : "The full check after the move was " + str(d, "result") + ".", str(d, "precheck"));
+            case "conflict.fix-started" -> tool(h, "Started " + str(d, "work") + ": make the moved branch build again.", null);
+            case "conflict.fix-committed" -> tool(h, "The check of the fix was green. Committed it.", commit(d));
+            case "conflict.done" -> tool(h, "Moved " + moved(d) + " onto " + str(d, "onto")
+                    + (Boolean.TRUE.equals(d.get("pushed")) ? " and pushed it." : "."), str(d, "branch"));
+            case "conflict.undone" -> you(h, "Gave up the paused move of " + moved(d) + ". Nothing of it was pushed."
+                    + (d.get("undoneRef") == null ? "" : " The rebased work is kept under " + str(d, "undoneRef") + ".")
+                    + (d.get("stash") == null ? "" : " What was left in the files is in the git stash."), str(d, "branch"));
+
+            // ---- DD-34: the application drives its API library ----
+            case "library.noted" -> tool(h, "Added a note: the code and the tests of the API belong in "
+                    + list(d, "libraries") + switch (String.valueOf(d.get("from"))) {
+                        case "answer" -> " (your answer in the grilling).";
+                        case "guess" -> " (its guess from the code, in batch mode).";
+                        case "setting" -> " (the setting project.libraries).";
+                        default -> Boolean.TRUE.equals(d.get("configured")) ? " (the setting project.libraries)."
+                                : " (inferred from the internal dependencies).";
+                    }, str(d, "note"));
+            // D-089: one tier or two, and the library's feature started from this record
+            case "library.structure" -> {
+                if ("assumed".equals(str(d, "how"))) {
+                    tool(h, "Took " + tier(d) + " from the code, as nobody was asked in batch mode.", null);
+                } else {
+                    decision(h, "Chose " + tier(d) + ".", null, null);
+                }
+            }
+            // D-089: the scratch files this machine no longer needs
+            case "cleanup.done" -> tool(h, "Removed " + count(num(d, "files"), "scratch file") + " from this machine"
+                    + (Boolean.TRUE.equals(d.get("finished")) ? ", as the feature is finished" : ", at the end of a work session")
+                    + ". The record stays.", null);
+            case "library.from-home" -> tool(h, "Started this feature at its plan, from the record of " + str(d, "home")
+                    + ", where it was grilled: one grilling for both repos.", null);
+            case "library.started" -> tool(h, ("found".equals(str(d, "how")) ? "Found the linked feature " : "Started the "
+                    + "linked feature ") + (d.get("libraryFeature") == null ? str(d, "feature") : str(d, "libraryFeature")) + " in "
+                    + str(d, "repo")
+                    + (Boolean.TRUE.equals(d.get("cloned")) ? ", which it cloned" : "") + ". The API work is built there.",
+                    str(d, "path"));
+
             // ---- team knowledge ----
             case "knowledge.waived" -> decision(h, "Waived " + (d.get("rule") == null ? "" : "rule " + str(d, "rule") + " of ")
                     + str(d, "id") + (d.get("task") == null ? " for the whole feature." : " for " + str(d, "task") + "."),
@@ -740,6 +815,13 @@ public final class Trail {
 
     // ---- adding ----
 
+    /** "one tier (the APIs in this repo)" or "two tier (the APIs in api-x)". */
+    private static String tier(Map<String, Object> d) {
+        String libs = list(d, "libraries");
+        return "two".equals(String.valueOf(d.get("tier"))) && !libs.isBlank() ? "two tier (the APIs in " + libs + ")"
+                : "one tier (the APIs in this repo)";
+    }
+
     private void you(FeatureState.HistoryEntry h, String text, String proof) {
         add(h, Who.YOU, "You", text, proof, List.of(), Kind.OTHER, null, false);
     }
@@ -860,6 +942,12 @@ public final class Trail {
 
     private static String none(String list) {
         return list.isEmpty() ? "nothing fits" : list;
+    }
+
+    /** The branch a conflict event moved: "phase 2", or "the plan branch". */
+    private static String moved(Map<String, Object> d) {
+        String p = str(d, "phase");
+        return "plan".equals(p) ? "the plan branch" : "phase " + p.replaceFirst("^P", "");
     }
 
     static String str(Map<String, Object> d, String key) {

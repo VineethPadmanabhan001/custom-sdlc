@@ -41,7 +41,10 @@ public final class TimelineModel {
         COMMAND,
         /** {@code export-questions}: <b>Export</b> on the Q&amp;A screen. */
         EXPORT,
-        /** {@code commit-or-stash}, {@code switch-branch}, {@code switch-back}: the command, and <b>Check again</b>. */
+        /**
+         * {@code commit-or-stash}, {@code switch-branch}, {@code switch-back}, and DD-33's {@code resolve-conflict}: the
+         * command, and <b>Check again</b>.
+         */
         CHECK_AGAIN,
         /** {@code open-pr}, {@code retarget}: the PR panel. */
         PR,
@@ -108,7 +111,8 @@ public final class TimelineModel {
     public record Box(String status, String reason, String agentLabel, String stepId, String answerKind, String message,
                       String answerReason, Decision decision, Question question, HumanControl human, String stopKind,
                       String stopWork, List<StopOption> stopOptions, Main main, boolean showNext, boolean canStopAgent,
-                      boolean canAbandon, String otherFeature, boolean continueIntoFull, boolean complete) {
+                      boolean canAbandon, String otherFeature, boolean continueIntoFull, boolean complete,
+                      boolean paused) {
 
         public boolean moving() {
             return "STEPPING".equals(status) || "AGENT_RUNNING".equals(status) || "WAITING_FOR_APPROVAL".equals(status);
@@ -129,7 +133,8 @@ public final class TimelineModel {
     private static final Pattern OVERRIDE = Pattern.compile("^aisdlc state advance\\b.*--override");
     private static final Pattern ONTO = Pattern.compile("--onto\\s+(\\S+)");
     private static final Pattern NEEDS_DONE = Pattern.compile("^aisdlc needs done (\\S+)");
-    private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "switch-back");
+    private static final List<String> CHECK_AGAIN = List.of("commit-or-stash", "switch-branch", "switch-back",
+            "resolve-conflict"); // DD-33: settle the files by hand, then check again
 
     /** The title stage 1 shows (slice 2, 5.5; O-96): {@code Stages.name(1)} stays {@code ingest} in the engine. */
     public static final String GATHER_INPUTS_TITLE = "Gather inputs";
@@ -332,7 +337,12 @@ public final class TimelineModel {
             }
         }
         boolean shown = idle && kind != null && !Answer.AGENT.equals(kind) && !Answer.ASK.equals(kind);
-        Main main = main(st, kind, human, complete);
+        // review X1: a restack paused at a conflict goes on with Run, also on a complete feature, and never with Next
+        boolean paused = s.conflict != null;
+        Main main = main(st, kind, human, complete && !paused);
+        if (paused && idle && (main == null || main == Main.NEXT)) {
+            main = Main.RUN;
+        }
         boolean agentStatus = st == RunView.Status.AGENT_RUNNING || st == RunView.Status.WAITING_FOR_APPROVAL;
         boolean canAbandon = st == RunView.Status.HELD_ELSEWHERE || st == RunView.Status.ENGINE_PROBLEM
                 || st == RunView.Status.NEEDS_RESUME || st == RunView.Status.WAITING_FOR_DEVELOPER || agentStatus
@@ -341,7 +351,8 @@ public final class TimelineModel {
         return new Box(st.name(), v.reason(), agentStatus || st == RunView.Status.ENGINE_PROBLEM ? label(v.agent()) : null,
                 v.stepId(), kind, shown || question != null || decision != null ? a.message : null,
                 shown ? a.reason : null, decision, question, human, stopKind, stopWork, options, main,
-                !complete && st.settled() && (s.openStep == null || idle), agentStatus, canAbandon, v.otherFeature(), intoFull, complete);
+                !complete && !paused && st.settled() && (s.openStep == null || idle), agentStatus, canAbandon, v.otherFeature(),
+                intoFull, complete, paused);
     }
 
     static Main main(RunView.Status st, String kind, HumanControl human, boolean complete) {

@@ -92,6 +92,7 @@ public final class Lifecycle {
      * gives a reason (recorded); a check made blocking in configuration stops it even then.
      */
     public Moved advance(String feature, String override) {
+        ConflictPath.refuseMidRebase(engine, "state advance");
         FeatureState s = engine.store().read(feature);
         refuseWhenNotMovable(feature, s);
         int from = s.stage;

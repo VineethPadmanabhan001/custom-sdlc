@@ -31,6 +31,10 @@ public class Answer {
     public static final String ASK_PATCH = "patch";
     public static final String ASK_FILES = "files";
     public static final String ASK_TESTS = "tests";
+    /** DD-33: a question the resolver recorded at a paused rebase, or a file one side deleted. */
+    public static final String ASK_CONFLICT = "conflict";
+    /** D-089: the grilling's first question, one tier or two tier (where the feature's APIs go). */
+    public static final String ASK_STRUCTURE = "structure";
 
     /** Values of {@code stop.kind}. */
     public static final String STOP_ATTEMPTS_EXHAUSTED = "attempts-exhausted";
@@ -40,9 +44,12 @@ public class Answer {
     public static final String STOP_INVALID_RESULT = "invalid-result";
     public static final String STOP_CHECK_FAILED = "check-failed";
 
-    /** Values of {@code human.action} (1a's and 1b's; slice 2's {@code gather-inputs} and {@code needs}). */
+    /**
+     * Values of {@code human.action} (1a's and 1b's; slice 2's {@code gather-inputs} and {@code needs}; DD-33's
+     * {@code resolve-conflict}).
+     */
     public static final List<String> HUMAN_ACTIONS = List.of("advance", "run-command", "gather-inputs", "export-questions", "commit-or-stash",
-            "switch-branch", "open-pr", "restack", "retarget", "run-precheck", "switch-back", "needs");
+            "switch-branch", "open-pr", "restack", "retarget", "run-precheck", "switch-back", "needs", "resolve-conflict");
 
     public String kind;
     public String id;

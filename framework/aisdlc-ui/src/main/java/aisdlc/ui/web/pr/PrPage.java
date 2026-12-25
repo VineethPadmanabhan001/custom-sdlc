@@ -23,9 +23,42 @@ import java.util.function.Function;
  * @param restack    what <b>Restack</b> did, or null
  * @param resultText the sentence of the result code in the address, or null
  * @param error      a refusal's one-line message, or null
+ * @param paused     a restack or sync paused at a conflict (DD-33), or null
+ * @param canSync    true when <b>Bring in the latest base branch</b> may run: a phase branch is open and nothing is paused
+ * @param base       the base branch ({@code branches.base})
  */
 public record PrPage(String repoId, String feature, List<PrRow> rows, List<String> warnings, StatusReport report,
-                     RestackReport restack, String resultText, String error) {
+                     RestackReport restack, String resultText, String error, Paused paused, boolean canSync, String base) {
+
+    /**
+     * A restack or a sync paused at a conflict (DD-33, design section 16.1).
+     *
+     * @param where     the branch, its phase and what it is rebased onto, in words
+     * @param state     where it stands, in words
+     * @param files     the files in conflict at this stop (empty once the rebase is complete)
+     * @param questions the resolver's questions, each with its answer or "not answered yet"
+     */
+    public record Paused(String title, String phase, String branch, String onto, String where, String state,
+                         List<String> files, List<String> questions) {
+
+        static Paused of(FeatureState.Conflict c) {
+            List<String> qs = new ArrayList<>();
+            for (FeatureState.ConflictQuestion q : c.questions) {
+                qs.add(q.id + ": " + q.question + " (" + (q.answer == null ? "not answered yet" : "answer: " + q.answer) + ")");
+            }
+            String state = FeatureState.Conflict.CHECKING.equals(c.status)
+                    ? (c.fixWork == null ? "The conflicts are settled. The full build runs next, then the push."
+                    : "The conflicts are settled, but the full build failed. An agent is fixing it (" + c.fixWork + ").")
+                    : "Paused at a conflict. When you press Run, an agent settles it and asks you what it cannot decide. "
+                    + c.runs + (c.runs == 1 ? " run" : " runs") + " at this point so far.";
+            // review X5: the card says which command paused, in the words of its button
+            String title = FeatureState.Conflict.OP_SYNC.equals(c.op) ? "Bringing in the latest " + c.ontoName + " is paused"
+                    : "A restack is paused";
+            String phase = Restack.PLAN_ID.equals(c.phase) ? "the plan branch" : c.phase;
+            return new Paused(title, c.phase, c.branch, c.ontoName, c.branch + " (" + phase + ") onto " + c.ontoName, state,
+                    List.copyOf(c.files), qs);
+        }
+    }
 
     /**
      * One PR.
@@ -107,8 +140,8 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
                       String outcome, String pendingRetarget) {
     }
 
-    /** What <b>Restack</b> did: each phase moved, the retargets it prepared and its notes. */
-    public record RestackReport(List<String> moved, List<String> retargets, List<String> notes) {
+    /** What <b>Restack</b> or <b>Bring in</b> did: each phase moved, the retargets it prepared, its notes and a pause. */
+    public record RestackReport(List<String> moved, List<String> retargets, List<String> notes, String paused) {
 
         public static RestackReport of(Restack.Result r) {
             List<String> moved = new ArrayList<>();
@@ -119,7 +152,7 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
             for (PrService.RetargetNote n : r.retargets()) {
                 retargets.add(n.text());
             }
-            return new RestackReport(moved, retargets, List.copyOf(r.notes()));
+            return new RestackReport(moved, retargets, List.copyOf(r.notes()), r.paused() == null ? null : r.paused().text());
         }
     }
 
@@ -148,7 +181,27 @@ public record PrPage(String repoId, String feature, List<PrRow> rows, List<Strin
                         + "through a pull request the policy accepts.");
             }
         }
-        return new PrPage(repoId, state.feature, rows, warnings, report, restack, resultText, error);
+        Paused paused = state.conflict == null ? null : Paused.of(state.conflict);
+        // review W3: sync also works while the plan branch is open (before its PR merges, and in quick mode)
+        String plan = state.branches.get("plan");
+        FeatureState.Pr planPr = plan == null ? null : prOf(state, plan);
+        boolean open = plan != null && (planPr == null || planPr.merged == null);
+        for (FeatureState.Phase p : state.phases) {
+            if (p.branch != null && !p.branch.isBlank()) {
+                FeatureState.Pr pr = prOf(state, p.branch);
+                if (pr == null || pr.merged == null) {
+                    open = true;
+                }
+            }
+        }
+        return new PrPage(repoId, state.feature, rows, warnings, report, restack, resultText, error, paused,
+                open && paused == null, "main");
+    }
+
+    /** The same page with the base branch named ({@code branches.base}). */
+    public PrPage withBase(String b) {
+        return new PrPage(repoId, feature, rows, warnings, report, restack, resultText, error, paused, canSync,
+                b == null || b.isBlank() ? "main" : b);
     }
 
     /** A verdict as a person reads it: {@code minor} is "Merged after small changes". */

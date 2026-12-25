@@ -136,6 +136,29 @@ class FeaturesListTest {
         assertThat(row(html, TestEnv.FEATURE)).doesNotContain("linked to");
     }
 
+    /** D-089: the scratch files of a repo, listed on the features list, and removed with Clean up; the record stays. */
+    @Test
+    void cleanUpRemovesTheScratchFilesAndKeepsTheRecord() throws Exception {
+        a.start("full");
+        Path logs = a.root.resolve(".aisdlc/local/logs/" + TestEnv.FEATURE);
+        Path old = logs.resolve("PC-0001.log");
+        aisdlc.core.TextFiles.write(old, "old build output\n");
+        Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.fromMillis(1_000_000L));
+        aisdlc.core.TextFiles.write(logs.resolve("PC-0002.log"), "newest build output\n");
+        String repoA = WebFixture.id(a.root);
+        String html = page("/");
+        assertThat(html).contains("id=\"cleanup-" + repoA + "\"", "Scratch files on this machine", "1 build log (",
+                "action=\"/r/" + repoA + "/cleanup\"");
+        assertThat(html).doesNotContain("id=\"cleanup-" + WebFixture.id(b.root) + "\"");
+
+        String done = mvc.perform(signedInPost("/r/" + repoA + "/cleanup", port.get(), cookie)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(done).contains("Removed 1 scratch file").doesNotContain("id=\"cleanup-" + repoA + "\"");
+        assertThat(old).doesNotExist();
+        assertThat(logs.resolve("PC-0002.log")).as("the newest log of a feature in progress").exists();
+        assertThat(a.state().history).anyMatch(h -> aisdlc.engine.Cleanup.EVENT.equals(h.event));
+    }
+
     @Test
     void startRunsStartServiceWithTheStableJar() throws Exception {
         String repoA = WebFixture.id(a.root);

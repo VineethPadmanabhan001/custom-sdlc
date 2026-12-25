@@ -72,7 +72,7 @@
             th:action="@{/r/{repo}/f/{feature}/decisions/{step}(repo=${repoId},feature=${feature},step=${box.decision.stepId})}">
         <input type="hidden" name="choice" th:value="${c.value}">
         <th:block th:if="${c.needsText}">
-          <label th:for="${'choice-text-' + i.index}">Your reason</label>
+          <label th:for="${'choice-text-' + i.index}" th:text="${box.decision.type == 'conflict' ? 'Your answer' : (box.decision.type == 'structure' ? 'The library repo names (several with commas)' : 'Your reason')}">Your reason</label>
           <textarea name="text" rows="2" required th:id="${'choice-text-' + i.index}"></textarea>
         </th:block>
         <button type="submit" th:text="${c.label}">choice</button>

@@ -22,7 +22,8 @@ public final class PrPages {
     public static PrPage build(Engine engine, String repoId, String feature, PrPage.StatusReport report,
                                PrPage.RestackReport restack, String resultText, String error) {
         FeatureState state = engine.store().read(feature);
-        return PrPage.of(repoId, state, pr -> prFile(engine, feature, pr), report, restack, resultText, error);
+        return PrPage.of(repoId, state, pr -> prFile(engine, feature, pr), report, restack, resultText, error)
+                .withBase(engine.config().getString("branches.base", "main"));
     }
 
     /** The PR file of a PR (title, blank line, description), or null when there is none. */

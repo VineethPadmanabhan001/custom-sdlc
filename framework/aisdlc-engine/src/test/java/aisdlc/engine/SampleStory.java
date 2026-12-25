@@ -54,6 +54,9 @@ public final class SampleStory {
                 """);
         TextFiles.write(env.root.resolve("src/main/java/com/example/App.java"),
                 "package com.example;\n\n@SpringBootApplication\npublic class App { }\n");
+        // a one-tier service: its controllers are its own, so the grilling does not ask where the APIs go (D-089)
+        TextFiles.write(env.root.resolve("src/main/java/com/example/HealthController.java"),
+                "package com.example;\n\n@RestController\npublic class HealthController { }\n");
         env.git.run("add", "-A");
         env.git.commit("service skeleton");
         Path origin = tmp.resolve("origin.git");

@@ -56,6 +56,26 @@ class TrailTest {
         return all.get(all.size() - 1);
     }
 
+    @Test
+    void theConflictAndLibraryEventsSayWhatWasAskedAnsweredAndStarted() {
+        // review X2
+        event("conflict.asked", "id", "CQ-1", "phase", "P2", "question", "Keep both fields?", "recommended", "Both");
+        assertThat(last().text()).contains("CQ-1").contains("Keep both fields?");
+        event("conflict.answered", "id", "CQ-1", "choice", "own", "phase", "P2", "question", "Keep both fields?", "answer",
+                "Keep P1's only");
+        assertThat(last().text()).contains("Keep P1's only");
+        event("conflict.committed", "phase", "P2", "commit", "abcdef1234567", "empty", false, "agents",
+                List.of("aisdlc:resolver (sonnet)"));
+        assertThat(last().text()).contains("aisdlc:resolver (sonnet)");
+        event("conflict.paused", "phase", "plan", "onto", "main", "files", List.of("docs/aisdlc/x/plan.md"), "branch", "b");
+        assertThat(last().text()).contains("the plan branch").doesNotContain("phase plan");
+        event("library.started", "repo", "api-servicing", "path", "D:\\repos\\api-servicing", "feature", "order-status",
+                "libraryFeature", "order-status", "cloned", true, "how", "started");
+        assertThat(last().text()).contains("Started the linked feature order-status in api-servicing, which it cloned");
+        event("library.noted", "note", "DN-001", "libraries", List.of("api-servicing"), "configured", false);
+        assertThat(last().text()).contains("api-servicing").contains("inferred").doesNotContain("Recorded \"");
+    }
+
     private void use(String step, String model, long millis, String outcome) {
         usage.add(new UsageLine(at(30), "order-status", 8, step, null, "aisdlc:builder", "sdk-1", model, 0, 0, 0, 0, 0, 0, null,
                 1, millis, "ui", outcome));

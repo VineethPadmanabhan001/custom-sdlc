@@ -67,6 +67,7 @@ public final class CommitService {
     }
 
     public Committed commit(Request req) {
+        ConflictPath.refuseMidRebase(engine, "commit");
         String feature = req.feature();
         Git git = engine.git();
         String featureRel = engine.featureRel(feature);

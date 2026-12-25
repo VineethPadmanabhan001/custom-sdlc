@@ -16,6 +16,7 @@
   </div>
 
   <p class="result refusal" role="alert" th:if="${refusal}" th:text="${refusal}">refused</p>
+  <pre class="result mono block" id="cleaned" role="status" th:if="${cleaned}" th:text="${cleaned}">Removed 12 scratch files (3.4 MB).</pre>
 
   <section class="card your-turn" id="not-set-up" th:unless="${installed}">
     <div class="caps">One step before you start</div>
@@ -69,6 +70,18 @@
       </table></div>
     </div>
     <p th:if="${#lists.isEmpty(r.features) and !none}" class="muted">No feature is started in this repo.</p>
+
+    <!--/* D-089: the scratch files aisdlc left on this machine, removed at the end of a work session */-->
+    <div class="card cleanup" th:if="${r.cleanup}" th:id="${'cleanup-' + r.id}">
+      <h3>Scratch files on this machine</h3>
+      <p class="muted">aisdlc left <span th:text="${r.cleanup.files}">12</span> files here (<span th:text="${r.cleanup.size}">3.4 MB</span>) that no feature needs any more. Clean up at the end of a work session.</p>
+      <ul class="small"><li th:each="l : ${r.cleanup.lines}" th:text="${l}">11 build logs (3.3 MB)</li></ul>
+      <p class="muted small" th:each="n : ${r.cleanup.notes}" th:text="${n}">order-status: skipped, a step is open.</p>
+      <p class="muted small">Kept: each feature's record (its state and history, the agents' briefs, the check results, the approvals, the retro), every branch and stash, and the library clones.</p>
+      <form method="post" action="#" class="cleanup-form" th:action="@{/r/{repo}/cleanup(repo=${r.id})}">
+        <button type="submit">Clean up</button>
+      </form>
+    </div>
 
     <div class="card start" th:if="${installed}" th:id="${'start-' + r.id}" th:with="mine=${form.repo == r.id},mode=${form.repo == r.id and form.mode != '' ? form.mode : 'full'}">
       <h3 th:text="${#lists.isEmpty(r.features) ? 'Start your first feature' : 'Start a feature'}">Start a feature</h3>

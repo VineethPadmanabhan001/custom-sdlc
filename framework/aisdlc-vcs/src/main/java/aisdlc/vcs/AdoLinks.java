@@ -18,6 +18,14 @@ public final class AdoLinks {
     private static final Pattern SUBDOMAIN = Pattern.compile(
             "^https://(?:[^@/\\s]+@)?([A-Za-z0-9][A-Za-z0-9-]*)\\.visualstudio\\.com/((?:DefaultCollection/)?(?:[^/\\s]+/)?)_git/([^/?#\\s]+)/?$");
 
+    /**
+     * Azure DevOps Server on a company's own host (review, design concerns): {@code https://<host>[:port]/<collection
+     * path>/<project>/_git/<repo>}, or the same with {@code ssh://}. Only {@link #siblingCloneUrl} reads it: the repo
+     * segment after {@code /_git/} is the only part that changes.
+     */
+    private static final Pattern SERVER = Pattern.compile(
+            "^(?:https|ssh)://(?:[^@/\\s]+@)?[A-Za-z0-9.-]+(?::\\d+)?/(?:[^/\\s]+/)+_git/([^/?#\\s]+)/?$");
+
     private AdoLinks() {
     }
 
@@ -39,6 +47,43 @@ public final class AdoLinks {
         m = SUBDOMAIN.matcher(url);
         if (m.matches()) {
             return Optional.of("https://" + m.group(1) + ".visualstudio.com/" + m.group(2) + "_git/" + m.group(3));
+        }
+        return Optional.empty();
+    }
+
+    /** A repo name {@link #siblingCloneUrl} accepts: letters, digits, dot, dash and underscore, as artifactIds use. */
+    private static final Pattern REPO_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$");
+
+    /** True when {@code name} is a repo name {@link #siblingCloneUrl} accepts. */
+    public static boolean validRepoName(String name) {
+        return name != null && REPO_NAME.matcher(name).matches() && !name.endsWith(".git") && !name.contains("..");
+    }
+
+    /**
+     * The clone address of another repo in the same Azure DevOps organisation and project as {@code remoteUrl} (DD-33,
+     * design section 16.3): the remote's own form (https, https with a user part, ssh v3, the project subdomain, or an
+     * Azure DevOps Server address with {@code /_git/}) with its repo name replaced by {@code repo}. Empty when the remote
+     * is none of these forms, or the name is not
+     * {@link #validRepoName valid}. Only the repo segment changes, so the address cannot leave the remote's host,
+     * organisation or project.
+     */
+    public static Optional<String> siblingCloneUrl(String remoteUrl, String repo) {
+        if (remoteUrl == null || !validRepoName(repo)) {
+            return Optional.empty();
+        }
+        String url = remoteUrl.trim();
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        for (Pattern p : new Pattern[] {HTTPS, SSH_V3, SUBDOMAIN}) {
+            Matcher m = p.matcher(url);
+            if (m.matches()) {
+                return Optional.of(url.substring(0, m.start(3)) + repo + url.substring(m.end(3)));
+            }
+        }
+        Matcher m = SERVER.matcher(url);
+        if (m.matches()) {
+            return Optional.of(url.substring(0, m.start(1)) + repo + url.substring(m.end(1)));
         }
         return Optional.empty();
     }

@@ -301,12 +301,40 @@ public final class HumanActions {
      * @param onto null for a plain restack
      */
     public Restack.Result restack(String feature, String onto) {
-        Config cfg = engine.config();
-        GitCli cli = new GitCli(engine.root(), git);
-        GitRemote remote = new GitRemote(new GitCli(engine.root(), git), cfg.getString("branches.remote", "origin"),
-                cfg.getString("branches.prefix", "aisdlc"), feature);
-        Restack r = new Restack(engine.store(), cli, engine.git(), remote);
+        Restack r = ConflictPath.restack(engine, feature, git);
         return onto == null ? r.restack(feature) : r.restackOnto(feature, onto);
+    }
+
+    /**
+     * {@code sync} (DD-33, design section 16.2): fetches the base branch ({@code branches.base}), rebases the lowest open
+     * phase onto it, and the phases above follow. A conflict pauses for help, as a restack does.
+     */
+    public Restack.Result sync(String feature) {
+        return ConflictPath.restack(engine, feature, git).sync(feature, engine.config().getString("branches.base", "main"));
+    }
+
+    /**
+     * {@code cleanup [<feature>]} (D-089, human-only): removes the scratch files aisdlc left on this machine, of one
+     * feature, or of every feature of the repo when {@code feature} is null (the end of a work session). The record stays.
+     */
+    public Cleanup.Result cleanup(String feature) {
+        Cleanup c = new Cleanup(engine);
+        return c.run(feature == null ? c.planAll() : c.plan(feature));
+    }
+
+    /**
+     * {@code conflict undo} (DD-33; human-only): gives up the paused restack. A question of the paused restack that is
+     * open is ended first, as giving up answers it (review X3). Refused while an agent works or a precheck runs.
+     */
+    public Restack.Undone conflictUndo(String feature) {
+        FeatureState s = engine.store().read(feature);
+        if (s.conflict != null && s.openStep != null && !engine.clock().isExpired(s.openStep.leaseUntil)) {
+            OpenStepView v = OpenStepView.of(s.openStep);
+            if (v.isAsk() && ConflictPath.KEY.equals(v.owner())) {
+                abandon(feature, false);
+            }
+        }
+        return new ConflictPath(engine, git).undo(feature);
     }
 
     // ---- slice 2, stage 1: the developer's inputs (DD-26; spec 6.8). Not human-only, but the UI's buttons ----

@@ -160,6 +160,17 @@ class TimelineModelTest {
         assertThat(running.canAbandon()).isTrue();
         assertThat(TimelineModel.box(done, view(RunView.Status.NEEDS_RESUME, answer(Answer.AGENT))).main())
                 .isEqualTo(TimelineModel.Main.RESUME);
+
+        // review X1: a restack paused at a conflict goes on with Run, also on a complete feature, and never with Next
+        done.conflict = new FeatureState.Conflict();
+        TimelineModel.Box paused = TimelineModel.box(done, view(RunView.Status.IDLE, answer(Answer.DONE)));
+        assertThat(paused.paused()).isTrue();
+        assertThat(paused.main()).isEqualTo(TimelineModel.Main.RUN);
+        assertThat(paused.showNext()).isFalse();
+        FeatureState at10 = state("full", 10);
+        at10.conflict = new FeatureState.Conflict();
+        assertThat(TimelineModel.box(at10, view(RunView.Status.IDLE, answer(Answer.DONE))).main())
+                .as("not Next while the tree is in the middle of a rebase").isEqualTo(TimelineModel.Main.RUN);
     }
 
     // ---- slice 2, step 1 (6.8) ----

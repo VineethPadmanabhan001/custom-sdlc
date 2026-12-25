@@ -72,19 +72,30 @@ public final class PlanStage implements StageHandler {
             if (map != null && map.warning()) {
                 ctx.warn(map.line());
             }
+            // DD-34, D-089: one tier or two, and the note, before quick mode's technical run
+            Optional<Answer> structure = new LibraryWork(engine).structure(ctx);
+            if (structure.isPresent()) {
+                return structure.get();
+            }
         }
         if (s.documents.plan.lockedAt == null && s.plan.attempts == 0) {
             knowledge.refresh(feature, true, true); // slice 2, DD-28: the feature's matches before the planner, TRs too
             s = ctx.state();
         }
-        if (FeatureState.MODE_QUICK.equals(s.mode) && s.documents.plan.lockedAt == null) {
+        // D-089: a library's feature started from its application's record was grilled there
+        if (FeatureState.MODE_QUICK.equals(s.mode) && s.documents.plan.lockedAt == null && !LibraryWork.fromHome(s)) {
             Optional<Answer> technical = quickTechnical(ctx, s);
             if (technical.isPresent()) {
                 return technical.get();
             }
         }
         if (s.plan.attempts == 0) {
-            return run(ctx, s, List.of(), false);
+            // DD-34: the library a requirement names is cloned and its linked feature started, so the planner sees it
+            Optional<Answer> library = new LibraryWork(engine).startLinked(ctx);
+            if (library.isPresent()) {
+                return library.get();
+            }
+            return run(ctx, ctx.state(), List.of(), false);
         }
         PlanCheck.Result check = PlanCheck.check(engine.root(), feature, knowledge.planKnowledge(feature),
                 new Links(engine).namesForPlan(feature)); // slice 2, DD-30: a Needs that names no linked feature warns
@@ -226,6 +237,14 @@ public final class PlanStage implements StageHandler {
                 });
         call.data(D_QUICK_TECHNICAL, true).data(GrillStage.D_TRACK, Tracks.TECHNICAL);
         return Optional.of(ctx.agent(call));
+    }
+
+    /** Quick mode's structure question (D-089): the one choice this stage asks. */
+    @Override
+    public void afterChoice(StepContext ctx, OpenStepView step, AfterReport report) {
+        if (LibraryWork.isStructureAsk(step)) {
+            new LibraryWork(engine).afterStructure(ctx, step, report);
+        }
     }
 
     /**

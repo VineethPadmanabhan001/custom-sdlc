@@ -41,8 +41,10 @@ import java.util.regex.Pattern;
  *       home and each listed repo's states, for a {@code link} that names this repo and feature.</li>
  * </ul>
  *
- * <p>The other repo is only ever read: this class writes nothing anywhere. An engine without a user home (tests and
- * tools) finds no linked feature, and never reads the developer's real {@code repos.json}.
+ * <p>The other repo is only ever read: this class writes nothing anywhere. The one exception to "a step of one repo
+ * never writes in another" is {@link LibraryWork} (DD-34), where the jar clones an application's library and starts its
+ * linked feature. An engine without a user home (tests and tools) finds no linked feature, and never reads the
+ * developer's real {@code repos.json}.
  */
 public final class Links {
 
@@ -177,7 +179,72 @@ public final class Links {
         sb.append("## Knowledge applied in the home feature\n\n");
         List<String> applied = knowledgeLines(clarText);
         sb.append(applied.isEmpty() ? "None.\n" : String.join("\n", applied) + "\n");
+        if (!clarText.isEmpty() && isLibraryOf(home)) {
+            // DD-34: the home application keeps its API code here, so this repo builds the whole API: the whole record
+            sb.append("\n## The home feature's whole record\n\n").append("The home application keeps the code and the tests ")
+                    .append("of its APIs in this repo, so this feature builds the whole API. This is the home feature's ")
+                    .append("clarifications record, with its headings moved down two levels. Build to it.\n\n")
+                    .append(demoted(clarText)).append("\n");
+        }
         return sb.toString();
+    }
+
+    /**
+     * True when {@code feature} here is linked to a home that names this repo among its libraries (DD-34): the repo is
+     * then an API library, also while it is still empty. False when the feature is not linked or its home is gone.
+     */
+    public boolean linkedAsLibrary(String feature) {
+        if (feature == null || !engine.store().exists(feature)) {
+            return false;
+        }
+        FeatureState s = engine.store().read(feature);
+        if (s.link == null || s.link.homeRepo == null || s.link.homeFeature == null) {
+            return false;
+        }
+        try {
+            Path root = Path.of(s.link.homeRepo);
+            return Files.isDirectory(root) && isLibraryOf(new Home(root, s.link.homeFeature));
+        } catch (InvalidPathException | AisdlcException e) {
+            return false;
+        }
+    }
+
+    /** True when the home names this repo among its libraries ({@link ProjectLibraries}): set or inferred. */
+    private boolean isLibraryOf(Home home) {
+        Engine homeEngine = new Engine(home.root(), engine.locations(), engine.clock(), engine.jar());
+        Set<String> names = repoNames();
+        for (String lib : ProjectLibraries.of(homeEngine, home.feature())) {
+            if (names.contains(lib.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Every Markdown heading two levels down, so a record nests under this source's own headings. Lines inside a fenced
+     * code block are left as they are (review W19): a {@code # comment} in a YAML sample is no heading.
+     */
+    static String demoted(String text) {
+        List<String> out = new ArrayList<>();
+        String fence = null;
+        for (String line : text.split("\n", -1)) {
+            String t = line.stripLeading();
+            if (fence == null && (t.startsWith("```") || t.startsWith("~~~"))) {
+                fence = t.substring(0, 3);
+                out.add(line);
+                continue;
+            }
+            if (fence != null) {
+                if (t.startsWith(fence)) {
+                    fence = null;
+                }
+                out.add(line);
+                continue;
+            }
+            out.add(line.startsWith("#") ? "##" + line : line);
+        }
+        return String.join("\n", out).strip();
     }
 
     /** The lines of a {@code ### TR-nn:} item, from its heading to the next heading. */

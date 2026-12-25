@@ -165,6 +165,11 @@ public final class AttemptLoop implements StepOwner {
             return List.of("finish the fix by hand, then: aisdlc commit");
         }
 
+        /** What the developer can do once the attempts are spent, the end of the {@code attempts-exhausted} reason. */
+        default String exhaustedHint() {
+            return "split it or finish it by hand";
+        }
+
         /** The commands offered with {@code stop} {@code infrastructure}. */
         default List<String> infrastructureOptions() {
             if ("task".equals(kind())) {
@@ -357,7 +362,7 @@ public final class AttemptLoop implements StepOwner {
                 + " attempts failed.", spec.id() + " failed " + failed + " counted attempts (" + perAgent() + " on "
                 + ctx.config().getString("agents.build", "aisdlc:builder") + ", then " + perAgent() + " on "
                 + ctx.config().getString("agents.build-escalation", "aisdlc:builder-opus")
-                + "). It gets no more attempts: split it or finish it by hand.", spec.id(), spec.exhaustedOptions());
+                + "). It gets no more attempts: " + spec.exhaustedHint() + ".", spec.id(), spec.exhaustedOptions());
     }
 
     // ---- the report ----

@@ -46,6 +46,7 @@
     </section>
     <th:block th:if="${row != null}"><div th:replace="~{pr/work :: after(${row}, 'stage', ${base})}"></div></th:block>
   </th:block>
+  <th:block th:replace="~{pr/work :: merges(${page}, 'stage', ${base})}"></th:block>
 </div>
 
 <!--/* the prepared pull request: the link, the title and the description with a copy button each */-->
@@ -165,6 +166,41 @@
       <li th:each="r : ${page.restack.retargets}" th:text="${r}">Retarget PR 12</li>
     </ul>
     <p th:each="n : ${page.restack.notes}" th:text="${n}">note</p>
+    <p class="notice-line" th:if="${page.restack.paused}" th:text="${page.restack.paused}">Paused at a conflict.</p>
+  </section>
+</th:block>
+
+<!--/* DD-33: a restack paused at a conflict, with Give it up; and Bring in the latest base branch */-->
+<th:block th:fragment="merges(page, from, base)">
+  <section class="card your-turn" id="paused-restack" th:if="${page.paused}">
+    <div class="caps" th:text="${page.paused.title}">A restack is paused</div>
+    <div class="ask" th:text="${page.paused.where}">aisdlc/f/p2 (P2) onto main</div>
+    <p th:text="${page.paused.state}">Paused at a conflict.</p>
+    <p class="muted" th:if="${!page.paused.files.isEmpty()}">In conflict:</p>
+    <ul th:if="${!page.paused.files.isEmpty()}">
+      <li class="mono" th:each="f : ${page.paused.files}" th:text="${f}">src/main/java/A.java</li>
+    </ul>
+    <p class="muted" th:if="${!page.paused.questions.isEmpty()}">The agent's questions:</p>
+    <ul th:if="${!page.paused.questions.isEmpty()}">
+      <li th:each="q : ${page.paused.questions}" th:text="${q}">CQ-1: ...</li>
+    </ul>
+    <p class="muted">To go on, press Run at the top of the feature's current stage page. You can also settle the files by hand (remove the conflict markers), then press Run: the tool still runs the full build and pushes.</p>
+    <form method="post" action="#" th:action="@{${base} + '/pr/conflict-undo'}" class="conflict-undo"
+          data-confirm="Give up the paused restack? The branch goes back to where it was, and nothing of it is pushed. Anything left in the files is kept in a git stash.">
+      <input type="hidden" name="from" th:value="${from}">
+      <input type="hidden" name="confirm" value="">
+      <div class="actions"><button type="submit">Give up the paused restack</button></div>
+    </form>
+  </section>
+  <section class="card" id="sync" th:if="${page.canSync}">
+    <h2 th:text="${'Bring in the latest ' + page.base}">Bring in the latest main</h2>
+    <p class="muted" th:text="${'When ' + page.base + ' has moved on, this moves the open phases onto it and pushes them. A conflict pauses, and an agent settles it when the workflow runs.'}">When main has moved on.</p>
+    <form method="post" action="#" th:action="@{${base} + '/pr/sync'}" class="pr-sync"
+          data-confirm="Bring the latest base branch into this feature? The tool rebases the open phases and pushes them.">
+      <input type="hidden" name="from" th:value="${from}">
+      <input type="hidden" name="confirm" value="">
+      <div class="actions"><button type="submit" th:text="${'Bring in the latest ' + page.base}">Bring in the latest main</button></div>
+    </form>
   </section>
 </th:block>
 </body>

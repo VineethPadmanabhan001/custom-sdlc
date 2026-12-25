@@ -9,5 +9,7 @@
     "**/refs/**",
     "**/spike/**"
   ],
-  "java.configuration.updateBuildConfiguration": "disabled"
+  "java.configuration.updateBuildConfiguration": "disabled",
+  // Syntax only: builds and tests run through Maven, and the full server's background compiling heated the laptop.
+  "java.server.launchMode": "LightWeight"
 }

@@ -353,4 +353,45 @@ class PrControllerTest {
         assertThat(html).contains("Back to Phase pull request", "name=\"from\" value=\"stage\"",
                 "href=\"" + stage + "\"");
     }
+
+    @Test
+    void anOpenPhaseOffersSyncAndAPausedRestackShowsItsConflictWithGiveItUp() throws Exception {
+        // DD-33: a phase with an open pull request may bring in the latest base branch
+        h.env.engine.store().update(FEATURE, s -> {
+            FeatureState.Phase p = new FeatureState.Phase();
+            p.id = "P2";
+            p.branch = PanelFixture.P2;
+            s.phases.add(p);
+        });
+        String html = mvc.perform(get(h.base() + "/pr")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(html).contains("id=\"sync\"", "Bring in the latest main", "/pr/sync").doesNotContain("paused-restack");
+
+        // paused at a conflict: the card, the files and the question; no sync while it is paused
+        h.env.engine.store().update(FEATURE, s -> {
+            FeatureState.Conflict c = new FeatureState.Conflict();
+            c.n = 1;
+            c.op = FeatureState.Conflict.OP_SYNC;
+            c.phase = "P2";
+            c.branch = PanelFixture.P2;
+            c.ontoName = "main";
+            c.status = FeatureState.Conflict.RESOLVING;
+            c.files.add("src/main/java/a/Status.java");
+            FeatureState.ConflictQuestion q = new FeatureState.ConflictQuestion();
+            q.id = "CQ-1";
+            q.question = "Keep both fields?";
+            c.questions.add(q);
+            s.conflict = c;
+        });
+        html = mvc.perform(get(h.base() + "/pr")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("id=\"paused-restack\"", "Bringing in the latest main is paused", PanelFixture.P2 + " (P2) onto main",
+                "src/main/java/a/Status.java", "CQ-1: Keep both fields? (not answered yet)", "/pr/conflict-undo",
+                "Give up the paused restack").doesNotContain("id=\"sync\"");
+
+        // giving it up asks first
+        html = mvc.perform(post(h.base() + "/pr/conflict-undo")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(html).contains("Give up the paused restack of " + PanelFixture.P2);
+        assertThat(state().conflict).as("nothing changed before the confirmation").isNotNull();
+    }
 }

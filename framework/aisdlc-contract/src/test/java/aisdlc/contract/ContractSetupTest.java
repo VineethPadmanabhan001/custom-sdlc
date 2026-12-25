@@ -140,6 +140,18 @@ class ContractSetupTest {
     }
 
     @Test
+    void aLibraryWithItsApplicationClassOnlyInTheTestFolderIsSetUpToo() throws IOException {
+        // an API project embedded in another service keeps its @SpringBootApplication in src/test/java
+        java.nio.file.Files.delete(repo.resolve("src/main/java/com/example/orders/OrdersApplication.java"));
+        TestSupport.write(repo.resolve("src/test/java/com/example/orders/OrdersApplication.java"), APP);
+        ContractSetup.Result r = setup().generate(null);
+        assertThat(r.module()).isEmpty();
+        assertThat(r.testPackage()).isEqualTo("com.example.orders.contract");
+        assertThat(r.files()).extracting(ContractSetup.FileAction::path)
+                .contains("src/test/java/com/example/orders/contract/ContractTestBase.java");
+    }
+
+    @Test
     void thePomGetsTheDependencyOnceInTheProjectsOwnDependencies() throws IOException {
         setup().generate(null);
         String pom = TextFiles.read(repo.resolve("pom.xml"));

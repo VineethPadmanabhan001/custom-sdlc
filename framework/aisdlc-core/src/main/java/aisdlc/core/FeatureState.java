@@ -13,7 +13,7 @@ import java.util.Map;
 @JsonPropertyOrder({"schema", "feature", "mode", "stage", "revision", "createdAt", "updatedAt", "phase", "quick",
     "branches", "skipped", "overrides", "ingest", "inputs", "knowledge", "retro", "contract", "grill", "clarify", "phases", "work",
     "prechecks",
-    "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "mechanical", "completedAt", "rebuiltAt",
+    "acceptedSkips", "documents", "plan", "lateAnswers", "prs", "fix", "conflict", "mechanical", "completedAt", "rebuiltAt",
     "link", "needs", "run", "openStep", "history"})
 public class FeatureState {
 
@@ -81,6 +81,9 @@ public class FeatureState {
     public LateAnswers lateAnswers = new LateAnswers();
     public List<Pr> prs = new ArrayList<>();
     public Fix fix;
+    /** A rebase of {@code restack} or {@code sync} paused at a conflict (DD-33); null when none is. Absent from the file when null. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public Conflict conflict;
     public Mechanical mechanical;
     public String completedAt;
     public String rebuiltAt;
@@ -538,6 +541,87 @@ public class FeatureState {
         public String commentsSha256;
         public String startedAt;
         public ReturnTo returnTo;
+    }
+
+    /**
+     * A rebase paused at a conflict (DD-33, design section 16.1). {@code restack} and {@code sync} write it when a rebase
+     * stops; {@code ConflictPath} in the engine carries it through the stops, the precheck and the push; {@code conflict
+     * undo} or the push clears it. No schema change: it is absent from the file when null.
+     */
+    @JsonPropertyOrder({"n", "op", "phase", "branch", "ontoName", "onto", "oldBase", "savedTip", "lease", "retarget",
+        "returnTo", "status", "stop", "files", "runs", "idleRuns", "agents", "questions", "precheck", "fixWork",
+        "startedAt"})
+    public static class Conflict {
+        /** Values of {@link #op}. */
+        public static final String OP_RESTACK = "restack";
+        public static final String OP_ONTO = "onto";
+        public static final String OP_SYNC = "sync";
+        /** Values of {@link #status}: the rebase is paused at a stop; it is complete and waits for its precheck. */
+        public static final String RESOLVING = "resolving";
+        public static final String CHECKING = "checking";
+
+        /** The conflict's number in the feature: its saved tip is {@code refs/aisdlc/conflicts/<feature>/<n>}. */
+        public int n;
+        /** {@link #OP_RESTACK}, {@link #OP_ONTO} or {@link #OP_SYNC}. */
+        public String op;
+        public String phase;
+        public String branch;
+        /** The branch the phase follows: the phase below, or the base branch after {@code --onto} and {@code sync}. */
+        public String ontoName;
+        /** The commit the branch is rebased onto. */
+        public String onto;
+        /** The phase's recorded base before the rebase. */
+        public String oldBase;
+        /** The branch's tip before the rebase; {@code conflict undo} puts the branch back on it. */
+        public String savedTip;
+        /** The remote-tracking commit the push's lease expects; null when the branch was never pushed. */
+        public String lease;
+        /** True after {@code --onto} and {@code sync}: the phase's base becomes {@link #ontoName}. */
+        public boolean retarget;
+        /** The branch to switch back to when the restack ends. */
+        public String returnTo;
+        /** {@link #RESOLVING} or {@link #CHECKING}. */
+        public String status;
+        /** The commit being replayed at this stop ({@code REBASE_HEAD}). */
+        public String stop;
+        /** The files in conflict at this stop. */
+        public List<String> files = new ArrayList<>();
+        /** Resolver runs at this stop. */
+        public int runs;
+        /** Resolver runs at this stop that left markers and asked nothing. */
+        public int idleRuns;
+        /**
+         * The agents that settled files at this stop, as {@code <agent> (<model>)}. The jar names them in the stop's
+         * commit ({@link Trailers#CONFLICT_AGENT}) when it continues the rebase.
+         */
+        public List<String> agents = new ArrayList<>();
+        public List<ConflictQuestion> questions = new ArrayList<>();
+        /** The ID of the precheck after the rebase (DD-33); null before it ran. */
+        public String precheck;
+        /** The merge-fix work ({@code P<n>-merge-<k>}) after a red precheck; null before. */
+        public String fixWork;
+        public String startedAt;
+    }
+
+    /** A question the resolver recorded with {@code aisdlc conflict ask} (DD-33). Kept with the conflict, never in {@code questions.json}. */
+    @JsonPropertyOrder({"id", "stop", "file", "question", "why", "recommended", "options", "askedAt", "choice", "answer",
+        "answeredAt"})
+    public static class ConflictQuestion {
+        /** {@code CQ-<n>}, counted within the conflict. */
+        public String id;
+        /** The stop it was asked at. */
+        public String stop;
+        public String file;
+        public String question;
+        public String why;
+        public String recommended;
+        public List<String> options = new ArrayList<>();
+        public String askedAt;
+        /** The choice the developer picked: {@code recommended}, {@code option-<n>} or {@code own}. */
+        public String choice;
+        /** The answer in words: the recommended text, the option's text, or the developer's own text. */
+        public String answer;
+        public String answeredAt;
     }
 
     @JsonPropertyOrder({"branch", "stage"})

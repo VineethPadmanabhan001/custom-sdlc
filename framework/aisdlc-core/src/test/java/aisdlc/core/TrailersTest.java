@@ -70,6 +70,19 @@ class TrailersTest {
     }
 
     @Test
+    void theAgentsThatSettledAConflictJoinTheTrailerBlockOnce() {
+        // DD-33, review W1 and X2
+        String task = Trailers.yes("aisdlc:builder", "sonnet", "P2-T2", "0.1.0").appendTo("P2-T2: uses Code1");
+        String once = Trailers.withConflictAgents(task, List.of("aisdlc:resolver (sonnet)"));
+        assertThat(Trailers.parse(once).get(Trailers.CONFLICT_AGENT)).containsExactly("aisdlc:resolver (sonnet)");
+        assertThat(Trailers.parse(once).get(Trailers.TASK)).as("the task's block is kept").containsExactly("P2-T2");
+        assertThat(Trailers.withConflictAgents(once, List.of("aisdlc:resolver (sonnet)"))).isEqualTo(once);
+        String plain = Trailers.withConflictAgents("a commit by hand\n", List.of("aisdlc:resolver"));
+        assertThat(plain).isEqualTo("a commit by hand\n\nAI-Conflict-Agent: aisdlc:resolver\n");
+        assertThat(Trailers.isAiAssisted(plain)).isFalse();
+    }
+
+    @Test
     void parsingReadsTheLastParagraph() {
         String msg = Trailers.docs(List.of("aisdlc:griller", "aisdlc:planner"), "0.1.0").appendTo("order-status: documents");
         var t = Trailers.parse(msg + "\n");

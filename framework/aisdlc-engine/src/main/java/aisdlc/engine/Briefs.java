@@ -285,7 +285,7 @@ public final class Briefs {
 
     private Map<String, String> common(String feature) {
         Map<String, String> v = new LinkedHashMap<>();
-        v.put("instructions", instructions());
+        v.put("instructions", instructions() + layout(feature));
         v.put("feature", feature);
         v.put("featureDir", engine.featureRel(feature).replaceAll("/$", ""));
         // slice 2 (DD-28): what a brief carries of the knowledge base, empty unless its stage gives it
@@ -294,6 +294,65 @@ public final class Briefs {
         v.put(KnowledgeBriefs.INPUTS, "");
         v.put(KnowledgeBriefs.SOURCES, "");
         return v;
+    }
+
+    /** What every brief says about a library repo (the user, 2026-12-24); empty for an application or an unknown layout. */
+    static final String LIBRARY_TEXT = """
+
+            ## This project is an API library
+
+            This repo is an API library. A lightweight Spring Boot application elsewhere takes it as a dependency. All the \
+            code of the API and all its tests belong in this repo.
+
+            - Put the controllers, the services and their configuration in `src/main/java`.
+            - Never add a class with `@SpringBootApplication` to `src/main/java`. The only one is in `src/test/java`, and the \
+            tests start the application from it.
+            - If there is no such class yet, create one in `src/test/java`, in the API's base package, for the tests.
+            - Do not add code to start or package an application, such as a `main` method in `src/main/java` or the Spring Boot \
+            plugin's `repackage` goal.
+            """;
+
+    /**
+     * The library paragraph for a library whose skeleton has an application class in {@code src/main/java}: a repo the
+     * code reads as an application, which an application's feature started as its library (DD-34).
+     */
+    static final String LIBRARY_WITH_APP_TEXT = """
+
+            ## This project is an API library
+
+            This repo is an API library. A lightweight Spring Boot application elsewhere takes it as a dependency. All the \
+            code of the API and all its tests belong in this repo.
+
+            - Put the controllers, the services and their configuration in `src/main/java`.
+            - This repo has an application class in `src/main/java`, probably from the project's skeleton. Leave it where \
+            it is unless a requirement says to move it, and add no other class with `@SpringBootApplication`.
+            - Do not add packaging, such as the Spring Boot plugin's `repackage` goal, unless the repo has it already.
+            """;
+
+    /**
+     * The paragraph on the repo's layout ({@code project.layout}, or what the code shows; DD-34's libraries). A feature
+     * an application started as its library gets the library paragraph unless {@code project.layout} says otherwise,
+     * also when the code reads as an application (a CI skeleton with its application class in {@code src/main/java}).
+     */
+    private String layout(String feature) {
+        aisdlc.core.ProjectLayout layout = aisdlc.core.ProjectLayout.of(engine.root(), engine.config());
+        String set = engine.config().getString(aisdlc.core.ProjectLayout.KEY, "auto");
+        boolean explicit = set != null && List.of("library", "application").contains(set.strip().toLowerCase(java.util.Locale.ROOT));
+        if (layout == aisdlc.core.ProjectLayout.LIBRARY) {
+            return LIBRARY_TEXT.stripTrailing();
+        }
+        if (!explicit && new Links(engine).linkedAsLibrary(feature)) {
+            return (layout == aisdlc.core.ProjectLayout.APPLICATION ? LIBRARY_WITH_APP_TEXT : LIBRARY_TEXT).stripTrailing();
+        }
+        List<String> libs = ProjectLibraries.of(engine, feature);
+        if (libs.isEmpty()) {
+            return "";
+        }
+        String names = "`" + String.join("`, `", libs) + "`";
+        return "\n\n## This application keeps its APIs in a library\n\nThe code and all the tests of this application's "
+                + "APIs belong in " + names + ", not in this repo. aisdlc works on " + (libs.size() == 1 ? "that repo" : "those repos")
+                + " as a linked feature. In this repo, change only the dependency on the library, its wiring, and a smoke "
+                + "test that the application starts with it.";
     }
 
     private String render(String template, Map<String, String> v) {
