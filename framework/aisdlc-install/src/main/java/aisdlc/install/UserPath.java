@@ -3,7 +3,10 @@ package aisdlc.install;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** Edits of the user {@code Path} value. Only an entry is added; nothing else in the value changes. */
+/**
+ * Edits of the user {@code Path} value. An entry is added, and the entry of an earlier aisdlc folder is taken out when the
+ * developer moves the folder ({@code setup --user-home}, D-090); nothing else in the value changes.
+ */
 public final class UserPath {
 
     public static final String NAME = "Path";
@@ -30,6 +33,32 @@ public final class UserPath {
             next = current.endsWith(";") ? current + entry : current + ";" + entry;
         }
         env.set(NAME, next);
+        return true;
+    }
+
+    /**
+     * Takes every entry for {@code dir} out of the user {@code Path} (compared as in {@link #add}); the other entries keep
+     * their text and their order.
+     *
+     * @return true when the value was changed
+     */
+    public static boolean remove(UserEnvironment env, Path dir) {
+        String current = env.get(NAME);
+        if (!contains(current, dir.toString())) {
+            return false;
+        }
+        String want = norm(dir.toString());
+        StringBuilder next = new StringBuilder();
+        for (String part : current.split(";")) {
+            if (part.isBlank() || norm(part).equals(want)) {
+                continue;
+            }
+            if (next.length() > 0) {
+                next.append(';');
+            }
+            next.append(part);
+        }
+        env.set(NAME, next.toString());
         return true;
     }
 

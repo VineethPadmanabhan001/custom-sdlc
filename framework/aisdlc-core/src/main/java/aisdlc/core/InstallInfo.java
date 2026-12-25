@@ -12,7 +12,7 @@ import java.util.List;
  * probe, and in slice 1c by the UI and the runner (stable jar, platform home, plugin folders, CLI path). It was
  * {@code aisdlc.install.InstallRecord} in 1b; slice 1c moved it here (1c spec section 15), unchanged in its file form.
  */
-@JsonPropertyOrder({"schema", "version", "platformHome", "jar", "installedAt", "source", "team", "plugins", "copilot"})
+@JsonPropertyOrder({"schema", "version", "platformHome", "jar", "installedAt", "source", "team", "plugins", "copilot", "cloneDir"})
 public class InstallInfo {
 
     public static final int SCHEMA = 1;
@@ -31,6 +31,12 @@ public class InstallInfo {
     public Team team;
     public List<Plugin> plugins = new ArrayList<>();
     public Copilot copilot;
+    /**
+     * The folder the developer chose for the clones aisdlc makes of other repos ({@code setup --clone-dir}; D-090). Absent:
+     * each clone goes beside the repo it is made for.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String cloneDir;
 
     /** The team kit; {@code tag} and {@code commit} are what is checked out. */
     @JsonPropertyOrder({"name", "dir", "repo", "tag", "commit", "plugin"})
@@ -141,6 +147,12 @@ public class InstallInfo {
     /** The Copilot CLI setup found ({@code copilot.path}), or null when none is recorded. */
     public Path cliPath() {
         return copilot == null ? null : pathOf(copilot.path);
+    }
+
+    /** The folder for clones of other repos ({@code cloneDir}), or null when clones go beside the repo. */
+    public Path cloneDirPath() {
+        Path p = pathOf(cloneDir);
+        return p == null || !p.isAbsolute() ? null : p;
     }
 
     private static Path pathOf(String s) {

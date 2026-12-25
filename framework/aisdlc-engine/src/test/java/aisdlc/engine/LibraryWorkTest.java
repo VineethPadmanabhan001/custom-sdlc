@@ -130,6 +130,24 @@ class LibraryWorkTest {
     }
 
     @Test
+    void theLibrarysCloneGoesToTheDevelopersFolderForClonesWhenOneIsChosen() throws IOException {
+        // D-090: beside the application by default; after `aisdlc setup --clone-dir <folder>`, in that folder
+        assertThat(new LibraryWork(home).cloneFolder(LIB)).isEqualTo(libRoot.toAbsolutePath().normalize());
+        assertThat(home.cloneDir()).isNull();
+
+        Path clones = tmp.resolve("clones").toAbsolutePath().normalize();
+        aisdlc.core.InstallInfo info = new aisdlc.core.InstallInfo();
+        info.cloneDir = clones.toString();
+        Files.createDirectories(home.userHome().root());
+        info.write(home.userHome().installJson());
+
+        assertThat(home.cloneDir()).isEqualTo(clones);
+        assertThat(new LibraryWork(home).cloneFolder(LIB)).isEqualTo(clones.resolve(LIB));
+        // an engine with no user-level folder (tests, tools) never reads a developer's choice
+        assertThat(new Engine(env.root, home.locations(), home.clock(), home.jar()).cloneDir()).isNull();
+    }
+
+    @Test
     void aLibraryFeatureLinkedUnderAnotherNameIsFoundAndUsed() throws IOException {
         // review W7: the developer started it by hand under another name; the next step must not stop again
         Engine lib = new Engine(libRoot, home.locations(), home.clock(), home.jar(), home.userHome());

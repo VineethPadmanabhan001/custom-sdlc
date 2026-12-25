@@ -5,6 +5,7 @@ import aisdlc.core.Clock;
 import aisdlc.core.Config;
 import aisdlc.core.FeatureState;
 import aisdlc.core.Git;
+import aisdlc.core.InstallInfo;
 import aisdlc.core.Locations;
 import aisdlc.core.Paths;
 import aisdlc.core.ProcessRunner;
@@ -100,6 +101,15 @@ public final class Engine {
     /** The user-level folder, or null when this engine records nothing there. */
     public UserHome userHome() {
         return userHome;
+    }
+
+    /**
+     * The folder the developer chose for clones of other repos ({@code setup --clone-dir}, in {@code install.json}; D-090),
+     * or null: each clone then goes beside its repo. Always null without a user-level folder.
+     */
+    public Path cloneDir() {
+        InstallInfo info = userHome == null ? null : InstallInfo.read(userHome);
+        return info == null ? null : info.cloneDirPath();
     }
 
     public Path root() {

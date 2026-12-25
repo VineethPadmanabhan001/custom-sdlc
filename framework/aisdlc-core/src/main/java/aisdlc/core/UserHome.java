@@ -9,6 +9,10 @@ import java.util.regex.Pattern;
  * {@code %LOCALAPPDATA%\aisdlc}. It holds what belongs to the developer's machine, not to a repo: the stable jar copies in
  * {@code bin}, the rendered plugins, {@code install.json}, {@code repos.json}, {@code platform.local.yaml} (the probe
  * layer of {@link Config}), the probe results, and from slice 1c the UI's {@code ui} and {@code runtime} folders.
+ *
+ * <p>A developer moves it to another drive with {@code aisdlc setup --user-home <folder>} (D-090): setup stores
+ * {@code AISDLC_USER_HOME} in the user environment, and the command files in {@code bin} name their own folder when the
+ * variable is not set.
  */
 public final class UserHome {
 

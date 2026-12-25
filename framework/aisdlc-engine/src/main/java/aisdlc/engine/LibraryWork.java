@@ -199,7 +199,8 @@ final class LibraryWork {
         String detail = "What aisdlc found:\n" + String.join("\n", found) + "\n\nOne tier: the code and the tests of the "
                 + "APIs are in this repo. Two tier: they are in an API library repo, named as its artifactId; this repo keeps "
                 + "only the dependency, the wiring and a smoke test that the application starts with it. For two tier, "
-                + "aisdlc clones the library next to this repo and works there as a linked feature, from this feature's "
+                + "aisdlc clones the library into " + cloneFolder("library").getParent() + " and works "
+                + "there as a linked feature, from this feature's "
                 + "record: there is no second grilling.";
         List<Answer.Choice> choices = new ArrayList<>();
         choices.add(choice(HERE, "One tier: in this repo, " + repo, false));
@@ -335,9 +336,9 @@ final class LibraryWork {
         return false;
     }
 
-    /** The clone next to this repo: {@code <parent folder>\<lib>}. */
+    /** The library's clone: {@code <parent folder>\<lib>}, or in the developer's folder for clones (D-090). */
     Path cloneFolder(String lib) {
-        return SiblingClone.besideRepo(engine.root(), lib);
+        return SiblingClone.folderFor(engine.root(), lib, engine.cloneDir());
     }
 
     /** The feature in the library that is linked to {@code feature} of this repo, under any name. */

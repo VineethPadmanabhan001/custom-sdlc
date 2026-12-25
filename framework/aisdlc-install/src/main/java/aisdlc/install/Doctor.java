@@ -100,6 +100,7 @@ public final class Doctor {
         }
         checks.add(versionsCheck(copilotVersion));
         checks.addAll(pathChecks());
+        checks.addAll(new FolderChecks(env, record).run());
         checks.addAll(pluginChecks(cli));
         checks.add(settingsCheck());
         checks.add(mirrorCheck(mavenHome[0]));

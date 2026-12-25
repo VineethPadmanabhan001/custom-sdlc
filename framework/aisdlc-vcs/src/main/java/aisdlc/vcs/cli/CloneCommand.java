@@ -1,6 +1,8 @@
 package aisdlc.vcs.cli;
 
 import aisdlc.core.AisdlcException;
+import aisdlc.core.InstallInfo;
+import aisdlc.core.UserHome;
 import aisdlc.vcs.AdoLinks;
 import aisdlc.vcs.SiblingClone;
 import java.nio.file.Path;
@@ -22,7 +24,7 @@ public class CloneCommand extends VcsCommand {
     @Parameters(index = "0", paramLabel = "<repo>", description = "The repo's name in the same Azure DevOps project (for many teams, the artifactId).")
     String name;
 
-    @Option(names = "--into", paramLabel = "<folder>", description = "The folder to clone into (default: <parent of this repo>\\<repo>).")
+    @Option(names = "--into", paramLabel = "<folder>", description = "The folder to clone into (default: <parent of this repo>\\<repo>, or <folder>\\<repo> after `aisdlc setup --clone-dir <folder>`).")
     Path into;
 
     @Override
@@ -32,7 +34,7 @@ public class CloneCommand extends VcsCommand {
         }
         Path root = repoRoot();
         String remoteName = config().getString("branches.remote", "origin");
-        Path target = into == null ? SiblingClone.besideRepo(root, name)
+        Path target = into == null ? SiblingClone.folderFor(root, name, cloneDir())
                 : (into.isAbsolute() ? into : root.resolve(into)).toAbsolutePath().normalize();
         SiblingClone.Result r = SiblingClone.ensure(root, runner(), remoteName, name, target);
         String feature = featureOrNull();
@@ -50,6 +52,12 @@ public class CloneCommand extends VcsCommand {
             default -> throw AisdlcException.refused("git could not clone " + r.url() + ": " + r.problem() + ". Check that "
                     + "the repo exists in Azure DevOps and that you can open it in the browser; aisdlc creates no repos.");
         }
+    }
+
+    /** The developer's folder for clones, from {@code install.json} (D-090); null when there is none. */
+    private static Path cloneDir() {
+        InstallInfo info = InstallInfo.read(UserHome.fromEnvironment());
+        return info == null ? null : info.cloneDirPath();
     }
 
     private String featureOrNull() {

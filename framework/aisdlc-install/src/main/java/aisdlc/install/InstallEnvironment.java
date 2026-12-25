@@ -28,11 +28,20 @@ import java.util.function.Function;
  * @param javaFeature   the feature number of the Java that runs the jar
  * @param workDir       the folder the command was started in (doctor looks for a repo from it)
  * @param out           where the progress lines go
+ * @param space         the room left on a folder's drive, for doctor's folder lines (D-090)
  */
 public record InstallEnvironment(UserHome userHome, Path userProfile, ProcessRunner runner, UserEnvironment userEnv,
                                  Clock clock, Function<String, String> env, List<String> copilotLaunch,
                                  ProtocolPing ping, ProcessLister processes, int javaFeature, Path workDir,
-                                 PrintWriter out) {
+                                 PrintWriter out, DiskSpace space) {
+
+    /** Without a look at the drives ({@link DiskSpace#UNKNOWN}): doctor shows the folders and warns about none. */
+    public InstallEnvironment(UserHome userHome, Path userProfile, ProcessRunner runner, UserEnvironment userEnv,
+                              Clock clock, Function<String, String> env, List<String> copilotLaunch, ProtocolPing ping,
+                              ProcessLister processes, int javaFeature, Path workDir, PrintWriter out) {
+        this(userHome, userProfile, runner, userEnv, clock, env, copilotLaunch, ping, processes, javaFeature, workDir, out,
+                DiskSpace.UNKNOWN);
+    }
 
     public static final String ENV_COPILOT = "AISDLC_COPILOT";
     public static final String ENV_COPILOT_HOME = "COPILOT_HOME";
@@ -65,7 +74,7 @@ public record InstallEnvironment(UserHome userHome, Path userProfile, ProcessRun
         Path workDir = Path.of("").toAbsolutePath();
         return new InstallEnvironment(home, userProfile(env), runner, userEnv, Clock.system(), env,
                 locateCopilot(env, copilotOption, workDir, home), ProtocolPing.system(), ProcessLister.system(),
-                Runtime.version().feature(), workDir, out);
+                Runtime.version().feature(), workDir, out, DiskSpace.system());
     }
 
     /** {@code USERPROFILE}, else the JVM's {@code user.home}. */
@@ -111,7 +120,7 @@ public record InstallEnvironment(UserHome userHome, Path userProfile, ProcessRun
     /** The same set with another output. */
     public InstallEnvironment withOut(PrintWriter newOut) {
         return new InstallEnvironment(userHome, userProfile, runner, userEnv, clock, env, copilotLaunch, ping, processes,
-                javaFeature, workDir, newOut);
+                javaFeature, workDir, newOut, space);
     }
 
     public void say(String line) {

@@ -37,10 +37,11 @@ class SetupServiceTest {
         byte[] raw = Files.readAllBytes(bin.resolve("aisdlc.cmd"));
         String cmd = new String(raw, java.nio.charset.StandardCharsets.UTF_8);
         assertThat(cmd).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir
-                + "\"\r\njava -jar \"%AISDLC_HOME%\\bin\\aisdlc.jar\" %* & call exit /b %%errorlevel%%\r\n");
+                + "\"\r\n" + CmdFiles.USER_HOME_LINE + "\r\njava -jar \"%AISDLC_HOME%\\bin\\aisdlc.jar\" %* & call exit /b %%errorlevel%%\r\n");
         // aisdlc-ui.cmd (14.3): the two variables, the two the UI's CLI child needs, and loader.path always the runtime folder
         assertThat(Files.readString(bin.resolve("aisdlc-ui.cmd"))).isEqualTo("@echo off\r\nsetlocal\r\nset \"AISDLC_HOME=" + home
-                + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir + "\"\r\nset \"COPILOT_TELEMETRY_DISABLED=true\"\r\n"
+                + "\"\r\nset \"AISDLC_TEAM_DIR=" + teamDir + "\"\r\n" + CmdFiles.USER_HOME_LINE
+                + "\r\nset \"COPILOT_TELEMETRY_DISABLED=true\"\r\n"
                 + "set \"COPILOT_AUTO_UPDATE=false\"\r\n"
                 + "java -Dloader.path=\"%~dp0..\\runtime\" -jar \"%~dp0aisdlc-ui.jar\" %*\r\n");
         // the runtime and ui folders exist; nothing is fetched with ui.runtime.source cli (the default)

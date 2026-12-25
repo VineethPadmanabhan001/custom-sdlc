@@ -15,13 +15,35 @@ import java.nio.file.Path;
  * user-wide (DD-23): no instructions (except with {@code --standards}), no default model, no hooks, no URL or permission
  * rules.
  *
+ * <p><b>The folders a developer may choose (D-090)</b>, for a machine whose system drive is short of space:
+ * <ul>
+ *   <li>{@code --user-home <folder>}: the user home itself, with the jars, the plugins, the knowledge sources and the cache
+ *       of library sources. Setup then also stores {@code AISDLC_USER_HOME} in the user environment, a third variable, and
+ *       only on this request. An install in an earlier folder is left as it is: its {@code repos.json} and probe layer are
+ *       copied over, and its {@code bin} is taken off the user {@code Path}.</li>
+ *   <li>{@code --clone-dir <folder>}: where the clones aisdlc makes of other repos go, in place of beside each repo. It is
+ *       kept in {@code install.json}, so it needs no variable and holds at once.</li>
+ * </ul>
+ *
  * <p>Order: the checks that can stop setup (the version, the team kit and its lint) come before the first change to the
  * machine, so a failing kit leaves the user environment as it was.
  */
 public final class SetupService {
 
-    /** The options of {@code setup}. {@code from} is null on the image. */
-    public record Options(String team, String kitUrl, Path from, boolean standards) { }
+    /** The word that takes the folder for clones away again: clones go beside each repo, as without the option. */
+    public static final String CLONES_BESIDE = "beside";
+
+    /**
+     * The options of {@code setup}. {@code from} is null on the image. {@code keepUserHome}: the developer named the user
+     * home with {@code --user-home}, so setup stores it. {@code cloneDir}: null leaves the folder for clones as it is, a
+     * full path sets it, and {@link #CLONES_BESIDE} takes it away.
+     */
+    public record Options(String team, String kitUrl, Path from, boolean standards, boolean keepUserHome, String cloneDir) {
+
+        public Options(String team, String kitUrl, Path from, boolean standards) {
+            this(team, kitUrl, from, standards, false, null);
+        }
+    }
 
     private final InstallEnvironment env;
 
@@ -36,6 +58,13 @@ public final class SetupService {
         }
         if (o.team() != null) {
             TeamKit.requireValidName(o.team());
+        }
+        Path cloneDir = cloneDirOf(o.cloneDir());
+        InstallInfo before = InstallInfo.read(env.userHome().installJson());
+        // 0. a user home the developer named: what an install in an earlier folder knew comes along (D-090)
+        Path earlier = o.keepUserHome() ? earlierHome() : null;
+        if (earlier != null) {
+            carryOver(earlier);
         }
         // 1. the version
         VersionSource src = o.from() != null
@@ -76,6 +105,9 @@ public final class SetupService {
                     + "); open a new terminal to use `aisdlc`");
         } else {
             env.say("OK    " + env.userHome().binDir() + " is on the user Path already");
+        }
+        if (o.keepUserHome()) {
+            keepUserHome(earlier);
         }
 
         // 3. auto-update off; telemetry
@@ -128,12 +160,106 @@ public final class SetupService {
             rec.team = t;
         }
         rec.copilot = copilotRecord();
+        if (o.cloneDir() == null) {
+            rec.cloneDir = before == null ? null : before.cloneDir;
+        } else {
+            rec.cloneDir = cloneDir == null ? null : cloneDir.toString();
+            env.say(cloneDir == null ? "OK    clones of other repos go beside each repo"
+                    : "OK    clones of other repos go to " + cloneDir + "\\<repo>; clones made before stay where they are");
+        }
         rec.write(env.userHome().installJson());
         env.say("OK    " + env.userHome().installJson() + " written");
         env.say("");
         DoctorReport report = new Doctor(env, new Locations(src.platformHome(), teamDir, env.userHome().root())).run();
         env.say(report.text().stripTrailing());
         return report.exitCode();
+    }
+
+    /** The folder of {@code --clone-dir}: null for none given and for {@link #CLONES_BESIDE}; a full path otherwise (exit 2). */
+    private static Path cloneDirOf(String option) {
+        if (option == null || option.strip().equalsIgnoreCase(CLONES_BESIDE)) {
+            return null;
+        }
+        Path p;
+        try {
+            p = Path.of(option.strip());
+        } catch (java.nio.file.InvalidPathException e) {
+            p = null;
+        }
+        if (p == null || !p.isAbsolute()) {
+            throw AisdlcException.usage("--clone-dir takes a full path such as D:\\aisdlc-clones, or the word " + CLONES_BESIDE
+                    + " for the folder beside each repo; found: " + option);
+        }
+        return p.normalize();
+    }
+
+    /**
+     * The folder an earlier setup used, when it is another one than this and something is installed there: the user
+     * environment's {@code AISDLC_USER_HOME}, else {@code %LOCALAPPDATA%\aisdlc}. Null otherwise.
+     */
+    private Path earlierHome() {
+        String stored;
+        try {
+            stored = env.userEnv().get(aisdlc.core.UserHome.ENV_USER_HOME);
+        } catch (RuntimeException e) {
+            stored = null;
+        }
+        Path earlier = null;
+        if (stored != null && !stored.isBlank() && !stored.contains("%")) {
+            earlier = Path.of(stored.strip());
+        } else {
+            String local = env.env().apply(aisdlc.core.UserHome.ENV_LOCAL_APP_DATA);
+            if (local != null && !local.isBlank()) {
+                earlier = Path.of(local).resolve("aisdlc");
+            }
+        }
+        if (earlier == null || !earlier.isAbsolute()) {
+            return null;
+        }
+        earlier = earlier.toAbsolutePath().normalize();
+        return earlier.equals(env.userHome().root()) || !Files.isRegularFile(earlier.resolve("install.json")) ? null : earlier;
+    }
+
+    /** Copies the list of repos and the probe layer from the earlier folder, where this one has none yet. */
+    private void carryOver(Path earlier) {
+        aisdlc.core.UserHome from = aisdlc.core.UserHome.of(earlier);
+        Path[][] pairs = {{from.reposJson(), env.userHome().reposJson()}, {from.platformLocalYaml(), env.userHome().platformLocalYaml()}};
+        for (Path[] pair : pairs) {
+            if (!Files.isRegularFile(pair[0]) || Files.exists(pair[1])) {
+                continue;
+            }
+            try {
+                Files.createDirectories(pair[1].getParent());
+                Files.copy(pair[0], pair[1]);
+                env.say("OK    " + pair[0].getFileName() + " copied from the earlier folder " + earlier);
+            } catch (IOException e) {
+                env.say("WARN  could not copy " + pair[0] + " (" + e.getMessage() + "); copy it to " + pair[1].getParent()
+                        + " yourself");
+            }
+        }
+    }
+
+    /** Stores {@code AISDLC_USER_HOME}, and takes the earlier folder's {@code bin} off the user {@code Path}. */
+    private void keepUserHome(Path earlier) {
+        String want = env.userHome().root().toString();
+        String stored = env.userEnv().get(aisdlc.core.UserHome.ENV_USER_HOME);
+        if (stored != null && stored.strip().equalsIgnoreCase(want)) {
+            env.say("OK    AISDLC_USER_HOME=" + want + " is set already");
+        } else {
+            env.userEnv().set(aisdlc.core.UserHome.ENV_USER_HOME, want);
+            env.say("OK    AISDLC_USER_HOME=" + want + " set in the user environment (" + env.userEnv().describe()
+                    + "); open a new terminal and start VS Code again, so that every program uses this folder");
+        }
+        if (earlier == null) {
+            return;
+        }
+        Path oldBin = aisdlc.core.UserHome.of(earlier).binDir();
+        if (UserPath.remove(env.userEnv(), oldBin)) {
+            env.say("OK    " + oldBin + " taken off the user Path");
+        }
+        env.say("INFO  the earlier folder " + earlier + " is not used any more. Keep it while a feature that was started "
+                + "before this setup is open: the guard of its repo names the jar in " + oldBin + ". Delete it after that, "
+                + "when no aisdlc program runs.");
     }
 
     InstallInfo.Copilot copilotRecord() {

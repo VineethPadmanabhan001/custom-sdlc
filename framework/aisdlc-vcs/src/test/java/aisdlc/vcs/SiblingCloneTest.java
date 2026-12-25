@@ -39,6 +39,17 @@ class SiblingCloneTest {
     }
 
     @Test
+    void aCloneGoesBesideTheRepoOrIntoTheDevelopersFolderForClones() throws Exception {
+        Path app = repo("servicing", "https://dev.azure.com/acme/Shop/_git/servicing");
+
+        // D-090: no folder chosen, as before; a chosen one holds every clone under the repo's name
+        assertThat(SiblingClone.folderFor(app, "api-servicing", null)).isEqualTo(SiblingClone.besideRepo(app, "api-servicing"));
+        Path clones = tmp.resolve("elsewhere").resolve("clones");
+        assertThat(SiblingClone.folderFor(app, "api-servicing", clones))
+                .isEqualTo(clones.toAbsolutePath().normalize().resolve("api-servicing"));
+    }
+
+    @Test
     void aFolderThatIsNotThatClonesIsRefused() throws Exception {
         Path app = repo("servicing", "https://dev.azure.com/acme/Shop/_git/servicing");
         repo("api-servicing", "https://dev.azure.com/acme/Shop/_git/something-else");

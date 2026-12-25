@@ -11,8 +11,9 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * A clone of another repo of this repo's Azure DevOps project, next to this one (DD-33, design section 16.3; DD-34). The
- * one place for {@code aisdlc clone} and the library work of the engine:
+ * A clone of another repo of this repo's Azure DevOps project, next to this one or in the developer's folder for clones
+ * ({@link #folderFor}; DD-33, design section 16.3; DD-34; D-090). The one place for {@code aisdlc clone} and the library
+ * work of the engine:
  * <ul>
  *   <li>the address is this repo's remote with only the repo name changed ({@link AdoLinks#siblingCloneUrl}), so it
  *       cannot leave the remote's host, organisation or project;</li>
@@ -54,6 +55,14 @@ public final class SiblingClone {
     /** {@code <parent folder of root>\<repo>}. */
     public static Path besideRepo(Path root, String repo) {
         return root.toAbsolutePath().normalize().getParent().resolve(repo).normalize();
+    }
+
+    /**
+     * Where a clone of {@code repo} goes when no folder is named: {@code <cloneDir>\<repo>} when the developer chose a
+     * folder for clones ({@code aisdlc setup --clone-dir}, D-090), else beside this repo.
+     */
+    public static Path folderFor(Path root, String repo, Path cloneDir) {
+        return cloneDir == null ? besideRepo(root, repo) : cloneDir.toAbsolutePath().normalize().resolve(repo).normalize();
     }
 
     /**

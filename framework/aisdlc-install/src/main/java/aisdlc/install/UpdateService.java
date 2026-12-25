@@ -115,6 +115,7 @@ public final class UpdateService {
 
         // 6. the platform plugin again
         InstallInfo rec = new InstallInfo();
+        rec.cloneDir = old.cloneDir; // the developer's folder for clones, chosen at setup, stays (D-090)
         PluginPublisher publisher = new PluginPublisher(env, config);
         PluginPublisher.Published platform = publisher.publish("aisdlc", src.platformHome().resolve("plugin"));
         publisher.report(platform);

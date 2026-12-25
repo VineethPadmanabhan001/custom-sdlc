@@ -68,6 +68,7 @@ class UiInstallTest {
         String text = CmdFiles.uiCmd(home, null);
 
         assertThat(text).isEqualTo("@echo off\nsetlocal\nset \"AISDLC_HOME=" + home + "\"\n"
+                + CmdFiles.USER_HOME_LINE + "\n"
                 + "set \"COPILOT_TELEMETRY_DISABLED=true\"\nset \"COPILOT_AUTO_UPDATE=false\"\n"
                 + "java -Dloader.path=\"%~dp0..\\runtime\" -jar \"%~dp0aisdlc-ui.jar\" %*\n");
     }

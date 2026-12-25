@@ -92,6 +92,26 @@ class CommandsTest {
     }
 
     @Test
+    void setupTakesTheTwoFoldersAndRefusesOneThatIsNotAFullPath(@TempDir Path tmp) {
+        aisdlc.install.SandboxAccess sb = new aisdlc.install.SandboxAccess(tmp);
+        Path clones = tmp.resolve("clones");
+
+        // D-090: with an injected environment the user home is the environment's, and --user-home asks to store it
+        int exit = line(new SetupCommand(sb.env())).execute("--team", "x", "--kit-url", sb.kitUrl(), "--from",
+                sb.dist("3.0.0").toString(), "--user-home", sb.userHomeDir().toString(), "--clone-dir", clones.toString());
+
+        assertThat(exit).as(out.toString() + err).isEqualTo(0);
+        assertThat(out.toString()).contains("AISDLC_USER_HOME=" + sb.userHomeDir()).contains("clones of other repos go to " + clones);
+        assertThat(aisdlc.core.InstallInfo.read(sb.userHomeDir().resolve("install.json")).cloneDirPath()).isEqualTo(clones);
+
+        assertThat(line(new SetupCommand(sb.env())).execute("--team", "x", "--user-home", "relative")).isEqualTo(2);
+        assertThat(err.toString()).contains("--user-home takes a full path");
+        assertThat(line(new SetupCommand(sb.env())).execute("--team", "x", "--kit-url", sb.kitUrl(), "--from",
+                sb.dist("3.0.0").toString(), "--clone-dir", "relative")).isEqualTo(2);
+        assertThat(err.toString()).contains("--clone-dir takes a full path");
+    }
+
+    @Test
     void updateNeedsAVersionSource(@TempDir Path tmp) {
         aisdlc.install.SandboxAccess sb = new aisdlc.install.SandboxAccess(tmp);
 

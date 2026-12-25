@@ -12,11 +12,19 @@ public final class CmdFiles {
     public static final String AISDLC_CMD = "aisdlc.cmd";
     public static final String UI_CMD = "aisdlc-ui.cmd";
 
+    /**
+     * The user home is the folder this command file sits in, one level up, unless the environment names one (D-090). So a
+     * folder chosen with {@code setup --user-home} is used by every terminal, also one opened before setup stored
+     * {@code AISDLC_USER_HOME}, and a session that sets the variable itself (the evals, a practice workspace) keeps its own.
+     */
+    static final String USER_HOME_LINE = "if not defined AISDLC_USER_HOME set \"AISDLC_USER_HOME=%~dp0..\"";
+
     private CmdFiles() {
     }
 
     /**
-     * {@code aisdlc.cmd}: names the platform home and the team kit, then starts the versioned jar of the active version,
+     * {@code aisdlc.cmd}: names the platform home, the team kit and the user home ({@link #USER_HOME_LINE}), then starts
+     * the versioned jar of the active version,
      * {@code %AISDLC_HOME%\bin\aisdlc.jar} (review M4). It does not start the stable copy in {@code <user home>\bin}: on
      * Windows a running jar cannot be replaced, so {@code update} (and {@code setup} run again) could not switch that
      * copy while it ran from it. The stable copy stays what the hooks name (O-11). LF-separated; {@link #write} makes CRLF.
@@ -60,6 +68,7 @@ public final class CmdFiles {
         if (teamDir != null) {
             sb.append("set \"AISDLC_TEAM_DIR=").append(escape(teamDir)).append("\"\n");
         }
+        sb.append(USER_HOME_LINE).append('\n');
         return sb;
     }
 
