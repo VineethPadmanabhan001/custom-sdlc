@@ -57,7 +57,8 @@ public final class SampleStory {
         // a one-tier service, and its configuration says so: the grilling does not ask where the APIs go (D-089, D-094)
         TextFiles.write(env.root.resolve("src/main/java/com/example/HealthController.java"),
                 "package com.example;\n\n@RestController\npublic class HealthController { }\n");
-        TextFiles.write(env.root.resolve(".aisdlc/config.yaml"), "project:\n  libraries: none\n");
+        // the test defaults stay in the file: the story has no plan review (PlanReviewTest has it)
+        TextFiles.write(env.root.resolve(".aisdlc/config.yaml"), TestEnv.withTestDefaults("project:\n  libraries: none\n"));
         env.git.run("add", "-A");
         env.git.commit("service skeleton");
         Path origin = tmp.resolve("origin.git");

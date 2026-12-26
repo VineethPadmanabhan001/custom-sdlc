@@ -195,7 +195,27 @@ class AuditReportTest {
         String steps = section(r, "## 3. Attempts and escalations");
         assertThat(steps).contains("| G-1 | aisdlc:griller | 4 |", "| S-1 | aisdlc:planner | 6 |").doesNotContain("S-2");
         assertThat(section(r, "## 8. Requirement-to-test map")).contains("not built yet");
-        assertThat(section(r, "## 9. Review")).contains("Not applicable");
+        assertThat(section(r, "## 9. Review")).contains("The plan was not reviewed by an agent")
+                .contains("The code review works on the phase branches.");
+    }
+
+    @Test
+    void thePlanReportShowsThePlanReviewAndWhatThePlannerDidWithIt() throws Exception {
+        // D-095: the findings warn; the report says that nobody checked them again
+        Fx f = Fx.full(tmp);
+        java.nio.file.Path file = new aisdlc.core.Paths(f.env().root()).planReviewJson(Fx.FEATURE);
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, """
+                {"schema":1,"phase":"plan","rounds":[{"n":1,"at":"2026-12-26T10:00:00Z","step":"S-7","agent":"aisdlc:reviewer"}],
+                 "planner":{"at":"2026-12-26T10:05:00Z","step":"S-8","agent":"aisdlc:planner","planChanged":true},
+                 "findings":[{"id":"PF-001","round":1,"severity":"blocking","title":"The lookup comes after its caller",
+                   "detail":"d","task":"P1-T2","status":"open"},
+                  {"id":"PF-002","round":1,"severity":"non-blocking","title":"A test that cannot fail","detail":"d","status":"open"}]}
+                """);
+        String review = section(new AuditReport(f.env()).render(Fx.FEATURE, Fx.PLAN_BRANCH), "## 9. Review");
+        assertThat(review).contains("Findings: 2 (1 blocking).", "The planner answered them once (step S-8); plan.md changed.",
+                "Nobody checked the findings again", "| PF-001 | blocking | The lookup comes after its caller | P1-T2 |",
+                "| PF-002 | non-blocking | A test that cannot fail |");
     }
 
     @Test

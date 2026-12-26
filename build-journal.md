@@ -13,7 +13,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
 - **After the push (2026-12-26):** D-094, the one-tier or two-tier question is asked in every application; only `project.libraries` silences it.
 - **Also after the push:** D-095, a review of the plan by an agent in stage 6 (it warns, never blocks; `review.plan: off`), and `review.code: off` for the code review. The lead's calls in it are **for review** (decisions, D-095). Not run with a real model.
 - **New:** `presentation/aisdlc-simple-guide.html`, one page with a list of actions and what to type.
-- **Tests:** the final full build ran 4,242 tests with 0 failures and 0 errors, on a copy without git history and with Unix line ends; the PowerShell guard suite 951 of 951.
+- **Tests:** the last full build, with D-094 and D-095 in it, ran 4,257 tests with 0 failures and 0 errors. The one before it, 4,242 tests, ran green on a copy without git history and with Unix line ends. The PowerShell guard suite: 951 of 951; the guard files have not changed since.
 - **Not tried for real:** `aisdlc setup --user-home` and `--clone-dir` on a real machine. A real setup installs plugins into your Copilot profile and writes your user variables, so they ran in the test sandbox only. `aisdlc doctor`'s folder lines and the command files' new line were tried for real.
 
 **Latest (2026-12-14, afternoon): the adversarial review is done; its findings are fixed, a few parts left on purpose with the reason recorded.**
@@ -816,6 +816,7 @@ What was built, what the lead decided on the user's behalf, and what is still op
   - One round only. A second reviewer run that closes each finding is left out until the first is seen to be worth its cost.
   - The findings reach the planner in the place of the developer's review comments, marked as an agent's.
   - The tests' own repos say `review.plan: off` (the test environment writes it), because the platform says on and most tests are about something else. `PlanReviewTest` turns it on, and checks that the platform's own value is on.
-- **Tests:** `PlanReviewTest` (9), two new cases in `ReviewLoopTest`, one in `DocumentsControllerTest`; then the full build, below.
+- **Tests:** `PlanReviewTest` (9), two new cases in `ReviewLoopTest`, one in `DocumentsControllerTest`, one in `AuditReportTest`.
+- **Full build** (`mvn -B -o clean verify`, all 26 projects), in the working copy, with D-094 and D-095: **4,257 tests, 0 failures, 0 errors, 0 skipped**, in 1 hour 46 minutes. That is 15 more than the 4,242 before. It was green at the third run. The first stopped in the report project: a test still expected the old words of the plan report's review section. The second stopped in the engine: the sample service of the end-to-end stories wrote its own configuration over the test environment's `review.plan: off`, so two stories met a reviewer step they did not expect. Both were faults of the tests, not of the tool. The PowerShell guard suite was not run again: no guard file changed.
 - **Not done:** a run with a real model. Nobody knows yet how good the findings are on a real plan, or how many are false alarms. There is no eval sample for it.
 - **The guides:** the usage guide (stage 6, stage 9, the settings, how to spend less, and a new part "A technical change with no design document"), the user guide, the admin guide ("Turn a review by an agent off"), the simple guide (two notes), the two decks, and the plan skill.
