@@ -140,12 +140,13 @@ final class LibraryWork {
     // ---- 0. the question: one tier or two (D-089) ----
 
     /**
-     * Before the first questioning run: where this feature's API work goes. Asked once, as a choice, in an application
-     * (a class starts Spring Boot, {@link aisdlc.core.ProjectLayout#APPLICATION}) that is not clearly one tier, unless the
-     * configuration settles it ({@link ProjectLibraries#settled}), the feature was noted before D-089, or it is linked, in
-     * mode understand, or a quick change with no API change. Clearly one tier: the application has controllers of its own,
-     * and no internal dependency or earlier feature points to a library. In batch mode the jar's guess is recorded as an
-     * assumption and said. Then the note, when the answer names libraries. Empty when the stage goes on.
+     * Before the first questioning run: where this feature's API work goes. Asked once, as a choice, in every application
+     * (a class starts Spring Boot, {@link aisdlc.core.ProjectLayout#APPLICATION}), unless the configuration settles it
+     * ({@link ProjectLibraries#settled}), the feature was noted before D-089, or it is linked, in mode understand, or a
+     * quick change with no API change. An application with controllers of its own is asked too (D-094; the user,
+     * 2026-12-26): only the setting silences the question, so a one-tier application that moves its APIs into a library
+     * is not passed over. In batch mode the jar's guess is recorded as an assumption and said. Then the note, when the
+     * answer names libraries. Empty when the stage goes on.
      */
     Optional<Answer> structure(StepContext ctx) {
         FeatureState s = ctx.state();
@@ -153,7 +154,7 @@ final class LibraryWork {
                 || (s.quick != null && Boolean.FALSE.equals(s.quick.apiChange))) {
             return Optional.empty();
         }
-        if (!noted(s) && !ProjectLibraries.settled(engine) && ProjectLibraries.answered(s).isEmpty() && open(ctx)) {
+        if (!noted(s) && !ProjectLibraries.settled(engine) && ProjectLibraries.answered(s).isEmpty() && open()) {
             if (!ctx.batch() && !s.grill.batch) {
                 return Optional.of(askStructure(ctx));
             }
@@ -171,13 +172,12 @@ final class LibraryWork {
         return Optional.empty();
     }
 
-    /** True when the question is worth asking: an application that is not clearly one tier. */
-    private boolean open(StepContext ctx) {
-        if (aisdlc.core.ProjectLayout.of(engine.root(), engine.config()) != aisdlc.core.ProjectLayout.APPLICATION) {
-            return false; // a repo with no application class yet: the start's note says how to set the layout (X8)
-        }
-        return !ProjectLibraries.hasOwnControllers(engine.root())
-                || !ProjectLibraries.candidates(engine, ctx.feature()).isEmpty();
+    /**
+     * True when the question is asked: any application (D-094). A repo with no application class yet is not one: the
+     * start's note says how to set the layout (X8).
+     */
+    private boolean open() {
+        return aisdlc.core.ProjectLayout.of(engine.root(), engine.config()) == aisdlc.core.ProjectLayout.APPLICATION;
     }
 
     private Answer askStructure(StepContext ctx) {

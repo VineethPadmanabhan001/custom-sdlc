@@ -321,16 +321,62 @@ class LibraryWorkTest {
         assertThat(env.featureDir().resolve("notes.md")).doesNotExist();
     }
 
-    @Test
-    void aClearlyOneTierApplicationOrARepoWithNoApplicationIsNotAsked() throws IOException {
-        // an application with controllers of its own and no library in sight; and a repo with no application class
+    private void aControllerOfItsOwn() throws IOException {
         Path c = env.root.resolve("src/main/java/com/acme/StatusController.java");
         Files.createDirectories(c.getParent());
         TextFiles.write(c, "package com.acme;\n\n@RestController\nclass StatusController { }\n");
+    }
+
+    @Test
+    void anApplicationWithControllersOfItsOwnIsAskedToo() throws IOException {
+        // D-094 (the user, 2026-12-26): only the setting silences the question, so a one-tier application that moves
+        // its APIs into a library is not passed over
+        aControllerOfItsOwn();
         StepEngine steps = new StepEngine(home, StepRegistry.standard(home));
-        Answer round = theFirstGrillingStep(steps);
+        Answer ask = theFirstGrillingStep(steps);
+        assertThat(ask.kind).as(ask.message).isEqualTo("ask");
+        assertThat(ask.ask.type).isEqualTo(Answer.ASK_STRUCTURE);
+        assertThat(ask.ask.detail).contains("has controllers of its own in src/main");
+        assertThat(ask.ask.choices).extracting(c -> c.value).containsExactly(LibraryWork.HERE, LibraryWork.OTHER);
+        steps.after(F, ask.id, ask.token, "cli", false, AfterReport.choice(LibraryWork.HERE, null));
+        Answer round = steps.step(F, "cli", false);
         assertThat(round.kind).as(round.message).isEqualTo("agent");
         assertThat(round.agent.name).isEqualTo("aisdlc:griller");
+        assertThat(env.state().history).anyMatch(h -> LibraryWork.STRUCTURE.equals(h.event)
+                && "one".equals(h.detail.get("tier")) && "asked".equals(h.detail.get("how")));
+    }
+
+    @Test
+    void theSettingNoneSilencesTheQuestion() throws IOException {
+        aControllerOfItsOwn();
+        StepEngine steps = new StepEngine(home, StepRegistry.standard(home));
+        Path app = env.root.resolve("src/main/java/com/acme/App.java");
+        TextFiles.write(app, "package com.acme;\n\n@SpringBootApplication\nclass App { }\n");
+        env.git.add("src");
+        env.git.commit("the application");
+        env.config("project:\n  libraries: none\n");
+        env.start();
+        env.ingest();
+        env.inputDone();
+        env.setStage(4);
+        Answer round = steps.step(F, "cli", false);
+        assertThat(round.kind).as(round.message).isEqualTo("agent");
+        assertThat(round.agent.name).isEqualTo("aisdlc:griller");
+        assertThat(env.state().history).noneMatch(h -> LibraryWork.STRUCTURE.equals(h.event));
+    }
+
+    @Test
+    void aRepoWithNoApplicationClassIsNotAsked() throws IOException {
+        aControllerOfItsOwn();
+        env.git.add("src");
+        env.git.commit("a controller, no application class");
+        env.config("project:\n  layout: auto\n"); // no setting for the libraries
+        env.start();
+        env.ingest();
+        env.inputDone();
+        env.setStage(4);
+        Answer round = new StepEngine(home, StepRegistry.standard(home)).step(F, "cli", false);
+        assertThat(round.kind).as(round.message).isEqualTo("agent");
         assertThat(env.state().history).noneMatch(h -> LibraryWork.STRUCTURE.equals(h.event));
     }
 

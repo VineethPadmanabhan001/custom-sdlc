@@ -458,7 +458,7 @@ The griller reads every design chunk and the findings. It writes questions in ro
 - who should answer: you, a BA, an API designer or a tech lead;
 - whether it blocks, and its stakes: high, medium or low.
 
-**The first question may be the tool's own:** "Where do the code and the tests of this feature's APIs go?" It is asked in an application whose code does not make that clear. Choose one tier (in this repo) or two tier (in an API library repo). Section 8 explains what follows.
+**The first question may be the tool's own:** "Where do the code and the tests of this feature's APIs go?" It is asked in every application, unless `project.libraries` already says it. Choose one tier (in this repo) or two tier (in an API library repo). Section 8 explains what follows.
 
 **Terminal:** type `/aisdlc:grill`. The chat asks you each of your questions, one at a time. Reply in your own words, or say that you accept the recommendation. The skill records your words exactly as you typed them.
 
@@ -720,7 +720,7 @@ Some steps need a choice from you. The tool shows the prompt, the detail and the
 | `patch` | A contract patch for a `design` deviation | **Accept**, or **Reject, and say why** |
 | `files` | An attempt changed only files the task does not list | **Accept the changes and run the precheck**, or **Reject them**: the attempt fails (counted) and the tree is restored |
 | `tests` | The precheck is red only because of skipped tests, missing tests or test-setup changes | **Accept them, and say why (recorded)**, or **Reject**: the attempt counts as red and the tree is restored |
-| `structure` | Before the first questions of stage 4, in an application that is not clearly one tier | One tier, in this repo; two tier, in an API library the tool found; or two tier, in another library repo whose name you type |
+| `structure` | Before the first questions of stage 4, in an application with no `project.libraries` setting | One tier, in this repo; two tier, in an API library the tool found; or two tier, in another library repo whose name you type |
 | `conflict` | A restack or sync paused at a conflict (section 8) | The recommended answer, an option the resolver named, or your own answer. For a file git cannot merge line by line: the new base's version or your branch's. For a file one side deleted: keep it or delete it |
 
 Accept a skipped test only when you know why it is skipped. The reason goes into the audit report.
@@ -919,7 +919,7 @@ Teams build an API in one of two ways:
 - **Two tier.** The code and all its tests are in an API library repo, such as `api-servicing`. The application, such as `servicing`, only takes the library as a dependency.
 
 For two tier you work in the application, and the tool brings the library in:
-1. **The question.** The first question of stage 4 asks one tier or two tier, and which library (the `structure` decision, section 6). It is not asked when the application clearly holds its own APIs, for a quick change with no API change, in understand mode, or when `project.libraries` is set.
+1. **The question.** The first question of stage 4 asks one tier or two tier, and which library (the `structure` decision, section 6). It is asked in every application, also in one that holds its own controllers. It is not asked for a quick change with no API change, in understand mode, or when `project.libraries` is set. A one-tier team sets `project.libraries: none` once, and is not asked again.
 2. **One grilling.** The questions of stage 4 cover both repos. The tool adds a note, so that each requirement that belongs in the library names it.
 3. **The clone and the start.** Before the planner runs, the tool finds the library's clone or clones it, as `aisdlc clone` does. A clone that is already there must have a clean tree. The tool fetches it, switches it to its base branch, moves that branch forward, and tells you what moved. Then it starts a feature of the same name and mode in the library, linked to yours, with the same contract.
 4. **The library's feature starts at its plan,** from your feature's record. Its stages 1 to 5 are recorded as skipped. You still approve its plan PR and its phase PRs there.

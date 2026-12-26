@@ -69,7 +69,8 @@ review:
 project:
   layout: auto                  # auto | library | application. library: an API library whose only @SpringBootApplication
                                 # is in src/test/java; auto reads the code. Set library in an empty (greenfield) library repo
-  libraries: []                 # DD-34: the library repos this application keeps its API code in; empty: inferred
+  libraries: []                 # DD-34: the library repos this application keeps its API code in; none: one tier;
+                                # empty: the grilling asks, in every application (D-094)
 conflicts:                      # DD-33, design section 16.1
   help: "on"                    # on: restack and sync pause at a conflict and an agent helps; off: undo it, as before
   idleRuns: 2                   # resolver runs at one stop that leave markers and ask nothing, before the jar stops
