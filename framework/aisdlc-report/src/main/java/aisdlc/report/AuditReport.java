@@ -222,7 +222,7 @@ public final class AuditReport {
 
     private static String review(ReportData d, BranchInfo info) {
         if (info.isPlan()) {
-            return "Not applicable: the reviewer works on the phase branches.";
+            return planReview(d);
         }
         JsonNode file = d.reviewFile(info.number());
         FeatureState.PhaseReview pr = info.phase() == null ? null : info.phase().review;
@@ -248,6 +248,33 @@ public final class AuditReport {
                 + nonBlocking + " non-blocking).";
         return summary + "\n\n" + Md.table(List.of("Finding", "Severity", "Round", "Title", "Task", "Status", "Resolution"),
                 rows);
+    }
+
+    /** The plan review (D-095) in the plan's report: its findings, and what the planner did with them. */
+    private static String planReview(ReportData d) {
+        JsonNode file = d.planReviewFile();
+        if (file == null || file.path("rounds").isEmpty()) {
+            return "The plan was not reviewed by an agent (the plan review did not run: `review.plan` is off, or the mode "
+                    + "has none). The code review works on the phase branches.";
+        }
+        List<List<String>> rows = new ArrayList<>();
+        int blocking = 0;
+        for (JsonNode f : file.path("findings")) {
+            String sev = ReportData.text(f, "severity");
+            if ("blocking".equals(sev)) {
+                blocking++;
+            }
+            rows.add(Md.row(ReportData.text(f, "id"), sev, ReportData.text(f, "title"), ReportData.text(f, "task")));
+        }
+        JsonNode planner = file.path("planner");
+        String answered = rows.isEmpty() ? "" : planner.isObject()
+                ? " The planner answered them once (step " + ReportData.text(planner, "step") + "); plan.md "
+                + (planner.path("planChanged").asBoolean() ? "changed" : "did not change")
+                + ". Nobody checked the findings again: the approver of this pull request reads the plan against them."
+                : " The planner has not answered them.";
+        String summary = "The plan review ran once, before this pull request. Findings: " + rows.size() + " (" + blocking
+                + " blocking)." + answered + " The code review works on the phase branches.";
+        return rows.isEmpty() ? summary : summary + "\n\n" + Md.table(List.of("Finding", "Severity", "Title", "Task"), rows);
     }
 
     private static String resolution(JsonNode finding) {

@@ -427,10 +427,16 @@ public class FeatureState {
         public String lockedAt;
     }
 
-    @JsonPropertyOrder({"attempts", "commentsSha256", "revisions", "pendingRevise"})
+    @JsonPropertyOrder({"attempts", "commentsSha256", "reviewedAt", "reviewSentAt", "revisions", "pendingRevise"})
     public static class PlanState {
         public int attempts;
         public String commentsSha256;
+        /** When the plan review's reviewer run ended (D-095); null: the plan was not reviewed. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String reviewedAt;
+        /** When the planner run on the plan review's findings was issued; null: none was. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public String reviewSentAt;
         public List<Revision> revisions = new ArrayList<>();
         public PendingRevise pendingRevise;
 

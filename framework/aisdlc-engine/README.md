@@ -38,10 +38,10 @@ This project decides what happens next in the workflow: it keeps the order of th
 | 3 contract | `ContractStage` | The design is compared with the contract | none |
 | 4 grill | `GrillStage` | The griller looks for open questions; the developer answers them | griller |
 | 5 clarify | `ClarifyStage`, `ClarifyPatches` | The answers become `clarifications.md`; the developer accepts each contract change | griller |
-| 6 plan | `PlanStage` | `plan.md` is written and checked | planner |
+| 6 plan | `PlanStage` | `plan.md` is written and checked; then a reviewer reads it once and the planner answers (the plan review, `review.plan`) | planner, reviewer |
 | 7 plan-pr | `PlanPrStage` | The plan's pull request is prepared for the developer to open | none |
 | 8 build | `BuildStage` | The tasks of one phase, one by one | builder |
-| 9 review | `ReviewStage` | Review rounds, and fixes for what they find | reviewer, builder |
+| 9 review | `ReviewStage` | Review rounds, and fixes for what they find; none with `review.code: off` | reviewer, builder |
 | 10 phase-pr | `PhasePrStage` | The phase's pull request is prepared | none |
 | 11 finish | `FinishStage` | Checks that every pull request has its number recorded | none |
 | 12 retro | `RetroStage`, `RetroService` | What the team's shared knowledge did for the feature | retro, only when there is evidence |

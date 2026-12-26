@@ -241,6 +241,19 @@ final class ReportData {
         return null;
     }
 
+    /** {@code reviews/plan-review.json} (D-095), or null when there is none. */
+    JsonNode planReviewFile() {
+        Path f = paths.planReviewJson(feature);
+        if (!Files.isRegularFile(f)) {
+            return null;
+        }
+        try {
+            return Json.readTree(f);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** {@code reviews/pN.json}, or null when there is none. */
     JsonNode reviewFile(int phase) {
         Path f = paths.reviewFindingsJson(feature, phase);

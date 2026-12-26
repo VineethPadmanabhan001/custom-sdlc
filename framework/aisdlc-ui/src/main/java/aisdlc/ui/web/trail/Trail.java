@@ -333,6 +333,14 @@ public final class Trail {
                     d.get("failure") == null ? null : str(d, "failure"));
 
             // ---- the review and fixes ----
+            // D-095: the plan review, and a phase the setting left without a code review
+            case "plan.review" -> tool(h, "Read the findings of the plan review: " + count(num(d, "findings"), "finding") + ", "
+                    + num(d, "blocking") + " blocking. They warn and never stop the workflow.", null);
+            case "plan.review-answered" -> tool(h, "The planner answered the plan review's findings. The plan "
+                    + (Boolean.TRUE.equals(d.get("planChanged")) ? "changed" : "did not change") + ". Nobody checked the findings "
+                    + "again.", null);
+            case "review.off" -> tool(h, "Left phase " + str(d, "phase").replaceFirst("^P", "") + " without a code review: the "
+                    + "setting review.code is off. Nobody reviewed this phase's code.", null);
             case "review.round" -> tool(h, "Read the findings of review round " + num(d, "round") + ": "
                     + count(num(d, "findings"), "finding") + " so far, " + num(d, "openBlocking") + " blocking and open.", null);
             case "review.fix-committed", "fix.committed" -> {
@@ -594,6 +602,14 @@ public final class Trail {
             String track = round.get("track") == null ? "" : " (" + str(round, "track") + ")";
             int n = num(round, "questionsAdded");
             return (n == 0 ? "asked nothing more" : "asked " + count(n, "question")) + track;
+        }
+        Map<String, Object> planReview = detailOf(mine, "plan.review");
+        if (planReview != null) {
+            return "reviewed the plan: " + count(num(planReview, "findings"), "finding") + ", " + num(planReview, "blocking")
+                    + " blocking";
+        }
+        if (detailOf(mine, "plan.review-answered") != null) {
+            return "answered the plan review's findings";
         }
         Map<String, Object> review = detailOf(mine, "review.round");
         if ("reviewer".equals(agent) && review != null) {

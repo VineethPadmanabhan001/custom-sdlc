@@ -28,13 +28,19 @@ import java.util.regex.Pattern;
  *       its length, and an ID that exists in {@code clarifications.md} (an {@code FR-}, {@code C-}, {@code D-} or
  *       {@code A-} item) or in {@code plan.md} (a task ID; in quick mode also its {@code QR-} requirement).</li>
  * </ul>
- * Every call renders {@code reviews/p<n>.md} again. The read, change and write of the file happen under the state
+ * In the plan review (D-095; the open reviewer step is stage 6's) a finding goes to {@code reviews/plan-review.json}. It
+ * is proven by a reference only: no code exists yet, so a test run proves nothing. Its one round sets no status.
+ *
+ * <p>Every call renders {@code reviews/p<n>.md} again. The read, change and write of the file happen under the state
  * lock, so two calls never overwrite each other.
  */
 public final class ReviewRecorder {
 
-    /** The IDs a reference may name (spec 8.6). {@code QR-} is quick mode's requirement. */
-    static final Pattern AGAINST = Pattern.compile("(FR|C|D|A|QR)-\\d+|P\\d+-T\\d+");
+    /**
+     * The IDs a reference may name (spec 8.6). {@code QR-} is quick mode's requirement; {@code TR-} is a technical
+     * requirement (DD-27; D-095: a feature without a design has no other requirement to cite).
+     */
+    static final Pattern AGAINST = Pattern.compile("(FR|TR|C|D|A|QR)-\\d+|P\\d+-T\\d+");
 
     private final Engine engine;
 
@@ -79,6 +85,11 @@ public final class ReviewRecorder {
 
     public Recorded record(String feature, NewFinding req) {
         Open open = open(feature);
+        boolean plan = ReviewFindings.isPlan(open.phase);
+        if (plan && !blank(req.testRun())) {
+            throw AisdlcException.usage("the plan review proves a finding with --ref <file>:<line> --against <ID>: no code "
+                    + "exists yet, so a test run proves nothing about the plan");
+        }
         String severity = req.severity();
         if (!ReviewFindings.BLOCKING.equals(severity) && !ReviewFindings.NON_BLOCKING.equals(severity)) {
             throw AisdlcException.usage("--severity must be blocking or non-blocking, not '" + severity + "'");
@@ -123,8 +134,9 @@ public final class ReviewRecorder {
             f.findings.add(x);
             f.write(engine.paths(), feature);
             return new Recorded(x.id, open.phase, open.round, x.status, "Recorded " + x.id + " (" + severity + ", "
-                    + proof.describe() + (cited == null ? "" : ", rule " + cited) + ") for phase " + open.phase + ", round "
-                    + open.round + "." + (warnings.isEmpty() ? "" : " Warning: " + String.join("; ", warnings) + "."));
+                    + proof.describe() + (cited == null ? "" : ", rule " + cited) + ") for " + (plan ? "the plan review"
+                    : "phase " + open.phase + ", round " + open.round) + "."
+                    + (warnings.isEmpty() ? "" : " Warning: " + String.join("; ", warnings) + "."));
         });
     }
 
@@ -132,6 +144,9 @@ public final class ReviewRecorder {
 
     public Recorded update(String feature, String findingId, String status, String note, String testRun) {
         Open open = open(feature);
+        if (ReviewFindings.isPlan(open.phase)) {
+            throw AisdlcException.usage("the plan review has one round: record new findings only, without --finding");
+        }
         if (!ReviewFindings.OPEN.equals(status) && !ReviewFindings.RESOLVED.equals(status)) {
             throw AisdlcException.usage("--status must be open or resolved, not '" + status + "'");
         }
@@ -246,7 +261,7 @@ public final class ReviewRecorder {
         OpenStepView step = OpenStepView.of(s.openStep);
         if (step == null || !step.isAgent() || !"reviewer".equals(step.role())) {
             throw AisdlcException.refused("no reviewer step is open for " + feature + ": `review record` is for the reviewer "
-                    + "agent, while its step runs (stage 9)");
+                    + "agent, while its step runs (stage 9, or the plan review of stage 6)");
         }
         String phase = step.dataString(ReviewStage.D_PHASE);
         int round = step.dataInt(ReviewStage.D_ROUND, 0);
@@ -326,7 +341,7 @@ public final class ReviewRecorder {
         if (ruleSkill(against) != null) {
             against = ruleSkill(against) + ":" + ruleNumber(against); // a microskill rule: checked by ruleWarnings
         } else if (!AGAINST.matcher(against).matches()) {
-            throw AisdlcException.usage("--against must name an FR-, C-, D- or A- ID, a task ID such as P1-T2, or a "
+            throw AisdlcException.usage("--against must name an FR-, TR-, C-, D- or A- ID, a task ID such as P1-T2, or a "
                     + "microskill rule such as security.endpoint-auth:M2, not '" + against + "'");
         } else if (!knownIds(feature).contains(against)) {
             throw AisdlcException.refused(against + " is not in " + engine.featureRel(feature) + "clarifications.md or plan.md");
@@ -391,6 +406,7 @@ public final class ReviewRecorder {
             ClarificationsDoc doc = ClarificationsDoc.parse(TextFiles.read(clar));
             doc.items().forEach(i -> ids.add(i.id()));
             doc.requirements().forEach(r -> ids.add(r.id()));
+            doc.technical().forEach(t -> ids.add(t.id()));
         }
         Path plan = engine.paths().planMd(feature);
         if (Files.isRegularFile(plan)) {
@@ -416,7 +432,7 @@ public final class ReviewRecorder {
         if (t.isEmpty()) {
             throw AisdlcException.refused(task + " is not a task of plan.md");
         }
-        if (!task.startsWith(phase + "-")) {
+        if (!ReviewFindings.isPlan(phase) && !task.startsWith(phase + "-")) {
             throw AisdlcException.refused(task + " is not a task of phase " + phase + ", which this review covers");
         }
     }

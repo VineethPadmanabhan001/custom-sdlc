@@ -133,6 +133,7 @@ All gates are off at the start (D-022). The developer moves the workflow on with
 - Stage 5's record adds the technical requirements (TR-01...) and the knowledge applied.
 - Stage 6's tasks name the microskills they use (`Uses`), and may wait on a linked feature (`Needs`, DD-30).
 - Stage 9 also checks each `Must` rule of the microskills a task used (DD-28).
+- Stage 6 ends with the plan review: a reviewer reads the plan once, and the planner answers its findings once. It warns and never blocks. `review.code: off` leaves stage 9 without a reviewer (D-095, section 20).
 
 **Human approval.** With gates off, humans approve only by merging PRs in ADO under the enterprise branch policy (D-035). Agents never merge (D-036).
 
@@ -2063,6 +2064,47 @@ The user, 2026-12-26: "I plan to download the source code to my developer machin
 - **The documents name no commit, branch or laptop folder (D-092).** In the organisation's repo this history does not exist, so such a name points at nothing. The journal, the decisions, the notes and the guides say what was done, in which order and on which day, in words. Paths that belong to the product (`%LOCALAPPDATA%\aisdlc`, `.aisdlc\local`, `aisdlc/<feature>/plan`) and example folders in commands stay.
 - **A ZIP from the browser has Unix line ends.** The full build was run on git clones with Windows line ends. So git is preferred; after a ZIP, the full build runs once on the VDI before the first use.
 - **Open:** whether a second download is allowed later (D-054 says the delivery happens once; the user has not changed that).
+
+## 20. D-095. The plan review, and a switch for the code review (the user, 2026-12-26)
+
+The user asked what adversarial reviews that can be turned off, with fixes based on them, are worth, and where. Two existed already: the griller attacks the design (stage 4), and the reviewer attacks each phase's code in a fresh context, with a fix loop (stage 9). The user agreed to one more, and to a switch.
+
+### 20.1 Where a review pays, and where it does not
+
+| Where | Decision | Why |
+|---|---|---|
+| The plan, before its pull request | **Built** (20.2) | Every phase is built from the plan, so an error here costs the most. `check plan` proves the form: every requirement has a task. It cannot see a wrong order, a test that cannot fail, or a requirement covered in name only |
+| The code of each phase | Exists (stage 9); **a switch added** (20.3) | A team with its own review, or a repo of small changes, can turn it off |
+| The whole feature at the end | Not built | Worth it only with two or more phases; a finding would need a follow-up phase, because the phases are merged by then |
+| A merge the resolver agent settled | Not built | What already runs after the resolver was not looked at first |
+| The clarifications record | Not wanted | The answers are people's. An agent does not correct them; a doubt is a question, which the griller already asks |
+| Security as a review of its own | Not wanted | Stage 9 checks the `Must` rules of the matched microskills (DD-28). Security rules belong there |
+| Style and taste | Not wanted | The reviewer is told to leave them alone |
+
+Two rules hold for every review: a finding without proof is refused (R-26), and the rounds are bounded. They keep a fix loop from damaging work that was right.
+
+### 20.2 The plan review
+
+- **When.** In stage 6, in the full workflow, once `check plan` passes for a plan that is not locked: one reviewer run, once for the feature. A quick change has one short plan and gets none. A library's feature that starts at its plan (D-089) is reviewed like any other plan.
+- **Who.** The agent of `agents.plan-review`, by default `aisdlc:reviewer`, in the role `reviewer`: the guards let it read, and refuse every write. Its agent file has a part "A plan review", and its brief is `plan-review`.
+- **What it looks for.** What a form check cannot see: a requirement covered in name only; a task that needs what a later task makes; tests that cannot fail or do not test the requirement; a clarification, deviation or assumption the plan contradicts; work a requirement needs and no task holds; work in another repo with no `Needs` line; behaviour no requirement asks for.
+- **Proof.** `aisdlc review record --ref <file>:<line> --against <ID>`, as in stage 9. The file is usually the plan. A test run is refused: there is no code yet. The IDs are `PF-001` and so on, in `reviews/plan-review.json`, rendered to `reviews/plan-review.md`.
+- **The fix.** With findings, the planner runs once more. The findings reach it in the place of review comments, marked as an agent's and not the developer's. It changes the plan where a finding is right, says why where it is not, and records a question where a finding would change the scope. `check plan` must pass again, with the usual second run.
+- **One round, and it never blocks.** Nobody reviews the plan again. The record says so in plain words: the findings' file, the stage's last message, the warnings of `state advance`, the Documents tab of the web UI and section 9 of the plan pull request's audit report all show the findings, whether the planner's run changed `plan.md`, and that nobody checked them again. The developer reads the plan against them and decides. The exit check of stage 6 is unchanged.
+- **Off.** `review.plan: off`, for a team or a repo. The built-in fallback without a platform is off, because the brief's template comes with the platform.
+- **Abandoned runs.** An abandoned reviewer run leaves no findings, and the next step runs it again. An abandoned answer run is issued again.
+- **A finding may cite a technical requirement** (`TR-xx`), in the plan review and in stage 9. A feature without a design has no other requirement to cite (section 14.2).
+
+### 20.3 The switch for the code review
+
+`review.code: off` makes stage 9 run no reviewer for a phase that has no round yet. The stage is done at once. The phase is recorded as skipped, with the setting as the reason, so the audit report's list of skipped stages shows that nobody reviewed its code. A phase whose review has started is finished as usual: an open blocking finding still gets its fix. A skip of one phase by hand stays `aisdlc state skip 9 --reason`.
+
+### 20.4 Known limits
+
+- **Not run with a real model.** The tests drive the loop with a fake reviewer and a fake planner. How good the reviewer's findings on a real plan are, and how many are false alarms, is not known. It has no eval sample yet.
+- **The reviewer is on the standard model tier,** like the code reviewer. A team that wants a stronger one points `agents.plan-review` at its own agent.
+- **Cost:** two more agent runs for a feature that has findings, one for a feature that has none.
+- **The findings are not closed.** There is no second round that marks each one resolved. That is a second reviewer run, left out on purpose until the first is seen to be worth its cost.
 
 ## Appendix A. Documentation catalogue for agents (DD-21)
 

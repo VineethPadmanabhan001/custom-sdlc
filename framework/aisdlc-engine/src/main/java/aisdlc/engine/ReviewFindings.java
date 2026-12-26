@@ -22,11 +22,18 @@ import java.util.stream.Stream;
  * rendering {@code reviews/p<n>.md}. Only {@code aisdlc review record} ({@link ReviewRecorder}) and the review stage
  * ({@link ReviewStage}) write them. Finding IDs ({@code RF-001}) are unique in the feature: the next ID is one more than
  * the highest in any phase's file.
+ *
+ * <p>The plan review (D-095) keeps its findings the same way, under the phase ID {@link #PLAN}: {@code
+ * reviews/plan-review.json} and {@code reviews/plan-review.md}, with IDs {@code PF-001}. It has one round, and
+ * {@link #planner} says what the planner did with the findings.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@JsonPropertyOrder({"schema", "phase", "rounds", "findings"})
+@JsonPropertyOrder({"schema", "phase", "rounds", "planner", "findings"})
 public class ReviewFindings {
+
+    /** The phase ID of the plan review's findings (D-095). */
+    public static final String PLAN = "plan";
 
     public static final int SCHEMA = 1;
     public static final String BLOCKING = "blocking";
@@ -36,14 +43,27 @@ public class ReviewFindings {
     public static final String PROOF_TEST = "test";
     public static final String PROOF_REFERENCE = "reference";
 
-    private static final Pattern RF = Pattern.compile("RF-(\\d+)");
+    private static final Pattern RF = Pattern.compile("(?:RF|PF)-(\\d+)");
     private static final Pattern FILE = Pattern.compile("p(\\d+)\\.json");
 
     public int schema = SCHEMA;
     /** {@code P1}. */
     public String phase;
     public List<Round> rounds = new ArrayList<>();
+    /** The plan review only: the planner run that answered the findings; null while none ran. */
+    public Planner planner;
     public List<Finding> findings = new ArrayList<>();
+
+    /** The planner run on the plan review's findings. Nobody checks the findings again after it (D-095). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonPropertyOrder({"at", "step", "agent", "planChanged"})
+    public static class Planner {
+        public String at;
+        public String step;
+        public String agent;
+        public boolean planChanged;
+    }
 
     /** One reviewer round. {@code base} and {@code head} are the commits of the diff the reviewer read. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -141,9 +161,24 @@ public class ReviewFindings {
         return Integer.parseInt(phaseId.substring(1));
     }
 
+    /** True for the plan review's findings. */
+    public static boolean isPlan(String phaseId) {
+        return PLAN.equals(phaseId);
+    }
+
+    /** {@code reviews/p<n>.json}, or {@code reviews/plan-review.json} for {@link #PLAN}. */
+    public static Path jsonFile(Paths paths, String feature, String phaseId) {
+        return isPlan(phaseId) ? paths.planReviewJson(feature) : paths.reviewFindingsJson(feature, phaseNumber(phaseId));
+    }
+
+    /** {@code reviews/p<n>.md}, or {@code reviews/plan-review.md} for {@link #PLAN}. */
+    public static Path mdFile(Paths paths, String feature, String phaseId) {
+        return isPlan(phaseId) ? paths.planReviewMd(feature) : paths.reviewFindingsMd(feature, phaseNumber(phaseId));
+    }
+
     /** The findings of a phase, or an empty set when the file does not exist yet. A damaged file is a usage error (exit 2). */
     public static ReviewFindings read(Paths paths, String feature, String phaseId) {
-        Path file = paths.reviewFindingsJson(feature, phaseNumber(phaseId));
+        Path file = jsonFile(paths, feature, phaseId);
         if (!Files.isRegularFile(file)) {
             return new ReviewFindings(phaseId);
         }
@@ -170,9 +205,8 @@ public class ReviewFindings {
 
     /** Writes {@code reviews/p<n>.json} and renders {@code reviews/p<n>.md} again. */
     public void write(Paths paths, String feature) {
-        int n = phaseNumber(phase);
-        Json.write(paths.reviewFindingsJson(feature, n), this);
-        TextFiles.writeAtomic(paths.reviewFindingsMd(feature, n), render(feature));
+        Json.write(jsonFile(paths, feature, phase), this);
+        TextFiles.writeAtomic(mdFile(paths, feature, phase), render(feature));
     }
 
     /** The next finding ID: one more than the highest {@code RF-} number in any phase's file of the feature, or in this one. */
@@ -180,6 +214,9 @@ public class ReviewFindings {
         int max = 0;
         for (Finding f : findings) {
             max = Math.max(max, number(f.id));
+        }
+        if (isPlan(phase)) {
+            return String.format("PF-%03d", max + 1); // the plan review's own numbers
         }
         Path dir = paths.reviewsDir(feature);
         if (Files.isDirectory(dir)) {
@@ -263,6 +300,9 @@ public class ReviewFindings {
 
     /** The text of {@code reviews/p<n>.md}. */
     public String render(String feature) {
+        if (isPlan(phase)) {
+            return renderPlan(feature);
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("# Review findings: ").append(phase).append(" of ").append(feature).append("\n\n");
         sb.append("Written by aisdlc from `reviews/p").append(phaseNumber(phase)).append(".json`. Do not edit.\n\n");
@@ -308,6 +348,57 @@ public class ReviewFindings {
             sb.append('\n');
         }
         return sb.toString();
+    }
+
+    /** The text of {@code reviews/plan-review.md} (D-095). */
+    private String renderPlan(String feature) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("# Plan review: ").append(feature).append("\n\n");
+        sb.append("Written by aisdlc from `reviews/plan-review.json`. Do not edit.\n\n");
+        sb.append("A reviewer agent read the plan once, before its pull request, and looked for what would go wrong if "
+                + "the plan were built as written. Its findings never stop the workflow: you decide.\n\n");
+        Round r = lastRound();
+        if (r != null) {
+            sb.append("- Reviewed: ").append(nz(r.at)).append(", by ").append(nz(r.agent)).append(" (step ").append(nz(r.step))
+                    .append(").\n");
+        }
+        long blocking = findings.stream().filter(Finding::isBlocking).count();
+        sb.append("- Findings: ").append(findings.size()).append(" (blocking: ").append(blocking).append(").\n");
+        if (planner != null) {
+            sb.append("- The planner answered them: ").append(nz(planner.at)).append(", by ").append(nz(planner.agent))
+                    .append(" (step ").append(nz(planner.step)).append("). plan.md ").append(planner.planChanged
+                    ? "changed" : "did not change").append(".\n");
+            sb.append("- Nobody checked the findings again after that run. Read the plan against each one before you "
+                    + "approve its pull request.\n");
+        } else if (!findings.isEmpty()) {
+            sb.append("- The planner has not answered them yet.\n");
+        }
+        sb.append("\n## Findings\n\n");
+        if (findings.isEmpty()) {
+            sb.append("None.\n");
+        }
+        for (Finding f : findings) {
+            sb.append("### ").append(f.id).append(": ").append(Briefs.oneLine(f.title)).append("\n\n");
+            sb.append("- Severity: ").append(f.severity).append("\n");
+            if (f.task != null) {
+                sb.append("- Task: ").append(f.task).append("\n");
+            }
+            if (f.proof != null) {
+                sb.append("- Proof: ").append(f.proof.describe()).append("\n");
+            }
+            sb.append("- Detail: ").append(Briefs.oneLine(f.detail)).append("\n\n");
+        }
+        return sb.toString();
+    }
+
+    /** The plan review's findings for the planner's brief: one block each, with the proof. */
+    public String forPlanner() {
+        List<String> blocks = new ArrayList<>();
+        for (Finding f : findings) {
+            blocks.add(f.id + " [" + f.severity + (f.task == null ? "" : ", task " + f.task) + "] " + Briefs.oneLine(f.title)
+                    + "\n  Detail: " + Briefs.oneLine(f.detail) + (f.proof == null ? "" : "\n  Proof: " + f.proof.describe()));
+        }
+        return Briefs.bullets(blocks);
     }
 
     /** The findings for a brief: every finding with its severity, status, proof, detail and history. Empty: a line saying so. */

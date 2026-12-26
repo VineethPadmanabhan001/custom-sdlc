@@ -62,6 +62,9 @@ class BriefTemplatesTest {
         m.put("plan", union(KNOWLEDGE, Set.of("mode", "description", "clarifications", "requirements", "deviations",
                 "assumptions", "operations", "contractTests", "contractSetupNeeded", "phaseMaxTasks", "reviewComments",
                 "failures", "planFile", "linked")));
+        // D-095: the plan review, a reviewer run on the plan before its pull request
+        m.put("plan-review", Set.of("planFile", "clarifications", "requirements", "deviations", "assumptions", "operations",
+                "phaseMaxTasks", "contractTests"));
         m.put("plan-revise", Set.of("revision", "reason", "reasonDetail", "currentPhase", "allowedPhases", "lockedTasks",
                 "failures", "planFile"));
         m.put("build-task", union(KNOWLEDGE, Set.of("task", "taskBlock", "files", "requirements", "reliesOn", "operations",

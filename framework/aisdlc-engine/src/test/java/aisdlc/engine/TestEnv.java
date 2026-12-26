@@ -71,6 +71,9 @@ public final class TestEnv {
         this.git = Git.init(root);
         TextFiles.write(root.resolve("README.md"), "# repo\n");
         git.add("README.md");
+        // the tests' own setting: no plan review (D-095), so a test of another subject does not meet its reviewer step
+        TextFiles.write(root.resolve(".aisdlc/config.yaml"), withTestDefaults(""));
+        git.add(".aisdlc/config.yaml");
         git.commit("initial");
         this.deps = new FakeDeps(tmp.resolve("deps-fake"), clock);
         this.engine = new Engine(root, Locations.of(platformHome, teamDir), clock, jar).useDepsBuilder(deps)
@@ -134,9 +137,27 @@ public final class TestEnv {
 
     /** Writes the repo config and commits it, so the tree stays clean. */
     public void config(String yaml) {
-        TextFiles.write(root.resolve(".aisdlc/config.yaml"), yaml);
+        TextFiles.write(root.resolve(".aisdlc/config.yaml"), withTestDefaults(yaml));
         git.add(".aisdlc/config.yaml");
         git.commit("config");
+    }
+
+    /**
+     * {@code yaml} with the tests' own setting {@code review.plan: off} (D-095), unless it sets {@code review.plan}
+     * itself. The platform says on; the tests of the plan review ({@code PlanReviewTest}) turn it on again.
+     */
+    static String withTestDefaults(String yaml) {
+        String off = "  plan: \"off\"\n";
+        java.util.regex.Matcher review = java.util.regex.Pattern.compile("(?m)^review:[ \\t]*\\r?\\n((?:[ \\t]+.*\\r?\\n?)*)")
+                .matcher(yaml);
+        if (!review.find()) {
+            return yaml + (yaml.isEmpty() || yaml.endsWith("\n") ? "" : "\n") + "review:\n" + off;
+        }
+        if (java.util.regex.Pattern.compile("(?m)^[ \\t]+plan:").matcher(review.group(1)).find()) {
+            return yaml;
+        }
+        int at = review.start(1);
+        return yaml.substring(0, at) + off + yaml.substring(at);
     }
 
     public Path resource(String name) throws IOException {

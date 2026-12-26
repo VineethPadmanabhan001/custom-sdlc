@@ -35,6 +35,7 @@ agents:
   build: "aisdlc:builder"
   build-escalation: "aisdlc:builder-opus"
   review: "aisdlc:reviewer"
+  plan-review: "aisdlc:reviewer" # D-095: the reviewer run on the plan, in stage 6
   late-answer: "aisdlc:griller"
   retro: "aisdlc:retro"         # slice 2, DD-32
   conflict: "aisdlc:resolver"   # DD-33: settles a paused rebase
@@ -66,6 +67,9 @@ test:
 
 review:
   maxRounds: 3
+  code: "on"                    # on | off (D-095). off: stage 9 runs no reviewer; each phase is recorded as not reviewed
+  plan: "on"                    # on | off (D-095). on: in full mode a reviewer reads the plan once before its pull
+                                # request, and the planner answers its findings once. It warns; it never stops the stage
 project:
   layout: auto                  # auto | library | application. library: an API library whose only @SpringBootApplication
                                 # is in src/test/java; auto reads the code. Set library in an empty (greenfield) library repo

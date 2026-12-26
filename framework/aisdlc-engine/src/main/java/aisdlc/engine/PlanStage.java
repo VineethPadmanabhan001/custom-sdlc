@@ -28,9 +28,15 @@ import java.util.Optional;
  *   <li>It still fails: {@code stop} {@code check-failed}.</li>
  *   <li>It passes, the plan is not locked, and the hash of {@code reviews/plan.md} differs from the one last given to a
  *       planner run: the planner again, with the comments. That run counts as the first of a fresh pair.</li>
+ *   <li>It passes, the mode is full, {@code review.plan} is on and the plan was not reviewed yet: the plan review
+ *       (D-095), one reviewer run with the brief {@code plan-review}. It records its findings with {@code aisdlc review
+ *       record}, in {@code reviews/plan-review.json}.</li>
+ *   <li>The plan review left findings that no planner run has seen: the planner once more, with the findings as
+ *       comments. Nobody reviews the plan again: the findings warn, and the developer decides at the plan's pull
+ *       request.</li>
  *   <li>Otherwise {@code done}, and the state's {@code phases} follow the plan.</li>
  * </ol>
- * The exit check is {@code check plan}.
+ * The exit check is {@code check plan}. The plan review never fails it: its findings are warnings.
  */
 public final class PlanStage implements StageHandler {
 
@@ -109,13 +115,140 @@ public final class PlanStage implements StageHandler {
             return run(ctx, s, check.messages(), false);
         }
         if (s.documents.plan.lockedAt == null && commentsChanged(feature, s)) {
-            return run(ctx, s, List.of(), true);
+            return run(ctx, s, List.of(), true, false);
+        }
+        Optional<Answer> review = planReview(ctx, s);
+        if (review.isPresent()) {
+            return review.get();
         }
         ReviseRuns.syncPhases(engine, feature);
         knowledge.recordPlan(feature); // each task's skills, for the plan PR's audit report (DD-28)
         List<String> warnings = check.warningMessages();
+        String reviewed = planReviewLine(feature);
         return ctx.done("Stage 6 (plan) is done: plan.md passes check plan. " + (warnings.isEmpty() ? ""
-                : "It warns (" + warnings.size() + "): " + String.join("; ", warnings) + ". ") + StepContext.nextHint(s));
+                : "It warns (" + warnings.size() + "): " + String.join("; ", warnings) + ". ")
+                + (reviewed == null ? "" : reviewed + " ") + StepContext.nextHint(s));
+    }
+
+    // ---- the plan review (D-095) ----
+
+    /** The open step's data key of the plan review's reviewer run. */
+    static final String D_PLAN_REVIEW = "planReview";
+    /** The open step's data key of the planner run on the plan review's findings. */
+    static final String D_REVIEW_ANSWER = "planReviewAnswer";
+    /** With {@link #D_REVIEW_ANSWER}: the hash of {@code plan.md} when the run was issued. */
+    static final String D_PLAN_SHA = "planSha256";
+
+    /** True when {@code review.plan} is on. A quick change has one short plan, and gets no plan review. */
+    private boolean planReviewOn(FeatureState s) {
+        return FeatureState.MODE_FULL.equals(s.mode) && s.documents.plan.lockedAt == null
+                && !"off".equalsIgnoreCase(engine.config().getString("review.plan", "off"));
+    }
+
+    /**
+     * The plan review, once per feature, after {@code check plan} passes and before the plan's pull request: one reviewer
+     * run, then one planner run when it left findings. Empty when the stage goes on.
+     */
+    private Optional<Answer> planReview(StepContext ctx, FeatureState s) {
+        if (!planReviewOn(s)) {
+            return Optional.empty();
+        }
+        String feature = ctx.feature();
+        if (s.plan.reviewedAt == null) {
+            Optional<Answer> pre = ctx.checkBeforeAgent();
+            if (pre.isPresent()) {
+                return pre;
+            }
+            String brief = ctx.briefs().write("plan-review", feature, values(feature, s));
+            String agent = engine.config().getString("agents.plan-review", "aisdlc:reviewer");
+            StepContext.AgentCall call = new StepContext.AgentCall(agent, "reviewer", brief, "Run the " + agent + " agent on "
+                    + "the brief: review " + engine.paths().rel(engine.paths().planMd(feature)) + " once, before its pull "
+                    + "request (the plan review; review.plan: off turns it off).")
+                    .data(ReviewStage.D_PHASE, ReviewFindings.PLAN).data(ReviewStage.D_ROUND, 1).data(D_PLAN_REVIEW, true);
+            return Optional.of(ctx.agent(call));
+        }
+        if (s.plan.reviewSentAt == null && !planFindings(feature).findings.isEmpty()) {
+            return Optional.of(run(ctx, s, List.of(), false, true));
+        }
+        return Optional.empty();
+    }
+
+    private ReviewFindings planFindings(String feature) {
+        return ReviewFindings.read(engine.paths(), feature, ReviewFindings.PLAN);
+    }
+
+    /** One sentence on the plan review for the developer; null when the plan was not reviewed. */
+    private String planReviewLine(String feature) {
+        if (!Files.isRegularFile(engine.paths().planReviewJson(feature))) {
+            return null;
+        }
+        ReviewFindings f;
+        try {
+            f = planFindings(feature);
+        } catch (aisdlc.core.AisdlcException e) {
+            return "The plan review's findings cannot be read (" + Briefs.oneLine(e.getMessage()) + ").";
+        }
+        if (f.rounds.isEmpty()) {
+            return null;
+        }
+        if (f.findings.isEmpty()) {
+            return "The plan review found nothing.";
+        }
+        long blocking = f.findings.stream().filter(ReviewFindings.Finding::isBlocking).count();
+        return "The plan review raised " + f.findings.size() + " finding(s), " + blocking + " of them blocking"
+                + (f.planner == null ? "" : "; the planner answered them once, and plan.md " + (f.planner.planChanged
+                ? "changed" : "did not change")) + ". Nobody checked them again: read "
+                + engine.paths().rel(engine.paths().planReviewMd(feature)) + " with the plan before you approve its pull "
+                + "request.";
+    }
+
+    /** The reviewer run of the plan review ended (or was adopted): its round goes on record. */
+    private String closePlanReview(StepContext ctx, OpenStepView step) {
+        String feature = ctx.feature();
+        ReviewFindings f;
+        try {
+            f = planFindings(feature);
+        } catch (aisdlc.core.AisdlcException e) {
+            return "reviews/plan-review.json cannot be read: " + e.getMessage();
+        }
+        String now = engine.clock().iso();
+        ReviewFindings.Round r = new ReviewFindings.Round();
+        r.n = 1;
+        r.at = now;
+        r.step = step.id();
+        r.agent = step.answer().agent == null ? null : step.answer().agent.name;
+        f.rounds.clear();
+        f.rounds.add(r);
+        f.write(engine.paths(), feature);
+        long blocking = f.findings.stream().filter(ReviewFindings.Finding::isBlocking).count();
+        ctx.update(st -> {
+            st.plan.reviewedAt = now;
+            st.record(engine.clock(), "plan.review", AttemptLoop.detail("step", step.id(), "findings", f.findings.size(),
+                    "blocking", (int) blocking));
+        });
+        return null;
+    }
+
+    /** The planner run on the findings ended: the findings' file says so, and whether the plan changed. */
+    private void closeReviewAnswer(StepContext ctx, OpenStepView step) {
+        String feature = ctx.feature();
+        Path plan = engine.paths().planMd(feature);
+        boolean changed = !Files.isRegularFile(plan) || !Ids.sha256(plan).equals(step.dataString(D_PLAN_SHA));
+        ReviewFindings f;
+        try {
+            f = planFindings(feature);
+        } catch (aisdlc.core.AisdlcException e) {
+            return; // the findings' file is damaged: the planner's run stands, and the done line says the file cannot be read
+        }
+        ReviewFindings.Planner p = new ReviewFindings.Planner();
+        p.at = engine.clock().iso();
+        p.step = step.id();
+        p.agent = step.answer().agent == null ? null : step.answer().agent.name;
+        p.planChanged = changed;
+        f.planner = p;
+        f.write(engine.paths(), feature);
+        ctx.record("plan.review-answered", AttemptLoop.detail("step", step.id(), "findings", f.findings.size(),
+                "planChanged", changed));
     }
 
     private boolean commentsChanged(String feature, FeatureState s) {
@@ -127,6 +260,15 @@ public final class PlanStage implements StageHandler {
     }
 
     private Answer run(StepContext ctx, FeatureState s, List<String> failures, boolean comments) {
+        return run(ctx, s, failures, comments, false);
+    }
+
+    /**
+     * @param comments the run answers the developer's review comments
+     * @param review   the run answers the plan review's findings (D-095); they reach the planner as comments, marked as
+     *                 an agent's
+     */
+    private Answer run(StepContext ctx, FeatureState s, List<String> failures, boolean comments, boolean review) {
         String feature = ctx.feature();
         Optional<Answer> pre = ctx.checkBeforeAgent();
         if (pre.isPresent()) {
@@ -136,6 +278,15 @@ public final class PlanStage implements StageHandler {
         boolean hasComments = Files.isRegularFile(commentsFile) && !TextFiles.read(commentsFile).isBlank();
         String commentsText = hasComments ? TextFiles.read(commentsFile).strip() : "(none)";
         String hash = hasComments ? Ids.sha256(commentsFile) : null;
+        if (review) {
+            String findings = "Findings of the plan review. A reviewer agent wrote them, not the developer. Answer each as "
+                    + "your agent file says under \"Answering the plan review\":\n\n" + planFindings(feature).forPlanner();
+            commentsText = hasComments ? commentsText + "\n\n" + findings : findings;
+        }
+        boolean fresh = comments || review; // such a run counts as the first of a fresh pair
+        Path planFile = engine.paths().planMd(feature);
+        String planSha = review && Files.isRegularFile(planFile) ? Ids.sha256(planFile) : null;
+        String now = engine.clock().iso();
         Map<String, String> v = values(feature, s);
         v.putAll(new KnowledgeBriefs(engine).planner(feature)); // slice 2, DD-28: Knowledge applied and the cards
         v.putAll(new Links(engine).planner(feature)); // slice 2, DD-30: the linked features, Needs and the last task
@@ -143,16 +294,22 @@ public final class PlanStage implements StageHandler {
         v.put("failures", Briefs.bullets(failures));
         String brief = ctx.briefs().write("plan", feature, v);
         String agent = engine.config().getString("agents.plan", "aisdlc:planner");
-        int number = comments ? 1 : s.plan.attempts + 1;
+        int number = fresh ? 1 : s.plan.attempts + 1;
         StepContext.AgentCall call = new StepContext.AgentCall(agent, "planner", brief, "Run the " + agent + " agent on the "
-                + "brief: " + (comments ? "answer the review comments in " : "write ")
-                + engine.paths().rel(engine.paths().planMd(feature)) + " (run " + number + " of " + attempts() + ").")
+                + "brief: " + (review ? "answer the plan review's findings in " : comments ? "answer the review comments in "
+                : "write ") + engine.paths().rel(planFile) + " (run " + number + " of " + attempts() + ").")
                 .onIssue((st, a) -> {
-                    st.plan.attempts = comments ? 1 : st.plan.attempts + 1;
+                    st.plan.attempts = fresh ? 1 : st.plan.attempts + 1;
                     st.plan.commentsSha256 = hash;
+                    if (review) {
+                        st.plan.reviewSentAt = now;
+                    }
                 });
         if (comments) {
             call.data(D_COMMENTS, true);
+        }
+        if (review) {
+            call.data(D_REVIEW_ANSWER, true).data(D_PLAN_SHA, planSha);
         }
         return ctx.agent(call);
     }
@@ -258,6 +415,28 @@ public final class PlanStage implements StageHandler {
             new DocumentLocks(engine).restore(ctx.feature(), DocumentLocks.CLARIFICATIONS);
             return;
         }
+        if (step.isAgent() && "true".equals(step.dataString(D_PLAN_REVIEW))) {
+            if (adopt) {
+                closePlanReview(ctx, step); // the run's findings are kept, as if it had reported
+            } else {
+                // what the abandoned run recorded goes; the next step runs the plan review again
+                try {
+                    Files.deleteIfExists(engine.paths().planReviewJson(ctx.feature()));
+                    Files.deleteIfExists(engine.paths().planReviewMd(ctx.feature()));
+                } catch (java.io.IOException e) {
+                    throw aisdlc.core.AisdlcException.internal("cannot remove the plan review's findings: " + e.getMessage(), e);
+                }
+            }
+            return;
+        }
+        if (step.isAgent() && "true".equals(step.dataString(D_REVIEW_ANSWER))) {
+            if (adopt) {
+                closeReviewAnswer(ctx, step);
+            } else {
+                ctx.update(st -> st.plan.reviewSentAt = null); // the next step sends the findings to the planner again
+            }
+            return;
+        }
         if (adopt || !step.isAgent() || !"true".equals(step.dataString(D_COMMENTS))) {
             return;
         }
@@ -283,8 +462,14 @@ public final class PlanStage implements StageHandler {
             new DocumentLocks(engine).accept(ctx.feature(), DocumentLocks.CLARIFICATIONS);
             return null;
         }
+        if ("true".equals(step.dataString(D_PLAN_REVIEW))) {
+            return closePlanReview(ctx, step);
+        }
         if (!Files.isRegularFile(engine.paths().planMd(ctx.feature()))) {
             return "plan.md is missing after the planner run";
+        }
+        if ("true".equals(step.dataString(D_REVIEW_ANSWER))) {
+            closeReviewAnswer(ctx, step);
         }
         return null;
     }
@@ -311,17 +496,30 @@ public final class PlanStage implements StageHandler {
         if (!Files.isRegularFile(engine.paths().planMd(feature))) {
             return List.of();
         }
+        List<String> out = new ArrayList<>();
         KnowledgeLayers knowledge = new KnowledgeLayers(engine);
         boolean any = knowledge.any();
         java.util.Set<String> linked = new Links(engine).namesForPlan(feature);
-        if (!any && linked == null) {
-            return List.of();
+        if (any || linked != null) {
+            if (any) {
+                knowledge.recordPlan(feature);
+            }
+            out.addAll(PlanCheck.check(engine.root(), feature, any ? knowledge.planKnowledge(feature) : null, linked)
+                    .warningMessages());
         }
-        if (any) {
-            knowledge.recordPlan(feature);
+        // D-095: the plan review's findings warn and never fail the exit check
+        if (Files.isRegularFile(engine.paths().planReviewJson(feature))) {
+            try {
+                int n = planFindings(feature).findings.size();
+                if (n > 0) {
+                    out.add("the plan review raised " + n + " finding(s): read "
+                            + engine.paths().rel(engine.paths().planReviewMd(feature)));
+                }
+            } catch (aisdlc.core.AisdlcException e) {
+                out.add("the plan review's findings cannot be read: " + Briefs.oneLine(e.getMessage()));
+            }
         }
-        return PlanCheck.check(engine.root(), feature, any ? knowledge.planKnowledge(feature) : null, linked)
-                .warningMessages();
+        return out;
     }
 
     // ---- the plan brief's placeholders (section 8.12) ----

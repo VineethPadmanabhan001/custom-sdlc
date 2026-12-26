@@ -173,6 +173,16 @@ public final class Paths {
         return featureDir(feature).resolve("reviews");
     }
 
+    /** The plan review's findings (D-095), owned by the jar: {@code reviews/plan-review.json}. */
+    public Path planReviewJson(String feature) {
+        return reviewsDir(feature).resolve("plan-review.json");
+    }
+
+    /** The rendering of the plan review's findings: {@code reviews/plan-review.md}. */
+    public Path planReviewMd(String feature) {
+        return reviewsDir(feature).resolve("plan-review.md");
+    }
+
     /** Review comments on the plan before the plan PR: {@code reviews/plan.md}. */
     public Path planReviewComments(String feature) {
         return reviewsDir(feature).resolve("plan.md");

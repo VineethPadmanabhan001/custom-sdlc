@@ -160,6 +160,14 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
                 "Planner agent, reviewed by you", planLocked ? "Locked" : "Not locked yet", planLocked ? "ok" : "brand",
                 p.planMd(f), planLocked ? s.documents.plan.acceptedBlob : null);
         comments(out, "plan", facts, 6, planLocked, p.planReviewComments(f));
+        Path planReview = p.planReviewMd(f);
+        if (Files.isRegularFile(planReview)) {
+            // D-095: what the reviewer agent found in the plan; it warns and never stops the workflow
+            int found = planReviewFindings(engine, f);
+            doc(out, "plan-review", "reviews/plan-review.md", "Plan review: " + (found == 0 ? "nothing found"
+                    : StageFacts.count(found, "finding") + " to read with the plan"), 6, null, "Reviewer agent", found == 0
+                    ? "Nothing found" : "For you to decide", found == 0 ? "" : "warn", planReview, null);
+        }
         boolean quick = FeatureState.MODE_QUICK.equals(s.mode);
         if (!quick && (s.stage >= 7 || Files.isRegularFile(p.auditReport(f, "plan")))) {
             report(out, engine, f, "plan", "plan ", 7, null);
@@ -228,6 +236,14 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
             return new GatherInputs(engine).list(feature);
         } catch (RuntimeException e) {
             return List.of();
+        }
+    }
+
+    private static int planReviewFindings(Engine engine, String feature) {
+        try {
+            return ReviewFindings.read(engine.paths(), feature, ReviewFindings.PLAN).findings.size();
+        } catch (RuntimeException e) {
+            return 0;
         }
     }
 
@@ -335,6 +351,7 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
             case "patches" -> named.or(e -> e.text().contains("change to the contract's working copy"));
             case "clarifications-comments" -> e -> e.stage() == 5 && e.text().startsWith("Commented on ");
             case "plan-comments" -> e -> e.stage() == 6 && e.text().startsWith("Commented on ");
+            case "plan-review" -> e -> e.stage() == 6 && (e.actor().equals("Reviewer") || e.text().contains("plan review"));
             default -> d.id().endsWith("-review") ? e -> e.stage() == 9 && d.phase().equals(e.phase())
                     && (e.actor().equals("Reviewer") || e.text().contains("review round")) : d.id().startsWith("input-")
                     ? e -> e.stage() <= 1 && e.text().contains(d.id().substring("input-".length())) : named;
@@ -360,6 +377,9 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
             case "patches" -> "Where the record differs from the pinned contract, as a change to the tool's working copy of it. The pinned "
                     + "file is never changed.";
             case "clarifications-comments", "plan-comments" -> "Your comments, as you typed them. Sending them back runs the agent on them.";
+            case "plan-review" -> "What the reviewer agent found in the plan before its pull request, with the proof of each finding. "
+                    + "The planner answered the findings once. Nobody checked them again, and they never stop the workflow: read the "
+                    + "plan against each one, and send the plan back with a comment where you disagree.";
             default -> d.id().endsWith("-review") ? "What the reviewer agent found in this phase, with the proof of each finding and how it "
                     + "ended." : d.id().endsWith("-report") ? "What a reviewer needs to judge the pull request: what was asked, who answered, "
                     + "every override with its reason, and which commits an agent wrote." : "The text the tool made from your document. The "
@@ -394,6 +414,7 @@ public record DocumentsPage(String base, List<Doc> docs, List<Local> local, Sele
             case "questions" -> "5 Clarifications record reads it.";
             case "clarifications" -> "6 Plan, 7 Plan pull request, 8 Build and 9 Code review read it.";
             case "plan" -> "7 Plan pull request, 8 Build and 9 Code review read it.";
+            case "plan-review" -> "6 Plan gives it to the planner once. 7 Plan pull request lists it in the audit report.";
             default -> id.startsWith("input-") ? "4 Questions reads it." : id.endsWith("-review") ? "10 Phase pull request reads it."
                     : null;
         };

@@ -113,6 +113,34 @@ class DocumentsControllerTest {
         assertThat(page(base + "/documents?doc=..%2F..%2Fpom.xml")).contains("The phases and tasks the build follows.");
     }
 
+    @Test
+    void thePlanReviewIsADocumentOfThePlanStageThatWarns() throws Exception {
+        // D-095
+        TextFiles.write(env.featureDir().resolve("plan.md"), BuildFakes.plan(false));
+        aisdlc.engine.ReviewFindings f = new aisdlc.engine.ReviewFindings(aisdlc.engine.ReviewFindings.PLAN);
+        aisdlc.engine.ReviewFindings.Round r = new aisdlc.engine.ReviewFindings.Round();
+        r.n = 1;
+        r.at = "2026-12-26T10:00:00Z";
+        r.agent = "aisdlc:reviewer";
+        r.step = "S-0007";
+        f.rounds.add(r);
+        aisdlc.engine.ReviewFindings.Finding x = new aisdlc.engine.ReviewFindings.Finding();
+        x.id = "PF-001";
+        x.round = 1;
+        x.severity = aisdlc.engine.ReviewFindings.BLOCKING;
+        x.title = "The lookup comes after its caller " + EVIL;
+        x.detail = "P1-T2 calls a class that P2-T1 writes.";
+        x.task = "P1-T2";
+        f.findings.add(x);
+        f.write(env.engine.paths(), F);
+        env.setStage(7);
+        String html = page(base + "/documents?doc=plan-review");
+        assertThat(html).contains("reviews/plan-review.md", "Plan review: 1 finding to read with the plan", "Reviewer agent",
+                "For you to decide", "they never stop the workflow", "6 Plan gives it to the planner once.");
+        assertThat(page(base + "/documents/plan-review")).contains("PF-001", "The lookup comes after its caller " + EVIL_OUT,
+                "Severity: blocking").doesNotContain(EVIL);
+    }
+
     /** A quick change has no plan pull request: its one report is named after its one branch (seen with real agents). */
     @Test
     void aQuickChangeHasOneReportAndItsRecordComesFromThePlanStage() throws Exception {

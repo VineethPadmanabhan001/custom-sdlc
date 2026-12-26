@@ -41,6 +41,10 @@ import java.util.Optional;
  * </ol>
  * The reviewer records its findings with {@code aisdlc review record} ({@link ReviewRecorder}) into
  * {@code reviews/p<n>.json} ({@link ReviewFindings}).
+ *
+ * <p><b>Turned off</b> (D-095): with {@code review.code: off}, a phase that no reviewer has read yet gets no round. The
+ * stage is {@code done} at once, and the phase is recorded as skipped, with the setting as the reason, so the audit
+ * report shows that nobody reviewed its code. A phase whose review has started is finished as usual.
  */
 public final class ReviewStage implements StageHandler, AttemptOwner {
 
@@ -84,6 +88,16 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
         ReviewFindings f = ReviewFindings.read(engine.paths(), ctx.feature(), pid);
         int rounds = rounds(s, pid, f);
         int max = maxRounds(ctx);
+        if (rounds == 0 && codeReviewOff(engine)) {
+            if (!skippedAsOff(s, pid)) {
+                ctx.update(st -> {
+                    st.skipped.add(new FeatureState.Skip(stage(), pid, OFF_REASON, engine.clock().iso()));
+                    st.record(engine.clock(), "review.off", detail("phase", pid, "setting", "review.code"));
+                });
+            }
+            return ctx.done("Review of " + pid + " is skipped: the code review is turned off (review.code: off). Nobody "
+                    + "reviewed this phase's code, and its audit report says so. " + ctx.nextHint());
+        }
         if (rounds == 0 || fixAfterLastRound(s, pid, f)) {
             if (rounds >= max) {
                 if (f.openBlocking().isEmpty()) {
@@ -114,6 +128,18 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
 
     private static String phaseId(FeatureState s) {
         return "P" + Math.max(1, s.phase);
+    }
+
+    /** The reason recorded for a phase that was not reviewed because of the setting (D-095). */
+    static final String OFF_REASON = "The code review is turned off for this repo (review.code: off)";
+
+    /** True when {@code review.code} is off (D-095). */
+    static boolean codeReviewOff(Engine engine) {
+        return "off".equalsIgnoreCase(engine.config().getString("review.code", "on"));
+    }
+
+    private boolean skippedAsOff(FeatureState s, String pid) {
+        return s.skipped.stream().anyMatch(k -> k.stage == stage() && pid.equals(k.phase) && OFF_REASON.equals(k.reason));
     }
 
     private static FeatureState.PhaseReview phaseReview(FeatureState s, String pid) {
@@ -358,6 +384,9 @@ public final class ReviewStage implements StageHandler, AttemptOwner {
         String pid = phaseId(s);
         List<String> out = new ArrayList<>();
         ReviewFindings f = ReviewFindings.read(engine.paths(), feature, pid);
+        if (rounds(s, pid, f) == 0 && codeReviewOff(engine)) {
+            return out; // D-095: turned off by the setting; the step records the phase as skipped
+        }
         if (rounds(s, pid, f) == 0) {
             out.add("phase " + pid + " has not been reviewed: no reviewer round has run (run the review, or skip it with "
                     + "`aisdlc state skip 9 --reason \"<why>\"`)");

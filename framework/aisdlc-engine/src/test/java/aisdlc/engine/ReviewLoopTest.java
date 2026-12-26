@@ -397,4 +397,39 @@ class ReviewLoopTest {
         assertThat(next.kind).isEqualTo("stop");
         assertThat(next.stop.kind).isEqualTo("review-rounds");
     }
+
+    @Test
+    void withTheCodeReviewTurnedOffAPhaseIsRecordedAsNotReviewedAndTheStageGoesOn() throws IOException {
+        // D-095: review.code: off
+        fx = new ReviewFixture(tmp.resolve("off"), "review:\n  code: \"off\"\n");
+        Answer done = fx.step();
+        assertThat(done.kind).as(done.message).isEqualTo("done");
+        assertThat(done.message).contains("Review of P1 is skipped").contains("review.code: off")
+                .contains("Nobody reviewed this phase's code");
+        FeatureState s = fx.state();
+        assertThat(s.skipped).singleElement().satisfies(k -> {
+            assertThat(k.stage).isEqualTo(9);
+            assertThat(k.phase).isEqualTo("P1");
+            assertThat(k.reason).isEqualTo(ReviewStage.OFF_REASON);
+        });
+        assertThat(s.history).anyMatch(h -> "review.off".equals(h.event) && "P1".equals(h.detail.get("phase")));
+        assertThat(new ReviewStage(fx.env.engine).exitCheck(TestEnv.FEATURE, s)).isEmpty();
+        // asking again records nothing twice
+        assertThat(fx.step().kind).isEqualTo("done");
+        assertThat(fx.state().skipped).hasSize(1);
+        assertThat(fx.env.featureDir().resolve("reviews/p1.json")).doesNotExist();
+    }
+
+    @Test
+    void turningTheCodeReviewOffDoesNotDropAReviewThatHasStarted() throws IOException {
+        Answer r1 = fx.step();
+        fx.ref("blocking", "Problem", "P1-T2");
+        Answer fix = fx.after(r1);
+        assertThat(fix.agent.role).isEqualTo("builder");
+        fx.steps.abandon(TestEnv.FEATURE, false);
+        fx.env.config("review:\n  code: \"off\"\n");
+        assertThat(fx.step().agent.role).as("the open blocking finding still gets its fix").isEqualTo("builder");
+        assertThat(new ReviewStage(fx.env.engine).exitCheck(TestEnv.FEATURE, fx.state())).singleElement().asString()
+                .contains("open blocking finding");
+    }
 }

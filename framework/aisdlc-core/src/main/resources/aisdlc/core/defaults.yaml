@@ -28,6 +28,7 @@ agents:
   build: "aisdlc:builder"
   build-escalation: "aisdlc:builder-opus"
   review: "aisdlc:reviewer"
+  plan-review: "aisdlc:reviewer" # D-095: the reviewer run on the plan, in stage 6
   late-answer: "aisdlc:griller"
   retro: "aisdlc:retro"         # slice 2, DD-32
   conflict: "aisdlc:resolver"   # DD-33: settles a paused rebase
@@ -66,10 +67,13 @@ test:
   timeoutMinutes: 15
 review:
   maxRounds: 3
+  code: "on"                    # D-095. off: stage 9 runs no reviewer; each phase is recorded as not reviewed
+  plan: "off"                   # D-095. platform.yaml says on; without a platform the plan is not reviewed
 project:
   layout: auto                  # auto | library | application. library: an API library whose only @SpringBootApplication
                                 # is in src/test/java; auto reads the code. Set library in an empty (greenfield) library repo
-  libraries: []                 # DD-34: the library repos this application keeps its API code in; empty: inferred
+  libraries: []                 # DD-34: the library repos this application keeps its API code in; none: one tier;
+                                # empty: the grilling asks, in every application (D-094)
 conflicts:                      # DD-33, design section 16.1
   help: "on"                    # on: restack and sync pause at a conflict and an agent helps; off: undo it, as before
   idleRuns: 2                   # resolver runs at one stop that leave markers and ask nothing, before the jar stops

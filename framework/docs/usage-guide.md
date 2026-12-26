@@ -342,7 +342,7 @@ Every form and link works without JavaScript. With it, the page also updates by 
 | 3 | Check design against contract | the tool | Read the differences | The comparison ran on the contract that is pinned now |
 | 4 | Questions | griller, then you | Answer your questions; send out the rest | No blocking question is open |
 | 5 | Clarifications record | griller | Review `clarifications.md`; accept or reject each contract patch | Differences resolved; deviations have owners; patches accepted |
-| 6 | Plan | planner | Review `plan.md` | `aisdlc check plan` passes |
+| 6 | Plan | planner, then a reviewer once | Review `plan.md`, with the plan review's findings | `aisdlc check plan` passes |
 | 7 | Plan pull request | the tool | Open the PR in ADO; record its number | The PR number is recorded |
 | 8 | Build | builder | Approve requests; answer decisions | Every task of the phase is done |
 | 9 | Code review | reviewer, builder | Read the findings; decide on stops | At least one review round ran; no blocking finding is open |
@@ -510,6 +510,11 @@ When contract tests are on and the service has none yet, the first task (`P1-T1`
 
 The tool runs `aisdlc check plan` after each planner run. It gives the planner a second try with the failures. After that it stops and shows them to you.
 
+**The plan review.** In the full workflow, once the plan passes its check, a reviewer agent reads it one time, before any code exists. It looks for what a form check cannot see: a requirement covered in name only, tasks in an order that cannot be built, tests that cannot fail, a clarification the plan contradicts. It must prove each finding with a line of the plan and the ID it breaks.
+- The planner then gets the findings once and answers them: it changes the plan where a finding is right, and says why where it is not.
+- **The findings never stop the workflow.** Nobody checks them again after the planner's answer. They are in `docs/aisdlc/order-status/reviews/plan-review.md`, in the UI under **Documents**, and in the plan PR's audit report. Read the plan against each one before you approve the plan PR. Where you disagree with the plan, send it back with a comment, as below.
+- It costs two more agent runs for a feature. Turn it off with `review.plan: off` (section 11). A quick change never has one.
+
 **To ask for changes before the plan PR:**
 - **UI:** press **Comment** beside a line of the plan, then **Send the comments back**.
 - **Terminal:** write your comments in `docs/aisdlc/order-status/reviews/plan.md`, then type `/aisdlc:plan` again.
@@ -576,6 +581,8 @@ The findings are in `docs/aisdlc/order-status/reviews/p1.md`. In the UI, stage 9
 aisdlc state skip 9 --reason "Hotfix reviewed in pairing; no agent review"
 ```
 
+**To turn the code review off for a whole repo,** set `review.code: off` in `.aisdlc/config.yaml` (section 11). Stage 9 then runs no reviewer. Each phase is recorded as skipped, with the setting as the reason, and its audit report says that nobody reviewed the code. A review that has already started on a phase is still finished.
+
 ### Stage 10: the phase PR
 
 This works like stage 7, on the phase branch. The PR targets the branch below: the plan branch for P1, P1's branch for P2, and so on. Open it in ADO. Record its number.
@@ -619,6 +626,26 @@ aisdlc cleanup order-status
 **Always kept:** each feature's state and history, the agents' briefs, the check and test results, the approvals, the usage, the retro, every branch and stash, the clones of other repos, and everything in git. A feature with an open step or a running build is skipped, and the cleanup says so.
 
 `aisdlc cleanup` is human-only: when the chat runs it, the guard asks you to confirm.
+
+### A technical change with no design document
+
+A refactoring or an upgrade has no functional design, and needs none.
+
+- **A small one** (one library version, one class tidied up): use quick mode, below, and answer "no" to "Does this change the API?".
+- **A larger one** (a framework upgrade, a refactoring across modules): use the full workflow, and give your own words in place of the design. Stage 1 needs one input of any kind: a note, or a file such as the ticket or a migration guide.
+
+```powershell
+aisdlc start upgrade-spring-boot
+Set-Content docs\aisdlc\upgrade-spring-boot\my-note.txt 'Move to Spring Boot 4 and Java 25. No behaviour change. Keep all contract tests green.'
+aisdlc note add --from docs\aisdlc\upgrade-spring-boot\my-note.txt
+aisdlc input done
+```
+
+What changes without a design:
+- **Stage 2** still asks for the service's contract. Pin the existing one, so the contract tests show that the behaviour did not change. A repo with no API contract skips the stage: `aisdlc state skip 2 --reason "Library module; it has no API contract"`.
+- **Stage 3** finishes by itself with "no design mapping table". There is nothing to compare.
+- **Stage 4** asks the technical questions only. They test your notes: is each one complete enough to build, and does it fit the libraries the service uses?
+- **Stage 5** holds technical requirements only (`TR-01`, `TR-02`), each traced to your note or document. The plan must cover each one, and a review finding may cite one.
 
 ### Modes: full, quick and understand
 
@@ -1014,6 +1041,7 @@ These shares are rounded, from the month's token totals. Every model call sends 
 - **Give the agents what they need up front.** A clear design, full answers and repo conventions in `.github/copilot-instructions.md` mean less reading file by file. Narrow `Files` lists in the plan help too. Ask for them in your plan comments.
 - **Keep features small.** Use quick mode for small changes. Ask for small phases and thin tasks.
 - **Answer promptly.** A session that waits for your answer or approval loses its cache after about 5 minutes. The cache is then written again. In the UI, use **Allow for this run** for requests you trust.
+- **Turn off a review you do not need.** `review.plan: off` saves two agent runs for a feature. `review.code: off` saves the review rounds of every phase, and then nobody reviews the code but the people on the pull request.
 - **Do not rerun whole stages without need.** Collect all your review comments, then send them back once. After a UI restart, press **Resume** rather than **Give up this step** and **Run**.
 - **Watch the usage page.** Check it after each stage.
 
@@ -1213,6 +1241,9 @@ Set these in the team kit's `team.yaml`. A repo can override them in `.aisdlc/co
 | `plan.phase.maxTasks` | 8 | Phase size above which `check plan` warns |
 | `grill.maxRounds` | 3 | Grilling rounds |
 | `review.maxRounds` | 3 | Review rounds per phase |
+| `review.plan` | `on` | `off`: no plan review in stage 6. `on`: a reviewer reads the plan once and the planner answers once; it warns and never blocks. Never in quick mode |
+| `review.code` | `on` | `off`: stage 9 runs no reviewer, and each phase is recorded as not reviewed |
+| `agents.plan-review` | `aisdlc:reviewer` | The agent that reads the plan in the plan review |
 | `branches.prefix`, `branches.base` | `aisdlc`, `main` | Branch names and the base branch |
 | `agents.<stage>` | the platform agents | Points a stage at your team's own agent |
 | `approvals.repoReads` | `allow` | `ask` lets every file read ask in the UI. A team or a repo can only set `ask` |

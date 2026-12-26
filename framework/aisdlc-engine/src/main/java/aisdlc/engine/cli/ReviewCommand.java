@@ -29,7 +29,7 @@ public class ReviewCommand implements Runnable {
     /** {@code review record}: a new finding, or the status of an earlier one. */
     @Command(name = "record", description = {"Record a finding with its proof, or set the status of an earlier finding.",
         "  review record --severity blocking|non-blocking --title <t> --detail <d> [--task <id>] [--rule <id>:<Mn>]",
-        "                (--test-run <T-id> | --ref <file>:<line> --against <FR-xx|C-xxx|D-xxx|A-xxx|Pn-Tm>",
+        "                (--test-run <T-id> | --ref <file>:<line> --against <FR-xx|TR-xx|C-xxx|D-xxx|A-xxx|Pn-Tm>",
         "                 | --ref <file>:<line> --rule <id>:<Mn>)",
         "  review record --finding <RF-id> --status open|resolved --note <n> [--test-run <T-id>]",
         "  review record --from <file.json>   (the same fields, from a file in the feature folder)"})
@@ -54,7 +54,7 @@ public class ReviewCommand implements Runnable {
         @Option(names = "--ref", paramLabel = "<file>:<line>", description = "Proof: a file and a line, with --against.")
         String ref;
 
-        @Option(names = "--against", paramLabel = "<ID>", description = "Proof: the FR-, C-, D- or A- item, or task, the reference is about.")
+        @Option(names = "--against", paramLabel = "<ID>", description = "Proof: the FR-, TR-, C-, D- or A- item, or task, the reference is about.")
         String against;
 
         @Option(names = "--rule", paramLabel = "<id>:<Mn>", description = "The microskill rule the finding breaks, such as "

@@ -110,6 +110,16 @@ The brief lists the failures of `check plan`. Fix exactly those, and nothing els
 
 The brief carries the developer's comments from `reviews/plan.md`. Read each. Change the plan where the comment is right and the record allows it. Where a comment asks for something the record does not support, leave the plan and say why in your closing summary. Do not edit `reviews/plan.md`.
 
+## Answering the plan review
+
+The brief may carry findings of the plan review, marked as such, in place of or next to the developer's comments. A reviewer agent wrote them after reading your plan. They are not the developer's word.
+
+- Check each finding against the plan and the record. The finding names its proof: read that line.
+- Where the finding is right and the record allows the change, change the plan: reorder tasks, split or add a task, fix `Files`, `Tests` or `Relies on`.
+- Where the finding is wrong, leave the plan and say why in your closing summary, by the finding's ID.
+- Where a finding would change the scope (add, drop or reinterpret a requirement), do not decide it. Leave the plan and record a question for the developer.
+- The plan must still pass `check plan` afterwards.
+
 ## A revision run
 
 The brief says "revision" and gives a `REV-` ID, the reason, the current phase, the phases you may add to, and the locked tasks. In this run:
